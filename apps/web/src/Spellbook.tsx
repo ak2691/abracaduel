@@ -93,7 +93,7 @@ export function spellDamage(el: string, shape: string): number | null {
 const MAGIC: { el: 'A' | 'U'; shape: string; name: string; does: string; chips: string[] }[] = [
   { el: 'A', shape: 'star', name: 'Heal', does: `Heals you at once and Blesses you: your next direct hit within ${s(BLESS.ms)} does +${BLESS.bonus * 100}% damage. At 100% Angelic power, it also clears your curses. Under a Grave, it clears the Grave and heals nothing.`, chips: [`+${HEAL} HP`, `Blessed +${BLESS.bonus * 100}%`] },
   { el: 'A', shape: 'hourglass', name: 'Regen', does: 'Heals you over 2.5 s, more than Heal. An Unholy counterspell ends it.', chips: [`+${REGEN.amount * REGEN.ticks} HP`, '2.5 s'] },
-  { el: 'A', shape: 'aegis', name: 'Aegis', does: `Takes the direct hits you take, so they don't hurt you, then fires what it holds back at them after ${s(AEGIS_MS)} (or sooner: push with no spell ready). Hit with ${AEGIS_BREAK} or more in all, it breaks and sends nothing. An Unholy counterspell shatters it onto you.`, chips: [`Holds up to ${AEGIS_HP}`, `Breaks at ${AEGIS_BREAK}`, s(AEGIS_MS)] },
+  { el: 'A', shape: 'aegis', name: 'Aegis', does: `Takes the damage you take, burns and curses included, so it doesn't hurt you, then fires what it holds back at them after ${s(AEGIS_MS)} (or sooner: push with no spell ready). Hit with ${AEGIS_BREAK} or more in all, it breaks and sends nothing. An Unholy counterspell shatters it onto you.`, chips: [`Holds up to ${AEGIS_HP}`, `Breaks at ${AEGIS_BREAK}`, s(AEGIS_MS)] },
   { el: 'U', shape: 'scythe', name: 'Doom', does: `They take ${DOOM_DMG} unless they throw a spell at ${DOOM_LIFT * 100}%+ power within ${s(DOOM_MS)}.`, chips: [`${DOOM_DMG} dmg`, s(DOOM_MS)] },
   { el: 'U', shape: 'veil', name: 'Shroud', does: "Hides your charge and drawing from them.", chips: [s(SHROUD_MS)] },
   { el: 'U', shape: 'blade', name: 'Execute', does: 'Double damage if they have a curse when it lands: burning, chilled, grounded, static, Doomed and more.', chips: [`${EXECUTE.base} dmg`, `${EXECUTE.cursed} cursed`] },
@@ -222,7 +222,7 @@ const GROUPS: { name: string; rows: StatusInfo[] }[] = [
     name: 'Buffs',
     rows: [
       { icon: 'regen', name: 'Regenerating', effect: 'Heals you every 0.5 s.', stats: ['The heal numbers show each tick', 'An Unholy counterspell ends it'], good: true },
-      { icon: 'aegis', name: 'Aegis', effect: `Takes the direct hits you take and fires them back.`, stats: ['The number on the icon is the damage it holds', `Holds up to ${AEGIS_HP}`, `Breaks at ${AEGIS_BREAK} taken: nothing comes back`, `Fires after ${s(AEGIS_MS)}, or push with no spell ready`, 'An Unholy counterspell shatters it onto you'], good: true },
+      { icon: 'aegis', name: 'Aegis', effect: `Takes the damage you take, burns and curses included, and fires it back.`, stats: ['The number on the icon is the damage it holds', `Holds up to ${AEGIS_HP}`, `Breaks at ${AEGIS_BREAK} taken: nothing comes back`, `Fires after ${s(AEGIS_MS)}, or push with no spell ready`, 'An Unholy counterspell shatters it onto you'], good: true },
       { icon: 'blessed', name: 'Blessed', effect: 'Your next direct hit does more damage.', stats: [PCT, 'Used up by that hit'], good: true },
       { icon: 'guard', name: 'Guarded', effect: 'Every hit you take does less damage.', stats: [PCT, ONE], good: true },
       { icon: 'shroud', name: 'Shrouded', effect: "They can't see your charge or drawing.", stats: [], good: true },

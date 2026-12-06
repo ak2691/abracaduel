@@ -19,7 +19,8 @@ export const CHILL_MS = 4000 // an Ice light's chill (Thermal's too)
 export const CHILL_HEAVY_MS = 5000 // Nov 25: an Ice heavy's and Frozen Prison's: room to land a heavy after it
 export const PRISON_CHILL = 0.6 // Frozen Prison also chills: +60% on the next hit they take within CHILL_MS
 // Angelic buffs, Unholy curses, combos. First guesses, to tune in playtests.
-// Aegis (Dec 3: a stored reflect; was armor that drained). It starts empty and takes the direct hits you take
+// Aegis (Dec 3: a stored reflect; was armor that drained). It starts empty and takes the damage you take (direct
+// hits; since Dec 6 also burns, curse ticks and Storm pulses)
 // (Dec 5): it holds up to AEGIS_HP of them, and the hit that brings what it took to AEGIS_BREAK breaks it: that hit
 // does no damage, nothing is stored or returned (all scaled by its power). After AEGIS_MS it fires by itself; a push
 // with nothing readied fires it early. The burst is AEGIS_RETURN of what it held,
@@ -564,22 +565,31 @@ export class Combat {
     }
     if (amount > 0 && this.exposedUntil[target] > now) amount = Math.round(amount * (1 + TWILIGHT_EXPOSE * this.fxp('expose', target)))
     if (amount > 0 && this.guardUntil[target] > now) amount = Math.round(amount * (1 - TWILIGHT_GUARD * this.fxp('guard', target)))
-    const room = this.armor(target, now)
-    const sh = this.shield[target]
-    if (sh && room > 0 && amount > 0 && !(this.noHealUntil[target] > now)) {
-      if (amount >= room) {
-        // Too much: it breaks. This hit is spent on it, and nothing comes back.
-        this.shield[target] = null
-        this.float(target, 'Aegis broke', ELEMENTS.A.color, now)
-        this.note(target, 'Aegis broke', `took ${sh.brk}`, ELEMENTS.A.color, false, now)
-        return 0
-      }
-      sh.took += amount
-      sh.stored = Math.min(sh.cap, sh.took)
-      this.float(target, `Stored ${amount}`, ELEMENTS.A.color, now)
-      amount = 0
-    }
+    amount = this.aegisTakes(target, amount, now)
     return Math.max(0, this.changeHp(target, -amount, color, now))
+  }
+
+  /** Damage on `side` meets its Aegis first (direct hits, and since Dec 6 burns, curses and every other tick
+   *  too). Returns what gets through: 0 when the Aegis stored it, or when it broke on it. */
+  private aegisTakes(side: Fid, amount: number, now: number) {
+    const room = this.armor(side, now)
+    const sh = this.shield[side]
+    if (!sh || room <= 0 || amount <= 0 || this.noHealUntil[side] > now) return amount
+    if (amount >= room) {
+      // Too much: it breaks. This hit is spent on it, and nothing comes back.
+      this.shield[side] = null
+      this.float(side, 'Aegis broke', ELEMENTS.A.color, now)
+      this.note(side, 'Aegis broke', `took ${sh.brk}`, ELEMENTS.A.color, false, now)
+      return 0
+    }
+    sh.took += amount
+    sh.stored = Math.min(sh.cap, sh.took)
+    this.float(side, `Stored ${amount}`, ELEMENTS.A.color, now)
+    return 0
+  }
+  /** Damage that isn't a hit (burn and curse ticks, Storm pulses and zaps): through the Aegis, then off HP. */
+  private hurt(side: Fid, amount: number, color: string, now: number) {
+    return this.changeHp(side, -this.aegisTakes(side, amount, now), color, now)
   }
 
   /** Any curse on `side` right now: burning, chilled, static, Doomed, Exposed, fogged or no-heal (Execute doubles). */
@@ -825,7 +835,7 @@ export class Combat {
       const st = this.static[caster]
       if (st?.zap) {
         this.by = st.by ?? null
-        this.changeHp(caster, -st.zap, COMBO_CHARGES.storm.color, now)
+        this.hurt(caster, st.zap, COMBO_CHARGES.storm.color, now)
         this.by = null
       }
       this.ready[caster] = null
@@ -1406,7 +1416,7 @@ export class Combat {
         while ((st.hits ?? 0) < due && !this.winner) {
           st.hits = (st.hits ?? 0) + 1
           this.by = st.by ?? null
-          this.changeHp(s, -st.dmg, COMBO_CHARGES.storm.color, now)
+          this.hurt(s, st.dmg, COMBO_CHARGES.storm.color, now)
           this.by = null
         }
       }
@@ -1441,7 +1451,8 @@ export class Combat {
     for (const t of this.ticking) {
       while (t.left > 0 && now >= t.next && !this.winner) {
         this.by = t.by
-        const dealt = this.changeHp(t.side, Math.round(t.amount), t.color, now)
+        const amt = Math.round(t.amount)
+        const dealt = amt < 0 ? this.hurt(t.side, -amt, t.color, now) : this.changeHp(t.side, amt, t.color, now)
         this.by = null
         if (t.leech && dealt > 0) this.changeHp(t.by, dealt, t.color, now)
         t.left--

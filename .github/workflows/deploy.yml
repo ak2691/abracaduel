@@ -43,8 +43,8 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/ak2691/asl-game:${{ steps.tag.outputs.tag }}
-            ghcr.io/ak2691/asl-game:latest
+            ghcr.io/ak2691/abracaduel:${{ steps.tag.outputs.tag }}
+            ghcr.io/ak2691/abracaduel:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

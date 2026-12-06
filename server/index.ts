@@ -1355,7 +1355,7 @@ const alive = new WeakMap<WebSocket, boolean>()
 const perIp = new Map<string, number>()
 const limits = { dropped: 0, kicked: 0, refused: 0 } // for STATS
 wss.on('connection', (ws, req) => {
-  // The player's address: behind a host's proxy (Render) it's the first X-Forwarded-For entry. This machine
+  // The player's address: behind the proxy (Caddy) it's the first X-Forwarded-For entry. This machine
   // itself (the load test, local play) has no cap.
   const fwd = req.headers['x-forwarded-for']
   const ip = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0].trim() || req.socket.remoteAddress || '?'

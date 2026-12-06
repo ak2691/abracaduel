@@ -38,8 +38,7 @@ What the project actually uses (updated Dec 4 2026).
 - **Accounts:** optional Google sign-in (`server/auth.ts`), one session cookie; profiles, friends, match
   history and ratings (Glicko, `server/glicko.ts`) in Postgres (`server/db.ts`, `server/social.ts`).
 - **Hosting:** one AWS Lightsail server running Docker (Caddy for HTTPS, the game image, Postgres), deployed by
-  GitHub Actions; nightly database backups to S3 (`deploy/README.md`). `render.yaml` is only for quick test
-  builds without a database.
+  GitHub Actions; nightly database backups to S3 (`deploy/README.md`). Live at https://abracaduel.com.
 
 ## Checks
 

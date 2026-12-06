@@ -7,7 +7,7 @@ deploys `main`.
 ```
 players ──https/wss──> Lightsail (static IP)
                         ├─ caddy     :80 :443   certificates from Let's Encrypt, renewed automatically
-                        ├─ app       :8787      the image GitHub Actions built (ghcr.io/ak2691/asl-game)
+                        ├─ app       :8787      the image GitHub Actions built (ghcr.io/ak2691/abracaduel)
                         └─ db        (private)  Postgres 16, volume "pgdata"; nightly dump -> S3
 ```
 
@@ -50,7 +50,7 @@ so the game needs a real domain; a bare IP won't do.
 1. [Lightsail console](https://lightsail.aws.amazon.com) → **Create instance**.
 2. Region: closest to most players (each fight is one WebSocket, so distance is lag). Linux → **OS only →
    Ubuntu 24.04 LTS**.
-3. Plan: **$7 (1 GB, dual-stack)**. Name it `asl-game`. Create.
+3. Plan: **$7 (1 GB, dual-stack)**. Name it `abracaduel`. Create.
 4. **Networking** tab → **Attach static IP** (free while attached). Note the IP.
 5. Same tab, **IPv4 firewall**: keep SSH (22), add **HTTP (80)** and **HTTPS (443)**. (Caddy uses 80 only to
    get certificates and redirect to HTTPS.)
@@ -155,8 +155,8 @@ cd ~/asl && docker compose exec db psql -U aslwizard -c "ALTER USER aslwizard PA
 
 ## 6. GitHub: let the server pull the image
 
-The deploy workflow pushes the image to `ghcr.io/ak2691/asl-game`. After the first run (step 7), either:
-- **make the package public** (GitHub → your profile → Packages → asl-game → Package settings → Change
+The deploy workflow pushes the image to `ghcr.io/ak2691/abracaduel`. After the first run (step 7), either:
+- **make the package public** (GitHub → your profile → Packages → abracaduel → Package settings → Change
   visibility). There's nothing secret in it: the settings live in Secrets Manager. Simplest, or
 - keep it private and log the server in once: create a classic token with only `read:packages`, then on the
   server `echo <token> | docker login ghcr.io -u ak2691 --password-stdin`.

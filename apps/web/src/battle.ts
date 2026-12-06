@@ -155,7 +155,7 @@ export const AI: Record<Difficulty, AiStyle> = {
   ember: { ...BOT, bail: 0.05, feintRead: 0.1, fizzlePunish: 0, feint: 0.02, dodge: 0.03, miss: 0.28, every: 1300, speed: 0.95, els: ['F', 'L', 'I'], moves: LHS, order: 'fresh', react: 0.1, spamCounter: 0.35, habit: 'spammer', habitStrength: 0.8 },
   frost: { ...BOT, bail: 0.08, feintRead: 0.15, fizzlePunish: 0.05, feint: 0.03, dodge: 0.05, miss: 0.26, order: 'fresh', every: 1400, speed: 0.9, els: ['I', 'E', 'F'], moves: LHS, react: 0.2, spamCounter: 0.5, combos: ['thermal'], comboRate: 0.15, habit: 'setup', habitStrength: 0.8 },
   cleric: { lobPct: 0.12, ...BOT, bail: 0.1, feintRead: 0.2, fizzlePunish: 0.05, feint: 0.04, dodge: 0.06, miss: 0.26, order: 'fresh', every: 1420, speed: 0.9, els: ['W', 'I', 'E'], moves: LHS, healBelow: 0.4, magic: ['aegis'], utility: 0.15, smart: 0.3, react: 0.2, spamCounter: 0.5, parry: 0.08, parrySig: 0.12, parryAim: 0.32, combos: ['glacier'], comboRate: 0.1, habit: 'exam', examOf: ['wall', 'spammer', 'setup'], habitStrength: 0.5 },
-  hexer: { lobPct: 0.1, setupDelay: 600, ...BOT, bail: 0.12, feintRead: 0.25, fizzlePunish: 0.08, feint: 0.05, dodge: 0.08, miss: 0.16, order: 'fresh', every: 890, speed: 0.81, els: ['E', 'L', 'I'], moves: LHS, magic: UNHOLY_MAGIC, utility: 0.25, smart: 0.35, react: 0.33, reactMs: [1050, 1400], spamCounter: 0.6, combos: ['grave'], comboRate: 0.18, parry: 0.17, parrySig: 0.2, parryAim: 0.35, habit: 'curser', habitStrength: 0.6 },
+  hexer: { lobPct: 0.1, setupDelay: 600, ...BOT, bail: 0.12, feintRead: 0.25, fizzlePunish: 0.08, feint: 0.05, dodge: 0.08, miss: 0.16, order: 'fresh', every: 850, speed: 0.79, els: ['E', 'L', 'I'], moves: LHS, magic: UNHOLY_MAGIC, utility: 0.25, smart: 0.35, react: 0.33, reactMs: [1050, 1400], spamCounter: 0.6, combos: ['grave'], comboRate: 0.18, parry: 0.17, parrySig: 0.2, parryAim: 0.35, habit: 'curser', habitStrength: 0.6 },
   tide: { lobPct: 0.12, setupDelay: 550, ...BOT, bail: 0.15, feintRead: 0.3, fizzlePunish: 0.1, feint: 0.06, dodge: 0.1, miss: 0.2, order: 'fresh', every: 1000, speed: 0.78, els: ['W', 'I', 'L'], moves: LHS, healBelow: 0.2, react: 0.35, reactMs: [1000, 1400], circle: 0.3, spamCounter: 0.6, combos: ['storm'], comboRate: 0.17, parry: 0.15, parrySig: 0.2, parryAim: 0.36, smart: 0.32, magic: ['aegis'], utility: 0.1, habit: 'counter', habitStrength: 0.45 },
   zealot: { lobPct: 0.14, setupDelay: 500, ...BOT, bail: 0.18, feintRead: 0.35, fizzlePunish: 0.12, feint: 0.07, dodge: 0.12, miss: 0.18, order: 'fresh', every: 980, speed: 0.78, els: ['F', 'E', 'W'], moves: LHS, magic: ALL_MAGIC, utility: 0.4, smart: 0.4, healBelow: 0.25, react: 0.42, reactMs: [1000, 1400], circle: 0.3, spamCounter: 0.65, combos: ['sunfire', 'twilight'], comboRate: 0.24, comboCounter: 0.3, parry: 0.18, parrySig: 0.2, parryAim: 0.38, habit: 'shadow', habitStrength: 0.6 },
   warden: { lobPct: 0.16, setupDelay: 450, ...BOT, bail: 0.2, feintRead: 0.4, fizzlePunish: 0.15, feint: 0.08, dodge: 0.14, miss: 0.17, every: 1120, speed: 0.75, healBelow: 0.25, react: 0.38, reactMs: [1000, 1300], spamCounter: 0.75, stun: 0.2, read: 0.1, magic: ALL_MAGIC, utility: 0.03, smart: 0.42, combos: ['magma', 'glacier'], comboRate: 0.12, parry: 0.2, parrySig: 0.25, parryAim: 0.4, circle: 0.32, habit: 'interrupter', habitStrength: 0.6 },
@@ -166,6 +166,9 @@ export const AI: Record<Difficulty, AiStyle> = {
   // The finale: the whole kit, used on purpose, no mistakes. A step above Lich in every number.
   ascendant: { lobPct: 0.35, setupDelay: 150, parry: 0.5, parrySig: 0.55, parryAim: 0.53, reparry: 0.15, spamAt: 3, every: 498, speed: 0.53, ramp: true, healBelow: 0.4, react: 0.66, reactMs: [580, 780], circle: 0.6, miss: 0, capitalize: true, reroll: 1200, spamCounter: 0.95, stun: 0.6, read: 1, heal: 0.88, dodge: 0.38, bail: 0.7, feintRead: 1, fizzlePunish: 0.6, feint: 0.2, healPunish: true, drop: 0.38, utility: 0.3, smart: 1, combos: ALL_COMBOS, comboRate: 0.3, comboCounter: 1, habit: 'exam', examOf: ['setup', 'counter', 'interrupter', 'punisher', 'mirror', 'mirror'], habitStrength: 0.3 },
 }
+// ?demo (dev server only): the practice bot stays still until you hit it, then hits back. For recording clips.
+const DEMO = !!import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo')
+
 /** The practice ladder, in order. */
 export const LADDER: { id: Difficulty; name: string }[] = [
   { id: 'pebble', name: 'Old Bram' },
@@ -488,6 +491,8 @@ export class PracticeArena implements Arena {
   private lastBark = -Infinity
   private lowSaid = false
 
+  private demoHp: number | null = null // ?demo: its HP last tick
+  private demoArmed = false // ?demo: you hit it, it's about to hit back
   private p = 0 // its floor: 0 at the bottom of the tower, 1 at the top (drawing times, see aiDrawMs)
   /** One of its spells, drawn at its floor's pace. */
   private cast(el: string, shape: string, speed: number, chargeMs = CHARGE_MS * speed) {
@@ -510,6 +515,8 @@ export class PracticeArena implements Arena {
     this.slips.clear()
     this.slipOn.clear()
     this.finalPhase = this.burst = 0
+    this.demoHp = null
+    this.demoArmed = false
     this.seenHits.clear()
     this.holdTell = null
     this.clock = now
@@ -1744,6 +1751,16 @@ export class PracticeArena implements Arena {
           this.holdSince ??= now
           if (now - this.holdSince < (2500 * (this.style.habitStrength ?? 0)) / 0.6) this.nextEnemyAt = now + 200
         } else if (!this.playerCharge) this.holdSince = null
+        // ?demo (dev only, for recording): it waits until you hit it, then throws one back quickly.
+        if (DEMO) {
+          if (this.enemy) this.demoArmed = false
+          else if (!this.demoArmed && this.demoHp !== null && v.hp.enemy < this.demoHp) {
+            this.demoArmed = true
+            this.nextEnemyAt = now + 350
+          }
+          if (!this.enemy && !this.demoArmed) this.nextEnemyAt = now + 1e9
+          this.demoHp = v.hp.enemy
+        }
         this.mood(v)
         this.holdTells(now, v)
         if (!this.enemy && now >= this.nextEnemyAt) {

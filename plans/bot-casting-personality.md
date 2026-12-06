@@ -61,3 +61,4 @@ balance.md stays). Every tell must be fair (shown early enough to react to at th
 ## Open questions
 - Does the bot's drawing show on screen the same way the player's does? If not, "Hand" needs that first.
 - Dec 5 (user): drawing pace back to even speed for every bot; the uneven per-bot pace read as jitter. Hand shapes and rhythms stay.
+- Dec 6: hands toned down (drift, overshoot, flourish about a third to half; Vell grid snap removed). Old values looked like bad drawing on purpose. Shape only, no timing change, so balance unchanged.

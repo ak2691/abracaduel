@@ -189,7 +189,7 @@ than the server, or doesn't help a WebSocket game). Step by step: `deploy/README
 
 Earlier plan:
 
-Main stays on Render for testers. This branch moves to AWS: the Node server in a container (ECS Fargate or a
+(Done: the game now runs on AWS at https://abracaduel.com; Render is no longer used.) This branch moves to AWS: the Node server in a container (ECS Fargate or a
 small EC2), Postgres on RDS (or Neon to start), the web app on CloudFront. Rooms and queues stay in the one
 server's memory (fine for hundreds of players; see `server/README.md`); the database holds accounts and results.
 

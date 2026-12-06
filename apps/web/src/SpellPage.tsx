@@ -1796,8 +1796,10 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
                 ? 'You’ll forfeit this fight and lose your spot in the room.'
                 : `You’ll leave room ${lobby?.code ?? ''}. Rejoin with the code if you change your mind.`}
             </p>
-            <button className="btn-forfeit" onClick={goHome}>Leave</button>
-            <button className="btn-stay" onClick={() => setMenu('main')}>Stay</button>
+            <div className="pm-tiles">
+              <button className="pm-tile stop" onClick={goHome}>Leave</button>
+              <button className="pm-tile" onClick={() => setMenu('main')}>Stay</button>
+            </div>
           </div>
         </div>
       )}
@@ -1810,8 +1812,10 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
                 ? 'Your team forfeits once your teammate agrees too.'
                 : 'Your team loses this fight.'}
             </p>
-            <button className="btn-forfeit" onClick={() => (online.current?.forfeit(), setMenu(null))}>Forfeit</button>
-            <button onClick={() => setMenu(null)}>Keep fighting</button>
+            <div className="pm-tiles">
+              <button className="pm-tile stop" onClick={() => { online.current?.forfeit(); setMenu(null) }}>Forfeit</button>
+              <button className="pm-tile" onClick={() => setMenu(null)}>Keep fighting</button>
+            </div>
           </div>
         </div>
       )}

@@ -366,6 +366,9 @@ html[data-theme] .pause-menu .pm-tile svg { width: 20px; height: 20px; }
 html[data-theme] .pause-menu .pm-tiles .pm-tile.go { background: #2a4a33; border-top-color: #4f9a62; color: #c8f5d3; }
 html[data-theme] .pause-menu .pm-tiles .pm-tile.stop { background: #3a1c22; border-top-color: #8a3a48; color: #ffb3bf; }
 html[data-theme] .pause-menu .pm-tile:hover { filter: brightness(1.15); }
+html[data-theme] .pause-menu .leave-text { margin: 0 -18px; padding: 14px 18px 0; font: 500 18px var(--title); color: #a9a7b6; text-align: left; }
+html[data-theme] .pause-menu .leave-text + .pm-tiles { border-bottom: 0; display: flex !important; flex-direction: column !important; }
+html[data-theme] .pause-menu .pm-tiles .pm-tile { outline: none !important; box-shadow: none !important; width: 100%; }
 @media (max-width: 640px) {
   html[data-theme] .menu-card.pause-menu { top: 140px; width: auto; left: 0; border-left: 0 !important; border-top: 2px solid #25262f !important; }
 }

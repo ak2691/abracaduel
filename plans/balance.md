@@ -720,3 +720,10 @@ small alone (~9% per element per heavy) but stacks with Plasma; watch Plasma -> 
 - Was: stored up to 45, a push sent 80% back (~81 value at most, more than any signature). Now: it holds up to 25 and fires it all back by itself after 6 s (push still fires it early); 45 taken in all breaks it, that hit does no damage and nothing comes back. Max ~44 blocked + 25 back; usual ~25 + 25.
 - Check vs the rest: still the best pure defense, now below Earthquake/Meteor in total value. New read for the attacker: stop feeding it, or overfill to break it. Unholy shatter and Tidal wash unchanged. Bots no longer wait out an Aegis that holds something (it fires anyway).
 - Sim (30/pair, quick): order kept; Morwen vs Alden 60%, Archwizard vs Lady Glass 53% (30 games: noisy, was 71% at 150).
+
+## Dec 6: Aegis soaks all damage, not just direct hits
+- Burns, curse ticks, Storm pulses and static zaps now go into the Aegis (stored, or break it) like a hit.
+- Sim (40/pair): order kept except Morwen vs Brother Alden 38% (was 53-60%). Morwen's damage is mostly ticks,
+  which Alden's Aegis now eats and sends back. Other floors unchanged within noise. Watch: Aegis vs cursers.
+- Morwen tuned back: every 890 -> 850, speed 0.81 -> 0.79 (a bit faster casting and drawing). Sim (40/pair):
+  Morwen vs Alden 57%, Ito vs Morwen 60%, Nyx vs Ito 65%. Order kept.

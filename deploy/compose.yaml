@@ -2,7 +2,7 @@
 # Lives on the server at ~/asl/compose.yaml next to .env and Caddyfile. The deploy workflow copies it there.
 services:
   app:
-    image: ${IMAGE:-ghcr.io/ak2691/asl-game}:${IMAGE_TAG:-latest}
+    image: ${IMAGE:-ghcr.io/ak2691/abracaduel}:${IMAGE_TAG:-latest}
     restart: unless-stopped
     env_file: .env
     environment:
