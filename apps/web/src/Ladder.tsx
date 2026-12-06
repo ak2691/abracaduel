@@ -1,6 +1,8 @@
 import { Children, memo, useEffect, useId, useRef, type ReactElement, type ReactNode } from 'react'
 import { LADDER, type Bark, type Difficulty } from './battle'
 import { brawlerPortrait, GLOW, GLOW_COLOR } from './portraits'
+import { favColor } from './botColors'
+import { PaintPortrait } from './paintPortraits'
 
 /** What each practice opponent says (text only): at the start (also its line on the tower), now and then
  *  when its habit kicks in, once when it's low, and when it wins or loses. Written as the character talking,
@@ -172,9 +174,9 @@ export const Tower = memo(function Tower({ value, onPick, start, onStart }: { va
   // under it, left to right, top to bottom, easiest first.
   const pick = LADDER.find((b) => b.id === value)!
   return (
-    <div className="rd-bots">
-      <div className="bot-pick">
-        <span className="bot-ico big"><Portrait id={pick.id} /></span>
+    <div className="rd-bots" style={{ '--fav': favColor(pick.id) } as React.CSSProperties}>
+      <div className="bot-pick" style={{ borderTopColor: favColor(pick.id) }}>
+        <span className="bot-ico big"><PaintPortrait id={pick.id} /></span>
         <div className="bot-who">
           <h2>{pick.name}</h2>
           <span className="bot-lv">Level {LADDER.indexOf(pick) + 1}{TRAIT[pick.id] ? ` ${TRAIT[pick.id]}` : ''}</span>
@@ -189,7 +191,7 @@ export const Tower = memo(function Tower({ value, onPick, start, onStart }: { va
       <div className="bot-grid" ref={box}>
         {LADDER.map((b) => (
           <button key={b.id} className={`bot ${value === b.id ? 'on' : ''}`} onPointerDown={pressed} onClick={(e) => tapped(e, b.id)} aria-pressed={value === b.id}>
-            <span className="bot-ico"><Portrait id={b.id} /></span>
+            <span className="bot-ico"><PaintPortrait id={b.id} /></span>
             <b>{b.name}</b>
           </button>
         ))}

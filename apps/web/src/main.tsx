@@ -32,7 +32,10 @@ document.documentElement.dataset.theme = theme && THEMES.includes(theme) ? theme
 // Preload (Nov 30): the sign and hand pictures the Tutorial and Spellbook show, fetched in the background once the
 // page is idle, so they're ready (and cached) before those pages open instead of filling in one by one.
 const PRELOAD = [...'ACEFHILUW'].map((l) => `/asl/${l}.svg`).concat(['/hands/asl-five.svg', '/hands/asl-one.svg'])
-const preload = () => PRELOAD.forEach((src) => (new Image().src = src))
+const preload = () => {
+  PRELOAD.forEach((src) => (new Image().src = src))
+  prebakePortraits(LADDER.map((b) => b.id)) // bot portraits (Dec 5): ready before the Bots page opens
+}
 if ('requestIdleCallback' in window) requestIdleCallback(preload, { timeout: 3000 })
 else setTimeout(preload, 1500)
 import './scrollHint'
@@ -41,6 +44,8 @@ import './redesign-play.css'
 import './redesign-pages.css'
 import './redesign-profile.css'
 import App from './App.tsx'
+import { LADDER } from './battle'
+import { prebakePortraits } from './oilPortraits'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

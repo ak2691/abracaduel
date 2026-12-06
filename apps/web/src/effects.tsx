@@ -1,8 +1,10 @@
 // Spell impact visuals: an element projectile flies across, then the target's half gets an element effect.
 // Strength sets the size: light (line) < heavy (H, counter, heal) < signature.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from 'react'
 import { INTERRUPT_LOCK_MS, type Bolt, type CombatView, type Fid, type Side } from './combat'
-import { COMBO_MIX, isMixCounter } from './spells'
+import { COMBO_CHARGES, COMBO_MIX, COUNTER, ELEMENTS, PUNCHES, QUICK, chargeInfo, isMixCounter, shapesFor } from './spells'
+import { bake } from './raster'
+import { loadFxTextures } from './fxTextures'
 import { CANT_ACT_NAME, ICON_NAMES, iconPath, type HandState, type RowIcon } from './statusIcons'
 
 const SHAKE = { light: { px: 4, ms: 180 }, heavy: { px: 10, ms: 320 }, signature: { px: 22, ms: 650 } }
@@ -130,310 +132,401 @@ function FlyingBolt({ b, team }: { b: Bolt; team: boolean }) {
   )
 }
 
+/** Lightning's main channel, tail to head, and its hair-thin side branches. */
+const BOLT_LINE = 'M2 56 L10 52 L14 54 L22 47 L27 49 L33 42 L38 51 L45 47 L50 49 L58 39 L60 46 L68 44 L74 48 L84 45 L98 46'
+const BOLT_BRANCHES = 'M38 51 L41 56 L40 60 L44 66 M41 56 L46 58 M58 39 L61 34 L60 30 L65 25 M61 34 L65 35 M22 47 L23 41 L20 37 M74 48 L77 53 L76 57 M84 45 L87 41'
+
 const MIX: Record<string, string> = { magma: 'F', storm: 'L', glacier: 'I', twilight: 'U', steam: 'W', thermal: 'I', plasma: 'L', sunfire: 'F', grave: 'U' }
 
+type Stop = [number, string, number?]
+/** Gradient stops: [offset, color, opacity]. */
+const stops = (s: Stop[]) => s.map(([o, c, a], k) => <stop key={k} offset={o} stopColor={c} stopOpacity={a ?? 1} />)
+
 /** What flies: drawn facing right (flipped for the enemy). Bigger for heavies and signatures.
- *  Glowing-energy look (reference: spell VFX in Hades / Magicka): no outlines, a white-hot core fading
- *  out through the element's color, and a soft blurred trail. Edges fade, so it hides less of their drawing. */
-function Projectile({ b }: { b: Bolt }) {
+ *  Dec 5 textured look: no outlines or flat cartoon shapes. Gradients for form, noise-warped edges for fire,
+ *  smoke and energy (the `warp`/`fine` filters), a grain texture on solid things (rock, ice, bone, steel), and
+ *  only hair-thin lines for detail. Edges fade, so it hides less of their drawing. */
+function projectileArt(b: Bolt): ReactElement | null {
   const el = MIX[b.el] ?? b.el
   const sig = b.tier === 'signature'
   const id = `p${b.id}`
   const blur = `url(#${id}b)`
-  /** Defs every projectile can use: a blur for trails/glows, a core gradient and a trail gradient. */
+  const warp = `url(#${id}w)` // noisy, licking edges (fire, smoke, mist)
+  const fine = `url(#${id}f)` // a smaller ripple (energy, water, wisps)
+  const grain = `url(#${id}g)` // a speckled surface texture for solid things
+  const trail = `url(#${id}t)`
+  const g = (n: string | number) => `url(#${id}${n})`
+  /** Shared filters plus the trail gradient. */
   const defs = (c: string, mid: string) => (
     <defs>
-      <filter id={`${id}b`} x="-50%" y="-50%" width="200%" height="200%">
-        <feGaussianBlur stdDeviation="4" />
+      <filter id={`${id}b`} filterUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
+        <feGaussianBlur stdDeviation="3" />
       </filter>
-      <radialGradient id={`${id}c`}>
-        <stop offset="0" stopColor="#fff" />
-        <stop offset="0.35" stopColor={mid} />
-        <stop offset="0.75" stopColor={c} />
-        <stop offset="1" stopColor={c} stopOpacity="0" />
-      </radialGradient>
+      <filter id={`${id}w`} filterUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
+        <feTurbulence type="fractalNoise" baseFrequency="0.09 0.18" numOctaves="4" seed="3" />
+        <feDisplacementMap in="SourceGraphic" scale="14" xChannelSelector="R" yChannelSelector="G" />
+        <feGaussianBlur stdDeviation="0.5" />
+      </filter>
+      <filter id={`${id}f`} filterUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
+        <feTurbulence type="fractalNoise" baseFrequency="0.14 0.3" numOctaves="3" seed="8" />
+        <feDisplacementMap in="SourceGraphic" scale="8" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id={`${id}g`} x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="5" result="n" />
+        <feColorMatrix in="n" values="0.5 0 0 0 0.62 0.5 0 0 0 0.62 0.5 0 0 0 0.62 0 0 0 0 1" result="m" />
+        <feBlend in="SourceGraphic" in2="m" mode="multiply" result="x" />
+        <feComposite in="x" in2="SourceGraphic" operator="in" />
+      </filter>
       <linearGradient id={`${id}t`} x1="0" x2="1">
         <stop offset="0" stopColor={c} stopOpacity="0" />
-        <stop offset="1" stopColor={mid} stopOpacity="0.95" />
+        <stop offset="1" stopColor={mid} stopOpacity="0.7" />
       </linearGradient>
     </defs>
   )
-  const core = `url(#${id}c)`
-  const trail = `url(#${id}t)`
+  /** Thin wispy streaks behind a spell, rippled. */
+  const wisps = (cols: string[]) => (
+    <g filter={fine} fill="none" strokeLinecap="round">
+      <path d="M8 47 Q30 41 54 42" stroke={cols[0]} strokeWidth="0.7" opacity="0.7" />
+      <path d="M14 55 Q34 58 56 56" stroke={cols[1]} strokeWidth="0.6" opacity="0.6" />
+      <path d="M22 44 Q40 38 58 46" stroke={cols[2]} strokeWidth="0.5" opacity="0.6" />
+      <path d="M4 52 Q24 50 46 52" stroke={cols[1]} strokeWidth="0.5" opacity="0.5" />
+    </g>
+  )
   let art: ReactElement
   if (b.kind === 'counter')
-    // A counterspell: a spinning ring of light in the element that beats theirs.
+    // A counterspell: a thin rippling ring of the element that beats theirs, a faint glow, spinning.
     art = (
       <>
         {defs(b.color, '#fff')}
-        <g className="spin">
-          <circle cx="50" cy="50" r="30" fill="none" stroke={b.color} strokeWidth="14" filter={blur} />
-          <circle cx="50" cy="50" r="30" fill="none" stroke="#fff" strokeWidth="4" strokeDasharray="30 12" />
+        <circle cx="50" cy="50" r="30" fill="none" stroke={b.color} strokeWidth="8" opacity="0.45" filter={blur} />
+        <g className="spin" filter={fine}>
+          <circle cx="50" cy="50" r="30" fill="none" stroke={b.color} strokeWidth="2.2" />
+          <circle cx="50" cy="50" r="26" fill="none" stroke={b.color} strokeWidth="0.6" opacity="0.7" />
+          <path d="M24 40 A28 28 0 0 1 62 22" fill="none" stroke="#fff" strokeWidth="0.6" opacity="0.7" />
         </g>
-        <circle cx="50" cy="50" r="16" fill={core} />
       </>
     )
   else if (b.el === 'F') // only Fire itself: Magma and Sunfire (fire mixes) have their own art below
     art = sig ? (
-      // Meteor: a dark rock with glowing lava cracks inside a huge fire trail.
+      // Meteor: a grainy dark rock, lit on top, thin glowing lava seams, inside licking fire.
       <>
         {defs('#ff3d1f', '#ffb13d')}
-        <path d="M0 50 Q30 14 70 22 L70 78 Q30 86 0 50 Z" fill={trail} filter={blur} />
-        <circle cx="72" cy="50" r="30" fill={core} filter={blur} />
-        <path d="M54 32 L72 22 L90 32 L94 54 L82 72 L60 74 L50 56 Z" fill="#4a2e1e" />
-        <path d="M72 22 L90 32 L94 54 L76 50 Z" fill="#3a2418" />
-        <path d="M94 54 L82 72 L60 74 L76 50 Z" fill="#2a180f" />
-        <path d="M54 32 L72 22 L76 50 L50 56 Z" fill="#6a4228" />
-        <ellipse cx="64" cy="42" rx="5" ry="4" fill="#24140c" />
-        <ellipse cx="82" cy="58" rx="4" ry="3" fill="#24140c" />
-        <ellipse cx="70" cy="64" rx="3" ry="2.4" fill="#24140c" />
-        <circle cx="84" cy="38" r="1.6" fill="#24140c" />
-        <circle cx="58" cy="54" r="1.4" fill="#24140c" />
-        <path d="M54 32 L72 22 L90 32 L94 54 L82 72 L60 74 L50 56 Z" fill="none" stroke="#ff8a2a" strokeWidth="4" strokeLinejoin="round" filter={blur} />
+        <defs>
+          <radialGradient id={`${id}1`} cx="0.75" cy="0.5" r="0.6">{stops([[0, '#ffd06a'], [0.4, '#ff7a24'], [0.75, '#c8341a', 0.8], [1, '#5a1408', 0]])}</radialGradient>
+          <linearGradient id={`${id}2`} x1="0.2" y1="0" x2="0.8" y2="1">{stops([[0, '#7a5034'], [0.5, '#3e2618'], [1, '#1a0e08']])}</linearGradient>
+        </defs>
+        <g filter={warp}>
+          <path d="M0 50 Q30 18 70 20 L70 80 Q30 82 0 50 Z" fill={trail} opacity="0.6" />
+          <ellipse cx="66" cy="50" rx="34" ry="30" fill={g(1)} />
+        </g>
+        {wisps(['#ffb347', '#ff8a2a', '#ffd06a'])}
+        <path d="M54 32 L72 22 L90 32 L94 54 L82 72 L60 74 L50 56 Z" fill={g(2)} filter={grain} />
+        <path d="M62 34 L66 42 L60 50 L64 58 M74 44 L82 52 L80 62 M66 64 L72 58" fill="none" stroke="#ff8a2a" strokeWidth="2" opacity="0.6" filter={blur} />
+        <path d="M62 34 L66 42 L60 50 L64 58 M74 44 L82 52 L80 62 M66 64 L72 58" fill="none" stroke="#ffd060" strokeWidth="0.5" strokeLinejoin="round" />
       </>
     ) : (
-      // Fireball: a white-hot core in an orange flame, trailing fire.
+      // Fireball: a noise-licked flame with its hot heart toward the front, thin wisps and embers behind.
       <>
-        {defs('#ff4a1f', '#ffc23d')}
-        <path d="M0 50 Q30 22 64 30 L64 70 Q30 78 0 50 Z" fill={trail} filter={blur} />
-        <path d="M14 50 Q36 36 60 40 L60 60 Q36 64 14 50 Z" fill="#ffe08a" opacity="0.7" filter={blur} />
-        <circle cx="66" cy="50" r="32" fill={core} />
+        {defs('#ff5a1f', '#ff7a2a')}
+        <defs>
+          <radialGradient id={`${id}1`} cx="0.72" cy="0.5" r="0.6">{stops([[0, '#fff4c8'], [0.18, '#ffd06a'], [0.45, '#ff8a2a'], [0.75, '#c8341a', 0.8], [1, '#5a1408', 0]])}</radialGradient>
+        </defs>
+        <g filter={warp}>
+          <path d="M2 50 Q30 34 70 32 Q96 34 96 50 Q96 66 70 68 Q30 66 2 50Z" fill={trail} opacity="0.8" />
+          <ellipse cx="66" cy="50" rx="30" ry="21" fill={g(1)} />
+        </g>
+        {wisps(['#ffb347', '#ff8a2a', '#ffd06a'])}
+        <ellipse cx="74" cy="49" rx="9" ry="6" fill="#fff6d8" opacity="0.7" filter={fine} />
+        <g fill="#ffb347"><circle cx="18" cy="38" r="0.7" /><circle cx="10" cy="60" r="0.5" /><circle cx="30" cy="66" r="0.6" /><circle cx="26" cy="33" r="0.4" /></g>
       </>
     )
   else if (b.el === 'magma')
-    // Magma: not a rock but a glob of molten lava, glossy and wobbling, shedding drips along a dark-red trail.
+    // Magma: a wobbling glob, molten in the middle, crusting dark and grainy at the rim, thin drips behind.
     art = (
       <>
-        {defs('#c22a08', '#ff8a1f')}
-        <path d="M0 50 Q26 30 58 34 L58 66 Q26 70 0 50 Z" fill={trail} filter={blur} />
-        {[[14, 58, 3], [26, 63, 4], [38, 60, 5], [22, 44, 2.5]].map(([x, y, r], k) => (
-          <circle key={k} cx={x} cy={y} r={r} fill="#ff7a1f" />
-        ))}
+        {defs('#c22a08', '#ff6a1f')}
+        <defs>
+          <radialGradient id={`${id}1`} cx="0.45" cy="0.42" r="0.6">{stops([[0, '#ffd060'], [0.3, '#ff8a24'], [0.65, '#c8341a'], [1, '#3a0c04']])}</radialGradient>
+        </defs>
+        <path d="M0 50 Q26 32 58 36 L58 64 Q26 68 0 50 Z" fill={trail} opacity="0.6" filter={warp} />
+        <g fill="#e0501a" filter={fine}><circle cx="14" cy="58" r="1.6" /><circle cx="26" cy="63" r="2.2" /><circle cx="38" cy="60" r="2.8" /><circle cx="22" cy="44" r="1.3" /></g>
         <g className="wobble" style={{ transformOrigin: '66px 50px' }}>
-          <path d="M44 50 Q44 26 66 24 Q90 24 92 48 Q94 72 70 76 Q54 78 48 66 Q38 66 44 50 Z" fill="#ff5a14" />
-          <path d="M48 50 Q50 32 66 30 Q84 30 86 48 Q86 64 70 68 Q56 70 52 62 Q46 60 48 50 Z" fill="#ffa53d" />
-          <ellipse cx="62" cy="40" rx="9" ry="6" fill="#ffe9a8" opacity="0.9" />
-          <circle cx="76" cy="58" r="4" fill="#c22a08" opacity="0.7" />
-          <circle cx="58" cy="60" r="3" fill="#c22a08" opacity="0.6" />
+          <path d="M44 50 Q44 26 66 24 Q90 24 92 48 Q94 72 70 76 Q54 78 48 66 Q38 66 44 50 Z" fill={g(1)} filter={fine} />
+          <path d="M80 62 Q84 58 86 54 M60 70 Q66 70 70 68 M50 44 Q52 38 56 36" fill="none" stroke="#2a0802" strokeWidth="0.6" opacity="0.7" strokeLinecap="round" />
         </g>
       </>
     )
   else if (b.el === 'steam')
-    // Steam: a rolling ball of white puffs.
+    // Steam: a rolling, wispy cloud, pale on top and grey-blue underneath, its edges torn by noise.
     art = (
       <>
         {defs('#cfd8df', '#ffffff')}
-        <path d="M0 50 Q30 30 60 34 L60 66 Q30 70 0 50 Z" fill={trail} filter={blur} />
-        <g className="spin">
-          {[[50, 36, 14], [66, 42, 16], [60, 60, 15], [42, 58, 13], [36, 44, 11]].map(([x, y, r], k) => (
-            <circle key={k} cx={x} cy={y} r={r} fill="#eef3f6" opacity="0.9" />
+        <defs>
+          <radialGradient id={`${id}1`} cx="0.4" cy="0.3" r="0.7">{stops([[0, '#ffffff', 0.95], [0.5, '#d4dee6', 0.85], [1, '#8a9aaa', 0]])}</radialGradient>
+        </defs>
+        <path d="M0 50 Q30 30 60 34 L60 66 Q30 70 0 50 Z" fill={trail} opacity="0.5" filter={warp} />
+        <g className="spin" filter={warp}>
+          {[[36, 44, 13], [42, 58, 15], [60, 60, 17], [50, 36, 16], [66, 44, 18]].map(([x, y, r], k) => (
+            <circle key={k} cx={x} cy={y} r={r} fill={g(1)} />
           ))}
         </g>
+        {wisps(['#ffffff', '#cfd8df', '#e8eef2'])}
       </>
     )
   else if (b.el === 'thermal')
-    // Thermal Shock: an orb half fire, half ice, cracking in the middle.
+    // Thermal Shock: a ball half flame, half ice, the two bleeding together along a thin dark crack.
     art = (
       <>
         {defs('#ff6aa8', '#ffffff')}
-        <path d="M0 50 Q30 26 62 32 L62 68 Q30 74 0 50 Z" fill={trail} filter={blur} />
-        <path d="M68 22 A28 28 0 0 0 68 78 Z" fill="#ff5a2a" />
-        <path d="M68 22 A28 28 0 0 1 68 78 Z" fill="#7fd0ff" />
-        <path d="M68 22 L62 36 L72 48 L62 60 L70 78" fill="none" stroke="#fff" strokeWidth="3" strokeLinejoin="round" />
+        <defs>
+          <radialGradient id={`${id}1`} cx="0.3" cy="0.4" r="0.7">{stops([[0, '#ffd06a'], [0.5, '#ff7a24'], [1, '#8a1e08']])}</radialGradient>
+          <linearGradient id={`${id}2`} x1="0" y1="0" x2="0.4" y2="1">{stops([[0, '#e8f7ff'], [0.5, '#8ccbef'], [1, '#2d6f9e']])}</linearGradient>
+        </defs>
+        <path d="M0 50 Q30 26 62 32 L62 68 Q30 74 0 50 Z" fill={trail} opacity="0.5" filter={warp} />
+        <path d="M68 22 A28 28 0 0 0 68 78 Z" fill={g(1)} filter={warp} />
+        <path d="M68 22 A28 28 0 0 1 68 78 Z" fill={g(2)} filter={grain} />
+        <path d="M74 30 L80 40 M76 60 L84 54" fill="none" stroke="#f4fbff" strokeWidth="0.4" opacity="0.8" />
+        <path d="M68 22 L62 36 L72 48 L62 60 L70 78" fill="none" stroke="#3a2040" strokeWidth="0.6" strokeLinejoin="round" opacity="0.8" />
       </>
     )
   else if (b.el === 'plasma')
-    // Plasma: a hot pink ball with tendrils crackling round it.
+    // Plasma: a rippling magenta ball of energy, glowing, hair-thin tendrils curling round it.
     art = (
       <>
-        {defs('#e83dff', '#ffd6ff')}
-        <path d="M0 50 Q30 28 60 34 L60 66 Q30 72 0 50 Z" fill={trail} filter={blur} />
-        <circle cx="62" cy="50" r="30" fill={core} filter={blur} />
-        <circle cx="62" cy="50" r="22" fill="none" stroke="#ffd6ff" strokeWidth="2" />
-        <g className="spin" style={{ transformOrigin: '62px 50px' }}>
-          <path d="M62 50 Q52 36 62 28 Q72 36 62 50 Q48 54 44 64 Q56 66 62 50 Q76 54 80 64 Q68 66 62 50" fill="none" stroke="#fff" strokeWidth="2.5" />
+        {defs('#e83dff', '#ff9cff')}
+        <defs>
+          <radialGradient id={`${id}1`} cx="0.45" cy="0.42" r="0.55">{stops([[0, '#fff0ff'], [0.3, '#ff9cff'], [0.7, '#b02ad8'], [1, '#4a0a6a', 0]])}</radialGradient>
+        </defs>
+        <path d="M0 50 Q30 30 60 36 L60 64 Q30 70 0 50 Z" fill={trail} opacity="0.6" filter={warp} />
+        <circle cx="62" cy="50" r="30" fill="#e83dff" opacity="0.4" filter={blur} />
+        <circle cx="62" cy="50" r="24" fill={g(1)} filter={fine} />
+        <g className="spin" style={{ transformOrigin: '62px 50px' }} filter={fine}>
+          <path d="M62 50 Q52 36 62 26 Q72 36 62 50 Q48 54 42 64 Q56 66 62 50 Q76 54 82 64 Q68 66 62 50" fill="none" stroke="#ffd6ff" strokeWidth="0.6" opacity="0.9" />
         </g>
       </>
     )
   else if (b.el === 'sunfire')
-    // Sunfire: a blazing little sun, rays turning.
+    // Sunfire: a blazing little sun, a rippling white-gold core and many thin turning rays.
     art = (
       <>
-        {defs('#ffb81f', '#fff6c2')}
-        <path d="M0 50 Q30 28 60 34 L60 66 Q30 72 0 50 Z" fill={trail} filter={blur} />
-        <g className="spin" style={{ transformOrigin: '64px 50px' }}>
-          <path d="M64 18 L68 38 L86 28 L76 46 L96 50 L76 54 L86 72 L68 62 L64 82 L60 62 L42 72 L52 54 L32 50 L52 46 L42 28 L60 38 Z" fill="#ffd23d" />
+        {defs('#ffb81f', '#ffd866')}
+        <defs>
+          <radialGradient id={`${id}1`} cx="0.5" cy="0.5" r="0.5">{stops([[0, '#fffbe8'], [0.35, '#ffd866'], [0.7, '#ff9a1a'], [1, '#c85a08', 0]])}</radialGradient>
+        </defs>
+        <path d="M0 50 Q30 30 60 36 L60 64 Q30 70 0 50 Z" fill={trail} opacity="0.6" filter={warp} />
+        <circle cx="64" cy="50" r="30" fill="#ffc83a" opacity="0.45" filter={blur} />
+        <g className="spin" style={{ transformOrigin: '64px 50px' }} stroke="#ffd866" strokeLinecap="round" opacity="0.85">
+          {Array.from({ length: 16 }, (_, k) => {
+            const a = (k * Math.PI) / 8
+            const r1 = k % 2 ? 30 : 34
+            return <line key={k} x1={64 + 18 * Math.cos(a)} y1={50 + 18 * Math.sin(a)} x2={64 + r1 * Math.cos(a)} y2={50 + r1 * Math.sin(a)} strokeWidth={k % 2 ? 0.5 : 0.8} />
+          })}
         </g>
-        <circle cx="64" cy="50" r="14" fill={core} />
+        <circle cx="64" cy="50" r="20" fill={g(1)} filter={warp} />
       </>
     )
   else if (b.el === 'grave')
-    // Grave: a tombstone in a cold purple haze.
+    // Grave: a weathered, grainy tombstone with a thin carved cross, in a cold torn violet mist.
     art = (
       <>
-        {defs('#6a4a8c', '#c9b6e0')}
-        <path d="M0 50 Q30 28 56 34 L56 66 Q30 72 0 50 Z" fill={trail} filter={blur} />
-        <circle cx="66" cy="50" r="30" fill={core} filter={blur} opacity="0.6" />
+        {defs('#6a4a8c', '#9a7ac0')}
+        <defs>
+          <linearGradient id={`${id}1`} x1="0" y1="0" x2="1" y2="0.6">{stops([[0, '#b4a8c2'], [0.5, '#7a6c8c'], [1, '#3e3250']])}</linearGradient>
+        </defs>
+        <path d="M0 50 Q30 28 56 34 L56 66 Q30 72 0 50 Z" fill={trail} opacity="0.6" filter={warp} />
+        <circle cx="66" cy="54" r="28" fill="#6a4a8c" opacity="0.5" filter={blur} />
         <g className="upright">
-        <path d="M52 80 L52 40 A14 14 0 0 1 80 40 L80 80 Z" fill="#8a7a9c" stroke="#3a2c4c" strokeWidth="3" />
-        <path d="M66 46 L66 70 M58 54 L74 54" stroke="#3a2c4c" strokeWidth="4" strokeLinecap="round" />
+          <path d="M52 80 L52 40 A14 14 0 0 1 80 40 L80 80 Z" fill={g(1)} filter={grain} />
+          <path d="M66 46 v24 M60 54 h12" fill="none" stroke="#2a2038" strokeWidth="1" />
+          <path d="M66.6 46 v24 M60 54.6 h12" fill="none" stroke="#c8bcd6" strokeWidth="0.3" opacity="0.6" />
+          <path d="M56 36 Q60 28 68 27" fill="none" stroke="#d8cee4" strokeWidth="0.4" opacity="0.7" />
+          <path d="M44 82 Q66 74 88 82" fill="none" stroke="#9a7ac0" strokeWidth="5" opacity="0.5" filter={warp} />
         </g>
       </>
     )
   else if (b.el === 'twilight')
-    // Twilight: a spinning disc of light and dark.
+    // Twilight: a rippling disc of pale light and deep violet turning into each other, a faint glow.
     art = (
       <>
-        {defs('#a07ad8', '#ffffff')}
-        <path d="M0 50 Q30 28 60 34 L60 66 Q30 72 0 50 Z" fill={trail} filter={blur} />
-        <g className="spin" style={{ transformOrigin: '64px 50px' }}>
-          <circle cx="64" cy="50" r="26" fill="#fff" />
-          <path d="M64 24 A26 26 0 0 1 64 76 A13 13 0 0 1 64 50 A13 13 0 0 0 64 24 Z" fill="#2a1840" />
-          <circle cx="64" cy="37" r="4" fill="#2a1840" />
-          <circle cx="64" cy="63" r="4" fill="#fff" />
+        {defs('#a07ad8', '#d6c4f2')}
+        <defs>
+          <radialGradient id={`${id}1`} cx="0.4" cy="0.4" r="0.6">{stops([[0, '#ffffff'], [0.6, '#e2d6f6'], [1, '#a07ad8']])}</radialGradient>
+          <radialGradient id={`${id}2`} cx="0.6" cy="0.6" r="0.6">{stops([[0, '#4a2a74'], [1, '#14081f']])}</radialGradient>
+        </defs>
+        <path d="M0 50 Q30 30 60 36 L60 64 Q30 70 0 50 Z" fill={trail} opacity="0.6" filter={warp} />
+        <circle cx="64" cy="50" r="30" fill="#a07ad8" opacity="0.4" filter={blur} />
+        <g className="spin" style={{ transformOrigin: '64px 50px' }} filter={fine}>
+          <circle cx="64" cy="50" r="24" fill={g(1)} />
+          <path d="M64 26 A24 24 0 0 1 64 74 A12 12 0 0 1 64 50 A12 12 0 0 0 64 26 Z" fill={g(2)} />
+          <circle cx="64" cy="50" r="24" fill="none" stroke="#f2ecfb" strokeWidth="0.4" opacity="0.7" />
         </g>
       </>
     )
   else if (b.el === 'glacier')
-    // Advancing Glacier: a slow wall of ice, drawn under everything else the caster throws.
+    // Advancing Glacier: a wall of grainy, translucent ice, hair-thin facet edges and cracks.
     art = (
       <>
         {defs('#7fd0ff', '#e8f8ff')}
+        <defs>
+          <linearGradient id={`${id}1`} x1="0" y1="0" x2="0.3" y2="1">{stops([[0, '#e8f7ff'], [0.45, '#8ccbef'], [1, '#2d6f9e']])}</linearGradient>
+        </defs>
         <g className="upright">
-        <path d="M18 92 L26 30 L40 40 L52 8 L66 34 L80 22 L90 92 Z" fill="#cdeeff" opacity="0.9" />
-        <path d="M52 8 L66 34 L60 92 L44 92 Z" fill="#9fdcff" opacity="0.8" />
-        <path d="M18 92 L26 30 L40 40 L52 8 L66 34 L80 22 L90 92 Z" fill="none" stroke="#fff" strokeWidth="2" />
+          <path d="M8 94 Q40 84 96 94" fill="none" stroke="#dff4ff" strokeWidth="6" opacity="0.4" filter={warp} />
+          <path d="M18 92 L26 30 L40 40 L52 8 L66 34 L80 22 L90 92 Z" fill={g(1)} filter={grain} />
+          <path d="M26 30 L36 92 M40 40 L44 40 L58 60 L52 8 M66 34 L58 60 L74 60 L80 22 M58 60 L44 92 M74 60 L90 92" fill="none" stroke="#f4fbff" strokeWidth="0.4" opacity="0.65" />
+          <path d="M30 60 L34 66 M62 74 L68 80 M48 50 L50 56" fill="none" stroke="#163f60" strokeWidth="0.35" opacity="0.6" />
         </g>
       </>
     )
   else if (el === 'I' && sig)
-    // Frozen Prison: a cage of glowing ice bars.
+    // Frozen Prison: a cage of grainy translucent ice bars with thin bright edges, in a faint cold mist.
     art = (
       <>
         {defs('#5fc8ff', '#dff6ff')}
+        <defs>
+          <linearGradient id={`${id}1`} x1="0" x2="1">{stops([[0, '#e8f7ff'], [0.4, '#8ccbef'], [1, '#2d6f9e']])}</linearGradient>
+          <linearGradient id={`${id}2`} x1="0" y1="0" x2="0" y2="1">{stops([[0, '#e8f7ff'], [1, '#5aa6d8']])}</linearGradient>
+        </defs>
         <g className="upright">
-        <rect x="14" y="10" width="72" height="80" rx="8" fill="#8fd8ff" opacity="0.25" filter={blur} />
-        {[26, 42, 58, 74].map((x) => (
-          <g key={x}>
-            <rect x={x - 5} y="12" width="10" height="76" rx="4" fill="#8fd8ff" filter={blur} />
-            <rect x={x - 2} y="12" width="4" height="76" rx="2" fill="#fff" />
-          </g>
-        ))}
-        <rect x="10" y="8" width="80" height="8" rx="4" fill="#e9f8ff" />
-        <rect x="10" y="84" width="80" height="8" rx="4" fill="#e9f8ff" />
+          <rect x="10" y="8" width="80" height="84" rx="12" fill="#bfe6fb" opacity="0.3" filter={blur} />
+          {[26, 42, 58, 74].map((x) => (
+            <g key={x}>
+              <path d={`M${x - 5} 14 L${x} 10 L${x + 5} 14 L${x + 5} 86 L${x} 90 L${x - 5} 86 Z`} fill={g(1)} filter={grain} />
+              <path d={`M${x - 2} 16 L${x - 2} 80 M${x + 1} 40 L${x + 3} 46`} fill="none" stroke="#f4fbff" strokeWidth="0.4" opacity="0.7" />
+            </g>
+          ))}
+          <path d="M10 10 Q50 5 90 10 L90 16 Q50 12 10 16 Z" fill={g(2)} filter={grain} />
+          <path d="M10 84 Q50 80 90 84 L90 92 Q50 88 10 92 Z" fill={g(2)} filter={grain} />
         </g>
       </>
     )
   else if (el === 'I')
-    // Ice shard: a bright crystal with a frosty glow and sparkles in its wake.
+    // Ice shard: one long translucent crystal, grainy frost inside, hair-thin facet lines and cracks, cold mist.
     art = (
       <>
-        {defs('#5fc8ff', '#dff6ff')}
-        <path d="M0 50 Q30 36 60 40 L60 60 Q30 64 0 50 Z" fill={trail} filter={blur} />
-        <path d="M14 50 L56 24 L98 50 L56 76 Z" fill="#8fd8ff" filter={blur} />
-        <path d="M18 50 L56 28 L94 50 L56 72 Z" fill="#cdeeff" />
-        <path d="M30 50 L56 36 L82 50 L56 64 Z" fill="#fff" />
-        {[[22, 30], [30, 70], [10, 42]].map(([x, y]) => (
-          <path key={x} d={`M${x} ${y - 5} L${x + 1.5} ${y - 1.5} L${x + 5} ${y} L${x + 1.5} ${y + 1.5} L${x} ${y + 5} L${x - 1.5} ${y + 1.5} L${x - 5} ${y} L${x - 1.5} ${y - 1.5} Z`} fill="#fff" />
-        ))}
+        {defs('#bfe6fb', '#bfe6fb')}
+        <defs>
+          <linearGradient id={`${id}1`} x1="0" y1="0" x2="0" y2="1">{stops([[0, '#e8f7ff'], [0.5, '#8ccbef'], [1, '#2d6f9e']])}</linearGradient>
+          <linearGradient id={`${id}2`} x1="0" x2="1">{stops([[0, '#1f5a85', 0.6], [1, '#bfe6fb', 0.9]])}</linearGradient>
+          <clipPath id={`${id}c`}><path d="M14 50 L26 43 L62 37 L98 50 L62 63 L24 57Z" /></clipPath>
+        </defs>
+        <path d="M0 50 Q30 40 60 44 L60 56 Q30 60 0 50Z" fill={trail} opacity="0.5" filter={warp} />
+        <g clipPath={g('c')}>
+          <g filter={grain}>
+            <rect width="100" height="100" fill={g(1)} />
+            <path d="M14 50 L98 50 L62 63 L24 57Z" fill={g(2)} opacity="0.7" />
+          </g>
+          <path d="M40 39 L46 62 M62 37 L58 63" stroke="#f4fbff" strokeWidth="0.3" opacity="0.55" />
+          <path d="M30 46 L70 44 L82 47" stroke="#f4fbff" strokeWidth="0.4" fill="none" opacity="0.7" />
+          <path d="M50 52 L55 57 M66 51 L71 56 M36 53 L38 56" stroke="#163f60" strokeWidth="0.3" opacity="0.6" />
+        </g>
+        <path d="M26 43 L62 37 L98 50" fill="none" stroke="#f4fbff" strokeWidth="0.4" opacity="0.8" />
+        <g fill="#cdeeff" opacity="0.8"><path d="M6 41 L8.5 40 L9 41.6 L6.6 42.4Z" /><path d="M4 59 L6 58.4 L6.4 60 L4.4 60.4Z" /><path d="M28 33 L30.5 32.6 L30.8 34 L28.4 34.4Z" /></g>
       </>
     )
   else if (el === 'W')
     art = sig ? (
-      // Tidal Wave: a glowing curl of water, bright at the crest, foam spraying off.
+      // Tidal Wave: a rippling curl of water, deep blue base to pale crest, thin foam lines torn off the lip.
       <>
+        {defs('#2f7bff', '#9fd0ff')}
         <defs>
-          <filter id={`${id}b`} x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="4" />
-          </filter>
-          <linearGradient id={`${id}w`} x1="0" y1="1" x2="0.4" y2="0">
-            <stop offset="0" stopColor="#1f5fd0" stopOpacity="0.2" />
-            <stop offset="0.6" stopColor="#3d8bff" />
-            <stop offset="1" stopColor="#bfe0ff" />
-          </linearGradient>
+          <linearGradient id={`${id}1`} x1="0" y1="1" x2="0.4" y2="0">{stops([[0, '#0e2e6a'], [0.6, '#2f7bdc'], [1, '#bfe0fa']])}</linearGradient>
         </defs>
         <g className="upright">
-        <path d="M2 98 L2 70 Q10 40 34 26 Q62 8 84 20 Q98 30 90 46 Q84 34 70 36 Q56 40 60 56 Q66 72 98 74 L98 98 Z" fill="#3d8bff" filter={blur} />
-        <path d="M2 98 L2 70 Q10 40 34 26 Q62 8 84 20 Q98 30 90 46 Q84 34 70 36 Q56 40 60 56 Q66 72 98 74 L98 98 Z" fill={`url(#${id}w)`} />
-        <path d="M30 28 Q60 8 84 20 Q98 30 90 46" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
-        {[[94, 14, 4], [86, 8, 3], [98, 26, 2.5]].map(([x, y, r]) => (
-          <circle key={x} cx={x} cy={y} r={r} fill="#fff" />
-        ))}
+          <path d="M2 98 L2 70 Q10 40 34 26 Q62 8 84 20 Q98 30 90 46 Q84 34 70 36 Q56 40 60 56 Q66 72 98 74 L98 98 Z" fill={g(1)} filter={fine} />
+          <g filter={fine} fill="none" stroke="#eef7ff" strokeLinecap="round">
+            <path d="M36 30 Q60 14 82 22" strokeWidth="0.6" opacity="0.8" />
+            <path d="M20 50 Q30 36 44 30" strokeWidth="0.4" opacity="0.6" />
+            <path d="M64 60 Q72 70 94 72" strokeWidth="0.4" opacity="0.5" />
+          </g>
+          <g fill="#eef7ff" filter={warp} opacity="0.85"><circle cx="90" cy="16" r="3" /><circle cx="84" cy="10" r="2.2" /><circle cx="96" cy="26" r="2" /><circle cx="78" cy="14" r="1.8" /></g>
         </g>
       </>
     ) : (
-      // Water orb: a shining bubble of water with a ripple ring and droplets.
+      // Water orb: a rippling ball of water, deep below, pale above, a thin curved sheen, fine droplets behind.
       <>
-        {defs('#2f7bff', '#9fd0ff')}
-        <path d="M0 50 Q30 30 60 36 L60 64 Q30 70 0 50 Z" fill={trail} filter={blur} />
-        <circle cx="64" cy="50" r="34" fill="#3d8bff" opacity="0.6" filter={blur} />
-        <circle cx="64" cy="50" r="28" fill={core} />
-        <circle cx="64" cy="50" r="30" fill="none" stroke="#cfe6ff" strokeWidth="2.5" opacity="0.8" />
-        <ellipse cx="72" cy="38" rx="9" ry="5" fill="#fff" transform="rotate(-20 72 38)" />
-        <circle cx="20" cy="40" r="4" fill="#bfe0ff" />
-        <circle cx="30" cy="62" r="5" fill="#bfe0ff" />
+        {defs('#2f7bff', '#7ab8ff')}
+        <defs>
+          <radialGradient id={`${id}1`} cx="0.4" cy="0.35" r="0.65">{stops([[0, '#cfe6ff'], [0.35, '#6aaaf6'], [0.75, '#2a6ad0'], [1, '#0e2e6a']])}</radialGradient>
+        </defs>
+        <path d="M0 50 Q30 32 60 38 L60 62 Q30 68 0 50 Z" fill={trail} opacity="0.5" filter={warp} />
+        <circle cx="64" cy="50" r="26" fill={g(1)} filter={fine} />
+        <path d="M48 38 Q58 26 74 30" fill="none" stroke="#f0f8ff" strokeWidth="0.7" opacity="0.8" strokeLinecap="round" />
+        <path d="M80 62 Q74 70 64 72" fill="none" stroke="#9fd0ff" strokeWidth="0.4" opacity="0.6" strokeLinecap="round" />
+        {wisps(['#9fd0ff', '#5a9cf0', '#cfe6ff'])}
+        <g fill="#7ab8ff"><circle cx="22" cy="42" r="1.4" /><circle cx="32" cy="62" r="1.8" /><circle cx="12" cy="56" r="1" /></g>
       </>
     )
   else if (el === 'E' && sig) return null // Earthquake doesn't fly: their half just shakes
   else if (el === 'E')
-    // Boulder: a solid rock with an amber energy glow and a dust trail.
+    // Boulder: a grainy rock lit from the top left, thin cracks, a torn dust trail.
     art = (
       <>
-        {defs('#b58a4c', '#ffd28a')}
-        <path d="M0 50 Q30 32 56 36 L56 64 Q30 68 0 50 Z" fill={trail} opacity="0.7" filter={blur} />
-        <path d="M26 30 L58 16 L92 34 L94 66 L64 84 L30 72 Z" fill="#ffb84d" opacity="0.8" filter={blur} />
-        <path d="M30 32 L58 20 L88 36 L90 64 L64 80 L34 70 Z" fill="#a07840" />
-        <path d="M58 20 L88 36 L90 64 L66 52 Z" fill="#8a6634" />
-        <path d="M90 64 L64 80 L34 70 L66 52 Z" fill="#6e5128" />
-        <path d="M30 32 L58 20 L66 52 L34 70 Z" fill="#c69a5a" />
-        <ellipse cx="48" cy="40" rx="5" ry="4" fill="#8a6634" />
-        <ellipse cx="76" cy="44" rx="4" ry="3" fill="#6e5128" />
-        <ellipse cx="62" cy="68" rx="4" ry="3" fill="#57401f" />
-        <circle cx="42" cy="56" r="1.8" fill="#8a6634" />
-        <circle cx="80" cy="60" r="1.6" fill="#57401f" />
-        <circle cx="56" cy="30" r="1.4" fill="#e2bd80" />
+        {defs('#8a6a40', '#a8865a')}
+        <defs>
+          <linearGradient id={`${id}1`} x1="0.1" y1="0" x2="0.8" y2="1">{stops([[0, '#c49a62'], [0.5, '#8a6a3c'], [1, '#3e2c14']])}</linearGradient>
+        </defs>
+        <path d="M0 50 Q30 32 56 36 L56 64 Q30 68 0 50 Z" fill={trail} opacity="0.5" filter={warp} />
+        <path d="M30 32 L58 20 L88 36 L90 64 L64 80 L34 70 Z" fill={g(1)} filter={grain} />
+        <path d="M30 32 L66 52 L90 64 M58 20 L66 52 L34 70" fill="none" stroke="#2a1c0a" strokeWidth="0.35" opacity="0.5" />
+        <path d="M46 40 L54 48 L50 58 M74 42 L78 52 M60 66 L68 70" fill="none" stroke="#2a1c0a" strokeWidth="0.6" strokeLinecap="round" opacity="0.8" />
+        <path d="M34 34 L56 24" fill="none" stroke="#e2c08a" strokeWidth="0.5" opacity="0.7" />
+        <g fill="#a07a48" opacity="0.7"><circle cx="18" cy="44" r="1" /><circle cx="26" cy="60" r="0.8" /><circle cx="10" cy="52" r="0.6" /></g>
       </>
     )
   else if ((el === 'L' && sig) || b.el === 'storm') return null // Thunderbolt and Storm don't fly: a storm forms over them and strikes
   else if (el === 'L')
-    // Lightning: a white-hot zigzag bolt in a crackling yellow glow.
+    // Lightning: a thin, jagged white-hot channel in a yellow glow, with hair-thin side branches.
     art = (
       <>
-        {defs('#ffd23f', '#fff6a8')}
-        <circle cx="62" cy="50" r="38" fill={core} opacity="0.6" />
-        <path d="M2 54 L34 36 L40 52 L70 32 L66 50 L98 42 L64 68 L60 54 L34 70 L36 58 Z" fill="#ffe14d" filter={blur} />
-        <path d="M6 54 L34 40 L40 54 L68 36 L64 51 L92 45 L62 64 L58 52 L36 66 L37 57 Z" fill="#fffbe0" />
-        <path d="M40 54 L44 70 M68 36 L72 22 M20 48 L16 38" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
+        {defs('#ffd23f', '#fff1a0')}
+        <g fill="none" strokeLinejoin="round" strokeLinecap="round">
+          <path d={BOLT_LINE} stroke="#ffd23f" strokeWidth="5" opacity="0.8" filter={blur} />
+          <path d={BOLT_LINE} stroke="#fff1a0" strokeWidth="1.4" />
+          <path d={BOLT_LINE} stroke="#ffffff" strokeWidth="0.5" />
+          <path d={BOLT_BRANCHES} stroke="#fff1a0" strokeWidth="0.45" opacity="0.85" />
+        </g>
       </>
     )
   else if (b.shape === 'blade')
-    // Execute: a steel guillotine blade (wood back, sharp edge first) wrapped in a violet glow.
+    // Execute: a grainy steel guillotine blade, thin honed edge, a dark wooden back, a torn violet aura.
     art = (
       <>
-        {defs('#a05cd6', '#e6c2ff')}
-        <path d="M0 50 Q20 30 40 34 L40 66 Q20 70 0 50 Z" fill={trail} filter={blur} />
-        <rect x="24" y="16" width="70" height="68" rx="4" fill="#a05cd6" opacity="0.7" filter={blur} />
-        <rect x="26" y="18" width="14" height="64" rx="2" fill="#6b4a32" />
-        <rect x="40" y="22" width="50" height="56" fill="#cfc8e0" />
-        <path d="M40 22 H90 V44 H40 Z" fill="#ece8f6" />
-        <path d="M86 24 V76" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+        {defs('#a05cd6', '#c58bff')}
+        <defs>
+          <linearGradient id={`${id}1`} x1="0" y1="0" x2="0.3" y2="1">{stops([[0, '#dcd8e8'], [0.5, '#8a84a0'], [1, '#4a4460']])}</linearGradient>
+          <linearGradient id={`${id}2`} x1="0" x2="1">{stops([[0, '#8a6040'], [1, '#3e2614']])}</linearGradient>
+        </defs>
+        <path d="M0 50 Q20 30 40 34 L40 66 Q20 70 0 50 Z" fill={trail} opacity="0.6" filter={warp} />
+        <rect x="22" y="14" width="74" height="72" rx="10" fill="#a05cd6" opacity="0.45" filter={blur} />
+        <rect x="26" y="18" width="14" height="64" rx="2" fill={g(2)} filter={grain} />
+        <path d="M40 22 H90 V78 H40 Z" fill={g(1)} filter={grain} />
+        <path d="M88 22 V78" stroke="#f4f2fa" strokeWidth="0.6" />
+        <path d="M44 60 L80 54 M48 30 L70 28" fill="none" stroke="#3a3450" strokeWidth="0.35" opacity="0.6" />
       </>
     )
   else if (el === 'U')
-    // Doom: a pale skull in a ghostly violet fire.
+    // Doom: a grainy pale skull, deep shadow sockets with violet glints, ghost fire licking up behind it.
     art = (
       <>
-        {defs('#8a3fd6', '#e6c2ff')}
-        <path d="M0 50 Q26 24 50 30 L50 70 Q26 76 0 50 Z" fill={trail} filter={blur} />
+        {defs('#8a3fd6', '#b07ae8')}
+        <defs>
+          <radialGradient id={`${id}1`} cx="0.4" cy="0.3" r="0.75">{stops([[0, '#f2eefa'], [0.55, '#c8bedc'], [1, '#6a5a84']])}</radialGradient>
+          <radialGradient id={`${id}2`} cx="0.5" cy="0.7" r="0.6">{stops([[0, '#c58bff'], [0.6, '#6a2ab0', 0.8], [1, '#2a0a50', 0]])}</radialGradient>
+        </defs>
+        <path d="M0 50 Q26 26 50 32 L50 68 Q26 74 0 50 Z" fill={trail} opacity="0.6" filter={warp} />
         <g className="upright">
-        <circle cx="64" cy="48" r="38" fill={core} opacity="0.55" filter={blur} />
-        <path d="M64 16 Q90 16 92 42 Q93 55 83 59 L82 72 Q74 80 64 80 Q54 80 46 72 L45 59 Q35 55 36 42 Q38 16 64 16 Z" fill="#f2eefc" />
-        <ellipse cx="54" cy="44" rx="7.5" ry="8.5" fill="#3a1f5a" />
-        <ellipse cx="74" cy="44" rx="7.5" ry="8.5" fill="#3a1f5a" />
-        <circle cx="54" cy="45" r="3.5" fill="#d9a6ff" />
-        <circle cx="74" cy="45" r="3.5" fill="#d9a6ff" />
-        <path d="M61 59 L64 52 L67 59 Z" fill="#3a1f5a" />
-        <path d="M52 69 h24 M57 65 v8 M62 65 v8 M67 65 v8 M72 65 v8" stroke="#3a1f5a" strokeWidth="2.5" />
+          <ellipse cx="64" cy="42" rx="30" ry="34" fill={g(2)} filter={warp} />
+          <path d="M64 16 Q90 16 92 42 Q93 55 83 59 L82 72 Q74 80 64 80 Q54 80 46 72 L45 59 Q35 55 36 42 Q38 16 64 16 Z" fill={g(1)} filter={grain} />
+          <ellipse cx="54" cy="45" rx="7.5" ry="8.5" fill="#1e1030" filter={fine} />
+          <ellipse cx="74" cy="45" rx="7.5" ry="8.5" fill="#1e1030" filter={fine} />
+          <circle cx="55" cy="46" r="2.4" fill="#c58bff" filter={blur} />
+          <circle cx="75" cy="46" r="2.4" fill="#c58bff" filter={blur} />
+          <circle cx="55" cy="46" r="0.9" fill="#e6c2ff" />
+          <circle cx="75" cy="46" r="0.9" fill="#e6c2ff" />
+          <path d="M61 59 L64 52.6 L67 59 Z" fill="#2e1848" />
+          <path d="M53 68.4 h22 M58 65 v7 M63 65 v7 M68 65 v7 M73 65 v7" fill="none" stroke="#4a3a60" strokeWidth="0.5" />
+          <path d="M44 28 Q50 20 60 18" fill="none" stroke="#ffffff" strokeWidth="0.4" opacity="0.6" />
         </g>
       </>
     )
@@ -441,7 +534,8 @@ function Projectile({ b }: { b: Bolt }) {
     art = (
       <>
         {defs(b.color, '#fff')}
-        <circle cx="60" cy="50" r="26" fill={core} />
+        <circle cx="60" cy="50" r="26" fill={b.color} opacity="0.5" filter={warp} />
+        <circle cx="57" cy="47" r="12" fill={b.color} filter={fine} />
       </>
     )
   return (
@@ -449,6 +543,125 @@ function Projectile({ b }: { b: Bolt }) {
       {art}
     </svg>
   )
+}
+
+/** A baked projectile: one still image for the body, one per moving part (spin, wobble, upright). */
+type Layer = { url: string; cls: string; origin: string }
+const LAYERS = new Map<string, Layer[]>()
+const MOVERS = '.spin, .wobble, .upright'
+const BAKE_PX = 768 // canvas size for the -20..120 view (glows reach past the 0..100 box)
+
+/** The top-level moving parts of an svg (not ones nested inside another moving part). */
+const moversOf = (svg: Element) => [...svg.querySelectorAll(MOVERS)].filter((e) => !e.parentElement?.closest(MOVERS))
+
+/** Splits a live projectile svg into a still body and its moving parts, and bakes each to an image. */
+async function bakeLayers(key: string, svg: SVGSVGElement, color: string): Promise<Layer[]> {
+  const pct = (x: number, y: number) => `${((x + 20) / 1.4).toFixed(2)}% ${((y + 20) / 1.4).toFixed(2)}%`
+  const movers = moversOf(svg)
+  const metas = movers.map((m) => {
+    const cls = m.getAttribute('class') ?? ''
+    const kind = cls.includes('upright') ? 'upright' : cls.includes('wobble') ? 'wobble' : 'spin'
+    let origin = pct(50, 50)
+    const st = (m as SVGGElement).style.transformOrigin
+    if (kind === 'upright') {
+      const bb = (m as SVGGraphicsElement).getBBox()
+      origin = pct(bb.x + bb.width / 2, bb.y + bb.height / 2)
+    } else if (st) {
+      const [x, y] = st.split(' ').map(parseFloat)
+      origin = pct(x, y)
+    }
+    return { kind, origin }
+  })
+  const copy = () => {
+    const c = svg.cloneNode(true) as SVGSVGElement
+    c.setAttribute('viewBox', '-20 -20 140 140')
+    c.removeAttribute('class')
+    return c
+  }
+  const base = copy()
+  moversOf(base).forEach((m) => m.remove())
+  const glow = { color, blur: BAKE_PX * 0.03 }
+  const out: Promise<Layer>[] = [bake(`${key}|base`, base.outerHTML, BAKE_PX, glow).then((url) => ({ url, cls: '', origin: '50% 50%' }))]
+  metas.forEach((meta, i) => {
+    const c = copy()
+    let keep: Element = moversOf(c)[i]
+    keep.removeAttribute('class')
+    ;(keep as SVGGElement).style.transformOrigin = ''
+    while (keep.parentElement && keep !== c) {
+      const parent: Element = keep.parentElement
+      ;[...parent.children].forEach((sib) => sib !== keep && sib.tagName !== 'defs' && sib.remove())
+      keep = parent
+    }
+    out.push(bake(`${key}|${i}`, c.outerHTML, BAKE_PX, glow).then((url) => ({ url, cls: meta.kind, origin: meta.origin })))
+  })
+  const layers = await Promise.all(out)
+  LAYERS.set(key, layers)
+  return layers
+}
+
+const lookKey = (b: Pick<Bolt, 'kind' | 'el' | 'tier' | 'shape' | 'color'>) => `${b.kind}|${b.el}|${b.tier}|${b.shape ?? ''}|${b.color}`
+/** Every spell look a fight can throw (the same kind, tier and color rules as combat.ts). */
+function allLooks(): Bolt[] {
+  const out: Bolt[] = []
+  for (const el of [...Object.keys(ELEMENTS), ...Object.keys(COMBO_CHARGES)])
+    for (const shape of [...shapesFor(el), COUNTER, QUICK]) {
+      const self = (el === 'A' && shape !== COUNTER) || shape === 'veil'
+      const kind: Bolt['kind'] = shape === COUNTER || shape === QUICK ? 'counter' : self ? 'heal' : 'hit'
+      const p = PUNCHES.indexOf(shape)
+      const tier: Bolt['tier'] = p === 0 || shape === QUICK ? 'light' : p === 1 || shape === COUNTER || el === 'A' ? 'heavy' : 'signature'
+      out.push({ id: -1 - out.length, from: 'player', by: 'player', to: 'enemy', name: '', color: chargeInfo(el).color, kind, el, shape, tier, fly: 0, t: 0 })
+    }
+  return out.filter((b, i, a) => a.findIndex((x) => lookKey(x) === lookKey(b)) === i)
+}
+/** Bakes every spell look in the background, one at a time, as soon as the fight page opens (Dec 5): a look's first
+ *  bake is heavy, and doing it mid-fight (the Archwizard throws almost every look) stuttered the arena. */
+export const PreBake = memo(function PreBake() {
+  const [look, setLook] = useState<Bolt | null>(null)
+  useEffect(() => {
+    const todo = allLooks().filter((b) => !LAYERS.has(lookKey(b)))
+    let t = 0, tries = 0
+    const next = () => {
+      const b = todo[0]
+      if (!b) return setLook(null)
+      if (LAYERS.has(lookKey(b)) || ++tries > 50) { // done, or a look with no art: move on
+        tries = 0
+        todo.shift()
+        t = window.setTimeout(next, 120) // a breather between bakes
+        return
+      }
+      setLook(b)
+      t = window.setTimeout(next, 60)
+    }
+    t = window.setTimeout(next, 300)
+    return () => clearTimeout(t)
+  }, [])
+  return look && <div className="prebake" aria-hidden="true"><Projectile key={lookKey(look)} b={look} /></div>
+})
+
+/** What flies. Drawn live once per look, then baked into images (Dec 5): the textured art is heavy to redraw
+ *  every frame while it flies, scales and turns. */
+function Projectile({ b }: { b: Bolt }) {
+  const key = lookKey(b)
+  const [layers, setLayers] = useState(() => LAYERS.get(key))
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (layers) return
+    const svg = ref.current?.querySelector('svg')
+    if (!svg) return
+    let live = true
+    bakeLayers(key, svg, b.color).then((l) => live && setLayers(l))
+    return () => {
+      live = false
+    }
+  }, [key, layers, b.color])
+  if (layers)
+    return (
+      <div className="projectile baked" aria-hidden="true">
+        {layers.map((l, k) => l.url && <img key={k} src={l.url} className={l.cls} style={{ transformOrigin: l.origin }} alt="" />)}
+      </div>
+    )
+  const art = projectileArt(b)
+  return art && <div ref={ref} className="projectile-live">{art}</div>
 }
 
 /** Parry timing: a ring per spell flying at `side` that closes on impact and lights up when the parry
@@ -487,7 +700,39 @@ export function useShake(bolts: Bolt[], refs: Record<Side, RefObject<HTMLDivElem
 }
 
 /** What lands on one half. */
+/** Fine jitter between a strike's points (two extra kinks per segment), so it reads as real lightning or a real
+ *  crack, not a few long straight segments. */
+function jag(pts: string[], r: () => number, amt = 3): string {
+  const p = pts.map((q) => q.split(',').map(Number))
+  const out: number[][] = [p[0]]
+  for (let i = 1; i < p.length; i++) {
+    const [x0, y0] = p[i - 1]
+    const [x1, y1] = p[i]
+    for (const t of [1 / 3, 2 / 3]) out.push([x0 + (x1 - x0) * t + (r() - 0.5) * amt, y0 + (y1 - y0) * t + (r() - 0.5) * amt * 0.5])
+    out.push(p[i])
+  }
+  return out.map((q) => q.map((v) => v.toFixed(1)).join(',')).join(' ')
+}
+
+/** A lightning strike or crack (Dec 5 textured look): a hair-thin bright core inside two soft glow layers, all plain
+ *  strokes (no drop-shadow filters, which were slow and looked flat). Colors come from the CSS per kind. */
+function Strike({ pts, forks = [], className = '', style }: { pts: string; forks?: string[]; className?: string; style?: Vars }) {
+  return (
+    <svg className={`strike ${className}`} viewBox="0 0 100 100" preserveAspectRatio="none" style={style}>
+      {['g2', 'g1', 'core'].map((c) => (
+        <g key={c} className={c}>
+          <polyline points={pts} />
+          {forks.map((f, i) => (
+            <polyline key={i} className="fork" points={f} />
+          ))}
+        </g>
+      ))}
+    </svg>
+  )
+}
+
 export function Impacts({ side, bolts }: { side: Side; bolts: Bolt[] }) {
+  useEffect(loadFxTextures, [])
   return (
     <>
       {bolts.map((b) => {
@@ -560,9 +805,7 @@ function Impact({ b, landed = false }: { b: Bolt; landed?: boolean }) {
       const pts = [`${x},0`]
       for (let y = 10; y <= 100; y += 10) pts.push(`${(x = Math.max(2, Math.min(98, x + (r() - 0.5) * 22)))},${y}`)
       parts.push(
-        <svg key={parts.length} className="crack" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ '--d': d(k * 70), '--t': '420ms' } as Vars}>
-          <polyline points={pts.join(' ')} />
-        </svg>,
+        <Strike key={parts.length} className="crack" pts={jag(pts, r)} style={{ '--d': d(k * 70), '--t': '420ms' } as Vars} />,
       )
     }
   }
@@ -615,10 +858,7 @@ export function StatusFx({ side, view }: { side: Fid; view: CombatView }) {
     if (knocks > seenKnocks.current) setKnockId(knocks)
     seenKnocks.current = knocks
   }, [knocks])
-  // Stunned (Nov 30): a strong effect, so it shows big: a glowing edge and a title with a draining bar.
-  const silencePeak = useRef(0)
-  if (silenced <= 0) silencePeak.current = 0
-  else if (silenced > silencePeak.current) silencePeak.current = silenced
+  // Stunned: a glowing edge only (Dec 5: the title and bar went; the status icons on the hand and name row say it).
   const r = rng(side === 'player' ? 7 : 13)
   const st = view.static[side]
   return (
@@ -633,9 +873,7 @@ export function StatusFx({ side, view }: { side: Fid; view: CombatView }) {
       {view.storm[side] && (
         <div className={`st-storm ${st}`}>
           {st === 'on' && (
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-              <polyline points={`${20 + r() * 60},0 ${30 + r() * 40},30 ${20 + r() * 60},55 ${30 + r() * 40},100`} />
-            </svg>
+            <Strike pts={jag([`${20 + r() * 60},0`, `${30 + r() * 40},30`, `${20 + r() * 60},55`, `${30 + r() * 40},100`], r, 5)} />
           )}
         </div>
       )}
@@ -651,12 +889,7 @@ export function StatusFx({ side, view }: { side: Fid; view: CombatView }) {
             })}
         </div>
       )}
-      {silenced > 0 && (
-        <div className="st-silence">
-          <b>Stunned</b>
-          <i style={{ '--f': silenced / (silencePeak.current || silenced) } as Vars} />
-        </div>
-      )}
+      {silenced > 0 && <div className="st-silence" />}
       {knockId !== null && (
         <div key={knockId} className="st-knock" onAnimationEnd={() => setKnockId(null)}>
           {Array.from({ length: 10 }, (_, i) => (
@@ -707,12 +940,7 @@ function signature(b: Bolt, r: () => number, parts: ReactElement[]) {
         if (n === 0 && r() < 0.3) forks.push(`${x},${y} ${x + (r() - 0.5) * 30},${y + 10 + r() * 10}`)
       }
       parts.push(
-        <svg key={k()} className={`sig-bolt ${n ? 'thin' : ''}`} viewBox="0 0 100 100" preserveAspectRatio="none">
-          <polyline points={pts.join(' ')} />
-          {forks.map((f, i) => (
-            <polyline key={i} className="fork" points={f} />
-          ))}
-        </svg>,
+        <Strike key={k()} className={`sig-bolt ${n ? 'thin' : ''}`} pts={jag(pts, r, 4)} forks={forks.map((f) => jag(f.split(' '), r, 3))} />,
       )
     }
     parts.push(<div key={k()} className="sig-whiteout" />)
@@ -735,9 +963,7 @@ function signature(b: Bolt, r: () => number, parts: ReactElement[]) {
       const pts = [`${x},100`]
       for (let y = 88; y >= 30 + r() * 30; y -= 8) pts.push(`${(x += (r() - 0.5) * 14)},${y}`)
       parts.push(
-        <svg key={k()} className="sig-crack" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ '--d2': `${c * 60}ms` } as Vars}>
-          <polyline points={pts.join(' ')} />
-        </svg>,
+        <Strike key={k()} className="sig-crack earth" pts={jag(pts, r, 2.5)} style={{ '--d2': `${c * 60}ms` } as Vars} />,
       )
     }
   if (b.el === 'W')
@@ -793,9 +1019,7 @@ function special(b: Bolt, r: () => number, parts: ReactElement[], delay: number)
       const pts = [`${x},-2`]
       for (let y = 8; y <= 100; y += 8) pts.push(`${(x = Math.max(15, Math.min(85, x + (r() - 0.5) * 40)))},${y}`)
       parts.push(
-        <svg key={k()} className="sig-bolt" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ '--d': d(150) } as Vars}>
-          <polyline points={pts.join(' ')} />
-        </svg>,
+        <Strike key={k()} className="sig-bolt plasma" pts={jag(pts, r, 4)} style={{ '--d': d(150) } as Vars} />,
       )
       break
     }
@@ -825,8 +1049,8 @@ export function StatusRow({ view, side, hand = false, max = 5 }: { view: CombatV
     view.chill[side] > 0 && { k: 'chill', ms: view.chillMs?.[side], n: view.chill[side] },
     st && { k: view.storm[side] ? 'storm' : 'static', dim: st === 'gap' },
     view.burning[side] && { k: 'burn' },
-    view.exposed[side] > 0 && { k: 'exposed', ms: view.exposed[side] },
-    (view.soaked?.[side] ?? 0) > 0 && { k: 'soaked', ms: view.soaked[side] },
+    view.exposed[side] > 0 && { k: 'exposed', ms: view.exposed[side], n: view.boost?.[side]?.exposed },
+    (view.soaked?.[side] ?? 0) > 0 && { k: 'soaked', ms: view.soaked[side], n: view.boost?.[side]?.soaked },
     (view.grounded?.[side] ?? 0) > 0 && { k: 'grounded', ms: view.grounded[side] },
     view.fog[side] > 0 && { k: 'fog', ms: view.fog[side], n: view.fogShots?.[side] },
     view.noHeal[side] > 0 && { k: 'noHeal', ms: view.noHeal[side] },
@@ -835,8 +1059,8 @@ export function StatusRow({ view, side, hand = false, max = 5 }: { view: CombatV
     view.mirror[side] > 0 && { k: 'mirror', ms: view.mirror[side], good: true },
     (view.aegisMs?.[side] ?? 0) > 0 && { k: 'aegis', ms: view.aegisMs[side], n: view.aegisStored?.[side], good: true },
     view.shroud[side] > 0 && { k: 'shroud', ms: view.shroud[side], good: true },
-    view.guard[side] > 0 && { k: 'guard', ms: view.guard[side], good: true },
-    (view.blessed?.[side] ?? 0) > 0 && { k: 'blessed', ms: view.blessed[side], good: true },
+    view.guard[side] > 0 && { k: 'guard', ms: view.guard[side], good: true, n: view.boost?.[side]?.guard },
+    (view.blessed?.[side] ?? 0) > 0 && { k: 'blessed', ms: view.blessed[side], good: true, n: view.boost?.[side]?.blessed },
   ] as (It | false | null | undefined)[]).filter((x): x is It => !!x)
   // Each timer's length = its value when it first showed (or grew).
   const seen = new Set(items.map((t) => t.k))

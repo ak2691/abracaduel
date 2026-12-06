@@ -1,5 +1,5 @@
 // Spellcasting prototype: sign an element letter to charge, then pinch (or point) and draw a shape.
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DrawingUtils, HandLandmarker, type NormalizedLandmark } from '@mediapipe/tasks-vision'
 import { allowCamera, browserProblem, camAllowed, openCamera, type CameraInfo } from './camera'
 import { classify, loadRecognizer, trueShape, type Hand } from './recognition'
@@ -7,22 +7,24 @@ import { directionLetter, passesGate } from './rules'
 import { getTracker, type Handed } from './trackers'
 import { BadFrameGuard, LandmarkSmoother } from './smoothing'
 import { Spellbook } from './Spellbook'
-import { AllyViewSlab, BarSideSlab, DrawingZoomSlab, PushSlab, SignDelaySlab, SlabChoice, SlabSection, SlabSlider, VolumeSlab } from './SettingRows'
+import { PaintPortrait } from './paintPortraits'
+import { AllyViewSlab, BarSideSlab, PushSlab, SignDelaySlab, SlabChoice, SlabSection, HintLine, VolumeSlab } from './SettingRows'
 import { loadShapeModel, pathLength, readStroke, shapeFeatures, type Pt } from './shapes'
 import { BEATS, COMBO, COMBOS_ON, COUNTER, ELEMENTS, chargeInfo, shortCharge, shortShape, QUICK, isValidSpell, shapesFor, signsFor, COMBO_SHAPE, COMBO_MIX, spellName, isMixCounter, mixCounter, elementOfSign } from './spells'
 import { Tower, chatLine } from './Ladder'
-import { WaveLoader } from './WaveLoader'
 import { PlayMenu, RatedCard } from './PlayMenu'
+import type { Queue } from './online'
+const QUEUE_OFF: Queue = { state: 'off' } // stable, so the memoized Play page doesn't redraw every tick
 import { Results } from './Results'
 import { markBeaten } from './account'
-import { DummyArena, LADDER, PracticeArena, beaterOf, dummyTimes, wizardCastMs, shapePoints, type Arena, type Difficulty, type Snapshot } from './battle'
+import { DummyArena, LADDER, PracticeArena, beaterOf, dummyTimes, wizardCastMs, shapePoints, type Arena, type Difficulty, type Pt01, type Snapshot } from './battle'
 import { HAND_ICONS, HAND_WORDS } from './statusIcons'
-import { BoltLayer, Impacts, ParryRings, StatusFx, StatusRow, canActState, setLocalBoltClock, useShake } from './effects'
+import { BoltLayer, Impacts, PreBake, ParryRings, StatusFx, StatusRow, canActState, setLocalBoltClock, useShake } from './effects'
 import { LOB_PULL_MS, LOB_MIN_MS, lobK, INTERRUPT_LOCK_MS, canLob, PARRY_POWER, PARRY_WINDOW_MS, type Bolt, type Fid, type Side } from './combat'
 import { TeamArena, type TeamSnapshot } from './team'
 import { HP_MAX, HP_MIN, QUICK_CHAT, TEAM_MAX } from './protocol'
 import { pencil, play, useFightSfx } from './sfx'
-import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, getDrawingZoom, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, DUMMY_POOL2_KEY, loadDummyTwo, saveDummyTwo, loadDummyPace, saveDummyPace, CAST_PCT, SPELL_PCT, GAP_MS, type DummyPace, loadDummyAids, saveDummyAids, type DummyAids, loadChatter, saveChatter } from './settings'
+import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, DUMMY_POOL2_KEY, loadDummyTwo, saveDummyTwo, loadDummyPace, saveDummyPace, CAST_PCT, SPELL_PCT, GAP_MS, type DummyPace, loadDummyAids, saveDummyAids, type DummyAids, loadChatter, saveChatter } from './settings'
 import { DummySpells } from './DummySpells'
 import { BOOK, GEAR, HomeButton, Icon, PageTop } from './HomeCorner'
 
@@ -226,6 +228,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   // The camera never opens by itself (Nov 24): you turn it on from a card that says why, or by starting play
   // (Start battle, Ready). Once allowed it stays allowed for this browser session. A Duel's lobby never uses it.
   const [camOn, setCamOn] = useState(() => mode !== 'online' && camAllowed())
+  // Dec 5: the camera is released while it isn't on screen (the results page), so its light never stays on unseen.
+  const [camPaused, setCamPaused] = useState(false)
   const turnOnCamera = () => {
     allowCamera()
     setCamOn(true)
@@ -518,12 +522,12 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   const secsLeft = (ends: number | null | undefined) => (ends ? Math.max(0, Math.ceil((ends - clock) / 1000)) : 0)
   const onlineEnds = net && lobby?.phase === 'countdown' ? lobby.countdownEnds : null
   useEffect(() => {
-    const left = secsLeft(onlineEnds) // Bots have no countdown (Dec 4), so no ticks
+    const left = secsLeft(onlineEnds ?? countdownEnds) // online and bots both count 3-2-1 (Dec 5)
     if (left > 0 && left <= 3 && left !== lastTick.current) play('countdown_tick', { vol: 0.6 })
     lastTick.current = left
     if (waitCam && camReady) {
       setWaitCam(false)
-      setCountdownEnds(performance.now() + 700) // Dec 4: no countdown, just the bots page fading out (0.6 s)
+      setCountdownEnds(performance.now() + 3000) // Dec 5: a 3-2-1 again (the bots page fades out in the first 0.6 s)
     }
     if (countdownEnds && clock >= countdownEnds) {
       setCountdownEnds(null)
@@ -568,7 +572,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
     let stream: MediaStream | null = null
 
     async function start() {
-      if (!camOn) return
+      if (!camOn || camPaused) return
       try {
         const [rec, tracker2, shapeModel] = await Promise.all([loadRecognizer(), getTracker(2), loadShapeModel()])
         if (stopped) return
@@ -1219,7 +1223,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
       stopped = true
       stream?.getTracks().forEach((t) => t.stop())
     }
-  }, [hand, camOn])
+  }, [hand, camOn, camPaused])
 
   const oppName = net ? 'Opponent' : mode === 'dummy' || mode === 'tutorial' ? 'Training dummy' : LADDER.find((b) => b.id === difficulty)?.name ?? 'Enemy'
   const teamOf = (id: Fid) => fight.fighters.find((f) => f.id === id)?.team ?? id
@@ -1242,6 +1246,13 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
     if (fight.conn?.[side] === 'away') return lobby?.awayUntil != null ? `Reconnecting ${Math.max(0, Math.ceil((lobby.awayUntil - clock) / 1000))} s` : 'Reconnecting'
     return isTeam && fight.hp[side] <= 0 ? 'OUT' : null
   }
+  /** A small picture left of the name (Dec 5): a bot's portrait, a hand sign for players. Same height as the name
+   *  row, so nothing moves. Training dummies have none. */
+  const nameIcon = (side: Fid) => {
+    if (mode === 'practice' && side === 'enemy') return <span className="name-ico bot"><PaintPortrait id={difficulty} /></span>
+    if (side === 'enemy' && (mode === 'dummy' || mode === 'tutorial')) return null
+    return <span className="name-ico hand"><img src="/hands/asl-five.svg" alt="" /></span>
+  }
   const fighterHead = (side: Fid, name?: string) => {
     const ch = chargeOf(side)
     const glow = ch.el === '?' ? ELEMENTS.U.color : ch.el ? chargeInfo(ch.el).color : undefined
@@ -1260,6 +1271,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
       <div className="fighter-name">
         {/* Dec 4: status icons ride the name row, right-aligned to the bar's end; a long name gives way. */}
         <span className="name-row">
+          {nameIcon(side)}
           <span className="fighter-label" title={name ?? fight.names?.[side]}>{name ?? fight.names?.[side] ?? (side === 'player' ? 'You' : oppName)}</span>
           <span className="status-slot">{fxOn && <StatusRow view={fight} side={side} hand={side === 'player'} max={99} />}</span>
         </span>
@@ -1279,7 +1291,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         {pull !== undefined ? (
           <span className={`hp-charge slowing ${pull >= 1 ? 'full' : pull * LOB_PULL_MS >= LOB_MIN_MS ? 'on' : ''}`} style={{ '--c': glow, '--pull': pull } as React.CSSProperties}>
             <span className="w-full">Slowing</span>
-            <i className="slow-fill" />
+            <SlowFill pull={pull} />
           </span>
         ) : words && (
           // At the bar's right end (the part that empties first). Three lengths; the bar's width picks one.
@@ -1408,7 +1420,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
     const out = fight.hp[id] <= 0
     return (
       <div key={id} data-fid={id} className={`team-card foe ${myTarget === id ? 'targeted' : ''} ${out ? 'out' : ''}`} style={{ '--aim': myR ? chargeInfo(myR.el).color : undefined } as React.CSSProperties}>
-        <EnemyCanvas cast={shrouded ? null : cast} zoom />
+        <EnemyCanvas cast={shrouded ? null : cast} />
         <div className="side-hud" ref={watchHud}>
           {fighterHead(id, nameOf(id))}
           {tf.bots?.[id] && chatter && <BotBubble who={tf.bots[id].who} say={tf.bots[id].say} />}
@@ -1455,6 +1467,10 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   const floorIdx = LADDER.findIndex((b) => b.id === difficulty)
   const nextFloor = fight.over === 'player' && floorIdx >= 0 && floorIdx < LADDER.length - 1 ? LADDER[floorIdx + 1].id : null
   const showResult = !!result && (mode === 'practice' ? review && !countdownEnds && !waitCam : net && lobby?.phase === 'over' && goneAt !== overAt.current)
+  useEffect(() => {
+    setCamPaused(showResult)
+    if (showResult) setStatus('Starting camera…') // not ready again until it reopens
+  }, [showResult])
   {
     const st = matchStats.current
     if (!fight.over && st.wasOver) {
@@ -1518,7 +1534,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         (lobby ? (
           <LobbyScreen lobby={lobby} joinCode={joinCode} setJoinCode={setJoinCode} arena={online.current} onReconnect={goOnline} onHome={goHome} onSignIn={onAccount ? signIn : undefined} onFind={findMatch} />
         ) : (
-          <WaveLoader label="Connecting to the game server" />
+          // Dec 5: no loader and no arena while it connects: the Play page itself shows at once.
+          <PlayMenu arena={online.current} joinCode={joinCode} setJoinCode={setJoinCode} onSignIn={onAccount ? signIn : undefined} queue={QUEUE_OFF} onFind={findMatch} party={null} onHome={goHome} />
         ))}
 
       {DEBUG && (
@@ -1662,6 +1679,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         </div>
 
         {fxOn && <BoltLayer bolts={fight.bolts} team={isTeam} />}
+        <PreBake />
         {showResult && (
           <Results
             won={fight.over === 'player'}
@@ -1688,7 +1706,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
             }
           />
         )}
-        {mode === 'practice' && review && countdownEnds && <b className="countdown result-countdown">{secsLeft(countdownEnds) || 1}</b>}
+        {mode === 'practice' && countdownEnds && <b className="countdown result-countdown" key={secsLeft(countdownEnds)}>{secsLeft(countdownEnds) || 1}</b>}
       </section>
       {menu === 'main' && (
         <div className="menu-overlay" onClick={() => setMenu(null)}>
@@ -1731,14 +1749,14 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
                 Home
               </button>
             </div>
-            <SlabSection title="Controls">
+            <HintLine />
+            <SlabSection title="Controls" startOpen>
               <SlabChoice label="Draw with" value={drawHand} options={[{ v: 'left', name: 'Left' }, { v: 'right', name: 'Right' }]} onChange={(h) => (h !== drawHand ? swapDrawHand() : undefined)} />
               <PushSlab />
               <SignDelaySlab />
             </SlabSection>
             <SlabSection title="Display">
               <BarSideSlab />
-              <DrawingZoomSlab />
               <AllyViewSlab />
             </SlabSection>
             <SlabSection title="Sound">
@@ -1839,47 +1857,71 @@ const QuickChat = memo(function QuickChat({ muted, say, setMuted, onBack }: { mu
 /** The opponent's drawing in its true shape: points are fractions of a box `view.aspect` wide / tall
  *  (a player's visible camera view, or the AI's square), drawn without stretching. A player's view
  *  fills this half the way their camera filled theirs (cover); the AI's box is shown whole.
- *  `zoom` (2v2 cards, Nov 26): a small drawing is zoomed in (up to ZOOM_MAX, centered, eased) so it stays
- *  readable on a narrow card; a big one is left as drawn. Line widths don't change (non-scaling strokes). */
+ *  Line widths don't change on 2v2 cards (non-scaling strokes). Auto zoom removed Dec 5. */
 const FRAME_H = 1000
-const ZOOM_MAX = 2.5
-const ZOOM_FILL = 0.75 // a zoomed drawing fills this much of the visible area
-/** fit (Nov 28, the phone teammate panel): show the whole drawing, scaled to fill the box, however wide or short
- *  the box is (never cropped), whatever the Drawing zoom setting. */
-function EnemyCanvas({ cast, zoom = false, fit = false }: { cast: Snapshot['enemyCast']; zoom?: boolean; fit?: boolean }) {
+/** fit (the phone teammate panel): their whole camera frame, never cropped. No zoom (removed Dec 5). */
+function EnemyCanvas({ cast, fit = false }: { cast: Snapshot['enemyCast']; fit?: boolean }) {
   const fw = FRAME_H * (cast?.view.aspect ?? 16 / 9)
   const pts = cast?.points ?? []
-  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${(p.x * fw).toFixed(1)} ${(p.y * FRAME_H).toFixed(1)}`).join(' ')
+  // A bot's drawing: the whole line, revealed every screen frame by its dash (set straight on the paths, no
+  // re-render), so it grows smoothly instead of in 25 ms ticks.
+  const smooth = !!(cast?.all && cast.drawTo !== undefined && cast.phase !== 'charge' && cast.all.length > 1)
+  const line = smooth ? cast!.all! : pts
+  const d = line.map((p, i) => `${i ? 'L' : 'M'}${(p.x * fw).toFixed(1)} ${(p.y * FRAME_H).toFixed(1)}`).join(' ')
+  const ink = useRef<SVGPathElement>(null)
+  const pen = useRef<SVGPathElement>(null)
+  const from = cast?.drawFrom ?? 0, to = cast?.drawTo ?? 0
+  useLayoutEffect(() => {
+    if (!smooth) return
+    let raf = 0
+    const step = () => {
+      const u = to > from ? Math.max(0, Math.min(1, (performance.now() - from) / (to - from))) : 1
+      const off = String(1 - u)
+      ink.current?.setAttribute('stroke-dashoffset', off)
+      pen.current?.setAttribute('stroke-dashoffset', off)
+      if (u < 1) raf = requestAnimationFrame(step)
+    }
+    step()
+    return () => cancelAnimationFrame(raf)
+  }, [smooth, from, to, d])
+  // Online: new stroke points go straight onto the paths each screen frame (only when some arrived), instead of
+  // waiting for the page's 25 ms redraw. Costs one check a frame while they draw.
+  const live = cast?.live
+  useLayoutEffect(() => {
+    if (!live || smooth) return
+    let raf = 0, seen: Pt01[] | null = null
+    const step = () => {
+      const c = live()
+      if (c && c.points !== seen && c.points.length > 1) {
+        seen = c.points
+        const w = FRAME_H * c.view.aspect
+        const nd = c.points.map((p, i) => `${i ? 'L' : 'M'}${(p.x * w).toFixed(1)} ${(p.y * FRAME_H).toFixed(1)}`).join(' ')
+        ink.current?.setAttribute('d', nd)
+        pen.current?.setAttribute('d', nd)
+      }
+      if (c?.phase === 'draw') raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [live, smooth])
   const meet = fit || cast?.view.fit === 'contain'
-  const box = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState<[number, number] | null>(null)
-  useEffect(() => {
-    if (!(zoom || fit) || !box.current || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(([e]) => setSize([e.contentRect.width, e.contentRect.height]))
-    ro.observe(box.current)
-    return () => ro.disconnect()
-  }, [zoom, fit])
-  let transform = 'none'
-  if ((fit || (zoom && getDrawingZoom())) && size && pts.length > 1) {
-    const xs = pts.map((p) => p.x * fw)
-    const ys = pts.map((p) => p.y * FRAME_H)
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
-    // The part of the frame the card actually shows, in frame units (meet: all of it; slice: the middle).
-    const sc = meet ? Math.min(size[0] / fw, size[1] / FRAME_H) : Math.max(size[0] / fw, size[1] / FRAME_H)
-    const [vw, vh] = [size[0] / sc, size[1] / sc]
-    const k = Math.min(ZOOM_MAX, (ZOOM_FILL * vw) / Math.max(x1 - x0, 1), (ZOOM_FILL * vh) / Math.max(y1 - y0, 1))
-    if (k > 1.05) transform = `translate(${(fw / 2 - k * (x0 + x1) / 2).toFixed(1)}px, ${(FRAME_H / 2 - k * (y0 + y1) / 2).toFixed(1)}px) scale(${k.toFixed(3)})`
-  }
   return (
-    <div ref={box} className={`enemy-canvas ${cast?.phase === 'ready' ? 'ready' : ''} ${cast?.pull !== undefined ? 'pulling' : ''}`} style={{ color: cast?.color ?? 'var(--sub)', '--pull': cast?.pull ?? 0 } as React.CSSProperties}>
+    <div className={`enemy-canvas ${cast?.phase === 'ready' ? 'ready' : ''} ${cast?.pull !== undefined ? 'pulling' : ''}`} style={{ color: cast?.color ?? 'var(--sub)', '--pull': cast?.pull ?? 0 } as React.CSSProperties}>
       <svg viewBox={`0 0 ${fw.toFixed(1)} ${FRAME_H}`} preserveAspectRatio={`xMidYMid ${meet ? 'meet' : 'slice'}`}>
-        <g className="enemy-zoom" style={{ transform }}>
-          {d && <path d={d} className="enemy-ink" />}
-          {d && <path d={d} className="enemy-stroke" />}
+        <g className="enemy-zoom">
+          {d && <path ref={ink} d={d} className="enemy-ink" {...(smooth ? { pathLength: 1, strokeDasharray: '1 2' } : {})} />}
+          {d && <path ref={pen} d={d} className="enemy-stroke" {...(smooth ? { pathLength: 1, strokeDasharray: '1 2' } : {})} />}
         </g>
       </svg>
     </div>
   )
+}
+
+/** The Slowing fill (Dec 5): a CSS animation from where the hold was when it showed, so it grows every screen
+ *  frame instead of in 25 ms steps. Mounted once per hold. */
+function SlowFill({ pull }: { pull: number }) {
+  const [at] = useState(pull)
+  return <i className="slow-fill" style={{ '--dur': `${LOB_PULL_MS}ms`, '--at': `${-at * LOB_PULL_MS}ms` } as React.CSSProperties} />
 }
 
 /** Aegis armor on the health bar: blue after your health; whatever doesn't fit wraps back in from the left. */
@@ -2329,8 +2371,6 @@ const DummyMenu = memo(function DummyMenu(props: { twoFoes: boolean; setTwoFoes:
     const sp = dummyTimes(el, shape, pct / 100)
     return (sp.chargeMs + sp.drawMs + sp.readyMs) / 1000
   }
-  const secs = (shape: string) => total('F', shape).toFixed(1)
-  const comboSecs = Object.entries(COMBO_SHAPE).map(([c, sh]) => total(c, sh))
   // Match a wizard: every spell set to that wizard's cast time (an estimate for spells it never uses); '' = default.
   const applyWizard = (id: string) => {
     if (!id) return setPace({ ...pace, spellPct: {}, template: null, castPct: 100 })
@@ -2356,18 +2396,17 @@ const DummyMenu = memo(function DummyMenu(props: { twoFoes: boolean; setTwoFoes:
   const gap = (ms: number) => `${(ms / 1000).toFixed(ms % 1000 ? 2 : 0).replace(/0$/, '')} s`
   // Cast speed as a multiplier (0.5× to 2× in 0.25 steps); castPct stays the share of the default cast time.
   const speedPct = Math.round(10000 / pace.castPct / 25) * 25
-  const combo = `${Math.min(...comboSecs).toFixed(1)} to ${Math.max(...comboSecs).toFixed(1)} s`
   return (
-    <div className="dm">
+    <div className="dm dz">
       <header className="dm-head">
         <b className="leave-title">Dummy settings</b>
       </header>
       <div className="dm-body">
-        <h3 className="dm-section">Behavior</h3>
-        <div className="dm-rows slab-section">
-          <label className="dm-row dm-add">
-            <span className="dm-label">Match a wizard</span>
-            <select value={pace.template ?? ''} onChange={(e) => applyWizard(e.target.value)}>
+        <h3 className="dz-h">Behavior</h3>
+        <div className="dz-rows">
+          <label className="dz-r">
+            <span className="dz-n">Match a wizard</span>
+            <select className="dz-v dz-pick" value={pace.template ?? ''} onChange={(e) => applyWizard(e.target.value)}>
               <option value="">{Object.keys(pace.spellPct).length ? 'Custom' : 'Default speeds'}</option>
               {LADDER.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -2376,18 +2415,7 @@ const DummyMenu = memo(function DummyMenu(props: { twoFoes: boolean; setTwoFoes:
               ))}
             </select>
           </label>
-          <StepRow label="Cast time" value={speedPct} min={CAST_PCT.min} max={CAST_PCT.max} step={25} show={`${speedPct / 100}×`} lo="Slow" hi="Fast" onChange={(v) => setPace({ ...pace, castPct: 10000 / v })}>
-            {Object.keys(pace.spellPct).length ? (
-              <p className="slab-hint">Each spell's time is on its card below.</p>
-            ) : (
-            <div className="dm-times">
-              <span>Light <b>{secs('line')} s</b></span>
-              <span>Heavy <b>{secs('h')} s</b></span>
-              <span>Signature <b>{secs('flame')} s</b></span>
-              <span>Combo <b>{combo}</b></span>
-            </div>
-            )}
-          </StepRow>
+          <StepRow label="Cast time" value={speedPct} min={CAST_PCT.min} max={CAST_PCT.max} step={25} show={`${speedPct / 100}×`} lo="Slow" hi="Fast" onChange={(v) => setPace({ ...pace, castPct: 10000 / v })} />
           <StepRow label="Rest" value={pace.gapMs} min={GAP_MS.min} max={GAP_MS.max} step={250} show={gap(pace.gapMs)} lo="Relentless" hi="Relaxed" onChange={(v) => setPace({ ...pace, gapMs: v })} />
           <StepRow label="Parry chance" value={pace.parryPct} min={0} max={100} step={5} show={`${pace.parryPct}%`} lo="Never" hi="Always" onChange={(v) => setPace({ ...pace, parryPct: v })} />
           <StepRow label="Slow spells" value={pace.pullPct ?? 0} min={0} max={100} step={5} show={`${pace.pullPct ?? 0}%`} lo="Never" hi="Always" onChange={(v) => setPace({ ...pace, pullPct: v })} />
@@ -2396,17 +2424,17 @@ const DummyMenu = memo(function DummyMenu(props: { twoFoes: boolean; setTwoFoes:
             <StepRow label="Slow hold" value={pace.pullMs || LOB_MIN_MS - 50} min={LOB_MIN_MS - 50} max={LOB_PULL_MS} step={50} show={pace.pullMs ? `${pace.pullMs / 1000} s` : 'Random'} lo="Random" hi={`${LOB_PULL_MS / 1000} s`} onChange={(v) => setPace({ ...pace, pullMs: v < LOB_MIN_MS ? 0 : v })} />
           )}
         </div>
-        <h3 className="dm-section">Help</h3>
-        <div className="dm-rows slab-section">
+        <h3 className="dz-h">Help</h3>
+        <div className="dz-rows">
           <SwitchRow label="Counter hint" on={aids.hint} onChange={(on) => setAids({ ...aids, hint: on })} />
           <SwitchRow label="Parry timer" on={aids.parryTimer} onChange={(on) => setAids({ ...aids, parryTimer: on })} />
         </div>
-        <h3 className="dm-section">Dummies</h3>
-        <div className="dm-rows slab-section">
+        <h3 className="dz-h">Dummies</h3>
+        <div className="dz-rows">
           <SwitchRow label="How many" on={twoFoes} onChange={setTwoFoes} off="One" onLabel="Two" />
           {twoFoes && <SwitchRow label="Editing spells of" on={which === 1} onChange={(on) => setWhich(on ? 1 : 0)} off="Left" onLabel="Right" />}
         </div>
-        <h3 className="dm-section">
+        <h3 className="dz-h">
           Spells{twoFoes ? ` (${which ? 'right' : 'left'} dummy)` : ''}
         </h3>
         <DummySpells key={second ? 2 : 1} pool={pool} onChange={(p) => setPool(p, second)} spellPct={pace.spellPct} allPct={pace.castPct} onSpellPct={setSpellPct} />
@@ -2427,17 +2455,27 @@ const DummyMenu = memo(function DummyMenu(props: { twoFoes: boolean; setTwoFoes:
   )
 })
 
-/** A dummy setting as a slab: name, a slider with end words, the value in a box. */
-function StepRow(props: { label: string; value: number; min: number; max: number; step: number; show: string; lo: string; hi: string; onChange: (v: number) => void; children?: React.ReactNode }) {
-  const { label, value, min, max, step, show, lo, hi, onChange, children } = props
+/** A dummy setting on one line (Dec 4 mockup): name, a thin slider, the value in a box. The end words show on hover. */
+function StepRow(props: { label: string; value: number; min: number; max: number; step: number; show: string; lo: string; hi: string; onChange: (v: number) => void }) {
+  const { label, value, min, max, step, show, lo, hi, onChange } = props
   return (
-    <SlabSlider label={label} min={min} max={max} step={step} value={value} show={show} lo={lo} hi={hi} onChange={(v) => onChange(Math.min(max, Math.max(min, v)))}>
-      {children}
-    </SlabSlider>
+    <label className="dz-r" title={`${lo} to ${hi}`}>
+      <span className="dz-n">{label}</span>
+      <input className="dz-range" type="range" min={min} max={max} step={step} value={value} style={{ '--f': `${((value - min) / (max - min)) * 100}%` } as React.CSSProperties} onChange={(e) => onChange(Math.min(max, Math.max(min, Number(e.target.value))))} />
+      <span className="dz-v">{show}</span>
+    </label>
   )
 }
 
-/** An Off / On (or any two-choice) switch, as a slab. */
+/** An Off / On (or any two-choice) switch on one line, the choices small on the right. */
 function SwitchRow({ label, on, onChange, off = 'Off', onLabel = 'On' }: { label: string; on: boolean; onChange: (on: boolean) => void; off?: string; onLabel?: string }) {
-  return <SlabChoice label={label} value={on ? 'on' : 'off'} options={[{ v: 'off', name: off }, { v: 'on', name: onLabel }]} onChange={(v) => onChange(v === 'on')} />
+  return (
+    <div className="dz-r">
+      <span className="dz-n">{label}</span>
+      <span className="dz-seg" role="group" aria-label={label}>
+        <button className={on ? '' : 'on'} aria-pressed={!on} onClick={() => onChange(false)}>{off}</button>
+        <button className={on ? 'on' : ''} aria-pressed={on} onClick={() => onChange(true)}>{onLabel}</button>
+      </span>
+    </div>
+  )
 }

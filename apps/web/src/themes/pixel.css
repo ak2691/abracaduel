@@ -29,7 +29,7 @@
 }
 
 /* Titles and big words in the chunky font, with a hard drop shadow. */
-[data-theme='pixel'] :is(.logo, h1, .result, .tut-title, .room-code, .countdown, .impact-name, .st-silence b, .st-knock span, .tut-push) {
+[data-theme='pixel'] :is(.logo, h1, .result, .tut-title, .room-code, .countdown, .impact-name, .st-knock span, .tut-push) {
   font-family: var(--title);
   font-weight: normal;
   letter-spacing: 0;

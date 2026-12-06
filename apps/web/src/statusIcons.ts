@@ -73,8 +73,8 @@ export const ICON_NAMES: Record<RowIcon, string> = {
   soaked: 'Soaked: the next Lightning hit does more',
   grounded: 'Grounded: your power stops coming back',
   blessed: 'Blessed: your next hit does more',
-  fog: 'Steam: your next attacks miss',
-  noHeal: 'Grave: no healing or armor',
+  fog: 'Fogged: your attacks miss',
+  noHeal: 'No healing',
   doom: 'Doom: before it ends, throw a spell at 70% power or higher',
   glacier: 'Glacier on its way',
 }

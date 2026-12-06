@@ -582,11 +582,12 @@ html[data-theme] .rd-bots .bot-who h2 { margin: 0; font: 700 30px/1.1 var(--titl
 .rd-bots .bot-ico { display: grid; place-items: center; width: 64px; height: 64px; background: #23242f; flex: none; }
 .rd-bots .bot-ico.big { width: 84px; height: 84px; }
 .rd-bots .bot-ico svg { width: 86%; height: 86%; }
+.rd-bots .bot-ico .paint { width: 100%; height: 100%; display: block; } /* painted portraits bring their own backdrop */
 html[data-theme] .rd-bots .bot-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid !important; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); align-content: start; gap: 10px; padding: 2px !important; margin: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; scrollbar-width: none; overscroll-behavior: contain; contain: paint; }
 html[data-theme] .rd-bots .bot { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; outline: 2px solid transparent; }
 html[data-theme] .rd-bots .bot b { font: 700 16px/1.1 var(--title); color: #c9c7d6; text-align: center; overflow-wrap: anywhere; }
 html[data-theme] .rd-bots .bot:hover { background: #1b1c25; }
-html[data-theme] .rd-bots .bot.on { background: #23242f; outline-color: #e0b07a; }
+html[data-theme] .rd-bots .bot.on { background: #23242f; outline-color: var(--fav, #e0b07a); }
 html[data-theme] .rd-bots .bot.on b { color: #fff; }
 
 /* Dec 4 tutorial pass 2 */
@@ -766,11 +767,14 @@ html[data-theme] .duel .fighter .status-slot > .status-row { flex-wrap: nowrap !
 html[data-theme] .duel .hp-charge.hp-charge.hp-charge { font-size: clamp(19px, 2.9vmin, 28px) !important; }
 html[data-theme] .duel .hp-charge.hp-charge.hp-charge > .lab { font-size: .7em !important; text-transform: none !important; letter-spacing: 0 !important; }
 /* Slowing (Dec 4): the foe's slow-spell hold, under its bar where the charge words go. Faint until it counts. */
+html[data-theme] .duel .hp-charge { bottom: auto !important; } /* a real row under the bar (an old rule pinned it to 0 height) */
 html[data-theme] .duel .hp-charge.slowing { align-items: center; gap: 8px; }
 html[data-theme] .duel .hp-charge.slowing .w-full { color: #a9a7b6; }
 html[data-theme] .duel .hp-charge.slowing.on .w-full, html[data-theme] .duel .hp-charge.slowing.full .w-full { color: var(--c, #fff); }
 html[data-theme] .slow-fill { position: relative; width: 5em; height: .4em; background: #2b2c33; box-shadow: 0 0 0 2px #0b0c11; overflow: hidden; }
-html[data-theme] .slow-fill::after { content: ''; position: absolute; inset: 0; width: calc(var(--pull) * 100%); background: var(--c, #fff); }
+html[data-theme] .slow-fill::after { content: ''; position: absolute; inset: 0; background: var(--c, #fff); transform-origin: left; transform: scaleX(1);
+  animation: slow-grow var(--dur, 1s) linear var(--at, 0ms) both; }
+@keyframes slow-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 /* Dec 4: in the arena the old themes' outline ink is dark again (the redesign made --ink light for page text,
    which gave spell names, hit numbers and countdowns white outlines). Menus over the arena keep the light ink. */
 html[data-theme] .duel { --ink: #0b0c11; }
@@ -856,3 +860,69 @@ html[data-theme] body :is(.tc, .bot, .slab, .p3-tile:is(button)):hover { filter:
 html[data-theme] body :is(button, [role="button"]):not(.band):not(:disabled):not(.on):not([aria-pressed="true"]):not(.rd-back):not(.rd-home):not(.pb-add):not(.slab-head):hover,
 html[data-theme] body :is(.tc, .bot:not(.on), .p3-tile:is(button)):hover { outline: 2px solid rgba(255, 255, 255, .2) !important; outline-offset: -2px; }
 html[data-theme] body :is(button, [role="button"]):not(.band):not(:disabled):active { transform: scale(.97) !important; }
+
+/* Training dummy settings (Dec 4 mockup, built Dec 5): plain gray headings, one-line rows with the value in a
+   dark box, spells as checkbox rows with an editable time box. */
+.dm.dz .dz-h { margin: 14px 0 4px; font-family: var(--title, inherit); font-weight: 700; font-size: 20px; color: #8d8ba0; border: 0; padding: 0; }
+.dm.dz .dz-h::before { content: none; }
+.dm.dz .dz-rows { display: flex; flex-direction: column; gap: 3px; }
+.dm.dz .dz-r { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; background: #16171e; font-size: 18px; color: #e8e6f0; }
+.dm.dz .dz-r:hover { background: #1b1c25; }
+.dm.dz .dz-n { flex: none; min-width: 112px; font-weight: 700; }
+.dm.dz .dz-v { margin-left: auto; flex: none; min-width: 58px; text-align: right; padding: 2px 10px; background: #0b0c11; font-weight: 700; font-size: 17px; color: #fff; white-space: nowrap; }
+.dm.dz select.dz-pick { min-width: 0; max-width: 60%; text-align: left; border: 0; border-radius: 0; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
+.dm.dz select.dz-pick:hover { background: #1d1f28; }
+.dm.dz .dz-range { flex: 1; min-width: 0; height: 18px; margin: 0; background: transparent; appearance: none; -webkit-appearance: none; cursor: pointer; }
+.dm.dz .dz-range::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(#8fd8ff, #8fd8ff) 0 0 / var(--f) 100% no-repeat, #262734; }
+.dm.dz .dz-range::-moz-range-track { height: 4px; background: linear-gradient(#8fd8ff, #8fd8ff) 0 0 / var(--f) 100% no-repeat, #262734; }
+.dm.dz .dz-range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 16px; margin-top: -6px; background: #fff; border: 0; border-radius: 0; }
+.dm.dz .dz-range::-moz-range-thumb { width: 12px; height: 16px; background: #fff; border: 0; border-radius: 0; }
+.dm.dz .dz-range:hover::-webkit-slider-thumb { background: #8fd8ff; }
+.dm.dz .dz-range:hover::-moz-range-thumb { background: #8fd8ff; }
+.dm.dz .dz-seg { margin-left: auto; display: flex; gap: 2px; }
+.dm.dz .dz-seg button { min-width: 52px; padding: 3px 12px; border: 0; border-radius: 0; background: #0b0c11; font: inherit; font-weight: 700; font-size: 16px; color: #55546a; cursor: pointer; box-shadow: none; }
+.dm.dz .dz-seg button:hover { color: #c9c7d6; background: #1d1f28; }
+.dm.dz .dz-seg button.on { background: #2a1a12; color: #ffc29a; }
+/* Spells */
+.dm.dz .dz-spells section { margin-bottom: 4px; }
+.dm.dz .dz-el { display: flex; align-items: baseline; gap: 8px; width: 100%; margin: 10px 0 4px; padding: 0; border: 0; background: none; box-shadow: none; text-align: left;
+  font-family: var(--title, inherit); font-weight: 700; font-size: 19px; color: var(--c); cursor: pointer; }
+.dm.dz .dz-el small { margin-left: auto; font-family: inherit; font-weight: 500; font-size: 15px; color: #8d8ba0; }
+.dm.dz .dz-el:hover small { color: #c9c7d6; }
+.dm.dz .dz-sp { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 0; background: #16171e; margin-bottom: 3px; }
+.dm.dz .dz-sp:hover { background: #1b1c25; }
+.dm.dz .dz-pick-sp { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 8px; border: 0; border-radius: 0; background: none; box-shadow: none;
+  font: inherit; font-size: 18px; color: #e8e6f0; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+.dm.dz .dz-sp.off .dz-pick-sp { color: #55546a; }
+.dm.dz .dz-ck { width: 18px; height: 18px; flex: none; border: 2px solid var(--c); box-sizing: border-box; }
+.dm.dz .dz-sp:not(.off) .dz-ck { background: var(--c); }
+.dm.dz .dz-t { display: flex; align-items: center; flex: none; padding: 1px 8px; background: #0b0c11; font-weight: 700; font-size: 16px; color: #c9c7d6; cursor: text; }
+.dm.dz .dz-t:hover { background: #1d1f28; }
+.dm.dz .dz-t input { width: 3.2ch; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: right; outline: none; }
+.dm.dz .dz-t span { margin-left: 3px; }
+.dm.dz .dz-t:focus-within { background: #1d1f28; }
+.dm.dz .dz-t.custom { color: #ffe14d; }
+.dm.dz .dz-sp.off .dz-t { color: #55546a; }
+.dm.dz .dm-foot .dm-seg { gap: 2px; border: 0; box-shadow: none; background: none; }
+.dm.dz .dm-foot .dm-seg button { padding: 6px 12px; border: 0; border-radius: 0; background: #1d1f28; box-shadow: none; font-weight: 700; color: #c9c7d6; }
+.dm.dz .dm-foot .dm-seg button:hover { background: #2a2c3a; color: #fff; }
+.dm.dz .dz-el { min-height: 0; height: auto; }
+html[data-theme] .dm.dz .dz-t input, html[data-theme] .dm.dz .dz-t input:focus, html[data-theme] .dm.dz .dz-t input:focus-visible { box-shadow: none !important; border: 0 !important; outline: none !important; border-radius: 0; } /* the theme rings every focused input; this box shows focus by its background */
+/* Start battle (Dec 5): a deep green, not lime. */
+html[data-theme] .rd-bots .bot-start { background: #2f7a47 !important; color: #effbf2 !important; }
+html[data-theme] .rd-bots .bot-start:not(:disabled):hover { background: #388f54 !important; }
+/* Settings hints (Dec 4 menus mockup): one line above the sections, filled by the setting under the pointer. */
+.hint-line { position: sticky; top: 0; z-index: 1; margin: 6px 0 8px; padding: 6px 4px; min-height: 2.6em; display: flex; align-items: center; justify-content: center; text-align: center;
+  background: #101117; font: 500 15px/1.3 var(--title, inherit); color: #77758a; }
+.hint-line.on { color: #e8e6f0; }
+/* In-fight menu buttons (Dec 4 menus mockup): Resume and the leaving button side by side on top, the rest paired below. */
+html[data-theme] .pause-menu .pm-tiles { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 6px; }
+html[data-theme] .pause-menu .pm-tiles .pm-tile { order: 2; min-width: 0; }
+html[data-theme] .pause-menu .pm-tiles .pm-tile.go { order: 0; }
+html[data-theme] .pause-menu .pm-tiles .pm-tile.stop { order: 1; }
+html[data-theme] .pause-menu .pm-tiles .pm-tile.stop ~ .pm-tile.stop { order: 3; }
+/* Dec 5: a small picture left of each name (bot portrait, or a hand sign for players), the name row's height. */
+html[data-theme] .duel .name-ico { flex: none; width: 22px; height: 22px; border-radius: 5px; overflow: hidden; display: block; background: #1d1e26; box-shadow: 0 0 0 1px #3a3b44; }
+html[data-theme] .duel .name-ico img, html[data-theme] .duel .name-ico .portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
+html[data-theme] .duel .name-ico.hand { background: #e8e6f0; }
+html[data-theme] .duel .name-ico.hand img { object-fit: contain; padding: 2px; box-sizing: border-box; }

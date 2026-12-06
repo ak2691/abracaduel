@@ -39,9 +39,10 @@ const MAX_MSG_BYTES = 64 * 1024
 const PING_MS = 20000
 const DIST = fileURLToPath(new URL('../apps/web/dist/', import.meta.url))
 // Rate limit, per socket: RATE messages a second on average, bursts up to BURST. Extra messages are dropped;
-// a socket that keeps flooding (KICK_AT over) is closed. A drawing player sends ~20 a second.
-const RATE = 60
-const BURST = 120
+// a socket that keeps flooding (KICK_AT over) is closed. A drawing player sends up to 60 strokes a second (Dec 5:
+// sent as drawn, capped at 60/s), plus its other actions.
+const RATE = 90
+const BURST = 150
 const KICK_AT = 600
 const MAX_PER_IP = 50 // open sockets from one address (Nov 30: was 12; dorms, apartments and mobile carriers share one)
 const RANKED_ON = false // Ranked queues (Nov 30: off while the rules change)

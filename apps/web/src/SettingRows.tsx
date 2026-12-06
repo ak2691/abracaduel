@@ -1,14 +1,14 @@
 // Game-style setting rows (Nov 25, reference: TETR.IO's config): each setting is its own slab with the name on
 // the left in the title font, a full-width control in the middle (end words under a slider), and the exact
 // value in a box on the right. Used by the in-match menu and home Settings.
-import { useState, type ReactNode } from 'react'
-import { ALLY_VIEW_MAX, ALLY_VIEW_MIN, PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getAllyView, getBarSide, getDrawingZoom, setAllyView, setBarSide, getPushGrowth, getSignDelay, setDrawingZoom, setPushGrowth, setSignDelay } from './settings'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ALLY_VIEW_MAX, ALLY_VIEW_MIN, PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getAllyView, getBarSide, setAllyView, setBarSide, getPushGrowth, getSignDelay, setPushGrowth, setSignDelay } from './settings'
 import { getVolume, play, setVolume } from './sfx'
 
 export function SlabSlider(p: { label: string; min: number; max: number; value: number; lo: string; hi: string; unit?: string; step?: number; show?: string; onChange: (v: number) => void; onRelease?: () => void; hint?: string; children?: ReactNode }) {
   const fill = ((p.value - p.min) / (p.max - p.min)) * 100
   return (
-    <div className="slab">
+    <div className="slab" data-hint={p.hint}>
       <span className="slab-label">{p.label}</span>
       <div className="slab-track">
         <input
@@ -35,7 +35,6 @@ export function SlabSlider(p: { label: string; min: number; max: number; value: 
           </>
         )}
       </b>
-      {p.hint && <p className="slab-hint">{p.hint}</p>}
       {p.children && <div className="slab-hint">{p.children}</div>}
     </div>
   )
@@ -43,7 +42,7 @@ export function SlabSlider(p: { label: string; min: number; max: number; value: 
 
 export function SlabChoice<T extends string>(p: { label: string; value: T; options: { v: T; name: string }[]; onChange: (v: T) => void; hint?: string }) {
   return (
-    <div className="slab">
+    <div className="slab" data-hint={p.hint}>
       <span className="slab-label">{p.label}</span>
       <div className="slab-choice" role="group" aria-label={p.label}>
         {p.options.map((o) => (
@@ -52,28 +51,10 @@ export function SlabChoice<T extends string>(p: { label: string; value: T; optio
           </button>
         ))}
       </div>
-      {p.hint && <p className="slab-hint">{p.hint}</p>}
     </div>
   )
 }
 
-export function DrawingZoomSlab() {
-  const [on, setOn] = useState(getDrawingZoom)
-  return (
-    <SlabChoice
-      label="Drawing zoom"
-      value={on ? 'on' : 'off'}
-      options={[{ v: 'off', name: 'Off' }, { v: 'on', name: 'On' }]}
-      hint="In 2v2, zooms in on a foe's small drawing so it's easier to see."
-      onChange={(v) => {
-        setOn(v === 'on')
-        setDrawingZoom(v === 'on')
-      }}
-    />
-  )
-}
-
-/** Which side of the frame the (short) health bar sits on; status icons and power fill the other side. */
 export function BarSideSlab() {
   const [side, setSide] = useState(getBarSide)
   return (
@@ -170,8 +151,8 @@ export function VolumeSlab() {
 }
 
 /** A settings group (Nov 30): a header you tap to open or close it. Closed at first, so the menu is a short list. */
-export function SlabSection({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
+export function SlabSection({ title, children, startOpen = false }: { title: string; children: ReactNode; startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen)
   return (
     <section className={`slab-section ${open ? 'open' : ''}`}>
       <h3>
@@ -187,3 +168,29 @@ export function SlabSection({ title, children }: { title: string; children: Reac
   )
 }
 
+
+/** One line above the settings that shows what the setting under the pointer (or last tapped) does (Dec 4 menus
+ *  mockup), instead of a paragraph under every row. Listens on its own parent only, and redraws only itself. */
+export function HintLine() {
+  const ref = useRef<HTMLParagraphElement>(null)
+  const [hint, setHint] = useState<string | null>(null)
+  useEffect(() => {
+    const host = ref.current?.parentElement
+    if (!host) return
+    const over = (e: Event) => setHint((e.target as Element).closest?.('[data-hint]')?.getAttribute('data-hint') ?? null)
+    const out = () => setHint(null)
+    host.addEventListener('pointerover', over)
+    host.addEventListener('focusin', over)
+    host.addEventListener('pointerleave', out)
+    return () => {
+      host.removeEventListener('pointerover', over)
+      host.removeEventListener('focusin', over)
+      host.removeEventListener('pointerleave', out)
+    }
+  }, [])
+  return (
+    <p ref={ref} className={`hint-line ${hint ? 'on' : ''}`} aria-live="polite">
+      {hint ?? 'Hover or tap a setting to see what it does'}
+    </p>
+  )
+}

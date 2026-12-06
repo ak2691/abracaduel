@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { Hand } from './recognition'
 import { DRAW_HAND_KEY, loadDrawHand } from './settings'
 import { PageTop } from './HomeCorner'
-import { BarSideSlab, DrawingZoomSlab, PushSlab, SignDelaySlab, SlabChoice, SlabSection, VolumeSlab } from './SettingRows'
+import { BarSideSlab, PushSlab, SignDelaySlab, SlabChoice, SlabSection, HintLine, VolumeSlab } from './SettingRows'
 
 const save = (k: string, v: string) => {
   try {
@@ -20,7 +20,8 @@ export function SettingsPage({ onHome }: { onHome: () => void }) {
     <main className="page info-page settings-page">
       <PageTop crumb="Settings" color="#c9c7d6" onBack={onHome} back="Home" />
       <div className="settings-list">
-        <SlabSection title="Controls">
+        <HintLine />
+        <SlabSection title="Controls" startOpen>
           <SlabChoice
             label="Draw with"
             value={draw}
@@ -35,7 +36,6 @@ export function SettingsPage({ onHome }: { onHome: () => void }) {
         </SlabSection>
         <SlabSection title="Display">
           <BarSideSlab />
-          <DrawingZoomSlab />
         </SlabSection>
         <SlabSection title="Sound">
           <VolumeSlab />

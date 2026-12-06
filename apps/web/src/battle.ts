@@ -1,5 +1,6 @@
 // Arenas: what the Spells page fights in. Practice = an AI enemy in the browser; online = a real
 // opponent through the server (online.ts). Both give the page the same Snapshot to draw.
+import { personaOf } from './botHands'
 import { CHILL_HEAVY_MS, CHILL_MS, THERMAL, Combat, COUNTER_CUTOFF, POWER_STEP, FIZZLE_LOCK_MS, FLY_MS, TWILIGHT_MS, MAX_HP, PARRY_POWER, PARRY_WINDOW_MS, STATIC_CUTOFF, LOB_PULL_MS, LOB_MIN_MS, canLob, type CombatView, type Fid, type Side, flightOf } from './combat'
 import { BEATS, chargeInfo, COMBOS_ON, COMBO_MIX, COMBO_SHAPE, COUNTER, QUICK, SIGNATURE, SPELL_TAGS, type SpellTag, hasTag, UNHOLY_SHAPES, ANGELIC_SHAPES, mixCounter, signsFor, spellName } from './spells'
 import { samplePath } from './shapePaths'
@@ -20,6 +21,14 @@ export interface OppCast {
   phase: 'charge' | 'draw' | 'ready'
   shape?: string // the readied spell's shape (online), for short labels
   points: Pt01[] // their drawing so far, as fractions of `view`
+  // Bots (local clock): the whole drawing and when it's drawn, so the page can reveal it every screen frame
+  // instead of in 25 ms steps (Dec 5: the steps read as jitter on fast bots).
+  all?: Pt01[]
+  // Online: the latest version of this cast, read every screen frame so new stroke points show as they arrive
+  // rather than on the next 25 ms page redraw (Dec 5).
+  live?: () => OppCast | null
+  drawFrom?: number
+  drawTo?: number
   // The box the points are in: a player's visible camera view (width / height), shown filling your
   // panel the way their camera filled theirs ('cover'); the AI's square box, shown whole ('contain').
   view: { aspect: number; fit: 'cover' | 'contain' }
@@ -145,8 +154,8 @@ export const AI: Record<Difficulty, AiStyle> = {
   pebble: { ...BOT, miss: 0.33, every: 2600, speed: 1.0, els: ['E', 'W', 'F'], moves: { line: 15, h: 80, signature: 5 }, order: 'alternate', react: 0.05, spamCounter: 0.25, habit: 'wall', habitStrength: 0.8 },
   ember: { ...BOT, bail: 0.05, feintRead: 0.1, fizzlePunish: 0, feint: 0.02, dodge: 0.03, miss: 0.28, every: 1300, speed: 0.95, els: ['F', 'L', 'I'], moves: LHS, order: 'fresh', react: 0.1, spamCounter: 0.35, habit: 'spammer', habitStrength: 0.8 },
   frost: { ...BOT, bail: 0.08, feintRead: 0.15, fizzlePunish: 0.05, feint: 0.03, dodge: 0.05, miss: 0.26, order: 'fresh', every: 1400, speed: 0.9, els: ['I', 'E', 'F'], moves: LHS, react: 0.2, spamCounter: 0.5, combos: ['thermal'], comboRate: 0.15, habit: 'setup', habitStrength: 0.8 },
-  cleric: { lobPct: 0.12, ...BOT, bail: 0.1, feintRead: 0.2, fizzlePunish: 0.05, feint: 0.04, dodge: 0.06, miss: 0.24, order: 'fresh', every: 1330, speed: 0.9, els: ['W', 'I', 'E'], moves: LHS, healBelow: 0.45, magic: ['aegis'], utility: 0.15, smart: 0.3, react: 0.2, spamCounter: 0.5, parry: 0.1, parrySig: 0.15, parryAim: 0.32, combos: ['glacier'], comboRate: 0.1, habit: 'exam', examOf: ['wall', 'spammer', 'setup'], habitStrength: 0.5 },
-  hexer: { lobPct: 0.1, setupDelay: 600, ...BOT, bail: 0.12, feintRead: 0.25, fizzlePunish: 0.08, feint: 0.05, dodge: 0.08, miss: 0.22, order: 'fresh', every: 1060, speed: 0.85, els: ['E', 'L', 'I'], moves: LHS, magic: UNHOLY_MAGIC, utility: 0.35, smart: 0.3, react: 0.25, reactMs: [1100, 1500], spamCounter: 0.55, combos: ['grave'], comboRate: 0.18, parry: 0.12, parrySig: 0.15, parryAim: 0.34, habit: 'curser', habitStrength: 0.6 },
+  cleric: { lobPct: 0.12, ...BOT, bail: 0.1, feintRead: 0.2, fizzlePunish: 0.05, feint: 0.04, dodge: 0.06, miss: 0.26, order: 'fresh', every: 1420, speed: 0.9, els: ['W', 'I', 'E'], moves: LHS, healBelow: 0.4, magic: ['aegis'], utility: 0.15, smart: 0.3, react: 0.2, spamCounter: 0.5, parry: 0.08, parrySig: 0.12, parryAim: 0.32, combos: ['glacier'], comboRate: 0.1, habit: 'exam', examOf: ['wall', 'spammer', 'setup'], habitStrength: 0.5 },
+  hexer: { lobPct: 0.1, setupDelay: 600, ...BOT, bail: 0.12, feintRead: 0.25, fizzlePunish: 0.08, feint: 0.05, dodge: 0.08, miss: 0.16, order: 'fresh', every: 890, speed: 0.81, els: ['E', 'L', 'I'], moves: LHS, magic: UNHOLY_MAGIC, utility: 0.25, smart: 0.35, react: 0.33, reactMs: [1050, 1400], spamCounter: 0.6, combos: ['grave'], comboRate: 0.18, parry: 0.17, parrySig: 0.2, parryAim: 0.35, habit: 'curser', habitStrength: 0.6 },
   tide: { lobPct: 0.12, setupDelay: 550, ...BOT, bail: 0.15, feintRead: 0.3, fizzlePunish: 0.1, feint: 0.06, dodge: 0.1, miss: 0.2, order: 'fresh', every: 1000, speed: 0.78, els: ['W', 'I', 'L'], moves: LHS, healBelow: 0.2, react: 0.35, reactMs: [1000, 1400], circle: 0.3, spamCounter: 0.6, combos: ['storm'], comboRate: 0.17, parry: 0.15, parrySig: 0.2, parryAim: 0.36, smart: 0.32, magic: ['aegis'], utility: 0.1, habit: 'counter', habitStrength: 0.45 },
   zealot: { lobPct: 0.14, setupDelay: 500, ...BOT, bail: 0.18, feintRead: 0.35, fizzlePunish: 0.12, feint: 0.07, dodge: 0.12, miss: 0.18, order: 'fresh', every: 980, speed: 0.78, els: ['F', 'E', 'W'], moves: LHS, magic: ALL_MAGIC, utility: 0.4, smart: 0.4, healBelow: 0.25, react: 0.42, reactMs: [1000, 1400], circle: 0.3, spamCounter: 0.65, combos: ['sunfire', 'twilight'], comboRate: 0.24, comboCounter: 0.3, parry: 0.18, parrySig: 0.2, parryAim: 0.38, habit: 'shadow', habitStrength: 0.6 },
   warden: { lobPct: 0.16, setupDelay: 450, ...BOT, bail: 0.2, feintRead: 0.4, fizzlePunish: 0.15, feint: 0.08, dodge: 0.14, miss: 0.17, every: 1120, speed: 0.75, healBelow: 0.25, react: 0.38, reactMs: [1000, 1300], spamCounter: 0.75, stun: 0.2, read: 0.1, magic: ALL_MAGIC, utility: 0.03, smart: 0.42, combos: ['magma', 'glacier'], comboRate: 0.12, parry: 0.2, parrySig: 0.25, parryAim: 0.4, circle: 0.32, habit: 'interrupter', habitStrength: 0.6 },
@@ -155,7 +164,7 @@ export const AI: Record<Difficulty, AiStyle> = {
   archmage: { lobPct: 0.26, setupDelay: 250, parry: 0.42, parrySig: 0.46, parryAim: 0.48, reparry: 0.08, spamAt: 3, every: 650, speed: 0.57, ramp: true, healBelow: 0.36, react: 0.56, reactMs: [700, 950], circle: 0.45, miss: 0.07, capitalize: true, reroll: 1800, spamCounter: 0.9, stun: 0.45, read: 0.65, heal: 0.65, dodge: 0.15, bail: 0.5, feintRead: 0.7, fizzlePunish: 0.4, feint: 0.15, healPunish: false, drop: 0.28, utility: 0.2, smart: 0.75, combos: ALL_COMBOS.filter((c) => c !== 'glacier'), comboRate: 0.19, comboCounter: 0.5, habit: 'shapeshift', habitStrength: 0.35 },
   lich: { lobPct: 0.3, setupDelay: 200, parry: 0.45, parrySig: 0.5, parryAim: 0.5, reparry: 0.12, spamAt: 3, every: 610, speed: 0.55, ramp: true, healBelow: 0.4, react: 0.6, reactMs: [650, 880], circle: 0.5, miss: 0.04, capitalize: true, reroll: 1400, spamCounter: 0.92, stun: 0.55, read: 0.9, heal: 0.8, dodge: 0.32, bail: 0.6, feintRead: 0.85, fizzlePunish: 0.5, feint: 0.18, healPunish: true, drop: 0.33, utility: 0.26, smart: 1, combos: ALL_COMBOS, comboRate: 0.22, comboCounter: 0.75, habit: 'mirror', habitStrength: 0.35 },
   // The finale: the whole kit, used on purpose, no mistakes. A step above Lich in every number.
-  ascendant: { lobPct: 0.35, setupDelay: 150, parry: 0.5, parrySig: 0.55, parryAim: 0.53, reparry: 0.15, spamAt: 3, every: 500, speed: 0.53, ramp: true, healBelow: 0.4, react: 0.66, reactMs: [580, 780], circle: 0.6, miss: 0, capitalize: true, reroll: 1200, spamCounter: 0.95, stun: 0.6, read: 1, heal: 0.88, dodge: 0.38, bail: 0.7, feintRead: 1, fizzlePunish: 0.6, feint: 0.2, healPunish: true, drop: 0.38, utility: 0.3, smart: 1, combos: ALL_COMBOS, comboRate: 0.3, comboCounter: 1, habit: 'exam', examOf: ['setup', 'counter', 'interrupter', 'punisher', 'mirror', 'mirror'], habitStrength: 0.3 },
+  ascendant: { lobPct: 0.35, setupDelay: 150, parry: 0.5, parrySig: 0.55, parryAim: 0.53, reparry: 0.15, spamAt: 3, every: 498, speed: 0.53, ramp: true, healBelow: 0.4, react: 0.66, reactMs: [580, 780], circle: 0.6, miss: 0, capitalize: true, reroll: 1200, spamCounter: 0.95, stun: 0.6, read: 1, heal: 0.88, dodge: 0.38, bail: 0.7, feintRead: 1, fizzlePunish: 0.6, feint: 0.2, healPunish: true, drop: 0.38, utility: 0.3, smart: 1, combos: ALL_COMBOS, comboRate: 0.3, comboCounter: 1, habit: 'exam', examOf: ['setup', 'counter', 'interrupter', 'punisher', 'mirror', 'mirror'], habitStrength: 0.3 },
 }
 /** The practice ladder, in order. */
 export const LADDER: { id: Difficulty; name: string }[] = [
@@ -380,6 +389,7 @@ export const signTimes = (sp: { chargeMs: number; signGap?: number }, signs: str
   signs.slice(1).map((el, i) => ({ at: now + (sp.signGap ? sp.signGap : sp.chargeMs / signs.length) * (i + 1), el }))
 
 type EnemyCast = ReturnType<typeof spellOf> & {
+  styled?: boolean // its bot's hand is applied to the points (botHands.ts)
   start: number
   ends: number
   counter?: boolean
@@ -409,6 +419,20 @@ export class PracticeArena implements Arena {
   private nextEnemyAt = 0
   private started = 0
   private style = AI.adept
+  private persona: ReturnType<typeof personaOf> // how this bot casts (rhythm and hand), ladder bots only
+  private who = '' // ladder bot id ('' for Duo Tower styles): picks its tell
+  private seenHits = new Set<number>() // Rook: its hits it already celebrated
+  private holdTell: number | null = null // Vell / Lady Glass: when it started holding still for you
+  private baseStyle = AI.adept // its style before moods (moods adjust a copy every tick)
+  private shifts = 0 // Tamsin: swaps so far (even: green side, odd: violet)
+  private mess = false // rattled (Pip panicking, Rook losing): a messier hand
+  private low = false // its HP is under a third
+  private startled = false // Bram just woke from a nod-off: the next drawing comes fast
+  private sawFizzle = false // Hollis: your fizzle she already corrected
+  private slips = new Set<string>() // Vell: your kinds of mistake he's seen this fight
+  private slipOn = new Set<string>() // ...and the ones happening right now (so each counts once)
+  private finalPhase = 0 // Archwizard: 0 not yet, 1 the still beat, 2 the burst, 3 the rest of the fight
+  private burst = 0 // Archwizard: quick casts left in his burst
   private els = ENEMY_ELEMENTS
   private own = [...ENEMY_ELEMENTS, 'A', 'U'] // elements it can counter with
   private magic = ALL_MAGIC
@@ -473,10 +497,21 @@ export class PracticeArena implements Arena {
   /** `combat`: the ladder sim (scripts/ladder-sim.ts) passes a shared fight, so two bots can play each other. */
   start(now: number, difficulty: Difficulty = 'pebble', combat?: FightLike) {
     this.startWith(now, AI[difficulty], LADDER.findIndex((b) => b.id === difficulty) / (LADDER.length - 1), combat)
+    this.persona = personaOf(difficulty)
+    this.who = difficulty
   }
   /** Start with any style (Duo Tower bots: a floor's skill with its own kit and habit). `p`: 0..1 up the tower. */
   startWith(now: number, style: AiStyle, p: number, combat?: FightLike) {
     this.p = p
+    this.persona = undefined
+    this.who = ''
+    this.shifts = 0
+    this.mess = this.low = this.startled = this.sawFizzle = false
+    this.slips.clear()
+    this.slipOn.clear()
+    this.finalPhase = this.burst = 0
+    this.seenHits.clear()
+    this.holdTell = null
     this.clock = now
     this.healNext = false
     this.combat = combat ?? new Combat()
@@ -484,6 +519,7 @@ export class PracticeArena implements Arena {
     const tagged = (pool: string[], tags?: SpellTag[]) => (tags ? pool.filter((x) => tags.some((t) => hasTag(x, t))) : [])
     const comboKit = [...new Set([...(style.combos ?? []), ...tagged(ALL_COMBOS, style.comboTags)])]
     this.style = { ...style, combos: comboKit.length ? comboKit : style.combos }
+    this.baseStyle = { ...this.style }
     this.els = this.style.els ?? ENEMY_ELEMENTS
     this.magic = style.magic || style.magicTags ? [...new Set([...(style.magic ?? []), ...tagged(ALL_MAGIC, style.magicTags)])] : ALL_MAGIC
     this.own = [...this.els, ...(this.magic.some((m) => ANGELIC_SHAPES.includes(m)) || this.style.healBelow > 0 ? ['A'] : []), ...(this.magic.some((m) => UNHOLY_MAGIC.includes(m)) ? ['U'] : [])]
@@ -600,12 +636,146 @@ export class PracticeArena implements Arena {
       shape: e.shape,
       name: phase === 'ready' ? e.name : null,
       phase,
-      drawn: e.drawMs ? Math.max(0, Math.min(1, (t - e.chargeMs) / e.drawMs)) : 1,
+      drawn: this.paced(e.drawMs ? Math.max(0, Math.min(1, (t - e.chargeMs) / e.drawMs)) : 1),
       progress: Math.min(1, t / (e.ends - e.start)),
       pull: e.pulled && now > e.ends - e.pulled ? Math.min(1, (now - (e.ends - e.pulled)) / LOB_PULL_MS) : undefined, // a Lob's pull back
     }
   }
 
+  /** Share of its drawing shown at this share of the drawing time, in its bot's pace (botHands.ts). */
+  private paced(u: number) {
+    return u // even speed for every bot (Dec 5): uneven per-bot pacing read as jitter (botHands.ts pace kept, unused)
+  }
+  private handCtx() {
+    return { side: this.shifts % 2, mess: this.mess }
+  }
+  /** Moods (plans/bot-casting-personality.md): how it changes as the fight swings. Starts from its base style
+   *  every tick, so moods never stack. */
+  private mood(v: CombatView) {
+    if (!this.who) return
+    const b = this.baseStyle, s = this.style
+    s.every = b.every
+    s.habitStrength = b.habitStrength
+    s.miss = b.miss
+    s.comboRate = b.comboRate
+    const me = v.hp.enemy / v.maxHp.enemy, foe = v.hp.player / v.maxHp.player
+    this.low = me < 0.33
+    this.mess = false
+    const more = (n: number) => (s.habitStrength = Math.min(1, (b.habitStrength ?? 0) + n))
+    switch (this.who) {
+      case 'pebble': // "Now THIS is a fight": a bit quicker when low
+        if (this.low) s.every = b.every * 0.85
+        break
+      case 'ember': // panics: faster and messier
+        if (this.low) {
+          s.every = b.every * 0.8
+          s.miss = Math.min(0.5, b.miss + 0.1)
+          this.mess = true
+        }
+        break
+      case 'frost': // winning: slower, smugger
+        if (me - foe > 0.25) s.every = b.every * 1.15
+        break
+      case 'cleric': // you're low: he gets faster, and kinder
+        if (foe < 0.33) s.every = b.every * 0.85
+        break
+      case 'hexer': // you're cursed: she goes quiet and waits for it to bite
+        if (v.noHeal.player > 0 || v.doom.player > 0) s.every = b.every * 1.1
+        break
+      case 'zealot': // low: hides more
+      case 'lich': // low: copies more, colder
+        if (this.low) more(0.2)
+        break
+      case 'warden': // losing: more interrupts
+        if (me < foe - 0.15) more(0.2)
+        break
+      case 'ascendant': // final phase: a touch sharper
+        if (this.finalPhase === 3) s.every = b.every * 0.93
+        break
+      case 'adept': // winning: shows off with combos; losing: sloppy
+        if (me > foe + 0.15) s.comboRate = Math.min(0.5, (b.comboRate ?? 0) * 1.8)
+        else if (me < foe - 0.15) {
+          s.miss = Math.min(0.5, b.miss + 0.08)
+          this.mess = true
+        }
+        break
+    }
+  }
+  /** Tells (plans/bot-casting-personality.md): a small visible habit before its favorite move, so learning a bot
+   *  means learning its tell. They shrink up the ladder (k) but never vanish. Only habit casts get one. */
+  private tell<T extends ReturnType<typeof spellOf>>(sp: T, now: number): T {
+    const k = lerp(1, 0.45, this.p)
+    const big = sp.shape === 'h' || sp.shape === SIGNATURE[sp.el]
+    switch (this.who) {
+      case 'pebble': // a long wind-up: the charge sits before the heavy is drawn
+        return big ? { ...sp, chargeMs: sp.chargeMs + 700 * k } : sp
+      case 'ember': // a flurry: the light right before his heavy comes extra fast
+        return sp.shape === 'line' && this.spamN === 2 ? { ...sp, drawMs: sp.drawMs * 0.6 } : sp
+      case 'frost': // the chill, then one beat of stillness before the big hit
+        return sp.shape === 'h' && sp.el !== 'I' ? { ...sp, chargeMs: sp.chargeMs + 350 * k } : sp
+      case 'hexer': // her curses are drawn slowly, on purpose
+        return hasTag(sp.shape, 'setup') || hasTag(sp.el, 'antiHeal') ? { ...sp, drawMs: sp.drawMs * (1 + 0.25 * k) } : sp
+      case 'zealot': // everything goes still just before the Shroud
+        return hasTag(sp.shape, 'stealth') ? { ...sp, chargeMs: sp.chargeMs + 450 * k } : sp
+      case 'archmage': // right after a swap, her first cast is held a moment
+        return now - (this.shiftAt - SHIFT_MS) < 3000 ? { ...sp, chargeMs: sp.chargeMs + 500 * k } : sp
+      case 'ascendant': // barely there, and gone in his final phase
+        return this.finalPhase >= 2 ? sp : { ...sp, chargeMs: sp.chargeMs + 150 }
+      default:
+        return sp
+    }
+  }
+  /** Tells that are about waiting: Vell goes still while you draw (he's watching for the interrupt), Lady Glass
+   *  while you charge your favorite element (about to copy it), Rook pauses after landing a hit (enjoying it). */
+  private holdTells(now: number, v: CombatView) {
+    // Hits it lands on you: Rook pauses to enjoy it; Alden heals himself right after hurting you.
+    if (this.who === 'adept' || this.who === 'cleric')
+      for (const b of v.bolts)
+        if (b.to === 'player' && b.landed && !this.seenHits.has(b.id)) {
+          this.seenHits.add(b.id)
+          if (this.who === 'adept') this.nextEnemyAt = Math.max(this.nextEnemyAt, now + 350 * lerp(1, 0.45, this.p))
+          else if (v.hp.enemy / v.maxHp.enemy < 0.9 && Math.random() < 0.25) this.healNext = true
+        }
+    // Hollis corrects you: you fizzled, so she answers at once.
+    if (this.who === 'frost') {
+      if (v.fizzled.player > 0 && !this.sawFizzle && !this.enemy) this.nextEnemyAt = Math.min(this.nextEnemyAt, now)
+      this.sawFizzle = v.fizzled.player > 0
+    }
+    // Vell marks your mistakes: the same kind of slip a second time, and he punishes it at once, big.
+    if (this.who === 'warden') {
+      const kinds: [string, boolean][] = [['fizzle', v.fizzled.player > 0], ['silenced', v.silenced.player > 0], ['locked', v.locked.player > 0], ['staggered', v.staggered.player > 0]]
+      for (const [kind, on] of kinds) {
+        if (on && !this.slipOn.has(kind)) {
+          if (this.slips.has(kind) && !this.enemy) {
+            this.followBig = true
+            this.nextEnemyAt = Math.min(this.nextEnemyAt, now)
+          }
+          this.slips.add(kind)
+        }
+        if (on) this.slipOn.add(kind)
+        else this.slipOn.delete(kind)
+      }
+    }
+    // The Archwizard's last lesson: at a quarter health he goes still for a beat, then three casts back to back,
+    // then the rest of the fight a little sharper (not much faster).
+    if (this.who === 'ascendant') {
+      if (this.finalPhase === 0 && v.hp.enemy / v.maxHp.enemy < 0.25) {
+        this.finalPhase = 1
+        this.nextEnemyAt = Math.max(this.nextEnemyAt, now + 1200)
+      } else if (this.finalPhase === 1 && !this.enemy && now >= this.nextEnemyAt) {
+        this.finalPhase = 2
+        this.burst = 3
+      }
+    }
+    if (this.enemy || now < this.nextEnemyAt) return
+    const k = lerp(1, 0.45, this.p)
+    const drawing = this.playerStrokeAt !== null && now - this.playerStrokeAt > 200
+    const waiting = (this.who === 'warden' && this.cur === 'interrupter' && drawing) || (this.who === 'lich' && this.cur === 'mirror' && !!this.playerCharge && this.playerCharge.el === this.favorite())
+    if (waiting && !(v.doom.enemy > 0)) {
+      this.holdTell ??= now
+      if (now - this.holdTell < 1500 * k) this.nextEnemyAt = now + 100
+    } else this.holdTell = null
+  }
   /** Rolls whether this choice follows its habit. */
   private habitRoll() {
     return Math.random() < (this.style.habitStrength ?? 0)
@@ -615,7 +785,8 @@ export class PracticeArena implements Arena {
     if (this.style.habit !== 'shapeshift' || now < this.shiftAt) return
     const rest = SHIFT_HABITS.filter((h) => h !== this.cur)
     this.cur = rest[Math.floor(Math.random() * rest.length)]
-    this.shiftAt = now + SHIFT_MS
+    this.shifts++ // her other side takes over: new rhythm and hand too
+    this.shiftAt = now + SHIFT_MS * (this.low ? 0.5 : 1)
   }
   /** The element you charge most (mirror), once it has seen a few. */
   private favorite() {
@@ -840,7 +1011,7 @@ export class PracticeArena implements Arena {
       return this.cast('W', 'line', sp)
     const pay = this.payoffSpell(now, sp)
     if (pay) return pay
-    if (s.feint && Math.random() < s.feint) {
+    if (s.feint && Math.random() < s.feint * (this.who === 'hexer' ? 1.4 : 1)) { // Morwen loves a fake
       const b = this.baitSpell(now, sp)
       if (b) {
         this.baitNext = true
@@ -851,7 +1022,7 @@ export class PracticeArena implements Arena {
     const habit = this.habitSpell(now, v, sp)
     if (habit) {
       if (Math.random() < 0.35) this.bark('habit', now)
-      return habit
+      return this.tell(habit, now)
     }
     const combo = this.comboSpell(now, v, sp)
     if (combo) return combo
@@ -1297,9 +1468,12 @@ export class PracticeArena implements Arena {
       if (e && !e.counter && e.shape !== 'line' && now - e.start > e.chargeMs && Math.random() < lerp(0.4, 1, s.smart)) chance *= 0.15
       // Its counter will be out before your spell lands: it throws that instead of parrying.
       if (e?.counter && e.ends <= lands) chance = 0
+      // Lady Glass's moment: the same spell a third time in a row is always parried, perfectly timed.
+      const sure = this.who === 'lich' && !b.reflected && this.thrown.length >= 2 && this.thrown.slice(-2).every((k) => k === key) && !(e?.counter && e.ends <= lands)
+      if (sure) chance = 1
       if (Math.random() >= chance) continue
       // Bigger windows are easier to hit; a miss is a mistimed push (too early).
-      const aim = Math.min(0.97, (s.parryAim ?? 0) * Math.sqrt(win / PARRY_WINDOW_MS))
+      const aim = sure ? 1 : Math.min(0.97, (s.parryAim ?? 0) * Math.sqrt(win / PARRY_WINDOW_MS))
       this.parryAt = Math.random() < aim ? lands - 10 - Math.random() * (win - 30) : lands - win - 80 - Math.random() * 250
       this.parryAt = Math.max(now, this.parryAt)
     }
@@ -1335,9 +1509,13 @@ export class PracticeArena implements Arena {
   private enemyView(now: number): OppCast | null {
     const e = this.enemy
     if (!e) return null
+    if (this.persona && !e.styled && e.points.length > 1) {
+      e.points = this.persona.hand(e.points, this.handCtx())
+      e.styled = true
+    }
     const t = now - e.start
     const phase = t < e.chargeMs ? 'charge' : t < e.chargeMs + e.drawMs ? 'draw' : 'ready'
-    const drawn = e.drawMs ? Math.max(0, Math.min(1, (t - e.chargeMs) / e.drawMs)) : 1
+    const drawn = this.paced(e.drawMs ? Math.max(0, Math.min(1, (t - e.chargeMs) / e.drawMs)) : 1)
     return {
       el: e.el,
       name: phase === 'ready' ? e.name : null,
@@ -1345,6 +1523,9 @@ export class PracticeArena implements Arena {
       phase,
       points: e.points.slice(0, Math.max(0, Math.ceil(drawn * e.points.length))),
       view: { aspect: 1, fit: 'contain' },
+      all: e.points,
+      drawFrom: now - t + e.chargeMs,
+      drawTo: now - t + e.chargeMs + e.drawMs,
       progress: t / (e.ends - e.start),
       pull: e.pulled && now > e.ends - e.pulled ? Math.min(1, (now - (e.ends - e.pulled)) / LOB_PULL_MS) : undefined,
     }
@@ -1550,7 +1731,7 @@ export class PracticeArena implements Arena {
         this.breakGlacier(now, v)
         this.releaseCheck(now, v)
         // Your Aegis is storing (Dec 3): smarter bots hold their next cast to let it fade instead of feeding it.
-        if (!this.enemy && now >= this.nextEnemyAt && v.shield.player > 0 && v.aegisMs.player > 0 && this.style.smart >= 0.3 && now - this.waitedArmor > 6000 && Math.random() < lerp(0, 0.7, this.style.smart)) {
+        if (!this.enemy && now >= this.nextEnemyAt && v.shield.player > 0 && v.aegisMs.player > 0 && v.aegisStored.player < 1 && this.style.smart >= 0.3 && now - this.waitedArmor > 6000 && Math.random() < lerp(0, 0.7, this.style.smart)) {
           this.waitedArmor = now
           this.nextEnemyAt = now + Math.min(v.aegisMs.player + 100, lerp(800, 2500, this.style.smart))
         }
@@ -1563,10 +1744,13 @@ export class PracticeArena implements Arena {
           this.holdSince ??= now
           if (now - this.holdSince < (2500 * (this.style.habitStrength ?? 0)) / 0.6) this.nextEnemyAt = now + 200
         } else if (!this.playerCharge) this.holdSince = null
+        this.mood(v)
+        this.holdTells(now, v)
         if (!this.enemy && now >= this.nextEnemyAt) {
           this.baitNext = false
           const sp = this.nextSpell(now, v)
-          const drawMs = sp.drawMs
+          const drawMs = sp.drawMs * (this.startled ? 0.7 : 1) // Bram, startled awake: a fast one
+          this.startled = false
           const signs = signsFor(sp.el)
           // A Lob: pulls back after readying (you see it gather), then throws slower.
           const pulled = !this.baitNext && canLob(sp.el, sp.shape) && Math.random() < (this.style.lobPct ?? 0) ? LOB_MIN_MS + Math.random() * (LOB_PULL_MS - LOB_MIN_MS) : 0
@@ -1597,7 +1781,11 @@ export class PracticeArena implements Arena {
           // breath (like a person), plus the usual jitter.
           const after = e.shape === 'line' ? 0.6 : e.el in COMBO_SHAPE ? 1.4 : e.shape === 'h' ? 1 : 1.2
           const gap = this.style.every * (this.speed(now) / this.style.speed) * after
-          this.nextEnemyAt = now + gap * (1 + (Math.random() * 2 - 1) * ENEMY_JITTER)
+          let beat = this.persona ? this.persona.rhythm(this.handCtx()) : 1 + (Math.random() * 2 - 1) * ENEMY_JITTER
+          if (this.who === 'pebble' && beat > 2) this.startled = true // he nodded off; he'll wake with a jolt
+          if (this.who === 'zealot' && hasTag(e.shape, 'stealth')) beat *= 0.3 // out of the dark, twice in a row
+          if (this.burst > 0 && --this.burst === 0) this.finalPhase = 3
+          this.nextEnemyAt = now + (this.finalPhase === 2 ? 150 : gap * beat)
           // A setup thrown (any Ice, Frozen Prison, Thermal, Twilight): cash it in, starting now.
           // Adept and up always do, after a short beat to react (0.6 s at Morwen down to 0.15 s at the top).
           const setupMs = e.counter || e.shape === QUICK ? 0
@@ -1750,6 +1938,9 @@ export class DummyArena implements Arena {
       phase,
       points: e.points.slice(0, Math.max(0, Math.ceil(drawn * e.points.length))),
       view: { aspect: 1, fit: 'contain' },
+      all: e.points,
+      drawFrom: now - t + e.chargeMs,
+      drawTo: now - t + e.chargeMs + e.drawMs,
       progress: t / (e.ends - e.start),
       pull: e.pulled && now > e.ends - e.pulled ? Math.min(1, (now - (e.ends - e.pulled)) / LOB_PULL_MS) : undefined,
     }

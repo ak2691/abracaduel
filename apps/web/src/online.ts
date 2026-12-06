@@ -80,6 +80,7 @@ const EMPTY_VIEW: CombatView = {
   soaked: { player: 0, enemy: 0 },
   grounded: { player: 0, enemy: 0 },
   blessed: { player: 0, enemy: 0 },
+  boost: { player: {}, enemy: {} },
   fog: { player: 0, enemy: 0 },
   fogShots: { player: 0, enemy: 0 },
   noHeal: { player: 0, enemy: 0 },
@@ -101,6 +102,7 @@ const EMPTY_VIEW: CombatView = {
 const wsUrl = () => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`
 const RETRY_MS = 1500
 const RETRY_FOR_MS = 20000 // the server holds your seat 15 s; keep trying a little longer
+const STROKE_HZ = 60 // stroke messages a second at most (the server allows 90 messages a second in all)
 
 /** Who you are to the server. Per tab, kept across refreshes, so a refresh rejoins your room. */
 function sessionToken() {
@@ -163,7 +165,10 @@ export class OnlineArena implements Arena {
   private bots: Record<Fid, BotInfo> = {} // Duo Tower: the pair, as the server runs them
   private botPts = new Map<string, Pt01[]>() // each bot cast's drawing (the server sends just its shape and progress)
   private sentAim: Fid | null | undefined = undefined
-  private outbox: Pt01[] = [] // your stroke points, sent in batches
+  private outbox: Pt01[] = [] // your stroke points not sent yet
+  private liveOf: Record<string, () => OppCast | null> = {} // one stable reader per fighter (OppCast.live)
+  private sentAt = 0 // when the last stroke message went
+  private sendTimer = 0 // a send waiting out the 60/s cap
   private outAspect = 16 / 9 // your visible view's width / height
   info: LobbyInfo = {
     phase: 'connecting',
@@ -433,7 +438,7 @@ export class OnlineArena implements Arena {
         const o = cur ?? base(null)
         // Fractions of what they saw in their window; shown filling this panel the same way.
         const pts = ev.pts.map(([x, y]) => ({ x, y }))
-        set({ ...o, phase: 'draw', name: null, points: [...o.points, ...pts].slice(-600), view: { aspect: ev.a, fit: 'cover' } })
+        set({ ...o, phase: 'draw', name: null, points: [...o.points, ...pts].slice(-600), view: { aspect: ev.a, fit: 'cover' }, live: (this.liveOf[from] ??= () => this.casts[from] ?? null) })
         return
       }
       case 'readied':
@@ -455,9 +460,19 @@ export class OnlineArena implements Arena {
   sign(el: string) {
     this.send({ t: 'sign', el })
   }
+  /** Sent as drawn (Dec 5), so their screen gets your line in small, steady pieces: at most STROKE_HZ messages a
+   *  second, whatever the camera's frame rate. Points that come in faster wait and go together. */
   stroke(points: Pt01[], aspect: number) {
     this.outbox.push(...points)
     this.outAspect = aspect
+    if (this.sendTimer) return
+    const wait = this.sentAt + 1000 / STROKE_HZ - performance.now()
+    if (wait <= 0) this.flush()
+    else
+      this.sendTimer = window.setTimeout(() => {
+        this.sendTimer = 0
+        this.flush()
+      }, wait)
   }
   drew(shape: string | null) {
     this.flush()
@@ -493,13 +508,17 @@ export class OnlineArena implements Arena {
   }
 
   private flush() {
+    if (this.sendTimer) {
+      clearTimeout(this.sendTimer)
+      this.sendTimer = 0
+    }
     if (!this.outbox.length) return
+    this.sentAt = performance.now()
     this.send({ t: 'stroke', a: Math.round(this.outAspect * 1000) / 1000, pts: this.outbox.map((p) => [Math.round(p.x * 1e4) / 1e4, Math.round(p.y * 1e4) / 1e4]) }) // 4 places: the server reads the drawing from these
     this.outbox = []
   }
 
   update(): TeamSnapshot {
-    if (this.info.phase === 'fighting') this.flush() // ~20 batches a second (the page calls this every 50 ms)
     // The server's state wins: a readied spell that faded, or a charge that's gone (silenced, faded).
     for (const [id, o] of Object.entries(this.casts)) {
       if (o?.phase === 'ready' && !this.view.ready[id]) this.casts[id] = null

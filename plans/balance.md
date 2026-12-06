@@ -686,3 +686,37 @@ small alone (~9% per element per heavy) but stacks with Plasma; watch Plasma -> 
 - Was: a full counterspell of any element stopped a Heal charge or a ticking Regen. Now Unholy only (U already beats A, so stopping a held Heal charge is unchanged for Unholy; the change is that other elements no longer end a Regen or catch a Heal).
 - Effect: Angelic sustain is harder to shut down; Unholy gains a clear job (anti-heal) alongside shattering Aegis. Watch: healer bots (cleric) and Regen-heavy players may stall longer; check if Regen needs a shorter duration.
 - Bots: when countering a heal they now always sign U (was their freshest element).
+
+## Dec 5: Tidal Wave also washes Shroud and a touched Aegis
+- At 70%+ power it now washes Shrouded too, and an Aegis is washed away (what it stored is lost) if any of the Tidal hit went into it. An Aegis that was already full lets the hit through and stays.
+- Check vs the rest: Water becomes the main answer to Angelic/Unholy buff play (Unholy still the anti-heal and Aegis shatter, which turns the stored damage onto the holder; Tidal only deletes it). Aegis holders should release before a Tidal lands or feed it with a light first. Shroud on a teammate can be read through after a Tidal. Bots not retuned.
+
+## Dec 5: Channel built, then shelved and removed (plans/channel.md has why)
+- Both palms up, no charge: element recovery 1.5× for 1 s, then 3×. Cap 100%, no overflow.
+- Check vs the rest: 2 s channel = +7.5% per element over normal, ~+22% across 3 worn elements, for ~0.6 heavy not thrown. Small gain, only when worn. Earth Grounded blocks it (Earth gets a punish job); combos get a clear opening. Plasma -> Earth already freezes power, so a channel after that is wasted. Doesn't touch heals, Aegis or parry. Watch: passive starts if bots/players channel at range; if so, shorten the 3× stage or make it start later.
+
+## Dec 5: Plasma flat drop built (plans/spell-depth.md)
+- Cap at 50% -> flat −45% × Plasma's power (rounded to a whole %), to the 25% floor, on every element and parry. Spellbook and tutorial text updated. Bots not retuned.
+- Check vs the rest: same as now against a fresh opponent (55% vs 50%: slightly weaker). Much stronger against a worn one (80% -> 35%, was 50%; 50% -> floor, was no change). Grows Plasma's role as the answer to players who overspend; Steam (soak) and Grave (no heals) don't touch power, so there's no overlap. Line to watch: Plasma -> Earth Grounded -> Glacier (floor for 3 s). Counterplay unchanged: Plasma is a slow combo; parry or counter it.
+
+## Dec 5: bot casting personality (plans/bot-casting-personality.md)
+- Rhythms keep the average gap; tells, moods and signature moments change how bots play, not their skill numbers.
+- Ladder sim (40/pair, quick): order kept except Morwen vs Brother Alden, already under 50% before this (33-50% across
+  runs), now ~25%. About 5 pts of the drop is Alden's heal-after-a-hit (kept at 25% chance). Morwen needs her own
+  tuning pass (she should beat Alden); Nyx vs Ito sits near 50% with draws, also pre-existing.
+- Morwen tuning (same day): every 1060 -> 890, speed 0.85 -> 0.81, miss 0.22 -> 0.16, utility 0.35 -> 0.25, smart
+  0.3 -> 0.35, react 0.25 -> 0.33, reactMs [1100,1500] -> [1050,1400], spamCounter 0.55 -> 0.6, parry 0.12 -> 0.17,
+  parrySig 0.15 -> 0.2, parryAim 0.34 -> 0.35. Sim (60/pair): Morwen vs Alden 25% -> 50%; Ito vs Morwen 60%.
+  More Morwen would crowd Ito. Alden looks like the outlier (100% vs Hollis every run): a small Alden trim is
+  the cleaner way past 50%.
+- Alden trim (same day): every 1330 -> 1420, miss 0.24 -> 0.26, healBelow 0.45 -> 0.4, parry 0.1 -> 0.08, parrySig
+  0.15 -> 0.12. Sim (100/pair): Morwen vs Alden 53%; Alden still beats Hollis 100% (his edge is heals/Aegis, not
+  speed; a slower Alden at 1500 ms didn't change that and dropped Morwen's edge to noise).
+
+- Dec 5: Vell repeat-slip punish, Lady Glass sure parry on 3rd repeat, Archwizard 25% final phase. Sim (30/pair, quick): order kept; Archwizard vs Lady Glass 53%, Lady Glass vs Tamsin 73%. Watch Archwizard > Glass margin in playtests.
+- Dec 5: Archwizard every 500 -> 498 (slightly wider gap over Lady Glass). Sim 150 games: was 65% (the earlier 53% was noise at 30 games), now 71%.
+
+## Dec 5: Aegis fires by itself, holds 25, breaks at 45
+- Was: stored up to 45, a push sent 80% back (~81 value at most, more than any signature). Now: it holds up to 25 and fires it all back by itself after 6 s (push still fires it early); 45 taken in all breaks it, that hit does no damage and nothing comes back. Max ~44 blocked + 25 back; usual ~25 + 25.
+- Check vs the rest: still the best pure defense, now below Earthquake/Meteor in total value. New read for the attacker: stop feeding it, or overfill to break it. Unholy shatter and Tidal wash unchanged. Bots no longer wait out an Aegis that holds something (it fires anyway).
+- Sim (30/pair, quick): order kept; Morwen vs Alden 60%, Archwizard vs Lady Glass 53% (30 games: noisy, was 71% at 150).

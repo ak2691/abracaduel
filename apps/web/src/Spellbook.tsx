@@ -4,9 +4,9 @@
 import { BeatWheel } from './BeatWheel'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  HEAL, REGEN, AEGIS_HP, AEGIS_MS, AEGIS_RETURN, GROUNDED_MS, COUNTER_DRAIN, TIDAL_WASH_CUTOFF, GLACIER_DMG, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SOAK, STORM, SUNFIRE, THERMAL,
+  HEAL, REGEN, AEGIS_HP, AEGIS_BREAK, AEGIS_MS, GROUNDED_MS, COUNTER_DRAIN, TIDAL_WASH_CUTOFF, GLACIER_DMG, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SOAK, STORM, SUNFIRE, THERMAL,
   TWILIGHT_MS, DOOM_DMG, DOOM_MS, DOOM_LIFT, SHROUD_MS, EXECUTE, BURN, CHILL, CHILL_MS, CHILL_HEAVY_MS, COUNTER_SILENCE_MS, FIZZLE_LOCK_MS, PRISON_CHILL,
-  PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, STATIC_CUTOFF, COUNTER_CUTOFF, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, POWER_FLOOR, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, LOB_PULL_MS, LOB_MIN_MS, LOB_FLY, LOB_PARRY_MS, SOAK, BLESS,
+  PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, COUNTER_CUTOFF, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, POWER_FLOOR, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, LOB_PULL_MS, LOB_MIN_MS, LOB_FLY, LOB_PARRY_MS, SOAK, BLESS,
   SIG_HIT,
 } from './combat'
 import { COMBO, COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, COMBOS_ON, COUNTER, ELEMENTS, SIGNATURE } from './spells'
@@ -53,7 +53,7 @@ const SignShape = ({ signs, shape, color }: { signs: string[]; shape: string; co
 const ATTACK_DOES: Record<string, (p: 0 | 1) => string> = {
   F: (p) => `Burns them for ${BURN[p]} over 1.5 s.`,
   I: (p) => `Chills them: the next hit they take does +${CHILL[p] * 100}%, for ${s(p ? CHILL_HEAVY_MS : CHILL_MS)}.`,
-  W: () => `Heals you half the damage it deals. Soaks them: their next Lightning hit does +${SOAK.bonus * 100}%.`,
+  W: () => `Heals you half the damage it deals. Soaks them: the next Lightning hit they take within ${s(SOAK.ms)} does +${SOAK.bonus * 100}%.`,
   E: (p) => `Grounds them: their power stops coming back for ${s(p ? GROUNDED_MS.heavy : GROUNDED_MS.light)}.`,
   L: (p) => `Static on them: ${STATIC_PULSES[p]} pulse${STATIC_PULSES[p] > 1 ? 's' : ''}, on 0.5 s, off 1 s. Their throws fizzle while it's on.`,
 }
@@ -61,7 +61,7 @@ const ATTACK_DOES: Record<string, (p: 0 | 1) => string> = {
 const SIGS: Record<string, { name: string; dmg: number; does: string }> = {
   F: { name: 'Meteor', dmg: SIG_HIT.flame, does: 'Burns them for 18 over 2.5 s. The most total damage of any signature.' },
   I: { name: 'Frozen Prison', dmg: SIG_HIT.cage, does: `Stuns them for ${s(PRISON_SILENCE_MS)}, whatever their element, then chills: their next hit taken does +${PRISON_CHILL * 100}%, for ${s(CHILL_HEAVY_MS)}.` },
-  W: { name: 'Tidal Wave', dmg: SIG_HIT.spiral, does: `Heals you ${TIDAL_HEAL}. At ${TIDAL_WASH_CUTOFF * 100}%+ power, washes away their Blessed, Regen and Twilight guard.` },
+  W: { name: 'Tidal Wave', dmg: SIG_HIT.spiral, does: `Heals you ${TIDAL_HEAL}. At ${TIDAL_WASH_CUTOFF * 100}%+ power, washes away their buffs: Blessed, Regenerating, Guarded and Shrouded. Their Aegis stores the hit, and is washed away too if any of the hit reached it.` },
   E: { name: 'Earthquake', dmg: SIG_HIT.battlements, does: `Grounds them for ${s(GROUNDED_MS.quake)}. At 100% Earth power, also knocks off their charge and readied spell.` },
   L: { name: 'Thunderbolt', dmg: SIG_HIT.zigzag7, does: "Static on them: 3 pulses, on 0.5 s, off 0.8 s. Their throws fizzle while it's on." },
 }
@@ -73,9 +73,9 @@ const COMBO_DOES: Record<string, { dmg: number; does: string }> = {
   twilight: { dmg: 0, does: `For ${s(TWILIGHT_MS)}, you take ${TWILIGHT_GUARD * 100}% less damage and they take +${TWILIGHT_EXPOSE * 100}%.` },
   steam: { dmg: STEAM_HIT, does: `A cloud of steam blocks their attacks until it takes ${STEAM_SOAK} damage, for up to ${s(STEAM_MS)}.` },
   thermal: { dmg: THERMAL.hit, does: `Burns them for ${THERMAL.burn} and chills them: their next hit taken does +${THERMAL.chill * 100}%, for ${s(THERMAL.chillMs)}. The strongest chill.` },
-  plasma: { dmg: PLASMA.hit, does: `Burns them for ${PLASMA.burn}, drops their elements and parry by up to ${(1 - PLASMA.cap) * 100}% power, and at ${PLASMA.cutoff * 100}% power or more knocks off their charge.` },
+  plasma: { dmg: PLASMA.hit, does: `Burns them for ${PLASMA.burn}, takes ${PLASMA.drop * 100}% power off their elements and parry, and at ${PLASMA.cutoff * 100}% power or more knocks off their charge.` },
   sunfire: { dmg: SUNFIRE[0], does: `Burns them for ${SUNFIRE[1]} over 6 s and heals you the same.` },
-  grave: { dmg: GRAVE.hit, does: `No healing or armor for them, for ${s(GRAVE.ms)}. A Heal clears it but heals nothing.` },
+  grave: { dmg: GRAVE.hit, does: `For ${s(GRAVE.ms)}, they can't heal and an Aegis stores nothing. A Heal clears it but heals nothing.` },
 }
 
 /** A spell's direct damage, for the Tutorial's spell pages (null: it does no direct damage). */
@@ -91,9 +91,9 @@ export function spellDamage(el: string, shape: string): number | null {
 }
 
 const MAGIC: { el: 'A' | 'U'; shape: string; name: string; does: string; chips: string[] }[] = [
-  { el: 'A', shape: 'star', name: 'Heal', does: 'Heals you at once. At 100% Angelic power, it also clears your curses. Under a Grave, it clears the Grave and heals nothing.', chips: [`+${HEAL} HP`, `Next hit +${BLESS.bonus * 100}% for ${s(BLESS.ms)}`] },
+  { el: 'A', shape: 'star', name: 'Heal', does: `Heals you at once and Blesses you: your next direct hit within ${s(BLESS.ms)} does +${BLESS.bonus * 100}% damage. At 100% Angelic power, it also clears your curses. Under a Grave, it clears the Grave and heals nothing.`, chips: [`+${HEAL} HP`, `Blessed +${BLESS.bonus * 100}%`] },
   { el: 'A', shape: 'hourglass', name: 'Regen', does: 'Heals you over 2.5 s, more than Heal. An Unholy counterspell ends it.', chips: [`+${REGEN.amount * REGEN.ticks} HP`, '2.5 s'] },
-  { el: 'A', shape: 'aegis', name: 'Aegis', does: `Stores the direct hits you take. Push with nothing readied to send ${AEGIS_RETURN * 100}% of it back. An Unholy counterspell shatters it onto you.`, chips: [`Stores up to ${AEGIS_HP}`, s(AEGIS_MS)] },
+  { el: 'A', shape: 'aegis', name: 'Aegis', does: `Takes the direct hits you take, so they don't hurt you, then fires what it holds back at them after ${s(AEGIS_MS)} (or sooner: push with no spell ready). Hit with ${AEGIS_BREAK} or more in all, it breaks and sends nothing. An Unholy counterspell shatters it onto you.`, chips: [`Holds up to ${AEGIS_HP}`, `Breaks at ${AEGIS_BREAK}`, s(AEGIS_MS)] },
   { el: 'U', shape: 'scythe', name: 'Doom', does: `They take ${DOOM_DMG} unless they throw a spell at ${DOOM_LIFT * 100}%+ power within ${s(DOOM_MS)}.`, chips: [`${DOOM_DMG} dmg`, s(DOOM_MS)] },
   { el: 'U', shape: 'veil', name: 'Shroud', does: "Hides your charge and drawing from them.", chips: [s(SHROUD_MS)] },
   { el: 'U', shape: 'blade', name: 'Execute', does: 'Double damage if they have a curse when it lands: burning, chilled, grounded, static, Doomed and more.', chips: [`${EXECUTE.base} dmg`, `${EXECUTE.cursed} cursed`] },
@@ -176,54 +176,56 @@ const DrawDemo = () => {
 /** A status as the fight shows it: its icon (red edge bad, green good), one effect line, then labeled numbers
  *  (stat-line style, like a MOBA tooltip: plans/ and memory "text style"). */
 type StatusInfo = { icon: RowIcon; name: string; effect: string; stats: string[]; good?: boolean }
+const PCT = 'The number on the icon is its %'
+const ONE = 'A new one replaces the old one'
 const GROUPS: { name: string; rows: StatusInfo[] }[] = [
   {
     name: 'Damage',
     rows: [
-      { icon: 'burn', name: 'Burning', effect: 'Takes damage every 0.5 s.', stats: [`Light ${BURN[0]}, heavy ${BURN[1]} over 1.5 s`, `Magma ${MAGMA[1]} over 5 s`, `Sunfire ${SUNFIRE[1]} over 6 s, heals the caster`, `Thermal ${THERMAL.burn}, Plasma ${PLASMA.burn} over 2 s`] },
-      { icon: 'chill', name: 'Chilled', effect: 'The next hit you take does more.', stats: [`Light +${CHILL[0] * 100}% for ${s(CHILL_MS)}`, `Heavy +${CHILL[1] * 100}% for ${s(CHILL_HEAVY_MS)}`, `Frozen Prison +${PRISON_CHILL * 100}% for ${s(CHILL_HEAVY_MS)}`, `Thermal Shock +${THERMAL.chill * 100}% for ${s(THERMAL.chillMs)}`] },
+      { icon: 'burn', name: 'Burning', effect: 'Takes damage every 0.5 s.', stats: ['The damage numbers show each tick', 'Several burns can run at once'] },
+      { icon: 'chill', name: 'Chilled', effect: 'The next direct hit you take does more damage.', stats: [PCT, 'Used up by that hit', 'A weaker chill never replaces a stronger one'] },
     ],
   },
   {
     name: 'Pulses',
     rows: [
-      { icon: 'static', name: 'Static', effect: "Throwing while it's on fizzles your spell.", stats: ['On 0.5 s, off 1 s (Thunderbolt off 0.8 s)', `Pulses: light ${STATIC_PULSES[0]}, heavy ${STATIC_PULSES[1]}, Thunderbolt 3`, `From: Lightning at ${STATIC_CUTOFF * 100}%+ power`] },
-      { icon: 'storm', name: 'Storm', effect: `${STORM.pulse} damage each time it's on.`, stats: [`On 0.35 s, off 0.6 s, ${STORM.count} times`, `Throwing while it's on fizzles and costs ${STORM.zap}`, 'From: Storm'] },
+      { icon: 'static', name: 'Static', effect: "Throwing while it's on fizzles your spell.", stats: ['Switches on and off', "The icon dims while it's off"] },
+      { icon: 'storm', name: 'Storm', effect: `Static that hurts: ${STORM.pulse} damage each time it's on.`, stats: [`Throwing while it's on fizzles and costs ${STORM.zap}`] },
     ],
   },
   {
     name: "Can't act",
     rows: [
-      { icon: 'silenced', name: 'Stunned', effect: "Can't draw or charge until their next hit. Charge lost.", stats: [`Up to ${s(COUNTER_SILENCE_MS)}`, 'From: their counterspell'] },
-      { icon: 'silenced', name: 'Frozen', effect: "Can't draw or charge.", stats: [s(PRISON_SILENCE_MS), 'From: Frozen Prison'] },
+      { icon: 'silenced', name: 'Stunned', effect: "Can't draw or charge. Charge lost. Ends when you're hit.", stats: [`Up to ${s(COUNTER_SILENCE_MS)}`] },
+      { icon: 'silenced', name: 'Frozen', effect: "Can't draw or charge.", stats: [s(PRISON_SILENCE_MS)] },
     ],
   },
   {
     name: 'Your mistakes',
     rows: [
-      { icon: 'fizzled', name: 'Fizzled', effect: "Can't throw. Charge lost.", stats: [s(FIZZLE_LOCK_MS), 'From: a bad drawing or a late throw'] },
-      { icon: 'staggered', name: 'Staggered', effect: "Can't throw or parry.", stats: [s(PARRY_MISS_MS), 'From: a missed parry'] },
+      { icon: 'fizzled', name: 'Fizzled', effect: "Can't throw. Charge lost. Comes from a bad drawing or a late throw.", stats: [s(FIZZLE_LOCK_MS)] },
+      { icon: 'staggered', name: 'Staggered', effect: "Can't throw or parry. Comes from a missed parry.", stats: [s(PARRY_MISS_MS)] },
     ],
   },
   {
     name: 'Curses',
     rows: [
-      { icon: 'doom', name: 'Doomed', effect: `Take ${DOOM_DMG} when it runs out.`, stats: [s(DOOM_MS), `Lift it: throw a spell at ${DOOM_LIFT * 100}%+ power`, 'From: Doom'] },
-      { icon: 'grounded', name: 'Grounded', effect: 'Your power stops coming back.', stats: [`Up to ${s(GROUNDED_MS.quake)}`, 'From: Earth'] },
-      { icon: 'soaked', name: 'Soaked', effect: `The next Lightning hit does +${SOAK.bonus * 100}%.`, stats: [s(SOAK.ms), 'From: Water'] },
-      { icon: 'exposed', name: 'Exposed', effect: `Take +${TWILIGHT_EXPOSE * 100}% damage.`, stats: [s(TWILIGHT_MS), 'From: Twilight'] },
-      { icon: 'fog', name: 'Fogged', effect: 'Your attacks miss.', stats: [`${s(STEAM_MS)}, or until it takes ${STEAM_SOAK} damage`, 'From: Steam'] },
-      { icon: 'noHeal', name: 'Grave', effect: 'No healing or armor.', stats: [s(GRAVE.ms), 'From: Grave'] },
+      { icon: 'doom', name: 'Doomed', effect: `Take ${DOOM_DMG} damage when it runs out.`, stats: ['The number on the icon is the seconds left', `Lift it: throw a spell at ${DOOM_LIFT * 100}%+ power`] },
+      { icon: 'grounded', name: 'Grounded', effect: 'Your power stops coming back.', stats: ['A longer one replaces a shorter one'] },
+      { icon: 'soaked', name: 'Soaked', effect: 'The next Lightning hit you take does more damage.', stats: [PCT, 'Used up by that hit'] },
+      { icon: 'exposed', name: 'Exposed', effect: 'Every hit you take does more damage.', stats: [PCT, ONE] },
+      { icon: 'fog', name: 'Fogged', effect: 'Your attacks miss.', stats: ['The number on the icon is the damage it can still block'] },
+      { icon: 'noHeal', name: 'No healing', effect: "You can't heal, and an Aegis stores nothing.", stats: ['A Heal clears it but heals nothing'] },
     ],
   },
   {
     name: 'Buffs',
     rows: [
-      { icon: 'regen', name: 'Regenerating', effect: `Heals ${REGEN.amount} every 0.5 s.`, stats: [`${(REGEN.ticks * 0.5).toString()} s`, 'Ended by an Unholy counterspell', 'From: Hourglass'], good: true },
-      { icon: 'aegis', name: 'Aegis', effect: `Stores up to ${AEGIS_HP} of the hits you take. Push to send ${AEGIS_RETURN * 100}% back.`, stats: [s(AEGIS_MS), 'From: Aegis'], good: true },
-      { icon: 'blessed', name: 'Blessed', effect: `Your next hit does +${BLESS.bonus * 100}%.`, stats: [s(BLESS.ms), 'From: Heal'], good: true },
-      { icon: 'guard', name: 'Guarded', effect: `Take ${TWILIGHT_GUARD * 100}% less damage.`, stats: [s(TWILIGHT_MS), 'From: Twilight'], good: true },
-      { icon: 'shroud', name: 'Shrouded', effect: "They can't see your charge or drawing.", stats: [s(SHROUD_MS), 'From: Shroud'], good: true },
+      { icon: 'regen', name: 'Regenerating', effect: 'Heals you every 0.5 s.', stats: ['The heal numbers show each tick', 'An Unholy counterspell ends it'], good: true },
+      { icon: 'aegis', name: 'Aegis', effect: `Takes the direct hits you take and fires them back.`, stats: ['The number on the icon is the damage it holds', `Holds up to ${AEGIS_HP}`, `Breaks at ${AEGIS_BREAK} taken: nothing comes back`, `Fires after ${s(AEGIS_MS)}, or push with no spell ready`, 'An Unholy counterspell shatters it onto you'], good: true },
+      { icon: 'blessed', name: 'Blessed', effect: 'Your next direct hit does more damage.', stats: [PCT, 'Used up by that hit'], good: true },
+      { icon: 'guard', name: 'Guarded', effect: 'Every hit you take does less damage.', stats: [PCT, ONE], good: true },
+      { icon: 'shroud', name: 'Shrouded', effect: "They can't see your charge or drawing.", stats: [], good: true },
     ],
   },
 ]
@@ -281,7 +283,7 @@ function StatusSpread({ ch }: { ch: { name: string; color: string } }) {
                   {r.name} <em>{r.stats[0]}</em>
                 </b>
                 <small>
-                  {r.effect} {r.stats[1]}
+                  {r.effect}
                 </small>
               </li>
             ))}
@@ -317,8 +319,8 @@ const PAGES: Page[] = [
     : []),
   { ch: 'defense', title: 'Counterspell', art: <SignShape signs={['W']} shape={COUNTER} color={ELEMENTS.W.color} />, how: 'They charge Fire? Water beats Fire: sign W, draw a circle with a diagonal line through it, push.', does: `If they still hold the element yours beats, they're stunned until your next hit, up to ${s(COUNTER_SILENCE_MS)}, and that element loses ${COUNTER_DRAIN * POWER_STEP * 100}% power. An Unholy counterspell also stops a heal, even one already ticking.`, chips: [`Stun up to ${s(COUNTER_SILENCE_MS)}`, `Needs ${COUNTER_CUTOFF * 100}%+ power`, `Power −${POWER_STEP * 50}%`] },
   { ch: 'defense', title: 'Parry', art: parryArt, how: `Push both hands at the camera in the last ${PARRY_WINDOWS.light} ms before a spell hits you (heavies ${PARRY_WINDOWS.heavy} ms, signatures ${PARRY_WINDOWS.signature} ms, combos ${PARRY_WINDOWS.combo} ms).`, does: `Parried spells fly back at the caster. Spells landing together are all caught by one push: a Double parry. Parry timer in the Training dummy shows that moment. Each parry, hit or miss, lowers your parry's power ${POWER_STEP * 100}%: at 70%, 70% goes back and 30% hits you.`, chips: [`Miss: stagger ${s(PARRY_MISS_MS)}`] },
-  { ch: 'status', title: 'Power', art: powerArt, how: "Each cast, counters included, lowers that element's power.", does: `At 70%, a ${PUNCH.E[1]} damage heavy does ${Math.round(PUNCH.E[1] * 0.7)}. Burns, chills and heals shrink too. Earth hits stop it coming back for a while.`, chips: [`-${POWER_STEP * 100}% a throw`, `-${POWER_STEP * 50}% light, Angelic or counterspell`, `Lowest ${POWER_FLOOR * 100}%`, `+${POWER_STEP * 100}% every ${s(POWER_DECAY_MS)}`] },
-  { ch: 'status', title: 'Statuses', art: null, spread: (ch) => <StatusSpread ch={ch} />, how: 'Icons under each health bar. Red edge hurts you, green helps.', does: 'The bar under an icon is its time left. Low-power spells give weaker, shorter statuses. A full-power Heal clears curses.' },
+  { ch: 'status', title: 'Power', art: powerArt, how: 'Each element has its own power, and so does your parry. Casting lowers it, and it comes back over time.', does: `Spells do less at lower power: at 70%, a ${PUNCH.E[1]} damage heavy does ${Math.round(PUNCH.E[1] * 0.7)}. Burns, chills and heals shrink too. Earth hits stop it coming back for a while.`, chips: [`-${POWER_STEP * 50}% from a light, Angelic spell or counterspell`, `-${POWER_STEP * 100}% from any other spell or a parry`, `A combo takes it from both elements`, `Never drops below ${POWER_FLOOR * 100}%`, `+${POWER_STEP * 100}% back every ${s(POWER_DECAY_MS)}`] },
+  { ch: 'status', title: 'Statuses', art: null, spread: (ch) => <StatusSpread ch={ch} />, how: 'Icons under each health bar. Red edge hurts you, green helps.', does: 'The bar under an icon is its time left. A number on it is its strength. Low-power spells give weaker statuses. A Heal at 100% power clears curses.' },
 ]
 
 const CHAPTERS: { id: string; name: string; color: string }[] = [

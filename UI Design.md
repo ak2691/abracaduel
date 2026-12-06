@@ -51,3 +51,9 @@ practice (one glanceable indicator per state, at the edges, nothing over the pla
   buttons covered them).
 - **Prompts go where you're looking:** "PUSH" is drawn on the glowing hand.
 - **One small round menu button** bottom-right; the dummy's buttons bottom-left (they can be tucked away).
+
+## Arena smoothness (Dec 5, 2026)
+- **Spells in flight animate only `transform` and `opacity`** (positions in the bolt layer's `cq` units). Animating `left`/`top` ran on the main thread, which is busy with the 25 ms page redraw and hand tracking, so flights jittered.
+- **Heavy SVG art is baked to images** (`raster.ts`): projectiles (`PreBake` bakes every look when the fight page opens), impact sprites (`fxTextures.ts`), bot portraits (baked at page load, shown from SVG until ready).
+- **Opponent drawings update every screen frame, not on the 25 ms tick:** bots reveal their whole line by dash offset; online lines take new points as they arrive (`OppCast.live`). Every bot draws at an even speed (uneven per-bot pacing read as jitter). No auto zoom on drawings.
+- **The camera turns off on the results page** and back on for the next fight.

@@ -19,14 +19,16 @@ export const CHILL_MS = 4000 // an Ice light's chill (Thermal's too)
 export const CHILL_HEAVY_MS = 5000 // Nov 25: an Ice heavy's and Frozen Prison's: room to land a heavy after it
 export const PRISON_CHILL = 0.6 // Frozen Prison also chills: +60% on the next hit they take within CHILL_MS
 // Angelic buffs, Unholy curses, combos. First guesses, to tune in playtests.
-// Aegis (Dec 3: a stored reflect; was armor that drained). It starts empty and stores the direct-hit damage you
-// take, up to AEGIS_HP (scaled by its power); once full, hits pass through. It lasts AEGIS_MS (fixed); unreleased,
-// the stored damage is lost. A push with nothing readied releases it: a burst of AEGIS_RETURN of what it stored,
+// Aegis (Dec 3: a stored reflect; was armor that drained). It starts empty and takes the direct hits you take
+// (Dec 5): it holds up to AEGIS_HP of them, and the hit that brings what it took to AEGIS_BREAK breaks it: that hit
+// does no damage, nothing is stored or returned (all scaled by its power). After AEGIS_MS it fires by itself; a push
+// with nothing readied fires it early. The burst is AEGIS_RETURN of what it held,
 // flying like a heavy (parryable). An Unholy counterspell shatters it: the stored damage hits the holder. Under
-// Grave it stores nothing. Can't be recast while one is up.
-export const AEGIS_HP = 45
+// Grave it stores nothing. A Tidal Wave at 70%+ power whose hit reaches it washes it away. Can't be recast while one is up.
+export const AEGIS_HP = 25 // the most it holds (and returns)
+export const AEGIS_BREAK = 45 // taking this much breaks it
 export const AEGIS_MS = 6000
-export const AEGIS_RETURN = 0.8
+export const AEGIS_RETURN = 1
 export const AEGIS_BURST = 'burst' // the released burst's shape key
 export const MIRROR_MS = 4000 // Mirror: the next direct-damage spell within this time flies back
 export const DOOM_MS = 2500 // Doom: land a cast within this time...
@@ -55,9 +57,9 @@ export const STEAM_MS = 6000
 export const STEAM_SOAK = 30
 export const STEAM_HIT = 40
 export const THERMAL = { hit: 38, burn: 22, chill: 0.75, chillMs: 6000 } // a hit, a burn and the strongest chill (Nov 26: was +50% for 4 s)
-// Plasma (Nov 24): no stun. It knocks their charge off like Earthquake and drops every one of their
-// elements to `cap` power at most (lower ones stay where they are).
-export const PLASMA = { hit: 46, burn: 20, cap: 0.5, cutoff: 0.7 } // cap: what full power drops them to (weaker: less); cutoff: no knockdown below this
+// Plasma (Nov 24): no stun. It knocks their charge off like Earthquake and takes power off every one of their
+// elements and parry (Dec 5: a flat drop, was a cap at 50%).
+export const PLASMA = { hit: 46, burn: 20, drop: 0.45, cutoff: 0.7 } // drop: power taken at full power (weaker: less, whole %); cutoff: no knockdown below this
 export const SUNFIRE: [number, number] = [20, 55] // hit, then a 6 s burn that heals you what it deals
 export const GRAVE = { hit: 34, ms: 10000 } // no healing or armor from anything (Water's mend, regen, Aegis, Sunfire included); a Heal clears it but heals nothing
 // Nov 30 (plans/sequences.md gaps): Water and Angelic get payoffs.
@@ -279,6 +281,7 @@ export interface CombatView {
   soaked: Record<Fid, number> // ms of Soaked left (next Lightning hit does more)
   grounded: Record<Fid, number> // ms of Grounded left (no power recovery)
   blessed: Record<Fid, number> // ms of Blessed left (their next direct hit does more)
+  boost: Record<Fid, Record<string, number>> // the % of each active exposed, guard, blessed and soaked (shown on its icon)
   fog: Record<Fid, number> // ms of Steam left (0 once its misses are used up)
   fogShots: Record<Fid, number> // damage Steam's fog will still make miss
   noHeal: Record<Fid, number> // ms of Grave left (can't heal)
@@ -337,7 +340,7 @@ export class Combat {
   private chill: Record<Fid, { pct: number; until: number } | null> = {}
   private knocked: Record<Fid, number> = {}
   private dealt: Record<Fid, number> = {}
-  private shield: Record<Fid, { cap: number; stored: number; until: number } | null> = {} // Aegis (see AEGIS_HP)
+  private shield: Record<Fid, { cap: number; brk: number; took: number; stored: number; until: number } | null> = {} // Aegis (see AEGIS_HP)
   private landBurst: number | null = null // the Aegis burst landing right now: its damage
   private mirrorUntil: Record<Fid, number> = {}
   private doomAt: Record<Fid, number> = {}
@@ -564,10 +567,17 @@ export class Combat {
     const room = this.armor(target, now)
     const sh = this.shield[target]
     if (sh && room > 0 && amount > 0 && !(this.noHealUntil[target] > now)) {
-      const soak = Math.min(room, amount)
-      amount -= soak
-      sh.stored += soak
-      this.float(target, `Stored ${soak}`, ELEMENTS.A.color, now)
+      if (amount >= room) {
+        // Too much: it breaks. This hit is spent on it, and nothing comes back.
+        this.shield[target] = null
+        this.float(target, 'Aegis broke', ELEMENTS.A.color, now)
+        this.note(target, 'Aegis broke', `took ${sh.brk}`, ELEMENTS.A.color, false, now)
+        return 0
+      }
+      sh.took += amount
+      sh.stored = Math.min(sh.cap, sh.took)
+      this.float(target, `Stored ${amount}`, ELEMENTS.A.color, now)
+      amount = 0
     }
     return Math.max(0, this.changeHp(target, -amount, color, now))
   }
@@ -592,11 +602,10 @@ export class Combat {
   private executeDmg(side: Fid, now: number) {
     return this.cursed(side, now) ? EXECUTE.cursed : EXECUTE.base
   }
-  /** Aegis armor left on `side` (it drains over time). */
-  /** How much more damage `side`'s Aegis can store (0 = none, faded or full). */
+  /** How much more damage `side`'s Aegis can take before it breaks (0 = none). */
   private armor(side: Fid, now: number) {
     const sh = this.shield[side]
-    return sh && sh.until > now ? Math.max(0, sh.cap - sh.stored) : 0
+    return sh && sh.until > now ? Math.max(0, sh.brk - sh.took) : 0
   }
 
   /** Chill doesn't stack: one at a time. A stronger (or equal) chill replaces it and restarts the clock;
@@ -765,7 +774,7 @@ export class Combat {
   /** Releases `side`'s Aegis: a burst of what it stored flies at the opponent like a heavy (parryable). */
   private release(side: Fid, now: number): CastResult | null {
     const sh = this.shield[side]
-    if (!sh || sh.until <= now || sh.stored < 1 || this.isSilenced(side, now)) return null
+    if (!sh || sh.stored < 1 || this.isSilenced(side, now)) return null
     const target = this.targetOf(side, 'A', AEGIS_BURST)
     if (!target) return null
     const burst = Math.round(sh.stored * AEGIS_RETURN)
@@ -1135,7 +1144,7 @@ export class Combat {
         // Under Grave it still goes up, but stores nothing while the Grave lasts.
         if (this.shield[target] && this.shield[target]!.until > now) this.float(target, 'Aegis still up', color, now)
         else {
-          this.shield[target] = { cap: Math.round(AEGIS_HP * Math.min(1, this.landScale)), stored: 0, until: now + AEGIS_MS }
+          this.shield[target] = { cap: Math.round(AEGIS_HP * Math.min(1, this.landScale)), brk: Math.round(AEGIS_BREAK * Math.min(1, this.landScale)), took: 0, stored: 0, until: now + AEGIS_MS }
           this.float(target, 'Aegis', color, now)
         }
       } else if (shape === 'mirror') {
@@ -1227,18 +1236,25 @@ export class Combat {
         this.note(target, 'Knocked down!', 'Earthquake: re-sign your element', color, false, now)
         this.float(target, 'Knocked down!', color, now)
         break
-      case 'spiral': // Tidal Wave: big hit, big heal
-        this.hit(target, SIG_HIT.spiral, color, now)
-        this.changeHp(caster, Math.round(TIDAL_HEAL * this.landScale), color, now)
-        // Dec 3: at TIDAL_WASH_CUTOFF power it also washes away their buffs: Blessed, Regen, Twilight's guard (not Aegis).
-        if (this.landCastPower >= TIDAL_WASH_CUTOFF) {
-          const had = this.blessedUntil[target] > now || this.guardUntil[target] > now || this.ticking.some((t) => t.side === target && t.amount > 0)
-          this.blessedUntil[target] = 0
-          this.guardUntil[target] = 0
-          this.ticking = this.ticking.filter((t) => !(t.side === target && t.amount > 0))
-          if (had) this.float(target, 'Washed away!', color, now)
+      case 'spiral': { // Tidal Wave: big hit, big heal
+          const stored = this.shield[target]?.took ?? 0
+          this.hit(target, SIG_HIT.spiral, color, now)
+          this.changeHp(caster, Math.round(TIDAL_HEAL * this.landScale), color, now)
+          // At TIDAL_WASH_CUTOFF power it also washes away their buffs: Blessed, Regenerating, Guarded, Shrouded
+          // (Dec 5). Aegis stores the hit first; if any of it reached the Aegis, the Aegis is washed away too.
+          if (this.landCastPower >= TIDAL_WASH_CUTOFF) {
+            const sh = this.shield[target]
+            const wetAegis = !!sh && sh.took > stored
+            const had = wetAegis || this.blessedUntil[target] > now || this.guardUntil[target] > now || this.shroudUntil[target] > now || this.ticking.some((t) => t.side === target && t.amount > 0)
+            this.blessedUntil[target] = 0
+            this.guardUntil[target] = 0
+            this.shroudUntil[target] = 0
+            if (wetAegis) this.shield[target] = null
+            this.ticking = this.ticking.filter((t) => !(t.side === target && t.amount > 0))
+            if (had) this.float(target, 'Washed away!', color, now)
+          }
+          break
         }
-        break
     }
   }
 
@@ -1279,7 +1295,7 @@ export class Combat {
         this.chillOn(target, THERMAL.chill, now, THERMAL.chillMs)
         break
       }
-      case 'plasma': { // knocks their charge off and drops all their elements' power to PLASMA.cap
+      case 'plasma': { // knocks their charge off and takes PLASMA.drop off all their elements' power
         this.hit(target, PLASMA.hit, color, now)
         this.burn(target, PLASMA.burn, 4, color, now)
         // Dec 3: the knockdown needs its two elements to average PLASMA.cutoff; the drop works at any power, scaled.
@@ -1288,9 +1304,9 @@ export class Combat {
           this.ready[target] = null
           this.knocked[target]++
         }
-        const n = ((1 - PLASMA.cap) * this.landCastPower) / POWER_STEP // a weaker Plasma drops them less
-        for (const e of [...Object.keys(ELEMENTS), PARRY_POWER]) if (this.lossOf(target, e, now) < n) this.loss[target][e] = { n, at: now }
-        this.note(target, 'Overloaded!', `Plasma: your elements and parry above ${Math.round((1 - n * POWER_STEP) * 100)}% drop to it`, color, false, now)
+        const pct = Math.round(PLASMA.drop * this.landCastPower * 100) // a weaker Plasma takes less (whole %)
+        this.drain(target, [...Object.keys(ELEMENTS), PARRY_POWER], pct / 100 / POWER_STEP, now)
+        this.note(target, 'Overloaded!', `Plasma: your elements and parry lose ${pct}% power`, color, false, now)
         this.float(target, 'Overloaded!', color, now)
         break
       }
@@ -1379,7 +1395,10 @@ export class Combat {
         this.landScale = 1
         this.by = null
       }
-      if (this.shield[s] && this.shield[s]!.until <= now) this.shield[s] = null // faded: what it stored is lost
+      // Its time is up: it fires by itself (Dec 5). Empty, or stunned at that moment: it just fades.
+      if (this.shield[s] && this.shield[s]!.until <= now && !this.winner) {
+        if (!this.release(s, now)) this.shield[s] = null
+      }
       // Storm: each pulse hurts as it starts.
       const st = this.static[s]
       if (st?.dmg && now >= st.start) {
@@ -1473,6 +1492,15 @@ export class Combat {
       guard: per((s) => Math.max(0, this.guardUntil[s] - now)),
       exposed: per((s) => Math.max(0, this.exposedUntil[s] - now)),
       soaked: per((s) => Math.max(0, this.soakedUntil[s] - now)),
+      boost: per((s) => {
+        const b: Record<string, number> = {}
+        const pct = (k: string, base: number) => Math.round(base * this.fxp(k, s) * 100)
+        if (this.exposedUntil[s] > now) b.exposed = pct('expose', TWILIGHT_EXPOSE)
+        if (this.guardUntil[s] > now) b.guard = pct('guard', TWILIGHT_GUARD)
+        if (this.blessedUntil[s] > now) b.blessed = pct('bless', BLESS.bonus)
+        if (this.soakedUntil[s] > now) b.soaked = pct('soak', SOAK.bonus)
+        return b
+      }),
       grounded: per((s) => Math.max(0, (this.groundedUntil[s] ?? 0) - now)),
       blessed: per((s) => Math.max(0, this.blessedUntil[s] - now)),
       fog: per((s) => (this.fogShots[s] > 0 ? Math.max(0, this.fogUntil[s] - now) : 0)),

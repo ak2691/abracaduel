@@ -166,5 +166,15 @@ player's own early display").
   longer clear it. Watch: close to Aegis (both soak an amount), but Steam works on their throws, Aegis on yours.
 - **Sunfire:** still just damage and healing. Fine as a plain spell for now; revisit if it feels flat.
 
+## Plasma: flat drop instead of a cap (Decided Dec 5, built Dec 5)
+- **Now:** drops each of their elements and parry to 50% at most (scaled by Plasma's power); lower ones stay.
+- **New:** takes a flat 45% off each element and parry, times Plasma's power (rounded to a whole %: full −45%, at 70% −32%),
+  down to the 25% floor. The knockdown still needs 70%.
+- Full Plasma: 100% -> 55%, 80% -> 35%, 70% or less -> floor.
+- **Why:** "takes 45%" reads more clearly than a cap, and it punishes a worn-down opponent instead of doing
+  nothing to them. 45% is a middle ground between −40% and −50%.
+- **Watch:** Plasma -> Earth (Grounded) holds a worn opponent at the floor for 3 s (no counters, no Doom
+  lift, weak parry). If that's too much, take parry out of the drop first.
+
 ## Future ideas (no numbers)
 - **Hail (Lightning + Ice combo):** shards drop after ~2 s and can be parried.

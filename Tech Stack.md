@@ -46,3 +46,4 @@ What the project actually uses (updated Dec 4 2026).
 - Type check: `npx tsc --noEmit -p tsconfig.app.json` in `apps/web` (plain `-p .` checks nothing).
 - Lint: `npm run lint` (CI fails on errors); build: `npm run build`; AI ladder: `npm run sim`.
 - UI changes: check a phone size (375 x 812 and a short landscape) and desktop (`UI Design.md`, "Mobile check").
+- **Online strokes (Dec 5, 2026):** sent as drawn, at most 60 messages a second (`online.ts` STROKE_HZ); the server allows 90 messages a second per socket, bursts of 150.

@@ -137,32 +137,20 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .power-shield { width: 0.85em; height: 0.85em; vertical-align: -0.1em; fill: #fff; stroke: #000; stroke-width: 2; }
 @keyframes power-in { from { opacity: 0; } to { opacity: 1; } }
 .dealt-line b { color: var(--text); font-weight: 600; }
-.dummy-spells { display: flex; flex-direction: column; gap: 12px; }
-.dummy-spells-list { display: flex; flex-direction: column; gap: 14px; }
-.pool-el { display: flex; flex-direction: column; gap: 6px; }
-.pool-el .pool-el-name { all: unset; cursor: pointer; display: flex; gap: 8px; align-items: baseline; font-weight: 800; font-size: 16px; color: currentColor; }
-.pool-el-name small { color: var(--sub); font-weight: normal; font-size: 12px; }
-.pool-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.pool-el .pool-card { all: unset; cursor: pointer; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px;
-  border-radius: 10px; background: var(--sub-alt); color: var(--sub); border: 2px solid transparent; font-size: 12px; text-align: center; opacity: 0.5; transition: opacity 120ms, border-color 120ms; }
-.pool-el .pool-card.on { color: currentColor; border-color: currentColor; opacity: 1; }
-.pool-el .pool-card span { color: var(--text); }
-.pool-el .pool-card:not(.on) span { color: var(--sub); }
-.pool-el .pool-card:hover { opacity: 1; }
-/* Per-spell speed (Nov 26): each card shows its cast time; the pencil opens a bar under the section. */
-.pool-card-wrap .pool-card { flex: 1; }
 .stage-center { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; z-index: 2; }
 .result { font-size: 40px; color: var(--main); }
 
 /* A thrown spell: its name flies from the caster's half to the target's (see effects.tsx). */
-.bolt-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+.bolt-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; container-type: size; }
 .result-actions { position: absolute; left: 50%; top: 44%; transform: translateX(-50%); z-index: 7; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: max-content; max-width: 92%; animation: result-in 400ms ease-out; }
 .result-countdown { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 7; }
 .result-banner { position: absolute; left: 50%; top: 28%; transform: translate(-50%, -50%); z-index: 6; pointer-events: none; padding: 14px 40px; border-radius: 14px; font-size: 48px; font-weight: 800; white-space: nowrap; background: color-mix(in srgb, var(--bg, #000) 80%, transparent); box-shadow: 0 6px 30px rgba(0, 0, 0, 0.35); animation: result-in 400ms ease-out; }
 .result-banner.won { color: var(--you); border: 2px solid var(--you); }
 .result-banner.lost { color: var(--foe); border: 2px solid var(--foe); }
 @keyframes result-in { from { opacity: 0; transform: translate(-50%, -50%) scale(0.8); } }
-.bolt { position: absolute; top: 46%; left: 0; transform: translate(-50%, -50%); opacity: 0; line-height: 0;
+/* The flight moves only transform and opacity (Dec 5): the GPU runs those by itself, so the 25 ms page redraw and the
+   hand tracker can't make a spell in flight stutter (animating left/top did). Positions use the layer's cq units. */
+.bolt { position: absolute; top: 0; left: 0; transform: translate(-50%, -50%); opacity: 0; line-height: 0; will-change: transform, opacity;
   animation-duration: var(--fly); animation-fill-mode: forwards; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
 .bolt .projectile { display: block; width: var(--size); height: var(--size); overflow: visible; filter: drop-shadow(0 0 14px currentColor); }
 .bolt.tier-light { --size: clamp(130px, 27vmin, 260px); }
@@ -173,8 +161,8 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 @keyframes proj-spin { to { transform: rotate(360deg); } }
 .bolt.from-player { animation-name: fly-right; }
 .bolt.from-enemy { animation-name: fly-left; }
-@keyframes fly-right { 0% { left: 22%; opacity: 0; transform: translate(-50%, -50%) scale(0.7); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { left: 78%; opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
-@keyframes fly-left { 0% { left: 78%; opacity: 0; transform: translate(-50%, -50%) scale(0.7); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { left: 22%; opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
+@keyframes fly-right { 0% { opacity: 0; transform: translate(calc(22cqw - 50%), calc(46cqh - 50%)) scale(0.7); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(78cqw - 50%), calc(46cqh - 50%)) scale(1.25); } }
+@keyframes fly-left { 0% { opacity: 0; transform: translate(calc(78cqw - 50%), calc(46cqh - 50%)) scale(0.7); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(22cqw - 50%), calc(46cqh - 50%)) scale(1.25); } }
 .bolt.missed { display: none; } /* it already flew; the target shows "Missed" */
 @keyframes miss-right { 0% { left: 22%; opacity: 0; } 20% { opacity: 1; } 100% { left: 50%; top: 60%; opacity: 0; transform: translate(-50%, -50%) rotate(8deg); } }
 @keyframes miss-left { 0% { left: 78%; opacity: 0; } 20% { opacity: 1; } 100% { left: 50%; top: 60%; opacity: 0; transform: translate(-50%, -50%) rotate(-8deg); } }
@@ -186,15 +174,14 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .bolt-layer .bolt.path .projectile { transform: rotate(var(--turn)); }
 .bolt-layer .bolt.path .upright { transform-box: fill-box; transform-origin: center; transform: rotate(var(--up)); }
 .bolt.path.aside .projectile { width: calc(var(--size) * 0.55); height: calc(var(--size) * 0.55); opacity: 0.85; }
-@keyframes fly-path { 0% { left: var(--x0); top: var(--y0); opacity: 0; transform: translate(-50%, -50%) scale(0.7); } 15% { opacity: 1; } 90% { opacity: 1; }
-  100% { left: var(--x1); top: var(--y1); opacity: 0; transform: translate(-50%, -50%) scale(1.15); } }
+@keyframes fly-path { 0% { opacity: 0; transform: translate(calc(var(--x0) - 50%), calc(var(--y0) - 50%)) scale(0.7); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--x1) - 50%), calc(var(--y1) - 50%)) scale(1.15); } }
 /* Where it lands. Every piece waits for the flight (--d) then plays for --t. */
 /* Parry ring (placeholder look): closes on your half as a spell flies at you; turns white inside the window. */
 .parry-ring { position: absolute; left: 50%; top: 46%; width: 34%; aspect-ratio: 1; z-index: 6; pointer-events: none; border-radius: 50%;
-  border: 4px solid currentColor; opacity: 0.85; transform: translate(-50%, -50%) scale(2.4);
+  border: 1.5px solid currentColor; box-shadow: 0 0 10px currentColor, inset 0 0 10px currentColor; opacity: 0.85; transform: translate(-50%, -50%) scale(2.4);
   animation: parry-close var(--fly) linear forwards, parry-open var(--win) step-start var(--open) forwards; }
 @keyframes parry-close { to { transform: translate(-50%, -50%) scale(1); } }
-@keyframes parry-open { from, to { border-color: #fff; border-width: 7px; box-shadow: 0 0 24px #fff, inset 0 0 24px #fff; opacity: 1; } }
+@keyframes parry-open { from, to { border-color: #fff; border-width: 2.5px; box-shadow: 0 0 24px #fff, inset 0 0 24px #fff; opacity: 1; } }
 .impact { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
 .impact * { animation-delay: var(--d) !important; animation-fill-mode: forwards !important; }
 .impact-flash { position: absolute; inset: 0; background: radial-gradient(circle at center, currentColor, transparent 70%); opacity: 0; animation: flash 600ms ease-out; }
@@ -268,13 +255,8 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 @keyframes static-buzz { 0% { opacity: 0.6; } 100% { opacity: 1; } }
 .st-static i { position: absolute; width: 34px; height: 3px; margin: -1px -17px; background: #fffbe0; box-shadow: 0 0 8px #ffe14d; transform: rotate(var(--rot)); animation: spark 0.24s steps(2) infinite; animation-delay: var(--d); }
 @keyframes spark { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 0.2; } }
-/* Stunned (Nov 30): an edge glow and a title at the top, never over the middle where you draw. */
-.st-silence { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; padding-top: 9%;
-  box-shadow: inset 0 0 0 4px #ff6b8a, inset 0 0 70px 18px rgba(255, 80, 130, 0.5); animation: stun-in 0.25s ease-out; }
-.st-silence b { font-family: var(--title, inherit); font-weight: normal; font-size: clamp(30px, 8cqw, 60px); line-height: 1; color: #ffd6e0;
-  -webkit-text-stroke: 2px #3a0f1e; paint-order: stroke fill; text-shadow: 0 3px 0 #3a0f1e; }
-.st-silence i { width: clamp(120px, 34cqw, 260px); height: 10px; border-radius: 5px; background: linear-gradient(#ff6b8a, #ff6b8a) left / calc(var(--f) * 100%) 100% no-repeat, rgba(20, 8, 16, 0.6);
-  box-shadow: 0 0 0 2px #3a0f1e; }
+/* Stunned: an edge glow only (Dec 5). */
+.st-silence { box-shadow: inset 0 0 0 4px #ff6b8a, inset 0 0 70px 18px rgba(255, 80, 130, 0.5); animation: stun-in 0.25s ease-out; }
 @keyframes stun-in { from { transform: scale(1.04); opacity: 0; } }
 .st-knock { animation: knock-done 1.2s forwards; }
 @keyframes knock-done { to { opacity: 1; } }
@@ -286,7 +268,6 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 /* Narrow (phone portrait): stacked. Your camera on top, near the phone's camera; spells fly up and down. */
 @media (max-width: 800px) and (orientation: portrait) {
   .duel { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
-  .bolt:not(.path) { left: 50% !important; }
   .bolt:not(.path).from-player { animation-name: fly-down; }
   .bolt:not(.path).from-enemy { animation-name: fly-up; }
   .bolt:not(.path).from-player .projectile { transform: rotate(90deg); }
@@ -302,8 +283,8 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
   .online-chip .sub-line { display: none; }
 }
 @keyframes wave-sweep-v { 0% { opacity: 1; transform: translateY(var(--wx)); } 55% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(calc(var(--wx) * -0.4)); } }
-@keyframes fly-down { 0% { top: 22%; opacity: 0; transform: translate(-50%, -50%) scale(0.7); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { top: 78%; opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
-@keyframes fly-up { 0% { top: 78%; opacity: 0; transform: translate(-50%, -50%) scale(0.7); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { top: 22%; opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
+@keyframes fly-down { 0% { opacity: 0; transform: translate(calc(50cqw - 50%), calc(22cqh - 50%)) scale(0.7); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(50cqw - 50%), calc(78cqh - 50%)) scale(1.25); } }
+@keyframes fly-up { 0% { opacity: 0; transform: translate(calc(50cqw - 50%), calc(78cqh - 50%)) scale(0.7); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(50cqw - 50%), calc(22cqh - 50%)) scale(1.25); } }
 
 /* Short halves (phones, either way round): the tutorial card shrinks to fit, and scrolls if it still can't. */
 @container (max-height: 560px) {
@@ -801,9 +782,6 @@ html[data-theme] .dummy-bar button.btn-reset:hover, .dummy-bar button.btn-reset:
 .dm-add { display: flex; flex-direction: column; gap: 6px; }
 .dm-add select { width: 100%; padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 15px; color: var(--text); background: color-mix(in srgb, var(--ink, #000) 35%, transparent); border: 2px solid color-mix(in srgb, var(--ink, #000) 50%, transparent); }
 .dm-add select option { color: #111; }
-.dm-times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.dm-times span { display: flex; flex-direction: column; align-items: center; padding: 4px 2px; border-radius: 8px; font-size: 11px; color: var(--sub); background: color-mix(in srgb, var(--ink, #000) 25%, transparent); text-align: center; }
-.dm-times b { color: var(--text); font-size: 13px; }
 .dm-seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 10px; background: color-mix(in srgb, var(--ink, #000) 35%, transparent); }
 .dm .dm-seg button { all: unset; cursor: pointer; box-sizing: border-box; min-width: 52px; padding: 6px 12px; border-radius: 7px; text-align: center; font-size: 13px; font-weight: 800; color: var(--sub); }
 .dm .dm-seg button:hover { color: var(--text); }
@@ -813,7 +791,6 @@ html[data-theme] .dummy-bar button.btn-reset:hover, .dummy-bar button.btn-reset:
 .dm-foot .dm-done { flex: none; }
 .dm-count b { color: var(--text); font-size: 15px; }
 @media (max-width: 500px) {
-  .dm-times { grid-template-columns: repeat(2, 1fr); }
   .dm .dm-seg button { min-width: 44px; padding: 9px 10px; }
   .dm-foot { padding: 10px 12px; gap: 8px; }
   .dm-count { white-space: nowrap; }
@@ -957,8 +934,11 @@ body.page-leaving .duel-page { animation: page-slide-out 180ms ease-in both; }
   .book-ribbons { justify-content: center; }
 }
 /* Spellbook over a match (Esc menu): fills the screen over a dark veil; the fight stays paused behind. */
-.book-overlay { position: fixed; inset: 0; z-index: 50; background: linear-gradient(#140f33, #2b1f5c 60%, #3d2a73); display: flex; justify-content: center; }
-.book-overlay .book-page { width: 100%; margin: 0 auto; padding: 12px 12px; }
+.book-overlay { position: fixed; inset: 0; z-index: 50; background: rgba(11, 12, 17, .72); /* see-through: your camera shows behind it in an arena */ display: flex; justify-content: center; }
+/* Same layout as the Spellbook from the home page (Dec 5): full height, fixed top bar, three columns. */
+.book-overlay .book-page { width: 100%; max-width: none; margin: 0; padding: 56px 0 0; height: 100dvh; box-sizing: border-box; }
+html[data-theme] .book-overlay .info-page.in-match > .rd-top { position: fixed; margin: 0; z-index: 10; }
+.book-overlay .book-page.in-match .sb-cols { height: 100%; }
 html[data-theme] .book-overlay .info-page::before { display: none; }
 .book-overlay .info-page > * { animation: none; } /* opened mid-match: instant, like the other menus */
 
@@ -1006,8 +986,6 @@ html[data-theme] .slab-choice button.on { background: #ffd24d; color: #1d1b2e; }
 html[data-theme] .dm .dm-section { margin: 10px 0 2px; padding-left: 10px; border-left: 5px solid #ffd24d; font-family: var(--title, inherit); font-weight: normal;
   font-size: 15px; letter-spacing: 0.02em; color: #ffd24d; }
 .dm .dm-rows.slab-section { gap: 6px; }
-.slab .dm-times { display: flex; flex-wrap: wrap; gap: 4px 12px; color: #9aa3c7; }
-.slab .dm-times b { color: #fffaf0; }
 html[data-theme] .dm .dm-section { border-left: none; padding-left: 0; }
 
 /* Tutorial as Spellbook pages (Nov 25): parchment, ink outline, a leather edge, the chapter tag, and a page turn
@@ -1188,7 +1166,9 @@ html[data-theme] .corner-bar .forfeit-btn:hover, .corner-bar .forfeit-btn:hover 
 .corner-bar .forfeit-btn svg { width: 22px; height: 22px; }
 .forfeit-count { position: absolute; top: -8px; right: -8px; padding: 1px 5px; border-radius: 8px; font-size: 11px; line-height: 1.3; background: #141226; color: #fffaf0; }
 html[data-theme] .pause-menu button.btn-forfeit, .pause-menu button.btn-forfeit { background: var(--foe); color: #fff; }
-html[data-theme] .pause-menu button.btn-stay, .pause-menu button.btn-stay { background: #3fbf6a; color: #fff; }
+html[data-theme] .pause-menu button.btn-stay, .pause-menu button.btn-stay { background: #2f7a47; color: #fff; }
+html[data-theme] .pause-menu button.btn-stay:hover { background: #388f54; }
+html[data-theme] .pause-menu button.btn-forfeit:hover { filter: brightness(1.12); }
 
 /* The three fire spells, each its own look (Nov 26): Meteor craters (dust shockwave, rock chunks flung out),
    Magma wells up as lava and spits molten globs, Sunfire is light from above (a turning sun, beams, motes). */
@@ -1381,33 +1361,6 @@ html[data-bar-side='right'] .duel .duel-side.you > .side-hud > .fighter .fighter
 .dock-toggle { width: 34px; min-width: 0; height: 34px; padding: 0 !important; border-radius: 9px; display: flex; align-items: center; justify-content: center; opacity: 0.85; }
 .dock-toggle svg { width: 18px; height: 18px; }
 
-/* Dummy spell times (Nov 26): an edit strip under each card ("✎ 1.8 s"), and a popup to type the time. */
-.pool-card-wrap { display: flex; flex-direction: column; }
-.pool-el .pool-time { all: unset; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: -2px; padding: 4px 0;
-  border-radius: 0 0 8px 8px; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text);
-  background: color-mix(in srgb, var(--ink, #000) 35%, transparent); }
-.pool-el .pool-time svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.pool-el .pool-time:hover { background: var(--main); color: var(--ink, #111); }
-.pool-el .pool-time.custom { color: var(--main); }
-.pool-el .pool-time.custom:hover { color: var(--ink, #111); }
-.speed-pop-backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
-.speed-pop { width: min(320px, 100%); display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 18px 16px; border-radius: 14px;
-  background: var(--bg); border: 3px solid var(--ink, #1d1b2e); box-shadow: 0 6px 0 var(--ink, #1d1b2e); }
-.speed-pop-head { display: flex; align-items: center; gap: 10px; }
-.speed-pop-head b { font-family: var(--title, inherit); font-weight: normal; font-size: 22px; color: var(--text); }
-.speed-pop-label { font-size: 14px; color: var(--sub); }
-.speed-pop-step { display: flex; align-items: center; gap: 10px; }
-html[data-theme] .speed-pop-step > button { width: 48px; min-width: 0; height: 48px; padding: 0; font-size: 26px; line-height: 1; }
-.speed-pop-step label { display: flex; align-items: baseline; gap: 4px; }
-.speed-pop-step input { width: 84px; padding: 8px 6px; box-sizing: border-box; text-align: center; font: inherit; font-size: 26px; font-weight: 800; color: var(--text);
-  background: #141226; border: 3px solid var(--ink, #1d1b2e); border-radius: 10px; -moz-appearance: textfield; appearance: textfield; }
-.speed-pop-step input::-webkit-inner-spin-button, .speed-pop-step input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.speed-pop-step label b { font-size: 18px; color: var(--sub); }
-.speed-pop-range { font-size: 13px; color: var(--sub); }
-.speed-pop-actions { display: flex; gap: 10px; width: 100%; }
-html[data-theme] .speed-pop-actions button { flex: 1; width: auto; min-width: 0; }
-/* 2v2 cards: a small drawing eases in to a readable size (EnemyCanvas zoom). */
-.enemy-zoom { transform-box: view-box; transform-origin: 0 0; transition: transform 0.3s ease-out; }
 .team-card .enemy-zoom path { vector-effect: non-scaling-stroke; }
 /* Spellbook chapter tabs (Nov 26): on a phone they scroll sideways; faded edges show there's more, and the
    open chapter's tab slides to the middle (Spellbook.tsx). Centered only when they all fit. */
@@ -1815,3 +1768,98 @@ html[data-theme] .room-seat-name, .room-seat-name { overflow: hidden; }
 @keyframes tut-power { 0% { width: 100%; } 20% { width: 70%; } 40% { width: 40%; } 60% { width: 25%; } 80% { width: 100%; } }
 .tut-power-casts { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--sub); }
 @container (max-width: 480px) { .tut-chapter { padding: 6px 10px !important; } .tut-chapter b { font-size: 0.9rem; } }
+
+/* Baked projectiles (Dec 5): still images, one per moving part, so flying never re-runs the SVG filters. The glow
+   is baked in, so no drop-shadow here. */
+.bolt .projectile.baked { position: relative; filter: none; }
+.bolt .projectile.baked img { position: absolute; left: -20%; top: -20%; width: 140%; height: 140%; pointer-events: none; }
+.bolt .projectile-live { line-height: 0; visibility: hidden; } /* drawn only to be baked; the bolt is still fading in */
+
+/* Textured impacts (Dec 5, same look as the projectiles): baked sprites from fxTextures.ts replace the flat dots
+   and squares, and a noise mask tears the edges of the big washes so they read as cloud, fog and frost. */
+html.tx .p.ember { background: var(--tx-ember) center / 100% 100% no-repeat; box-shadow: none; border-radius: 0; }
+html.tx .p.shard { background: var(--tx-shard) center / 100% 400% no-repeat; box-shadow: none; }
+html.tx .p.drop { background: var(--tx-drop) center / 100% 100% no-repeat; border-radius: 0; }
+html.tx .p.rock, html.tx .st-knock i { background: var(--tx-rock) center / 100% 100% no-repeat; box-shadow: none; border-radius: 0; }
+html.tx .p.chunk { background: var(--tx-chunk) center / 100% 100% no-repeat; box-shadow: none; border-radius: 0; }
+html.tx .p.sparkle { background: var(--tx-sparkle) center / 100% 100% no-repeat; box-shadow: none; }
+html.tx .p.mote { background: var(--tx-mote) center / 100% 100% no-repeat; box-shadow: none; }
+html.tx .p.wisp { background: var(--tx-wisp) center / 100% 100% no-repeat; filter: none; }
+html.tx .p.snow { background: var(--tx-snow) center / 100% 100% no-repeat; box-shadow: none; }
+html.tx .p.glob { background: var(--tx-glob) center / 100% 100% no-repeat; box-shadow: none; border-radius: 0; }
+html.tx :is(.sig-cloud, .fx-steam, .fx-shroud, .sig-rainwash, .impact .frost, .fx-lava, .sig-scorch, .st-steam) {
+  -webkit-mask: var(--tx-tear) center / 100% 100% no-repeat; mask: var(--tx-tear) center / 100% 100% no-repeat; }
+/* Washes and flashes: torn by the noise mask so they read as light, cloud and spray, not flat panels. */
+html.tx :is(.impact-flash, .impact .lflash, .sig-whiteout, .sig-dark, .fx-sun, .fx-beam, .st-burn, .st-regen, .st-shroud, .st-storm, .fx-mirror, .fx-twilight, .impact .hitflash) {
+  -webkit-mask: var(--tx-tear) center / 100% 100% no-repeat; mask: var(--tx-tear) center / 100% 100% no-repeat; }
+html.tx .impact .ring { border: none; background: var(--tx-ripple) center / 100% 100% no-repeat; width: 40px; height: 40px; margin: -20px; }
+html.tx .sig-wave { background: var(--tx-wave) bottom / 100% 100% no-repeat; }
+html.tx .sig-cloud { background: var(--tx-cloud) center / 100% 100% no-repeat; }
+html.tx .sig-bar { background: var(--tx-icebar) center / 100% 100% no-repeat; box-shadow: none; width: 2.4%; }
+html.tx .sig-shock { border: none; box-shadow: none; background: var(--tx-dust) center / 100% 100% no-repeat; }
+html.tx :is(.impact .frost, .st-chill) { box-shadow: none; border: none; background: var(--tx-frost) center / 100% 100% no-repeat; }
+html.tx .impact .p.diamond, html.tx .impact .p.star4 { clip-path: none; box-shadow: none; background: var(--tx-spark) center / 100% 100% no-repeat; }
+
+/* Thin lines: lightning, cracks, ripples. */
+.crack polyline { stroke-width: 2.5px; }
+.sig-bolt polyline { stroke-width: 8px; }
+.sig-bolt.thin polyline { stroke-width: 3px; }
+.sig-bolt polyline.fork { stroke-width: 2.5px; }
+.sig-crack polyline { stroke-width: 2.5px; }
+.st-storm polyline { stroke-width: 2px; }
+.impact .ring { border-width: 1.5px; }
+.sig-cloud i { width: 1.5px; }
+.st-static i { height: 1.5px; }
+
+/* Dec 5 textured pass, part 2: every impact and status visual. */
+/* Strikes (lightning, cracks): plain layered strokes, no drop-shadows. */
+.strike polyline { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; filter: none; }
+.strike { --glow: #ffe14d; --core: #fffef5; }
+.strike .g2 polyline { stroke: var(--glow); stroke-width: 16px; opacity: 0.1; }
+.strike .g1 polyline { stroke: var(--glow); stroke-width: 5px; opacity: 0.35; }
+.strike .core polyline { stroke: var(--core); stroke-width: 1.6px; }
+.strike .g2 polyline.fork { stroke-width: 6px; }
+.strike .g1 polyline.fork { stroke-width: 2.2px; }
+.strike .core polyline.fork { stroke-width: 0.8px; }
+.sig-bolt.strike .g2 polyline { stroke-width: 40px; }
+.sig-bolt.strike .g1 polyline { stroke-width: 10px; }
+.sig-bolt.strike .core polyline { stroke-width: 3px; }
+.sig-bolt.strike.thin .g2 polyline { stroke-width: 16px; }
+.sig-bolt.strike.thin .g1 polyline { stroke-width: 4px; }
+.sig-bolt.strike.thin .core polyline { stroke-width: 1.2px; }
+.sig-bolt.plasma { --glow: #ff7cff; --core: #fff0ff; }
+.st-storm .strike { --glow: #9fb0ff; --core: #f4f6ff; }
+.sig-crack.earth { --glow: #c9a26a; --core: #1a1008; }
+.sig-crack.earth .g2 polyline { stroke: #8a6a40; stroke-width: 10px; opacity: 0.18; }
+.sig-crack.earth .g1 polyline { stroke-width: 3.4px; opacity: 0.55; }
+.sig-crack.earth .core polyline { stroke-width: 1.8px; }
+.impact .burst { height: 1px; }
+.fx-aegis { border-width: 1.5px; }
+.st-aegis { border-width: 1.5px; }
+.st-mirror { border-width: 1px; }
+.fx-sunburst { background: radial-gradient(circle, #fffbe0 0 10%, rgba(255, 210, 61, 0.6) 16%, transparent 34%), repeating-conic-gradient(rgba(255, 220, 90, 0.7) 0 1.2deg, transparent 1.2deg 15deg); }
+.fx-twilight { box-shadow: none; }
+/* Performance (Dec 5): no blur filters on animated effects; soft edges come from gradients and the noise mask. */
+.fx-beam { filter: none; }
+/* Advancing Glacier: a slow wall, it shouldn't swell as it comes. Smaller, and no growth in flight. */
+.bolt.el-glacier { --size: clamp(150px, 30vmin, 300px); }
+.bolt.el-glacier.from-player { animation-name: fly-right-flat; }
+.bolt.el-glacier.from-enemy { animation-name: fly-left-flat; }
+.bolt-layer .bolt.el-glacier.path { animation-name: fly-path-flat; }
+@keyframes fly-right-flat { 0% { opacity: 0; transform: translate(calc(22cqw - 50%), calc(46cqh - 50%)) scale(0.95); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(78cqw - 50%), calc(46cqh - 50%)) scale(1); } }
+@keyframes fly-left-flat { 0% { opacity: 0; transform: translate(calc(78cqw - 50%), calc(46cqh - 50%)) scale(0.95); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(22cqw - 50%), calc(46cqh - 50%)) scale(1); } }
+@keyframes fly-path-flat { 0% { opacity: 0; transform: translate(calc(var(--x0) - 50%), calc(var(--y0) - 50%)) scale(0.95); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--x1) - 50%), calc(var(--y1) - 50%)) scale(1); } }
+.quake-run polyline { stroke-width: 2.2px; stroke-linejoin: round; }
+.quake-run polyline.glow { stroke-width: 8px; opacity: 0.4; }
+@media (max-width: 800px) and (orientation: portrait) {
+  .bolt.el-glacier:not(.path).from-player { animation-name: fly-down-flat; }
+  .bolt.el-glacier:not(.path).from-enemy { animation-name: fly-up-flat; }
+}
+@keyframes fly-down-flat { 0% { opacity: 0; transform: translate(calc(50cqw - 50%), calc(22cqh - 50%)) scale(0.95); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(50cqw - 50%), calc(78cqh - 50%)) scale(1); } }
+@keyframes fly-up-flat { 0% { opacity: 0; transform: translate(calc(50cqw - 50%), calc(78cqh - 50%)) scale(0.95); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(50cqw - 50%), calc(22cqh - 50%)) scale(1); } }
+/* Storm pulses: the strike must read clearly over the dark rain. */
+.st-storm .strike .core polyline { stroke-width: 2.6px; }
+.st-storm .strike .g1 polyline { stroke-width: 9px; opacity: 0.55; }
+.st-storm .strike .g2 polyline { stroke-width: 28px; opacity: 0.2; }
+.prebake { position: fixed; left: -2000px; top: 0; width: 120px; height: 120px; pointer-events: none; opacity: 0; --size: 120px; }
+html[data-theme] .book-overlay .sb-det { background: rgba(15, 16, 21, .5); }

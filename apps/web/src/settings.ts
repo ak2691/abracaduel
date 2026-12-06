@@ -61,27 +61,6 @@ export function setPushGrowth(v: number) {
   }
 }
 
-// Drawing zoom (Nov 27): on 2v2 cards, a foe's small drawing is zoomed in to stay readable. Until set, on for
-// phones and tablets (touch screens, where the cards are small), off on desktop. Read live every render.
-const ZOOM_KEY = 'spells-drawing-zoom'
-let drawingZoom = (() => {
-  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
-  try {
-    const v = localStorage.getItem(ZOOM_KEY)
-    return v === null ? touch : v === '1'
-  } catch {
-    return touch
-  }
-})()
-export const getDrawingZoom = () => drawingZoom
-export function setDrawingZoom(on: boolean) {
-  drawingZoom = on
-  try {
-    localStorage.setItem(ZOOM_KEY, on ? '1' : '0')
-  } catch {
-    /* not saved */
-  }
-}
 
 // 2v2 teammate view size (Nov 28): the height of the teammate's drawing panel on portrait phones, in px (the desktop card's
 // drawing grows with it). Applied as the CSS variable --ally-h on the page.

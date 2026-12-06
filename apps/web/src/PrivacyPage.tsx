@@ -1,7 +1,7 @@
 import { PageTop } from './HomeCorner'
 // Privacy policy. Must match what the app and server actually do: see "Privacy" in the repo CLAUDE.md.
 // Any change to data handling updates this page and UPDATED in the same change.
-const UPDATED = 'December 4, 2026'
+const UPDATED = 'December 5, 2026'
 const CONTACT = <a href="mailto:support@abracaduel.com">support@abracaduel.com</a>
 
 export function PrivacyPage({ onHome }: { onHome: () => void }) {

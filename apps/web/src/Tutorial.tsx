@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { COMBOS_ON, COMBO_SHAPE, COUNTER, FORMS, SIGNATURE, chargeInfo, signsFor, spellName } from './spells'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
 import type { Snapshot } from './battle'
-import { EXECUTE, AEGIS_HP, AEGIS_RETURN, COUNTER_CUTOFF, COUNTER_DRAIN, DOOM_DMG, GROUNDED_MS, MAGMA, REGEN, SHROUD_MS, SUNFIRE, THERMAL, COUNTER_SILENCE_MS, DOOM_MS, GLACIER_MS, POWER_STEP, GRAVE, PLASMA, LOB_FLY, LOB_PARRY_MS, STORM, STEAM_SOAK, TIDAL_WASH_CUTOFF, TWILIGHT_EXPOSE, TWILIGHT_GUARD, TWILIGHT_MS, BLESS, SOAK } from './combat'
+import { EXECUTE, AEGIS_HP, AEGIS_BREAK, COUNTER_CUTOFF, COUNTER_DRAIN, DOOM_DMG, GROUNDED_MS, MAGMA, REGEN, SHROUD_MS, SUNFIRE, THERMAL, COUNTER_SILENCE_MS, DOOM_MS, GLACIER_MS, POWER_STEP, GRAVE, PLASMA, LOB_FLY, LOB_PARRY_MS, STORM, STEAM_SOAK, TIDAL_WASH_CUTOFF, TWILIGHT_EXPOSE, TWILIGHT_GUARD, TWILIGHT_MS, BLESS, SOAK } from './combat'
 import type { Hand } from './recognition'
 import { IconLegend } from './effects'
 import { LEGEND_HAND, type RowIcon } from './statusIcons'
@@ -29,7 +29,7 @@ const TIPS: Record<string, string> = {
   'L line': "Static: their throws fizzle while it's on.",
   'A star': `Heals and clears curses. Your next hit +${pct(BLESS.bonus)}.`,
   'A hourglass': `Heals ${REGEN.amount} every 0.5 s for 2.5 s.`,
-  'A aegis': `Stores up to ${AEGIS_HP} of the hits you take. Push with nothing ready to send ${pct(AEGIS_RETURN)} back.`,
+  'A aegis': `Holds up to ${AEGIS_HP} of the hits you take and fires it back on its own. Breaks at ${AEGIS_BREAK}.`,
   'U scythe': `Throw a spell within ${secs(DOOM_MS)} or take ${DOOM_DMG}.`,
   'U veil': `Hides your casting for ${secs(SHROUD_MS)}.`,
   'U blade': 'Double damage on a cursed target.',
@@ -39,7 +39,7 @@ const TIPS: Record<string, string> = {
   'twilight yinyang': `For ${secs(TWILIGHT_MS)}: you take ${pct(TWILIGHT_GUARD)} less, they take +${pct(TWILIGHT_EXPOSE)}.`,
   'steam puff': `A cloud of steam blocks their attacks until it takes ${STEAM_SOAK} damage.`,
   'thermal thermo': `Burns ${THERMAL.burn}. Their next hit taken +${pct(THERMAL.chill)}.`,
-  'plasma plasma': `Their power drops as low as ${pct(PLASMA.cap)}. Knocks off their charge at ${pct(PLASMA.cutoff)}+ power.`,
+  'plasma plasma': `Takes ${pct(PLASMA.drop)} power off all their elements. Knocks off their charge at ${pct(PLASMA.cutoff)}+ power.`,
   'sunfire sun': `Burns ${SUNFIRE[1]} over 6 s and heals you the same.`,
   'grave tomb': `No healing or armor for them for ${secs(GRAVE.ms)}.`,
   'W circle': `Sign the element that beats theirs, then draw this. Stuns them up to ${secs(COUNTER_SILENCE_MS)} and drains that element ${pct(COUNTER_DRAIN * POWER_STEP)}.`,
