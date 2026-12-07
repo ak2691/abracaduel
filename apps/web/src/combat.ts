@@ -121,6 +121,9 @@ export const STUN_MIN_MS = 500
 export const GROUNDED_MS = { light: 1500, heavy: 3000, quake: 4000 }
 // A landed counterspell (Dec 3) drains the element(s) they were charging by this many POWER_STEPs (1 = 30%).
 export const COUNTER_DRAIN = 1
+// Dec 6: a counterspell that misses (they dropped the charge, held another element, or it was too weak) still hits
+// for this, scaled by power like a light. Dropping to dodge a counter now costs something, so the read isn't a loss.
+export const COUNTER_CHIP = 6
 
 // Attack damage per element: [light, heavy]. Numbers are a first guess, to tune in playtests.
 export const PUNCH: Record<string, [number, number]> = {
@@ -1093,7 +1096,15 @@ export class Combat {
           // A missed interrupt leaves you open.
           this.lock(caster, WHIFF_MS, now)
           this.note(caster, 'Whiffed!', weak ? `too weak to interrupt, locked ${WHIFF_MS / 1000} s` : `interrupt missed, locked ${WHIFF_MS / 1000} s`, '#999', false, now)
-        } else this.float(caster, weak ? 'Too weak to counter' : 'Counter missed', '#999', now)
+        } else {
+          this.float(caster, weak ? 'Too weak to counter' : 'Counter missed', '#999', now)
+          // Still a hit (COUNTER_CHIP). Like any hit from whoever stunned them, it ends that stun.
+          if (this.stunBy[target] === caster && this.silencedUntil[target] > now) {
+            this.silencedUntil[target] = now
+            this.stunBy[target] = null
+          }
+          this.hit(target, COUNTER_CHIP, color, now)
+        }
       }
       return
     }
