@@ -66,7 +66,8 @@ const joinTries = limiter(5, 30_000) // room codes tried, per socket: guessing c
 const joinTriesIp = limiter(40, 60_000) // ...and per address (loose: a whole building shares one)
 const roomOps = limiter(10, 10_000) // creating rooms, queueing and unqueueing, per socket
 const socialOps = limiter(10, 60_000) // friend add/accept/decline/remove/block/unblock, per account
-const ipOfWs = new WeakMap<WebSocket, string>()
+const ipOfWs = new WeakMap<WebSocket, string>() // not for this machine itself (the load test, local play): no per-address limits, like the socket cap
+const joinIpOk = (ws: WebSocket) => { const ip = ipOfWs.get(ws); return !ip || joinTriesIp(ip) }
 const MAX_INK = 3000 // stroke points kept per drawing
 // Drawings: the browser says which spell shape it read, but the server reads the stroke points itself and
 // its reading decides (so a spell can't be claimed without drawing it). `npm run dev` passes
@@ -1121,7 +1122,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       return
     }
     case 'join': {
-      if (!joinTries(ws) || !joinTriesIp(ipOfWs.get(ws))) return send(ws, { t: 'error', msg: 'Too many tries. Wait a moment.' })
+      if (!joinTries(ws) || !joinIpOk(ws)) return send(ws, { t: 'error', msg: 'Too many tries. Wait a moment.' })
       const r = rooms.get(String(msg.code ?? '').toUpperCase().trim())
       if (!r) return send(ws, { t: 'error', msg: 'No room with that code.' })
       if (at?.room === r) return
@@ -1156,7 +1157,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       if (proposals.has(token)) return endProposal(token, 'declined') // cancelling a found match is declining it
       return leaveQueue(ws, token)
     case 'party':
-      if (msg.op === 'join' && (!joinTries(ws) || !joinTriesIp(ipOfWs.get(ws)))) return send(ws, { t: 'error', msg: 'Too many tries. Wait a moment.' })
+      if (msg.op === 'join' && (!joinTries(ws) || !joinIpOk(ws))) return send(ws, { t: 'error', msg: 'Too many tries. Wait a moment.' })
       return onPartyMsg(ws, token, msg)
     case 'accept':
       return acceptMatch(token)
@@ -1371,7 +1372,7 @@ wss.on('connection', (ws, req) => {
     return ws.close(1008, 'Bad origin')
   }
   perIp.set(ip, (perIp.get(ip) ?? 0) + 1)
-  ipOfWs.set(ws, ip)
+  if (!local) ipOfWs.set(ws, ip)
   // The account, looked up once; messages wait for it (in order), so 'hello' always knows who this is.
   const authed: Promise<void> = (accountsOn ? accountOf(req).catch(() => null) : Promise.resolve(null)).then((a) => void accountOfWs.set(ws, a))
   let tokens = BURST

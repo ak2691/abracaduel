@@ -41,6 +41,8 @@ function connect(): Promise<Bot> {
       bot.jsonBytes += s.length
       const m = JSON.parse(s)
       if (m.t === 'start') bot.fighting = true
+      // Dec 6: a match starts with a setup countdown; each player presses Ready again (camera on) to cut it short.
+      if (m.t === 'countdown') ws.send(JSON.stringify({ t: 'ready' }))
       if (m.t === 'state') for (const k of Object.keys(m.d)) fieldCount.set(k, (fieldCount.get(k) ?? 0) + 1)
       if (m.t === 'lobby' && bot.fighting) {
         // A match ended: ready up again so the room keeps fighting.

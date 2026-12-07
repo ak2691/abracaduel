@@ -28,7 +28,7 @@ export function AccountPage({ onHome }: { onHome: () => void }) {
   void title
   return (
     <main className="page info-page account-page rd-page">
-      <PageTop crumb={crumb} color={crumbColor} onBack={editing && ready ? () => setEditing(false) : viewing ? () => setViewing(null) : onHome} onHome={onHome} />
+      <PageTop low crumb={crumb} color={crumbColor} onBack={editing && ready ? () => setEditing(false) : viewing ? () => setViewing(null) : onHome} onHome={onHome} />
       {!me ? null : !me.on ? (
         <div className="pf-sign"><h2>Accounts are off</h2><p className="pf-note">Everything else works as a guest.</p></div>
       ) : !account ? (

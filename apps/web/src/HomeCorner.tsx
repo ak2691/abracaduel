@@ -44,8 +44,10 @@ export function Chevron({ dir }: { dir: 'left' | 'right' }) {
 }
 
 /** The top bar on every page (Dec 4 redesign): logo, name, where you are, and Back on the right. */
-export function PageTop({ crumb, color, onBack, back = 'Back', onHome = onBack, extra }: { crumb: string; color: string; onBack: () => void; back?: string; onHome?: () => void; extra?: React.ReactNode }) {
+/** low: on phones, Back also sits in the bottom-left corner, where a thumb reaches it (pages without their own bottom bar). */
+export function PageTop({ crumb, color, onBack, back = 'Back', onHome = onBack, extra, low }: { crumb: string; color: string; onBack: () => void; back?: string; onHome?: () => void; extra?: React.ReactNode; low?: boolean }) {
   return (
+    <>
     <header className="rd-top">
       {/* The logo and name go home, like Back on most pages. */}
       <button className="rd-home" onClick={onHome} aria-label="Home">
@@ -56,5 +58,13 @@ export function PageTop({ crumb, color, onBack, back = 'Back', onHome = onBack, 
       {extra}
       <button className="rd-back" onClick={onBack}>{back}</button>
     </header>
+    {/* Outside the header: its slide-in animation would carry a fixed child along with it. */}
+    {low && (
+      <button className="rd-back-low" onClick={onBack}>
+        <Chevron dir="left" />
+        {back}
+      </button>
+    )}
+    </>
   )
 }

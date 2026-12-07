@@ -143,3 +143,16 @@ html[data-theme] .home2 .bd-dots button { all: unset; cursor: pointer; width: 34
 html[data-theme] .home2 .bd-dots button:hover { filter: brightness(1); }
 html[data-theme] .home2 .bd-dots button.on { border-color: var(--p); filter: brightness(1); transform: scale(1.12); }
 @media (max-width: 640px) { html[data-theme] .home2 .bd-dots { bottom: 104px; right: 12px; } html[data-theme] .home2 .bd-dots button { width: 28px; height: 28px; } }
+
+/* Dec 6: one-thumb reach on phones. The mode bands sit at the bottom (where a thumb rests), the rarely used
+   background swatches move to the top, and every tap target is at least 44 px. */
+@media (max-width: 640px) {
+  html[data-theme] .home2 .h2-bands { min-height: 100dvh; box-sizing: border-box; justify-content: flex-end; padding: 112px 0 72px; }
+  html[data-theme] .home2 .bd-dots { top: 60px; bottom: auto; right: 12px; gap: 6px; }
+  html[data-theme] .home2 .bd-dots button { width: 44px; height: 44px; }
+}
+html[data-theme] .home2 .bd-dots button { width: 44px; height: 44px; }
+html[data-theme] .home2 .h2-priv a { display: inline-block; padding: 12px 6px; margin: -12px -6px; }
+/* Dec 6: pages slide in from 28 px to the right. Without this, that brief overflow lets phone browsers zoom the
+   page out a little, which pushes bottom buttons off the screen. clip (not hidden) keeps position: sticky working. */
+html, body { overflow-x: clip; }

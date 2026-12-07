@@ -30,7 +30,7 @@ export function FriendsPage({ onHome, onPlay }: { onHome: () => void; onPlay: ()
   const online = friends.filter((x) => x.presence !== 'offline').length
   return (
     <main className="page info-page friends-page rd-page">
-      <PageTop crumb={viewing ? 'Profile' : 'Friends'} color={viewing ? '#ff6a3d' : '#3d8bff'} onBack={viewing ? () => setViewing(null) : onHome} onHome={onHome} />
+      <PageTop low crumb={viewing ? 'Profile' : 'Friends'} color={viewing ? '#ff6a3d' : '#3d8bff'} onBack={viewing ? () => setViewing(null) : onHome} onHome={onHome} />
       {f.note && (
         <p className={`p2-toast ${f.note.bad ? 'bad' : ''}`} key={f.note.n} onClick={clearNote}>
           {f.note.text}

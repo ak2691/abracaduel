@@ -7,7 +7,7 @@ const CONTACT = <a href="mailto:support@abracaduel.com">support@abracaduel.com</
 export function PrivacyPage({ onHome }: { onHome: () => void }) {
   return (
     <main className="page info-page privacy-page">
-      <PageTop crumb="Privacy" color="#6be38a" onBack={onHome} back="Home" />
+      <PageTop low crumb="Privacy" color="#6be38a" onBack={onHome} back="Home" />
       {/* Approved mockup-privacy (Dec 4): one centred column that scrolls. */}
       <div className="pv">
         <div className="pv-doc">

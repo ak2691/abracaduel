@@ -27,12 +27,12 @@ html[data-theme] :is(.info-page, .lobby-screen) :is(section, details, .slab, [cl
 html[data-theme] .lobby-card { max-width: 760px; padding: 24px; }
 
 /* ---------- Buttons ---------- */
-html[data-theme] :is(.info-page, .lobby-screen, .dm-panel, .match-menu) button:not(.rd-back):not(.rd-btn):not(.p2-mode) {
+html[data-theme] :is(.info-page, .lobby-screen, .dm-panel, .match-menu) button:not(.rd-back):not(.rd-back-low):not(.sb-row):not(.rd-btn):not(.p2-mode) {
   border-radius: 0 !important; border: 0; border-top: 2px solid #44465c; background: #23252f; color: #e8e6f0; box-shadow: 0 3px 0 rgba(0, 0, 0, .45);
   font-family: var(--title); font-weight: 700; font-size: 19px; text-shadow: none; -webkit-text-stroke: 0; text-transform: none; letter-spacing: .01em;
   transition: transform 160ms var(--ease), filter 160ms; }
-html[data-theme] :is(.info-page, .lobby-screen, .dm-panel, .match-menu) button:not(.rd-back):not(.rd-btn):hover:not(:disabled) { filter: brightness(1.18); transform: none; }
-html[data-theme] :is(.info-page, .lobby-screen, .dm-panel, .match-menu) button:not(.rd-back):not(.rd-btn):active:not(:disabled) { transform: scale(.97); filter: brightness(1.28); box-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
+html[data-theme] :is(.info-page, .lobby-screen, .dm-panel, .match-menu) button:not(.rd-back):not(.rd-back-low):not(.sb-row):not(.rd-btn):hover:not(:disabled) { filter: brightness(1.18); transform: none; }
+html[data-theme] :is(.info-page, .lobby-screen, .dm-panel, .match-menu) button:not(.rd-back):not(.rd-back-low):not(.sb-row):not(.rd-btn):active:not(:disabled) { transform: scale(.97); filter: brightness(1.28); box-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
 html[data-theme] :is(.info-page, .lobby-screen, .dm-panel, .match-menu) button:is(.on, .active, [aria-selected='true'], [aria-checked='true'], [aria-pressed='true']) {
   background: color-mix(in srgb, #ff8a4a 26%, #1b1d27); border-top-color: #ff8a4a; color: #fff; }
 html[data-theme] :is(.info-page, .lobby-screen) button:is(.cta, .friends-yes, .play-find, .match-accept), html[data-theme] .lobby-screen .ready-wrap button {
@@ -352,7 +352,7 @@ html[data-theme] .duel .side-hud { background: none !important; box-shadow: none
 
 /* ---------- Dummy bar (mockup-dummy) ---------- */
 html[data-theme] .rd-dock { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 6px; align-items: center; z-index: 5; }
-html[data-theme] .rd-dock button { height: 40px; min-width: 40px; padding: 0 14px; border-radius: 0 !important; border: 0; border-top: 2px solid #34364a; background: #1d1f28; color: #e8e6f0; font: 700 18px var(--title); box-shadow: none; display: grid; place-items: center; }
+html[data-theme] .rd-dock button { height: 44px; min-width: 44px; padding: 0 14px; border-radius: 0 !important; border: 0; border-top: 2px solid #34364a; background: #1d1f28; color: #e8e6f0; font: 700 18px var(--title); box-shadow: none; display: grid; place-items: center; }
 html[data-theme] .rd-dock button.btn-go { background: #1d3a26; border-top-color: #6be38a; }
 html[data-theme] .rd-dock .dealt-line { font: 500 16px var(--title); color: #a9a7b6; }
 
@@ -463,8 +463,8 @@ html[data-theme] .solo-stage { padding-bottom: 60px !important; }
 /* Dec 4: dummy bar in muted colours */
 html[data-theme] .rd-dock button.btn-go { background: #1f2a23 !important; border-top-color: #4a7a58 !important; color: #cfe6d5 !important; }
 html[data-theme] .rd-dock button.btn-stop { background: #2a1f22 !important; border-top-color: #7a4a54 !important; color: #e6cfd4 !important; }
-html[data-theme] .rd-dock button { background: #1d1f28 !important; border: 0 !important; border-top: 2px solid #34364a !important; border-radius: 0 !important; color: #c9c7d6 !important; box-shadow: none !important; }
-html[data-theme] .rd-dock button svg { width: 20px; height: 20px; }
+html[data-theme] .rd-dock button { background: #252836 !important; border: 0 !important; border-top: 2px solid #44465c !important; border-radius: 0 !important; color: #e8e6f0 !important; box-shadow: 0 3px 0 rgba(0, 0, 0, .45) !important; } /* Dec 6: same as the corner Home/Menu buttons */
+html[data-theme] .rd-dock button svg { width: 22px; height: 22px; }
 /* Dec 4: HP number hugs the bar */
 html[data-theme] .duel .hp-count { min-width: 0 !important; width: auto !important; justify-content: flex-end; }
 html[data-theme] .duel .hp-count .hpn { min-width: 0 !important; }
@@ -647,6 +647,7 @@ html[data-theme] .tut2 .tut-try { position: absolute !important; left: 50% !impo
 /* Dec 4 (v2): menu in the bottom-left screen corner on every fight screen, phone and desktop (your side, never mid-screen) */
 html[data-theme] body:has(.duel-page) .corner-bar { right: auto !important; left: 8px !important; }
 html[data-theme] .rd-dock { left: 62px !important; }
+@media (min-width: 641px) { html[data-theme] body:has(.corner-bar .home-btn) .rd-dock { left: 114px !important; } html[data-theme] .rd-dock { bottom: max(8px, env(safe-area-inset-bottom)); } } /* same row as the corner buttons */ /* Dec 6: Home sits beside the menu (desktop: same row as the dock) */
 @media (max-width: 640px) {
   /* Phone tutorial: the step fills the bottom half, so the menu goes to the top corner (over your camera) */
   html[data-theme] body:has(.tut2) .corner-bar { top: 8px !important; bottom: auto !important; left: auto !important; right: 8px !important; }
@@ -929,3 +930,32 @@ html[data-theme] .duel .name-ico { flex: none; width: 22px; height: 22px; border
 html[data-theme] .duel .name-ico img, html[data-theme] .duel .name-ico .portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
 html[data-theme] .duel .name-ico.hand { background: #e8e6f0; }
 html[data-theme] .duel .name-ico.hand img { object-fit: contain; padding: 2px; box-sizing: border-box; }
+/* Dec 6: one-thumb reach. On phones, pages also get Back in the bottom-left corner (the top bar's Back stays). */
+html[data-theme] .rd-back-low, .rd-back-low { display: none; }
+@media (max-width: 640px) {
+  html[data-theme] .rd-back-low { all: unset; box-sizing: border-box; cursor: pointer; position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); z-index: 11; height: 44px; padding: 0 14px 0 8px; display: flex; align-items: center; gap: 4px; background: #252836; border-top: 2px solid #44465c; box-shadow: 0 3px 0 rgba(0, 0, 0, .45); color: #e8e6f0; font: 700 18px var(--title); }
+  html[data-theme] .rd-back-low:hover { filter: brightness(1.18); }
+  html[data-theme] .rd-back-low:active { transform: scale(.97); }
+  html[data-theme] .rd-back-low .chevron { width: 22px; height: 22px; }
+  html[data-theme] body:has(.rd-back-low) .info-page { padding-bottom: 68px; }
+  html[data-theme] .book-page .sb-foot button { min-width: 44px; min-height: 44px; }
+}
+/* Dec 6: phone Spellbook as a codex (mockup approved): a chapter list, then one chapter's pages. No tab strips. */
+@media (max-width: 640px) {
+  html[data-theme] .book-page .sb-chaps, html[data-theme] .book-page .sb-list { display: none !important; }
+  html[data-theme] .sb-codex { display: flex; flex-direction: column; gap: 8px; padding: 64px 12px 0; }
+  html[data-theme] .sb-codex > p { margin: 0 0 4px; font: 500 16px var(--title); color: #8d8ba0; }
+  html[data-theme] .sb-codex > .sb-row { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 14px; background: #1d1f28; border-left: 5px solid var(--c); color: #e8e6f0; }
+  html[data-theme] .sb-codex > .sb-row:hover { background: #252836; }
+  html[data-theme] .sb-codex > .sb-row:active { transform: scale(.98); }
+  html[data-theme] .sb-codex > .sb-row b { font: 700 22px var(--title); }
+  html[data-theme] .sb-codex > .sb-row span { margin-left: auto; font: 500 15px var(--title); color: #8d8ba0; }
+  html[data-theme] .sb-codex > .sb-row .chevron { width: 18px; height: 18px; margin: 0; flex: none; color: #8d8ba0; }
+  html[data-theme] body:has(.sb-prog) .rd-top .rd-back { display: none; }
+  html[data-theme] body:has(.sb-prog) .rd-top .rd-crumb { margin-right: auto; } /* inside a chapter: "Chapters" is at the bottom */
+  html[data-theme] .book-page .sb-prog { height: 4px; background: #2a2c38; margin: 0 0 12px; position: relative; }
+  html[data-theme] .book-page .sb-prog::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--k); background: var(--c); transition: width 160ms var(--ease); }
+}
+/* 3D arena (Training): the arena shows through your side and the camera prompt (App.css .duel.three). */
+html[data-theme] .duel.three > .duel-side.you { background: transparent !important; }
+html[data-theme] .duel.three .cam-gate { background: rgba(11, 12, 17, .55) !important; }

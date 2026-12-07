@@ -18,7 +18,7 @@ export function SettingsPage({ onHome }: { onHome: () => void }) {
   const [draw, setDraw] = useState<Hand>(() => loadDrawHand())
   return (
     <main className="page info-page settings-page">
-      <PageTop crumb="Settings" color="#c9c7d6" onBack={onHome} back="Home" />
+      <PageTop low crumb="Settings" color="#c9c7d6" onBack={onHome} back="Home" />
       <div className="settings-list">
         <HintLine />
         <SlabSection title="Controls" startOpen>

@@ -4,7 +4,7 @@
 import { BeatWheel } from './BeatWheel'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  HEAL, REGEN, AEGIS_HP, AEGIS_BREAK, AEGIS_MS, GROUNDED_MS, COUNTER_DRAIN, TIDAL_WASH_CUTOFF, GLACIER_DMG, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SOAK, STORM, SUNFIRE, THERMAL,
+  HEAL, REGEN, AEGIS_HP, AEGIS_BREAK, AEGIS_MS, GROUNDED_MS, COUNTER_DRAIN, TIDAL_WASH_CUTOFF, STATIC_CUTOFF, GLACIER_DMG, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SOAK, STORM, SUNFIRE, THERMAL,
   TWILIGHT_MS, DOOM_DMG, DOOM_MS, DOOM_LIFT, SHROUD_MS, EXECUTE, BURN, CHILL, CHILL_MS, CHILL_HEAVY_MS, COUNTER_SILENCE_MS, FIZZLE_LOCK_MS, PRISON_CHILL,
   PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, COUNTER_CUTOFF, COUNTER_CHIP, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, POWER_FLOOR, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, LOB_PULL_MS, LOB_MIN_MS, LOB_FLY, LOB_PARRY_MS, SOAK, BLESS,
   SIG_HIT,
@@ -55,7 +55,7 @@ const ATTACK_DOES: Record<string, (p: 0 | 1) => string> = {
   I: (p) => `Chills them: the next hit they take does +${CHILL[p] * 100}%, for ${s(p ? CHILL_HEAVY_MS : CHILL_MS)}.`,
   W: () => `Heals you half the damage it deals. Soaks them: the next Lightning hit they take within ${s(SOAK.ms)} does +${SOAK.bonus * 100}%.`,
   E: (p) => `Grounds them: their power stops coming back for ${s(p ? GROUNDED_MS.heavy : GROUNDED_MS.light)}.`,
-  L: (p) => `Static on them: ${STATIC_PULSES[p]} pulse${STATIC_PULSES[p] > 1 ? 's' : ''}, on 0.5 s, off 1 s. Their throws fizzle while it's on.`,
+  L: (p) => `Static on them: ${STATIC_PULSES[p]} pulse${STATIC_PULSES[p] > 1 ? 's' : ''}, on 0.5 s, off 1 s. Their throws fizzle while it's on. Below ${STATIC_CUTOFF * 100}% power it still hits, with no static.`,
 }
 
 const SIGS: Record<string, { name: string; dmg: number; does: string }> = {
@@ -63,12 +63,12 @@ const SIGS: Record<string, { name: string; dmg: number; does: string }> = {
   I: { name: 'Frozen Prison', dmg: SIG_HIT.cage, does: `Stuns them for ${s(PRISON_SILENCE_MS)}, whatever their element, then chills: their next hit taken does +${PRISON_CHILL * 100}%, for ${s(CHILL_HEAVY_MS)}.` },
   W: { name: 'Tidal Wave', dmg: SIG_HIT.spiral, does: `Heals you ${TIDAL_HEAL}. At ${TIDAL_WASH_CUTOFF * 100}%+ power, washes away their buffs: Blessed, Regenerating, Guarded and Shrouded. Their Aegis stores the hit, and is washed away too if any of the hit reached it.` },
   E: { name: 'Earthquake', dmg: SIG_HIT.battlements, does: `Grounds them for ${s(GROUNDED_MS.quake)}. At 100% Earth power, also knocks off their charge and readied spell.` },
-  L: { name: 'Thunderbolt', dmg: SIG_HIT.zigzag7, does: "Static on them: 3 pulses, on 0.5 s, off 0.8 s. Their throws fizzle while it's on." },
+  L: { name: 'Thunderbolt', dmg: SIG_HIT.zigzag7, does: `Static on them: 3 pulses, on 0.5 s, off 0.8 s. Their throws fizzle while it's on. Below ${STATIC_CUTOFF * 100}% power it still hits, with no static.` },
 }
 
 const COMBO_DOES: Record<string, { dmg: number; does: string }> = {
   magma: { dmg: MAGMA[0], does: `Burns them for ${MAGMA[1]} over 5 s.` },
-  storm: { dmg: STORM.hit, does: `Storm on them: ${STORM.count} pulses of ${STORM.pulse}, on 0.35 s, off 0.6 s. A throw while it's on fizzles and costs them ${STORM.zap}.` },
+  storm: { dmg: STORM.hit, does: `Storm on them: ${STORM.count} pulses of ${STORM.pulse}, on 0.35 s, off 0.6 s. A throw while it's on fizzles and costs them ${STORM.zap}. Below ${STATIC_CUTOFF * 100}% power the pulses still hurt, but throws don't fizzle.` },
   glacier: { dmg: GLACIER_DMG, does: `Arrives after ${s(GLACIER_MS)} and can't be parried. A Fire counterspell or a Fire + Ice combo counterspell stops it.` },
   twilight: { dmg: 0, does: `For ${s(TWILIGHT_MS)}, you take ${TWILIGHT_GUARD * 100}% less damage and they take +${TWILIGHT_EXPOSE * 100}%.` },
   steam: { dmg: STEAM_HIT, does: `A cloud of steam blocks their attacks until it takes ${STEAM_SOAK} damage, for up to ${s(STEAM_MS)}.` },
@@ -77,6 +77,20 @@ const COMBO_DOES: Record<string, { dmg: number; does: string }> = {
   sunfire: { dmg: SUNFIRE[0], does: `Burns them for ${SUNFIRE[1]} over 6 s and heals you the same.` },
   grave: { dmg: GRAVE.hit, does: `For ${s(GRAVE.ms)}, they can't heal and an Aegis stores nothing. A Heal clears it but heals nothing.` },
 }
+
+/** Effects that need a minimum power (combat.ts). A thrown spell that meets its cutoff shows a white-hot core
+ *  in the 3D arena (plans/3d-arena.md); here it's a chip on the spell's page. Keyed "element:shape" or combo id. */
+const CUTOFF_CHIPS: Record<string, string> = {
+  'L:line': `Static: needs ${STATIC_CUTOFF * 100}%+ power`,
+  'L:h': `Static: needs ${STATIC_CUTOFF * 100}%+ power`,
+  [`L:${SIGNATURE.L}`]: `Static: needs ${STATIC_CUTOFF * 100}%+ power`,
+  [`W:${SIGNATURE.W}`]: `Wash: needs ${TIDAL_WASH_CUTOFF * 100}%+ power`,
+  [`E:${SIGNATURE.E}`]: 'Knockdown: needs 100% power',
+  'A:star': 'Clears curses: needs 100% power',
+  storm: `Fizzles: need ${STATIC_CUTOFF * 100}%+ power`,
+  plasma: `Knockdown: needs ${PLASMA.cutoff * 100}%+ power`,
+}
+const cutChip = (key: string) => (CUTOFF_CHIPS[key] ? [CUTOFF_CHIPS[key]] : [])
 
 /** A spell's direct damage, for the Tutorial's spell pages (null: it does no direct damage). */
 export function spellDamage(el: string, shape: string): number | null {
@@ -301,11 +315,11 @@ const PAGES: Page[] = [
   { ch: 'basics', title: 'Slow spell', art: <SlowArt />, how: `With a heavy or bigger attack ready, pull your signing hand back, hold, then push.`, does: `Hold ${s(LOB_MIN_MS)} to ${s(LOB_PULL_MS)}: the longer, the slower it flies. Same damage, but you pick when it lands. A ring fills on your hand, and they see it too. Example: a slow Execute, then an Earth light. The light lands first and grounds them, so Execute hits for ${EXECUTE.cursed}, not ${EXECUTE.base}. Can't slow: lights, counterspells, Angelic, Shroud, Twilight, Glacier.`, chips: [`Up to ${LOB_FLY}× slower`, `Parry window up to +${LOB_PARRY_MS} ms`] },
   { ch: 'basics', title: 'What beats what', art: <BeatWheel />, how: 'Each element beats the next one, round the circle. Angelic and Unholy beat each other.', does: 'Counter with the element that beats theirs.' },
   ...ATTACK_ELS.flatMap((el): Page[] => [
-    { ch: 'elements', title: `${ELEMENTS[el].name} light`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="line" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw one line.`, does: ATTACK_DOES[el](0), chips: [`${PUNCH[el][0]} dmg`, 'Fast'] },
-    { ch: 'elements', title: `${ELEMENTS[el].name} heavy`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="h" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw an H.`, does: ATTACK_DOES[el](1), chips: [`${PUNCH[el][1]} dmg`, 'Slower'] },
+    { ch: 'elements', title: `${ELEMENTS[el].name} light`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="line" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw one line.`, does: ATTACK_DOES[el](0), chips: [`${PUNCH[el][0]} dmg`, 'Fast', ...cutChip(`${el}:line`)] },
+    { ch: 'elements', title: `${ELEMENTS[el].name} heavy`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="h" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw an H.`, does: ATTACK_DOES[el](1), chips: [`${PUNCH[el][1]} dmg`, 'Slower', ...cutChip(`${el}:h`)] },
   ]),
-  ...ATTACK_ELS.map((el): Page => ({ ch: 'signatures', title: SIGS[el].name, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape={SIGNATURE[el]} color={ELEMENTS[el].color} />, how: `Sign ${el}, draw the ${SIGS[el].name}.`, does: SIGS[el].does, chips: [`${SIGS[el].dmg} dmg`] })),
-  ...MAGIC.map((m): Page => ({ ch: 'magic', title: m.name, color: ELEMENTS[m.el].color, art: <SignShape signs={[m.el]} shape={m.shape} color={ELEMENTS[m.el].color} />, how: `Sign ${m.el}, draw the ${m.name}.`, does: m.does, chips: m.chips })),
+  ...ATTACK_ELS.map((el): Page => ({ ch: 'signatures', title: SIGS[el].name, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape={SIGNATURE[el]} color={ELEMENTS[el].color} />, how: `Sign ${el}, draw the ${SIGS[el].name}.`, does: SIGS[el].does, chips: [`${SIGS[el].dmg} dmg`, ...cutChip(`${el}:${SIGNATURE[el]}`)] })),
+  ...MAGIC.map((m): Page => ({ ch: 'magic', title: m.name, color: ELEMENTS[m.el].color, art: <SignShape signs={[m.el]} shape={m.shape} color={ELEMENTS[m.el].color} />, how: `Sign ${m.el}, draw the ${m.name}.`, does: m.does, chips: [...m.chips, ...cutChip(`${m.el}:${m.shape}`)] })),
   ...(COMBOS_ON
     ? Object.keys(COMBO_SHAPE).map((c): Page => ({
         ch: 'combos',
@@ -314,7 +328,7 @@ const PAGES: Page[] = [
         art: <SignShape signs={[COMBO, ...COMBO_MIX[c]]} shape={COMBO_SHAPE[c]} color={COMBO_CHARGES[c].color} />,
         how: `Sign C, ${COMBO_MIX[c].map((l) => ELEMENTS[l].name).join(', then ')}. Then draw.`,
         does: COMBO_DOES[c].does,
-        chips: COMBO_DOES[c].dmg ? [`${COMBO_DOES[c].dmg} dmg`] : [],
+        chips: [...(COMBO_DOES[c].dmg ? [`${COMBO_DOES[c].dmg} dmg`] : []), ...cutChip(c)],
       }))
     : []),
   { ch: 'defense', title: 'Counterspell', art: <SignShape signs={['W']} shape={COUNTER} color={ELEMENTS.W.color} />, how: 'They charge Fire? Water beats Fire: sign W, draw a circle with a diagonal line through it, push.', does: `If they still hold the element yours beats, they're stunned until your next hit, up to ${s(COUNTER_SILENCE_MS)}, and that element loses ${COUNTER_DRAIN * POWER_STEP * 100}% power. If not, it still hits for ${COUNTER_CHIP}. An Unholy counterspell also stops a heal, even one already ticking.`, chips: [`Stun up to ${s(COUNTER_SILENCE_MS)}`, `Miss: ${COUNTER_CHIP} damage`, `Needs ${COUNTER_CUTOFF * 100}%+ power`, `Power −${POWER_STEP * 50}%`] },
@@ -335,8 +349,28 @@ const CHAPTERS: { id: string; name: string; color: string }[] = [
 
 /** `inMatch`: opened from the in-match menu, as an overlay over the fight, with Back instead of Home. */
 let lastPage = 0 // the book opens where you left it (this visit)
+let lastCodex = true // phones: the chapter list shows until you open a chapter (this visit)
+const PHONE = '(max-width: 640px)'
+/** Phones (Dec 6, codex mockup): a chapter list, then one chapter's pages. No sideways-scrolling tab strips. */
+function usePhone() {
+  const [phone, setPhone] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(PHONE).matches)
+  useEffect(() => {
+    const m = matchMedia(PHONE)
+    const on = () => setPhone(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return phone
+}
 export function Spellbook({ onHome, inMatch }: { onHome: () => void; inMatch?: boolean }) {
   const [i, setI] = useState(() => lastPage)
+  const phone = usePhone()
+  const [codex, setCodexState] = useState(() => lastCodex)
+  const setCodex = (v: boolean) => {
+    lastCodex = v
+    setCodexState(v)
+  }
+  const showList = phone && codex
   const go = (to: number) => {
     const n = Math.max(0, Math.min(PAGES.length - 1, to))
     if (n === i) return
@@ -358,6 +392,8 @@ export function Spellbook({ onHome, inMatch }: { onHome: () => void; inMatch?: b
   const swipe = useRef<number | null>(null)
   const p = PAGES[i]
   const ch = CHAPTERS.find((c) => c.id === p.ch)!
+  const chPages = PAGES.flatMap((q, k) => (q.ch === p.ch ? [k] : []))
+  const inCh = chPages.indexOf(i)
   // The chapter tabs scroll sideways on a phone: the open chapter's tab slides to the middle (Nov 26: the last
   // ones were off screen with nothing saying so), so tapping the last visible tab brings the next ones in.
   const ribbons = useRef<HTMLElement>(null)
@@ -369,8 +405,32 @@ export function Spellbook({ onHome, inMatch }: { onHome: () => void; inMatch?: b
   }, [p.ch])
   return (
     <main className={`page info-page book-page ${inMatch ? 'in-match' : ''}`}>
-      <PageTop crumb="Spellbook" color="#bfeaff" onBack={onHome} back={inMatch ? 'Back' : 'Home'} />
-      {/* Approved mockup-spellbook (Dec 4): chapters, the chapter's entries, then the open entry. */}
+      {phone && !codex ? (
+        <PageTop low crumb={`Spellbook / ${ch.name}`} color="#bfeaff" onBack={() => setCodex(true)} back="Chapters" onHome={onHome} />
+      ) : (
+        <PageTop low crumb="Spellbook" color="#bfeaff" onBack={onHome} back={inMatch ? 'Back' : 'Home'} />
+      )}
+      {showList ? (
+        <nav className="sb-codex" aria-label="Chapters">
+          <p>Pick a chapter</p>
+          {CHAPTERS.map((c) => (
+            <button
+              key={c.id}
+              className="sb-row"
+              style={{ '--c': c.color } as React.CSSProperties}
+              onClick={() => {
+                if (c.id !== p.ch) go(PAGES.findIndex((q) => q.ch === c.id))
+                setCodex(false)
+              }}
+            >
+              <b>{c.name}</b>
+              <span>{PAGES.filter((q) => q.ch === c.id).length} pages</span>
+              <Chevron dir="right" />
+            </button>
+          ))}
+        </nav>
+      ) : (
+      /* Approved mockup-spellbook (Dec 4): chapters, the chapter's entries, then the open entry. */
       <div className="sb-cols">
         <nav className="sb-chaps" aria-label="Chapters" ref={ribbons}>
           {CHAPTERS.map((c) => (
@@ -401,6 +461,7 @@ export function Spellbook({ onHome, inMatch }: { onHome: () => void; inMatch?: b
             if (Math.abs(dx) > 50) go(i + (dx < 0 ? 1 : -1))
           }}
         >
+          {phone && <div className="sb-prog" style={{ '--k': `${((inCh + 1) / chPages.length) * 100}%` } as React.CSSProperties} />}
           {p.spread ? (
             <div className="sb-spread">{p.spread(ch)}</div>
           ) : (
@@ -422,13 +483,14 @@ export function Spellbook({ onHome, inMatch }: { onHome: () => void; inMatch?: b
             <button onClick={() => go(i - 1)} disabled={i === 0} aria-label="Previous page">
               <Chevron dir="left" />
             </button>
-            <span>{i + 1} of {PAGES.length}</span>
+            <span>{phone ? `${inCh + 1} of ${chPages.length}` : `${i + 1} of ${PAGES.length}`}</span>
             <button onClick={() => go(i + 1)} disabled={i === PAGES.length - 1} aria-label="Next page">
               <Chevron dir="right" />
             </button>
           </div>
         </section>
       </div>
+      )}
     </main>
   )
 }

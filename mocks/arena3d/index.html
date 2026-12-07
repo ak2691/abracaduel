@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3D arena mock</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a14; font-family: system-ui, sans-serif; color: #eee; }
+  canvas#scene { display: block; width: 100%; height: 100%; }
+  #cam { position: fixed; left: 12px; bottom: 12px; width: 22vw; max-width: 240px; min-width: 120px; aspect-ratio: 4/3;
+         border: 2px solid #c9a24b; border-radius: 8px; overflow: hidden; background: #000; }
+  #cam { position: fixed; } #camInk { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #cam video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  #status { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); font-size: 14px; opacity: .8; text-align: center; }
+  .bar { position: fixed; top: 34px; width: 30vw; height: 10px; background: #222; border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 100%; }
+  #hpMe { left: 12px; } #hpMe i { background: #4bc97a; }
+  #hpOpp { right: 12px; } #hpOpp i { background: #c94b4b; margin-left: auto; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="bar" id="hpMe"><i></i></div>
+<div class="bar" id="hpOpp"><i></i></div>
+<div id="status">Starting camera… (pinch to draw; mouse drag also works)</div>
+<div id="cam"><video id="video" autoplay playsinline muted></video><canvas id="camInk" width="240" height="240"></canvas></div>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ---------- scene ----------
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1530);
+scene.fog = new THREE.Fog(0x1a1530, 25, 70);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+
+scene.add(new THREE.HemisphereLight(0x9a8cff, 0x2a1a10, 1.1));
+const sun = new THREE.DirectionalLight(0xffe2b0, 1.4); sun.position.set(5, 10, 4); scene.add(sun);
+
+// arena floor + ring
+const floor = new THREE.Mesh(new THREE.CircleGeometry(22, 48), new THREE.MeshStandardMaterial({ color: 0x3b3350, roughness: .9 }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const ring = new THREE.Mesh(new THREE.RingGeometry(21.5, 22, 64), new THREE.MeshBasicMaterial({ color: 0xc9a24b }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = .01; scene.add(ring);
+for (let i = 0; i < 10; i++) { // pillars
+  const a = i / 10 * Math.PI * 2;
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(.6, .8, 6, 8), new THREE.MeshStandardMaterial({ color: 0x5a5070 }));
+  p.position.set(Math.cos(a) * 24, 3, Math.sin(a) * 24); scene.add(p);
+}
+
+// ---------- characters ----------
+function makeWizard(robe) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: robe });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xe0b896 });
+  const body = new THREE.Mesh(new THREE.ConeGeometry(.7, 2.2, 12), mat); body.position.y = 1.1; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.32, 16, 12), skin); head.position.y = 2.45; g.add(head);
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(.42, 1, 12), mat); hat.position.y = 3.1; g.add(hat);
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const shoulder = new THREE.Vector3(side * .45, 2.0, 0);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.09, .11, 1, 8), mat);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(.14, 12, 10), skin);
+    g.add(arm, hand);
+    arms.push({ shoulder, arm, hand, target: new THREE.Vector3(side * .6, 1.3, .3) });
+  }
+  g.userData.arms = arms;
+  return g;
+}
+// stretch an arm from shoulder to hand (local coords)
+const up = new THREE.Vector3(0, 1, 0);
+function poseArm(a) {
+  const dir = a.target.clone().sub(a.shoulder);
+  const len = Math.min(dir.length(), 1.4);
+  dir.setLength(len);
+  const end = a.shoulder.clone().add(dir);
+  a.hand.position.copy(end);
+  a.arm.position.copy(a.shoulder).add(end).multiplyScalar(.5);
+  a.arm.scale.set(1, len, 1);
+  a.arm.quaternion.setFromUnitVectors(up, dir.clone().normalize());
+}
+
+const me = makeWizard(0x3a5fc9); me.position.set(-2.6, 0, 8); scene.add(me);
+const opp = makeWizard(0xa83a3a); opp.position.set(2.2, 0, -10); opp.rotation.y = Math.PI; scene.add(opp);
+
+// rune circles: each wizard stands rooted on a glowing duel circle
+function runeTexture(color) {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d'); g.translate(256, 256);
+  g.strokeStyle = color; g.shadowColor = color; g.shadowBlur = 18; g.lineWidth = 6;
+  for (const r of [240, 200, 120]) { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
+  g.lineWidth = 4; g.beginPath();
+  for (let i = 0; i <= 5; i++) { const a = i * 4 / 5 * Math.PI - Math.PI / 2; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 200, Math.sin(a) * 200); }
+  g.stroke();
+  g.font = 'bold 26px serif'; g.fillStyle = color; g.textAlign = 'center';
+  const glyphs = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊ';
+  for (let i = 0; i < 16; i++) { g.save(); g.rotate(i / 16 * Math.PI * 2); g.fillText(glyphs[i], 0, -212); g.restore(); }
+  return new THREE.CanvasTexture(c);
+}
+const runes = [];
+for (const [who, color] of [[me, '#7fd4ff'], [opp, '#ff7f6a']]) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4),
+    new THREE.MeshBasicMaterial({ map: runeTexture(color), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  m.rotation.x = -Math.PI / 2; m.position.set(who.position.x, .03, who.position.z); scene.add(m);
+  const glow = new THREE.PointLight(color, 3, 5); glow.position.set(who.position.x, .4, who.position.z); scene.add(glow);
+  runes.push(m);
+}
+
+// ---------- drawing panels (flat, face the camera) ----------
+function makePanel(color) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  sprite.scale.set(2.4, 2.4, 1);
+  const panel = { c, ctx, tex, sprite, pts: [], color, fade: 0 };
+  panel.redraw = () => {
+    ctx.clearRect(0, 0, 256, 256);
+    const paint = (g, W) => {
+      g.lineCap = g.lineJoin = 'round';
+      const path = () => { g.beginPath(); panel.pts.forEach((p, i) => { if (!p) return; (i && panel.pts[i - 1]) ? g.lineTo(p.x * W, p.y * W) : g.moveTo(p.x * W, p.y * W); }); };
+      path(); g.strokeStyle = 'rgba(10,5,25,.75)'; g.lineWidth = W * .07; g.stroke();          // dark outline keeps it legible
+      path(); g.strokeStyle = color; g.shadowColor = color; g.shadowBlur = W * .08; g.lineWidth = W * .045; g.stroke(); // glow
+      path(); g.shadowBlur = 0; g.strokeStyle = '#fff'; g.lineWidth = W * .015; g.stroke();       // hot core
+    };
+    paint(ctx, 256);
+    if (panel.overlay) { const o = panel.overlay; o.clearRect(0, 0, o.canvas.width, o.canvas.height); paint(o, o.canvas.width); }
+    tex.needsUpdate = true;
+  };
+  panel.redraw();
+  return panel;
+}
+const myPanel = makePanel('#7fd4ff'); myPanel.sprite.position.set(-2.1, 2.6, 6.4); myPanel.sprite.scale.set(1.7, 1.7, 1); scene.add(myPanel.sprite);
+myPanel.overlay = document.getElementById('camInk').getContext('2d');
+const oppPanel = makePanel('#ff7f6a'); oppPanel.sprite.position.set(2.2, 3.6, -8.6); oppPanel.sprite.scale.set(3.2, 3.2, 1); scene.add(oppPanel.sprite);
+
+// ---------- projectiles ----------
+const bolts = [];
+function fire(from, to, color, onHit) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 10), new THREE.MeshBasicMaterial({ color }));
+  const light = new THREE.PointLight(color, 4, 6); m.add(light);
+  m.position.copy(from); scene.add(m);
+  bolts.push({ m, from: from.clone(), to: to.clone(), t: 0, onHit });
+}
+let hpMe = 100, hpOpp = 100;
+const setHp = () => {
+  document.querySelector('#hpMe i').style.width = hpMe + '%';
+  document.querySelector('#hpOpp i').style.width = hpOpp + '%';
+};
+
+// ---------- my input: webcam hand (local only) or mouse ----------
+const status = document.getElementById('status');
+let myTip = null, drawing = false, lastDrawAt = 0;
+function myStroke(x, y, down) { // x,y in 0..1 of panel space
+  myTip = { x, y };
+  if (down) { myPanel.pts.push({ x, y }); drawing = true; lastDrawAt = performance.now(); }
+  else if (drawing) { myPanel.pts.push(null); drawing = false; }
+  myPanel.redraw();
+}
+let mouseDown = false;
+canvas.addEventListener('pointerdown', () => { mouseDown = true; });
+addEventListener('pointerup', () => { mouseDown = false; myStroke(myTip?.x ?? .5, myTip?.y ?? .5, false); });
+canvas.addEventListener('pointermove', e => {
+  if (handSeen) return;
+  myStroke(.15 + e.clientX / innerWidth * .7, .1 + e.clientY / innerHeight * .8, mouseDown);
+});
+
+let handSeen = false;
+(async () => {
+  try {
+    const video = document.getElementById('video');
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+    const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const files = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const lm = await vision.HandLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'GPU' },
+      runningMode: 'VIDEO', numHands: 1,
+    });
+    status.textContent = 'Pinch thumb + index to draw. Release to finish.';
+    let sx = .5, sy = .5;
+    const loop = () => {
+      if (video.readyState >= 2) {
+        const r = lm.detectForVideo(video, performance.now());
+        const h = r.landmarks?.[0];
+        handSeen = !!h;
+        if (h) {
+          const tip = h[8], thumb = h[4];
+          sx += ((1 - tip.x) - sx) * .5; sy += (tip.y - sy) * .5; // mirror + smooth
+          const pinch = Math.hypot(tip.x - thumb.x, tip.y - thumb.y) < .06;
+          myStroke(sx, sy, pinch);
+        }
+      }
+      requestAnimationFrame(loop);
+    };
+    loop();
+  } catch (e) {
+    status.textContent = 'No camera, so drag with the mouse to draw.';
+    console.warn(e);
+  }
+})();
+
+// ---------- opponent: canned animation, no tracking ----------
+const shapes = {
+  circle: Array.from({ length: 40 }, (_, i) => ({ x: .5 + .3 * Math.cos(i / 39 * Math.PI * 2), y: .5 + .3 * Math.sin(i / 39 * Math.PI * 2) })),
+  triangle: [[.5, .2], [.8, .78], [.2, .78], [.5, .2]].flatMap((p, i, a) => i ? Array.from({ length: 12 }, (_, k) => ({ x: a[i - 1][0] + (p[0] - a[i - 1][0]) * k / 11, y: a[i - 1][1] + (p[1] - a[i - 1][1]) * k / 11 })) : []),
+  zigzag: [[.2, .3], [.4, .7], [.6, .3], [.8, .7]].flatMap((p, i, a) => i ? Array.from({ length: 10 }, (_, k) => ({ x: a[i - 1][0] + (p[0] - a[i - 1][0]) * k / 9, y: a[i - 1][1] + (p[1] - a[i - 1][1]) * k / 9 })) : []),
+};
+let oppState = { phase: 'idle', t: 0, shape: null };
+
+// ---------- loop ----------
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const t = now / 1000;
+
+  // camera: over the right shoulder, looking at the opponent
+  camera.position.set(-0.8, 4.2, 13.5);
+  camera.lookAt(0.6, 2.2, -6);
+
+  // my hands: right hand follows my fingertip on the panel; left idles
+  const [myL, myR] = me.userData.arms;
+  if (myTip) myR.target.set(.8 + (myTip.x - .5) * 1.2, 2.7 + (.5 - myTip.y) * 1.2, -1.2);
+  myL.target.set(-.7, 1.3 + Math.sin(t * 2) * .05, -.2);
+  me.userData.arms.forEach(poseArm);
+
+  // cast my drawing a moment after I stop
+  if (!drawing && myPanel.pts.length > 6 && now - lastDrawAt > 700) {
+    myPanel.pts = []; myPanel.redraw();
+    fire(new THREE.Vector3(-2.1, 2.6, 6.2), new THREE.Vector3(2.2, 1.8, -10), 0x7fd4ff, () => { hpOpp = Math.max(0, hpOpp - 8); setHp(); });
+  }
+
+  // opponent script: idle -> draw shape -> cast
+  const [oL, oR] = opp.userData.arms;
+  oppState.t += dt;
+  if (oppState.phase === 'idle' && oppState.t > 2.5) {
+    const keys = Object.keys(shapes);
+    oppState = { phase: 'draw', t: 0, shape: shapes[keys[Math.floor(Math.random() * keys.length)]] };
+    oppPanel.pts = [];
+  }
+  if (oppState.phase === 'draw') {
+    const n = Math.min(oppState.shape.length, Math.floor(oppState.t / 1.4 * oppState.shape.length));
+    oppPanel.pts = oppState.shape.slice(0, n); oppPanel.redraw();
+    const p = oppState.shape[Math.max(0, n - 1)];
+    oR.target.set(-(p.x - .5) * 2.2, 2.2 + (.5 - p.y) * 2.2, 1.2); // opp faces us, so mirror x
+    if (n >= oppState.shape.length) {
+      oppState = { phase: 'idle', t: 0 };
+      setTimeout(() => { oppPanel.pts = []; oppPanel.redraw(); }, 400);
+      fire(new THREE.Vector3(2.2, 3.4, -8.4), new THREE.Vector3(-2.6, 1.8, 8), 0xff7f6a, () => { hpMe = Math.max(0, hpMe - 8); setHp(); });
+    }
+  } else {
+    oR.target.set(.6, 1.3 + Math.sin(t * 1.7) * .06, .3);
+  }
+  oL.target.set(-.6, 1.3 + Math.sin(t * 1.9 + 1) * .06, .3);
+  opp.userData.arms.forEach(poseArm);
+
+  runes.forEach((r, i) => { r.rotation.z += dt * (i ? -.15 : .15); });
+
+  // projectiles
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i]; b.t += dt / .9;
+    b.m.position.lerpVectors(b.from, b.to, b.t); b.m.position.y += Math.sin(b.t * Math.PI) * 1.2;
+    if (b.t >= 1) { scene.remove(b.m); bolts.splice(i, 1); b.onHit(); }
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

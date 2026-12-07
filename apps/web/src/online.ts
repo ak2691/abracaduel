@@ -300,7 +300,11 @@ export class OnlineArena implements Arena {
       case 'welcome':
         this.info = { ...this.info, name: m.name, guest: m.guest }
         // Not resumed = fresh start (or our seat expired): show the menu.
-        if (!m.resumed) this.info = { ...this.info, phase: 'menu', code: null, seats: [] }
+        if (!m.resumed) {
+          // We were in a room and it's gone (server restarted, or the seat expired): say so instead of a silent menu.
+          const lost = this.info.code !== null ? 'Lost connection to the match.' : this.info.note
+          this.info = { ...this.info, phase: 'menu', code: null, seats: [], note: lost }
+        }
         return
       case 'lobby': {
         setOnlineFlag(true, this.duo ? 'duo' : 'online')

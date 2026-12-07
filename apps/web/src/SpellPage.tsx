@@ -4,7 +4,7 @@ import { DrawingUtils, HandLandmarker, type NormalizedLandmark } from '@mediapip
 import { allowCamera, browserProblem, camAllowed, openCamera, type CameraInfo } from './camera'
 import { classify, loadRecognizer, trueShape, type Hand } from './recognition'
 import { directionLetter, passesGate } from './rules'
-import { getTracker, type Handed } from './trackers'
+import { getTracker } from './trackers'
 import { BadFrameGuard, LandmarkSmoother } from './smoothing'
 import { Spellbook } from './Spellbook'
 import { PaintPortrait } from './paintPortraits'
@@ -26,6 +26,9 @@ import { HP_MAX, HP_MIN, QUICK_CHAT, TEAM_MAX } from './protocol'
 import { pencil, play, useFightSfx } from './sfx'
 import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, DUMMY_POOL2_KEY, loadDummyTwo, saveDummyTwo, loadDummyPace, saveDummyPace, CAST_PCT, SPELL_PCT, GAP_MS, type DummyPace, loadDummyAids, saveDummyAids, type DummyAids, loadChatter, saveChatter } from './settings'
 import { DummySpells } from './DummySpells'
+import { Arena3DView } from './arena3d/Arena3DView'
+import type { MyInk } from './arena3d/view'
+import { growth, handOpen, isFist, isOpen, isPull, isPush, palmSample, splitHands, type PalmSample, type Wrist } from './handInput'
 import { BOOK, GEAR, HomeButton, Icon, PageTop } from './HomeCorner'
 
 const RESET = 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5'
@@ -68,51 +71,8 @@ const CHARGE_PROB = 0.75 // letter model confidence needed to charge an element.
 const TWO_LOST_MS = 3000
 // Push to throw: a readied spell is thrown when the hand grows this much on screen within the window.
 const PUSH_WINDOW_MS = 300
-const PUSH_EVEN = 0.6 // a push grows the palm's width and length each by at least this share of the push size
-const UI_TICK_MS = 25 // how often the fight is advanced and redrawn
-/** The palm, measured for push detection, in 3D (the tracker's depth estimate, on x's scale): its size
- *  (three edges: wrist, index knuckle, pinky knuckle), its width (knuckle to knuckle) and its length (wrist
- *  to middle knuckle). On screen alone, turning the hand edge-on shrinks it and turning back "grows" it. */
-type PalmSample = { t: number; s: number; w: number; l: number; o: number }
-function palmSample(h: NormalizedLandmark[], W: number, H: number, t: number): PalmSample {
-  const e = (a: number, b: number) => Math.hypot((h[a].x - h[b].x) * W, (h[a].y - h[b].y) * H, (h[a].z - h[b].z) * W)
-  // o: how far the fingers are out (each tip vs its knuckle, from the wrist), the same at any distance.
-  const o = [[8, 5], [12, 9], [16, 13], [20, 17]].reduce((t, [tip, mcp]) => t + e(tip, 0) / Math.max(1e-6, e(mcp, 0)), 0) / 4
-  return { t, s: (e(0, 5) + e(0, 17) + e(5, 17)) / 3, w: e(5, 17), l: e(0, 9), o }
-}
-// Nov 30: opening a letter into a 5 (fast) spreads the knuckles and read as a push. A real push keeps the hand's
-// shape and only grows: the fingers' reach (o) must stay within SHAPE_STEADY across the window.
-const SHAPE_STEADY = 0.1
-const steady = (buf: PalmSample[]) => Math.max(...buf.map((x) => x.o)) / Math.min(...buf.map((x) => x.o)) <= 1 + SHAPE_STEADY
-const growth = (buf: PalmSample[], k: 's' | 'w' | 'l') => (buf.length > 1 ? buf[buf.length - 1][k] / Math.min(...buf.map((x) => x[k])) : 1)
-/** A push: the palm grew by the chosen size within PUSH_WINDOW_MS, and evenly. Coming closer grows its
- *  width and its length together; a turn mostly changes one (side to side: the width; a tilt: the length). */
-function isPush(buf: PalmSample[]) {
-  const g = getPushGrowth()
-  const each = 1 + (g - 1) * PUSH_EVEN
-  return growth(buf, 's') >= g && growth(buf, 'w') >= each && growth(buf, 'l') >= each && steady(buf)
-}
 const FIST_HOLD_MS = 600
-/** A closed fist: every fingertip curled in near the wrist (an open hand's tips are about twice as far). */
-const isFist = (h: NormalizedLandmark[]) => {
-  const palm = Math.hypot(h[0].x - h[9].x, h[0].y - h[9].y) || 1
-  const tips = [8, 12, 16, 20].map((t) => Math.hypot(h[t].x - h[0].x, h[t].y - h[0].y) / palm)
-  return Math.max(...tips) < 1.15
-}
-/** A pull: a push backwards (the palm shrank by the same share, evenly). Starts a charge (combat.ts LOB_PULL_MS). */
-function isPull(buf: PalmSample[]) {
-  if (buf.length < 2) return false
-  const g = getPushGrowth()
-  const each = 1 + (g - 1) * PUSH_EVEN
-  const shrink = (k: 's' | 'w' | 'l') => Math.max(...buf.map((x) => x[k])) / buf[buf.length - 1][k]
-  return shrink('s') >= g && shrink('w') >= each && shrink('l') >= each && steady(buf)
-}
-/** All four fingers out (each tip well past its knuckle, from the wrist). Push samples are only compared
- *  within one hand shape: opening a letter into a 5 spreads the knuckles and reads as the palm "growing". */
-function handOpen(h: NormalizedLandmark[], W: number, H: number) {
-  const d = (a: number, b: number) => Math.hypot((h[a].x - h[b].x) * W, (h[a].y - h[b].y) * H, (h[a].z - h[b].z) * W)
-  return [[8, 5], [12, 9], [16, 13], [20, 17]].every(([tip, mcp]) => d(tip, 0) > 1.45 * d(mcp, 0))
-}
+const UI_TICK_MS = 25 // how often the fight is advanced and redrawn
 const PENCIL_FAST = 0.2 // drawing sound: this much fingertip travel per frame (palm units) is full volume
 // Parry (prototype, plans/parry.md): both hands push at once. The drawing hand must reach the same growth,
 // at most PARRY_SYNC_MS before or after the signing hand. Shape is never read, only size on screen.
@@ -126,88 +86,6 @@ const PARRY_FLASH_MS = 800 // "Parried" / "Double parry" / "Destroyed" stays on 
 const DROPOUT_MS = 150
 const REHOLD_MS = 100 // ...or keep holding it this long after the throw (charges again without letting go). Was 400; a whiffed interrupt now carries the spam cost
 const PREDICT_MS = 400 // how long a just-signed charge shows before the fight must confirm it
-
-const THUMB_OUT = 0.75 // thumb tip this far from the middle knuckle (palm sizes) = out
-
-const dist = (a: NormalizedLandmark, b: NormalizedLandmark) => Math.hypot(a.x - b.x, a.y - b.y)
-
-/** Thumb noticeably out to the side (as in L): not drawing. Tip-to-middle-knuckle, in palm sizes. */
-function thumbOut(lm: NormalizedLandmark[]) {
-  return dist(lm[4], lm[9]) / (dist(lm[0], lm[9]) || 1) > THUMB_OUT
-}
-
-/** Pen-up: an open hand. Default: all five fingers up (a "5" is no letter, so it can't be mistaken
- *  for a sign). (`easy`, any second finger up, is no longer offered.) */
-function isOpen(lm: NormalizedLandmark[], easy: boolean) {
-  const w = lm[0]
-  const up = (tip: number) => dist(w, lm[tip]) > dist(w, lm[tip - 2]) * 1.15
-  if (easy) return thumbOut(lm) || [12, 16, 20].some(up)
-  return thumbOut(lm) && [8, 12, 16, 20].every(up)
-}
-// Two hands: the drawing hand's index tip is the pen, always. The signing hand works the pen: while
-// you're charged, holding an element letter (or C) is pen down, an open hand (all five up) is pen up and
-// finishes the drawing. Anything in between keeps the pen as it was. Then push to throw.
-type Wrist = { x: number; y: number } | null
-const HANDED_SURE = 0.75 // MediaPipe's left/right label is trusted from this score up
-const HANDED_LEARN = 30 // clear frames used to learn MediaPipe's label convention (then it's fixed)
-/** MediaPipe labels hands as if the image were mirrored. Ours isn't, so its "Left" should be the player's
- *  right hand, but rather than trust that, it's learned: whenever both hands are clearly apart and
- *  uncrossed (the player's right hand on the left of the frame), each label is checked against its side. */
-const handedVotes = { flipped: 0, straight: 0 }
-const playerHandOf = (label: 'Left' | 'Right'): Hand => {
-  const flipped = handedVotes.flipped >= handedVotes.straight
-  return (label === 'Left') === flipped ? 'right' : 'left'
-}
-/** Which hand signs and which draws. The hand you set to draw always draws: MediaPipe says which hand is
- *  which (its left/right label). Only when it isn't sure (hands crossing, overlapping) does each hand keep
- *  its role by following where it was last frame; the next clear frame puts any mix-up right again.
- *  The video isn't mirrored, so the player's right hand is on the left of the frame (smaller x). */
-function splitHands(hands: NormalizedLandmark[][], handed: Handed[], signHand: Hand, prev: { sign: Wrist; draw: Wrist }) {
-  const signLeftInFrame = signHand === 'right'
-  const sure = (i: number) => (handed[i]?.label && handed[i].score >= HANDED_SURE ? handed[i].label : null)
-  // Two "hands" on top of each other are one hand found twice (a ghost after a blur): keep the surer one.
-  if (hands.length >= 2) {
-    const c = (h: NormalizedLandmark[]) => ({ x: (h[0].x + h[9].x) / 2, y: (h[0].y + h[9].y) / 2 })
-    const [p, q] = [c(hands[0]), c(hands[1])]
-    const palm = Math.hypot(hands[0][0].x - hands[0][9].x, hands[0][0].y - hands[0][9].y)
-    if (Math.hypot(p.x - q.x, p.y - q.y) < 0.6 * palm) {
-      const keep = (handed[1]?.score ?? 0) > (handed[0]?.score ?? 0) ? 1 : 0
-      hands = [hands[keep]]
-      handed = [handed[keep]]
-    }
-  }
-  if (hands.length >= 2) {
-    const [ia, ib] = [0, 1].sort((p, q) => hands[p][0].x - hands[q][0].x) // ia: left of the frame
-    const [a, b] = [hands[ia], hands[ib]]
-    const la = sure(ia)
-    const lb = sure(ib)
-    // Learn the label convention from the first clear frames (hands well apart, labels disagree), then
-    // keep it: crossing your hands to aim later can't unlearn it. Hands start uncrossed, so the hand on
-    // the frame's left is the player's right.
-    if (la && lb && la !== lb && b[0].x - a[0].x > 0.25 && handedVotes.flipped + handedVotes.straight < HANDED_LEARN) {
-      if (la === 'Left') handedVotes.flipped++
-      else handedVotes.straight++
-    }
-    if (la && lb && la !== lb) return playerHandOf(la) === signHand ? { sign: a, draw: b } : { sign: b, draw: a }
-    if (la && !lb) return playerHandOf(la) === signHand ? { sign: a, draw: b } : { sign: b, draw: a }
-    if (lb && !la) return playerHandOf(lb) === signHand ? { sign: b, draw: a } : { sign: a, draw: b }
-    // Not sure which is which: follow where each hand was last frame.
-    if (prev.sign && prev.draw) {
-      const d = (h: NormalizedLandmark[], w: { x: number; y: number }) => Math.hypot(h[0].x - w.x, h[0].y - w.y)
-      return d(a, prev.sign) + d(b, prev.draw) <= d(b, prev.sign) + d(a, prev.draw) ? { sign: a, draw: b } : { sign: b, draw: a }
-    }
-    return signLeftInFrame ? { sign: a, draw: b } : { sign: b, draw: a }
-  }
-  if (hands.length === 0) return { sign: null, draw: null }
-  const h = hands[0]
-  const l = sure(0)
-  if (l) return playerHandOf(l) === signHand ? { sign: h, draw: null } : { sign: null, draw: h }
-  const near = (w: Wrist) => (w ? Math.hypot(w.x - h[0].x, w.y - h[0].y) : Infinity)
-  const ds = near(prev.sign)
-  const dd = near(prev.draw)
-  const isSign = Math.min(ds, dd) < 0.25 ? ds <= dd : signLeftInFrame === h[0].x < 0.5
-  return isSign ? { sign: h, draw: null } : { sign: null, draw: h }
-}
 
 export type Mode = 'dummy' | 'practice' | 'online' | 'tutorial' | 'duo' // duo: the Tower with a partner (online, against the pairs)
 
@@ -393,6 +271,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
     return () => clearTimeout(t)
   }, [fight.say?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   const fightRef = useRef(fight) // read by the camera loop (e.g. "am I silenced?")
+  const ink3d = useRef<MyInk | null>(null) // your stroke, for the 3D view
+  const threeRef = useRef(false) // the 3D view is showing (the camera loop then draws no stroke on your camera)
   // Your charge and readied spell, as the fight decided them (online: the server).
   // A charge you just signed shows at once; the fight confirms it (online, a round trip later) or,
   // if it refused, it goes back after PREDICT_MS.
@@ -1134,7 +1014,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               sizes = []
             }
           }
-          if (myReady) {
+          // 3D (Training): nothing on your camera for a ready spell; your wizard's raised hand shows it.
+          if (myReady && !threeRef.current) {
             if (lm) {
               // The readied spell glows on the hand, pulsing.
               const cx = ((lm[0].x + lm[9].x) / 2) * W
@@ -1159,6 +1040,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               }
               // "PUSH" in the glow: where you're looking, instead of a line of text up top. The canvas is
               // mirrored on screen, so flip the text back.
+              {
               ctx.save()
               ctx.translate(cx, cy)
               ctx.scale(-1, 1)
@@ -1171,6 +1053,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               ctx.fillStyle = '#fff'
               ctx.fillText('PUSH', 0, 0)
               ctx.restore()
+              }
             }
           }
 
@@ -1201,11 +1084,22 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
             ctx.shadowBlur = 0
             ctx.globalAlpha = 1
           }
-          trail(stroke, myCharge ? chargeInfo(myCharge).color : '#ffffff', 0.9)
+          // 3D (Training): your drawing shows only in the arena, not on your camera (Dec 7: one place to look).
+          if (!threeRef.current) trail(stroke, myCharge ? chargeInfo(myCharge).color : '#ffffff', 0.9)
+          // The 3D view (Training) draws your stroke in the arena: it reads this on its own frame.
+          // How big the camera frame shows on screen (object-fit: cover): your 3D drawing is drawn at this size, 1:1.
+          const boxW = video.clientWidth || W
+          const boxH = video.clientHeight || H
+          const boxK = Math.max(boxW / W, boxH / H) // object-fit: cover
+          const camPx = Math.max(W, H) * boxK
+          // The part of the frame your camera box shows (frame pixels): the 3D frame shows exactly this, at this size.
+          const box = { w: boxW, h: boxH, vw: boxW / boxK, vh: boxH / boxK }
+          if (stroke.length || !fade) ink3d.current = { camPx, box, pts: stroke, W, H, color: myCharge ? chargeInfo(myCharge).color : '#ffffff', power: myCharge ? (view.power.player?.[myCharge] ?? 100) / 100 : 1, pen, down: pointing, pull: pullAt !== null ? Math.min(1, (now - pullAt) / LOB_PULL_MS) : 0 }
+          else ink3d.current = { camPx, box, pts: fade.pts, W, H, color: fade.color, power: 1, pen, down: false, pull: pullAt !== null ? Math.min(1, (now - pullAt) / LOB_PULL_MS) : 0 }
           if (fade) {
             const a = 1 - (now - fade.t) / 1200
             if (a <= 0) fade = null
-            else trail(fade.pts, fade.color, a)
+            else if (!threeRef.current) trail(fade.pts, fade.color, a)
           }
 
           if (now - lastUi > 100) {
@@ -1229,6 +1123,9 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   const teamOf = (id: Fid) => fight.fighters.find((f) => f.id === id)?.team ?? id
   // A stopped or finished fight shows no effects (statuses, armor, spells in flight): ending a match clears them at once.
   const fxOn = fight.running && !fight.over
+  const three = mode === 'dummy' // Training shows the 3D arena (plans/3d-arena.md); other modes follow
+  threeRef.current = three
+  const fx2d = fxOn && !three
   const armorOf = (side: Fid) => (fxOn ? fight.shield[side] : 0)
   /** What a fighter has charged, for the badge and the glow on their bar: '?' while Shrouded (yours always shows). */
   const chargeOf = (side: Fid): { el: string | null; mix: string[] } => {
@@ -1522,12 +1419,23 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
     <main className="page duel-page">
       <div className="corner-bar">
         {net && lobby && !showLobby && (mode === 'online' || lobby.phase === 'countdown' || lobby.phase === 'fighting') && <OnlineChip lobby={lobby} clock={clock} arena={online.current} onForfeit={askForfeit} />}
-        {/* One small round button (Home is inside the menu): the corner stays clear of the fight. */}
-        <button className="small icon-btn menu-btn" onClick={() => setMenu('main')} title="Menu (Esc)" aria-label="Menu">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-          </svg>
-        </button>
+        {/* Home in plain sight whenever leaving costs nothing (training, the tutorial, between bot fights), so a first-time
+            player never has to guess that the menu is the way out. Mid-fight it stays inside the menu. */}
+        {!net && (mode === 'dummy' || mode === 'tutorial' || !fight.running) && (
+          <button className="small icon-btn home-btn" onClick={goHome} title="Home" aria-label="Home">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 11.5 12 5l8 6.5M6.5 10v9h4v-5h3v5h4v-9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
+        {/* The menu (Esc): settings, spellbook, and Home. Not over the Play/lobby screens: they have their own Home in that corner. */}
+        {!showLobby && (
+          <button className="small icon-btn menu-btn" onClick={() => setMenu('main')} title="Menu (Esc)" aria-label="Menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+            </svg>
+          </button>
+        )}
       </div>
 
       {showLobby &&
@@ -1555,7 +1463,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         </section>
       )}
 
-      <section className="duel">
+      <section className={`duel${three ? ' three' : ''}`}>
+        {three && <Arena3DView fightRef={fightRef} inkRef={ink3d} team={isTeam} parryCue={parryTimer} />}
         <div className="duel-side you" ref={youRef} data-fid="player">
           <div className="camera">
             <video ref={videoRef} playsInline muted />
@@ -1619,9 +1528,9 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               </div>
             </div>
           )}
-          {fxOn && <StatusFx side="player" view={fight} />}
-          {fxOn && <Impacts side="player" bolts={isTeam ? cardBolts(fight.bolts, 'player') : fight.bolts} />}
-          {fxOn && parryTimer && <ParryRings side="player" bolts={isTeam ? fight.bolts.filter((b) => b.to === 'player') : fight.bolts} windowMs={PARRY_WINDOW_MS} />}
+          {fx2d && <StatusFx side="player" view={fight} />}
+          {fx2d && <Impacts side="player" bolts={isTeam ? cardBolts(fight.bolts, 'player') : fight.bolts} />}
+          {fx2d && parryTimer && <ParryRings side="player" bolts={isTeam ? fight.bolts.filter((b) => b.to === 'player') : fight.bolts} windowMs={PARRY_WINDOW_MS} />}
           {isTeam && allies.length > 0 && <div className="ally-minis">{allies.map(allyMini)}</div>}
           {isTeam && myR && fight.running && zoneTarget('left', myR.el, myR.shape) !== null && (
             <div className="aim-zones" style={{ '--aim': chargeInfo(myR.el).color, gridTemplateColumns: signLeft ? '1fr 2fr' : '2fr 1fr' } as React.CSSProperties}>
@@ -1637,8 +1546,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         </div>
 
         <div className="duel-side opp" ref={oppRef}>
-          {isTeam && <div className="team-foes">{foes.map(foeCard)}</div>}
-          {!isTeam && <EnemyCanvas cast={fight.running && !(fight.shroud.enemy > 0) ? fight.enemyCast : null} />}
+          {isTeam && !three && <div className="team-foes">{foes.map(foeCard)}</div>}
+          {!isTeam && !three && <EnemyCanvas cast={fight.running && !(fight.shroud.enemy > 0) ? fight.enemyCast : null} />}
           {!isTeam && <div className="side-hud" ref={watchHud}>
             {fighterHead('enemy')}
             {mode === 'practice' && bubble && (
@@ -1674,11 +1583,11 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               <DuoPanel lobby={lobby} arena={online.current} joinCode={joinCode} setJoinCode={setJoinCode} lastOver={fight.over} onReconnect={goOnline} />
             </div>
           )}
-          {!isTeam && fxOn && <StatusFx side="enemy" view={fight} />}
-          {!isTeam && fxOn && <Impacts side="enemy" bolts={fight.bolts} />}
+          {!isTeam && fx2d && <StatusFx side="enemy" view={fight} />}
+          {!isTeam && fx2d && <Impacts side="enemy" bolts={fight.bolts} />}
         </div>
 
-        {fxOn && <BoltLayer bolts={fight.bolts} team={isTeam} />}
+        {fx2d && <BoltLayer bolts={fight.bolts} team={isTeam} />}
         <PreBake />
         {showResult && (
           <Results

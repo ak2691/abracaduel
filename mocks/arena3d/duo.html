@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3D arena mock 2v2</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a14; font-family: system-ui, sans-serif; color: #eee; }
+  canvas#scene { display: block; width: 100%; height: 100%; }
+  #cam { position: fixed; left: 12px; bottom: 12px; width: 22vw; max-width: 240px; min-width: 120px; aspect-ratio: 4/3;
+         border: 2px solid #c9a24b; border-radius: 8px; overflow: hidden; background: #000; }
+  #cam { position: fixed; } #camInk { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #cam video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  #status { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); font-size: 14px; opacity: .8; text-align: center; }
+  .bar { position: fixed; top: 34px; width: 30vw; height: 10px; background: #222; border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 100%; }
+  #hpMe { left: 12px; } #hpMe i { background: #4bc97a; }
+  #hpOpp { right: 12px; } #hpOpp i { background: #c94b4b; margin-left: auto; }
+  .heads { position: fixed; transform: translate(-50%, -100%); display: flex; gap: 3px; pointer-events: none; }
+  .ico { width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; font-size: 13px; position: relative;
+         background: rgba(12,8,28,.8); border: 1.5px solid var(--c); }
+  .ico b { position: absolute; right: -3px; bottom: -5px; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000; }
+  #mine { position: fixed; bottom: 12px; left: calc(12px + clamp(120px, 22vw, 240px) + 10px); font-size: 13px; line-height: 1.45;
+          background: rgba(12,8,28,.6); border-radius: 8px; padding: 6px 10px; min-width: 110px; }
+  #mine .els { display: grid; grid-template-columns: 14px 64px 28px; gap: 2px 5px; align-items: center; font-size: 11px; margin-bottom: 4px; }
+  #mine .els i { display: block; height: 7px; background: #222; border-radius: 2px; overflow: hidden; }
+  #mine .els i u { display: block; height: 100%; }
+  .mini { width: 30px; height: 30px; margin-right: 2px; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="bar" id="hpMe"><i></i></div>
+<div class="bar" id="hpOpp"><i></i></div>
+<div id="status">Starting camera… (pinch to draw; mouse drag also works)</div>
+<div id="mine"></div>
+<div id="cam"><video id="video" autoplay playsinline muted></video><canvas id="camInk" width="240" height="240"></canvas></div>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ---------- scene ----------
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1530);
+scene.fog = new THREE.Fog(0x1a1530, 25, 70);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+
+scene.add(new THREE.HemisphereLight(0x9a8cff, 0x2a1a10, 1.1));
+const sun = new THREE.DirectionalLight(0xffe2b0, 1.4); sun.position.set(5, 10, 4); scene.add(sun);
+
+// arena floor + ring
+const floor = new THREE.Mesh(new THREE.CircleGeometry(22, 48), new THREE.MeshStandardMaterial({ color: 0x3b3350, roughness: .9 }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const ring = new THREE.Mesh(new THREE.RingGeometry(21.5, 22, 64), new THREE.MeshBasicMaterial({ color: 0xc9a24b }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = .01; scene.add(ring);
+for (let i = 0; i < 10; i++) { // pillars
+  const a = i / 10 * Math.PI * 2;
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(.6, .8, 6, 8), new THREE.MeshStandardMaterial({ color: 0x5a5070 }));
+  p.position.set(Math.cos(a) * 24, 3, Math.sin(a) * 24); scene.add(p);
+}
+
+// ---------- characters ----------
+function makeWizard(robe) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: robe });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xe0b896 });
+  const body = new THREE.Mesh(new THREE.ConeGeometry(.7, 2.2, 12), mat); body.position.y = 1.1; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.32, 16, 12), skin); head.position.y = 2.45; g.add(head);
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(.42, 1, 12), mat); hat.position.y = 3.1; g.add(hat);
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const shoulder = new THREE.Vector3(side * .45, 2.0, 0);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.09, .11, 1, 8), mat);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(.14, 12, 10), skin);
+    g.add(arm, hand);
+    arms.push({ shoulder, arm, hand, target: new THREE.Vector3(side * .6, 1.3, .3) });
+  }
+  g.userData.arms = arms;
+  g.userData.mat = mat; g.userData.robe = new THREE.Color(robe);
+  // status looks: frost shell (chill), orbiting wisps (curse), bubble (shield)
+  const frost = new THREE.Mesh(new THREE.ConeGeometry(.82, 2.5, 12), new THREE.MeshStandardMaterial({ color: 0xcff3ff, transparent: true, opacity: .45, roughness: .2, emissive: 0x4fb8ff, emissiveIntensity: .4 }));
+  frost.position.y = 1.25; frost.visible = false; g.add(frost);
+  const wisps = new THREE.Group(); wisps.visible = false; g.add(wisps);
+  for (let i = 0; i < 4; i++) wisps.add(new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xb04bff })));
+  const bubble = new THREE.Mesh(new THREE.SphereGeometry(1.7, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffe28a, transparent: true, opacity: .18, depthWrite: false }));
+  bubble.position.y = 1.5; bubble.visible = false; g.add(bubble);
+  g.userData.fx = { frost, wisps, bubble };
+  g.userData.status = {}; g.userData.power = Object.fromEntries('FIWELAUP'.split('').map((k) => [k, 50 + Math.random() * 50]));
+  return g;
+}
+// stretch an arm from shoulder to hand (local coords)
+const up = new THREE.Vector3(0, 1, 0);
+function poseArm(a) {
+  const dir = a.target.clone().sub(a.shoulder);
+  const len = Math.min(dir.length(), 1.4);
+  dir.setLength(len);
+  const end = a.shoulder.clone().add(dir);
+  a.hand.position.copy(end);
+  a.arm.position.copy(a.shoulder).add(end).multiplyScalar(.5);
+  a.arm.scale.set(1, len, 1);
+  a.arm.quaternion.setFromUnitVectors(up, dir.clone().normalize());
+}
+
+const me = makeWizard(0x3a5fc9); me.position.set(-2.6, 0, 8); scene.add(me);
+const mate = makeWizard(0x3a9fc9); mate.position.set(3.4, 0, 7.5); scene.add(mate);
+const oppA = makeWizard(0xa83a3a); oppA.position.set(-5.4, 0, -11); oppA.rotation.y = Math.PI; scene.add(oppA);
+const oppB = makeWizard(0xc9693a); oppB.position.set(5.6, 0, -11); oppB.rotation.y = Math.PI; scene.add(oppB);
+
+// rune circles: each wizard stands rooted on a glowing duel circle
+function runeTexture(color) {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d'); g.translate(256, 256);
+  g.strokeStyle = color; g.shadowColor = color; g.shadowBlur = 18; g.lineWidth = 6;
+  for (const r of [240, 200, 120]) { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
+  g.lineWidth = 4; g.beginPath();
+  for (let i = 0; i <= 5; i++) { const a = i * 4 / 5 * Math.PI - Math.PI / 2; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 200, Math.sin(a) * 200); }
+  g.stroke();
+  g.font = 'bold 26px serif'; g.fillStyle = color; g.textAlign = 'center';
+  const glyphs = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊ';
+  for (let i = 0; i < 16; i++) { g.save(); g.rotate(i / 16 * Math.PI * 2); g.fillText(glyphs[i], 0, -212); g.restore(); }
+  return new THREE.CanvasTexture(c);
+}
+const SEG_KEYS = 'FIWELAUP'.split('');
+const EL_COL = { F: '#ff6a3d', I: '#8fd8ff', W: '#3d8bff', E: '#b58a4c', L: '#ffe14d', A: '#6be38a', U: '#a05cd6', P: '#ffffff' };
+const EL_NAME = { F: 'Fire', I: 'Ice', W: 'Water', E: 'Earth', L: 'Lightning', A: 'Angelic', U: 'Unholy', P: 'Parry' };
+const SEG = Math.PI * 2 / 8, GAP = .035, CUT = 70;
+function miniRing(pw) { // small SVG copy of the ring for far players
+  const r = 12, c = 15;
+  return '<svg class="mini" viewBox="0 0 30 30">' + SEG_KEYS.map((k, i) => {
+    const a0 = -Math.PI / 2 + i * SEG + GAP * 1.5, a1 = a0 + (SEG - GAP * 3) * Math.max(.02, pw[k] / 100), full = a0 + SEG - GAP * 3;
+    const arc = (b) => `M${c + r * Math.cos(a0)} ${c + r * Math.sin(a0)} A${r} ${r} 0 0 1 ${c + r * Math.cos(b)} ${c + r * Math.sin(b)}`;
+    return `<path d="${arc(full)}" stroke="${EL_COL[k]}" stroke-opacity=".18" stroke-width="4" fill="none"/>` +
+      `<path d="${arc(a1)}" stroke="${EL_COL[k]}" stroke-opacity="${pw[k] >= CUT ? 1 : .4}" stroke-width="4" fill="none"/>`;
+  }).join('') + '</svg>';
+}
+function spend(wiz, k) { wiz.userData.power[k] = Math.max(25, wiz.userData.power[k] - 30); }
+function pickEl(last) { // bots repeat their last element 45% of the time, so weakened casts show up
+  return last && Math.random() < .45 ? last : SEG_KEYS[Math.floor(Math.random() * 7)];
+}
+const runes = [];
+for (const [who, color] of [[me, '#7fd4ff'], [mate, '#7fffd0'], [oppA, '#ff7f6a'], [oppB, '#ffb35a']]) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4),
+    new THREE.MeshBasicMaterial({ map: runeTexture(color), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  m.rotation.x = -Math.PI / 2; m.position.set(who.position.x, .03, who.position.z); scene.add(m);
+  const glow = new THREE.PointLight(color, 3, 5); glow.position.set(who.position.x, .4, who.position.z); scene.add(glow);
+  runes.push(m); m.userData.base = 1; who.userData.rune = m;
+  // head icons (HTML, constant size at any distance)
+  const el = document.createElement('div'); el.className = 'heads'; document.body.appendChild(el); who.userData.headEl = el;
+}
+const ICONS = { chill: ['❄', '#7fd4ff'], curse: ['☠', '#b04bff'], shield: ['⛨', '#ffe28a'] };
+const allWiz = [me, mate, oppA, oppB];
+oppA.userData.far = oppB.userData.far = true;
+function applyStatus(wiz, kind, secs) { wiz.userData.status[kind] = performance.now() + secs * 1000; }
+function onHitBy(target, kind, isEnemyOfMe, pw = 1) {
+  const st = target.userData.status;
+  const dmg = (st.shield > performance.now() ? 2 : 4) * pw;
+  if (kind && pw >= CUT / 100) applyStatus(target, kind, kind === 'chill' ? 4 : 5); // effects need the cutoff
+  if (isEnemyOfMe) hpOpp = Math.max(0, hpOpp - dmg); else hpMe = Math.max(0, hpMe - dmg);
+  setHp();
+}
+function updateStatus(now, t, dt) {
+  const v = new THREE.Vector3();
+  for (const w of allWiz) {
+    const u = w.userData, st = u.status;
+    for (const k in st) if (st[k] <= now) delete st[k];
+    for (const k of SEG_KEYS) u.power[k] = Math.min(100, u.power[k] + dt * (st.chill ? 1.5 : 3)); // 3%/s, hidden for everyone but you
+    u.fx.frost.visible = !!st.chill;
+    u.fx.wisps.visible = !!st.curse;
+    u.fx.wisps.children.forEach((b, i) => { const a = t * 2.5 + i * Math.PI / 2; b.position.set(Math.cos(a) * .7, 2.6 + Math.sin(t * 3 + i) * .2, Math.sin(a) * .7); });
+    u.fx.bubble.visible = !!st.shield;
+    u.mat.color.copy(u.robe).lerp(new THREE.Color(0x9fd8ff), st.chill ? .5 : 0);
+    v.set(0, 3.75, 0); w.localToWorld(v); v.project(camera);
+    const el = u.headEl;
+    el.style.left = (v.x * .5 + .5) * innerWidth + 'px';
+    el.style.top = (-v.y * .5 + .5) * innerHeight + 'px';
+    el.style.display = w === me ? 'none' : 'flex'; // yours are in the corner block
+    el.innerHTML = Object.entries(st).map(([k, end]) => `<div class="ico" style="--c:${ICONS[k][1]}">${ICONS[k][0]}<b>${Math.ceil((end - now) / 1000)}</b></div>`).join('');
+  }
+  const ms = me.userData.status;
+  document.getElementById('mine').innerHTML = `<div style="margin-bottom:3px">Next: <b style="color:${EL_COL[myEl]}">${EL_NAME[myEl]}</b> <span style="opacity:.5">(keys 1-7)</span></div>` + '<div class="els">' + SEG_KEYS.map((k) => { const v = Math.round(me.userData.power[k]); return `<span style="color:${EL_COL[k]}">${k}</span><i><u style="width:${v}%;background:${EL_COL[k]};opacity:${v >= CUT ? 1 : .45}"></u></i><span>${v}%</span>`; }).join('') + '</div>' +
+    (Object.entries(ms).map(([k, end]) => `<div>${ICONS[k][0]} ${k} ${((end - now) / 1000).toFixed(1)}s</div>`).join('') || '<div style="opacity:.5">no effects</div>');
+}
+// aim: a glowing ribbon on the ground from caster's circle to target's circle
+function makeRibbon(color) {
+  const c = document.createElement('canvas'); c.width = 16; c.height = 128;
+  const g = c.getContext('2d');
+  for (let y = 0; y < 128; y += 16) { g.fillStyle = color; g.globalAlpha = .9; g.fillRect(3, y, 10, 9); } // dashes
+  const tex = new THREE.CanvasTexture(c); tex.wrapT = THREE.RepeatWrapping;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(.35, 1),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  m.rotation.x = -Math.PI / 2; m.position.y = .05; m.visible = false; scene.add(m); // ground lines hidden: too noisy when aim flips; body turn + lit circle stay
+  return m;
+}
+function showAim(rib, from, to, on, dt, mine = false) {
+  const mat = rib.material;
+  mat.opacity += ((on ? 1 : 0) - mat.opacity) * Math.min(1, dt * 10);
+  if (!to) return;
+  const a = from.position, b = to.position, len = Math.hypot(b.x - a.x, b.z - a.z) - 3.2;
+  rib.position.set((a.x + b.x) / 2, .05, (a.z + b.z) / 2);
+  rib.scale.set(1, len, 1);
+  rib.rotation.z = -Math.atan2(b.x - a.x, -(b.z - a.z));
+  mat.map.offset.y -= dt * 1.5; mat.map.repeat.set(1, len / 1.2);
+  if (on && mine) to.userData.rune.userData.lit = 1; // only your own aim lights a circle, and only on your screen
+}
+// turn a wizard toward a target (fwd = -1 if its local front is -z, +1 if +z)
+function turnTo(wiz, to, fwd, base, dt) {
+  let want = base;
+  if (to) { const dx = to.position.x - wiz.position.x, dz = to.position.z - wiz.position.z; want = fwd < 0 ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz); }
+  let d = want - wiz.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+  wiz.rotation.y += d * Math.min(1, dt * 8);
+}
+
+// ---------- drawing panels (flat, face the camera) ----------
+function makePanel(color) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  sprite.scale.set(2.4, 2.4, 1);
+  const panel = { c, ctx, tex, sprite, pts: [], color, power: 1, fade: 0 };
+  panel.redraw = () => {
+    ctx.clearRect(0, 0, 256, 256);
+    const paint = (g, W) => {
+      g.lineCap = g.lineJoin = 'round';
+      const path = () => { g.beginPath(); panel.pts.forEach((p, i) => { if (!p) return; (i && panel.pts[i - 1]) ? g.lineTo(p.x * W, p.y * W) : g.moveTo(p.x * W, p.y * W); }); };
+      const pw = panel.power, col = panel.color, th = .35 + .65 * pw;
+      g.globalAlpha = .5 + .5 * pw;
+      path(); g.strokeStyle = 'rgba(10,5,25,.75)'; g.lineWidth = W * .07 * th; g.stroke();          // dark outline keeps it legible
+      path(); g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = W * .1 * pw; g.lineWidth = W * .045 * th; g.stroke(); // glow
+      path(); g.shadowBlur = 0; g.strokeStyle = '#fff'; g.lineWidth = W * .015 * th; g.stroke();       // hot core
+      g.globalAlpha = 1;
+      if (pw >= CUT / 100) { // strong enough for its extra effect: sparks crackle along the line
+        g.strokeStyle = '#fff'; g.shadowColor = col; g.shadowBlur = W * .03; g.lineWidth = W * .008;
+        panel.pts.forEach((q, i) => { if (!q || i % 3 || Math.random() < .4) return;
+          const a = Math.random() * Math.PI * 2, r = W * (.03 + Math.random() * .05);
+          g.beginPath(); g.moveTo(q.x * W, q.y * W); g.lineTo(q.x * W + Math.cos(a) * r, q.y * W + Math.sin(a) * r); g.stroke(); });
+        g.shadowBlur = 0;
+      }
+    };
+    paint(ctx, 256);
+    if (panel.overlay) { const o = panel.overlay; o.clearRect(0, 0, o.canvas.width, o.canvas.height); paint(o, o.canvas.width); }
+    tex.needsUpdate = true;
+  };
+  panel.redraw();
+  return panel;
+}
+const myPanel = makePanel('#7fd4ff'); myPanel.sprite.position.set(-2.1, 2.6, 6.4); myPanel.sprite.scale.set(1.7, 1.7, 1); scene.add(myPanel.sprite);
+myPanel.overlay = document.getElementById('camInk').getContext('2d');
+// bots: teammate (seen from behind) and two opponents (facing us); fixed animations, no tracking
+const bots = [
+  { wiz: mate, fwd: -1, base: 0, color: '#7fffd0', hex: 0x7fffd0, at: [2.6, 2.6, 6.0], size: 1.7, facesUs: false, targets: () => [oppA, oppB], delay: 1.2 },
+  { wiz: oppA, fwd: 1, base: Math.PI, color: '#ff7f6a', hex: 0xff7f6a, at: [-5.4, 3.9, -9.6], size: 3.2, facesUs: true, targets: () => [me, mate], delay: 0 },
+  { wiz: oppB, fwd: 1, base: Math.PI, color: '#ffb35a', hex: 0xffb35a, at: [5.6, 3.9, -9.6], size: 3.2, facesUs: true, targets: () => [me, mate], delay: 2.0 },
+];
+for (const b of bots) {
+  b.panel = makePanel(b.color); b.panel.sprite.position.set(...b.at); b.panel.sprite.scale.set(b.size, b.size, 1); scene.add(b.panel.sprite);
+  b.state = { phase: 'idle', t: -b.delay }; b.rib = makeRibbon(b.color);
+}
+
+// ---------- projectiles ----------
+const bolts = [];
+function fire(from, to, color, onHit, pw = 1) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 10), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .55 + .45 * pw }));
+  m.scale.setScalar(.45 + .85 * pw);
+  const light = new THREE.PointLight(color, 5 * pw, 3 + 4 * pw); m.add(light);
+  const sparks = [];
+  if (pw >= CUT / 100) for (let i = 0; i < 7; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .3), new THREE.MeshBasicMaterial({ color: 0xffffff })); m.add(sp); sparks.push(sp); }
+  m.position.copy(from); scene.add(m);
+  bolts.push({ m, sparks, from: from.clone(), to: to.clone(), t: 0, onHit });
+}
+let hpMe = 100, hpOpp = 100;
+const setHp = () => {
+  document.querySelector('#hpMe i').style.width = hpMe + '%';
+  document.querySelector('#hpOpp i').style.width = hpOpp + '%';
+};
+
+// ---------- my input: webcam hand (local only) or mouse ----------
+const status = document.getElementById('status');
+let myTip = null, drawing = false, lastDrawAt = 0;
+let ready = false, aimSide = 'left';
+let myEl = 'F', myLastEl = null, pickedByKey = false;
+addEventListener('keydown', (e) => { const k = SEG_KEYS[+e.key - 1]; if (k && +e.key <= 7) { myEl = k; pickedByKey = true; } });
+const myRib = makeRibbon('#7fd4ff');
+function throwSpell() {
+  if (!ready) return;
+  ready = false; myPanel.pts = []; myPanel.redraw();
+  const tg = aimSide === 'left' ? oppA : oppB;
+  const el = myEl, pw = me.userData.power[el] / 100;
+  spend(me, el); myLastEl = el; pickedByKey = false;
+  const kind = el === 'I' ? 'chill' : el === 'U' ? 'curse' : null;
+  fire(new THREE.Vector3(-2.1, 2.6, 6.2), new THREE.Vector3(tg.position.x, 1.8, tg.position.z), new THREE.Color(EL_COL[el]).getHex(), () => onHitBy(tg, kind, true, pw), pw);
+  status.textContent = handSeen ? 'Pinch to draw.' : 'Drag to draw.';
+}
+function myStroke(x, y, down) { // x,y in 0..1 of panel space
+  myTip = { x, y };
+  if (ready) { // aiming: side of the frame your hand is on, with a clear crossing needed to switch
+    if (aimSide === 'left' && x > .58) aimSide = 'right';
+    else if (aimSide === 'right' && x < .42) aimSide = 'left';
+    return;
+  }
+  if (down) {
+    if (!myPanel.pts.length) { // a new spell: the element is set by your sign (here: number keys 1-7, else a random one)
+      if (!pickedByKey) myEl = pickEl(myLastEl);
+      myPanel.color = EL_COL[myEl]; myPanel.power = me.userData.power[myEl] / 100;
+    }
+    myPanel.pts.push({ x, y }); drawing = true; lastDrawAt = performance.now();
+  }
+  else if (drawing) { myPanel.pts.push(null); drawing = false; }
+  myPanel.redraw();
+}
+let mouseDown = false;
+canvas.addEventListener('pointerdown', () => { if (ready) { throwSpell(); return; } mouseDown = true; });
+addEventListener('pointerup', () => { if (!mouseDown) return; mouseDown = false; myStroke(myTip?.x ?? .5, myTip?.y ?? .5, false); });
+canvas.addEventListener('pointermove', e => {
+  if (handSeen) return;
+  myStroke(.15 + e.clientX / innerWidth * .7, .1 + e.clientY / innerHeight * .8, mouseDown);
+});
+
+let handSeen = false;
+(async () => {
+  try {
+    const video = document.getElementById('video');
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+    const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const files = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const lm = await vision.HandLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'GPU' },
+      runningMode: 'VIDEO', numHands: 1,
+    });
+    status.textContent = 'Pinch thumb + index to draw. Release to finish.';
+    let sx = .5, sy = .5; const sizes = [];
+    const loop = () => {
+      if (video.readyState >= 2) {
+        const r = lm.detectForVideo(video, performance.now());
+        const h = r.landmarks?.[0];
+        handSeen = !!h;
+        if (h) {
+          const tip = h[8], thumb = h[4];
+          sx += ((1 - tip.x) - sx) * .5; sy += (tip.y - sy) * .5; // mirror + smooth
+          const pinch = Math.hypot(tip.x - thumb.x, tip.y - thumb.y) < .06;
+          const size = Math.hypot(h[0].x - h[9].x, h[0].y - h[9].y), tnow = performance.now();
+          sizes.push({ size, tnow }); while (sizes.length && tnow - sizes[0].tnow > 250) sizes.shift();
+          if (ready && sizes.length > 3 && size > sizes[0].size * 1.3) { sizes.length = 0; throwSpell(); }
+          myStroke(sx, sy, pinch);
+        }
+      }
+      requestAnimationFrame(loop);
+    };
+    loop();
+  } catch (e) {
+    status.textContent = 'No camera, so drag with the mouse to draw.';
+    console.warn(e);
+  }
+})();
+
+// ---------- opponent: canned animation, no tracking ----------
+const shapes = {
+  circle: Array.from({ length: 40 }, (_, i) => ({ x: .5 + .3 * Math.cos(i / 39 * Math.PI * 2), y: .5 + .3 * Math.sin(i / 39 * Math.PI * 2) })),
+  triangle: [[.5, .2], [.8, .78], [.2, .78], [.5, .2]].flatMap((p, i, a) => i ? Array.from({ length: 12 }, (_, k) => ({ x: a[i - 1][0] + (p[0] - a[i - 1][0]) * k / 11, y: a[i - 1][1] + (p[1] - a[i - 1][1]) * k / 11 })) : []),
+  zigzag: [[.2, .3], [.4, .7], [.6, .3], [.8, .7]].flatMap((p, i, a) => i ? Array.from({ length: 10 }, (_, k) => ({ x: a[i - 1][0] + (p[0] - a[i - 1][0]) * k / 9, y: a[i - 1][1] + (p[1] - a[i - 1][1]) * k / 9 })) : []),
+};
+
+// ---------- loop ----------
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const t = now / 1000;
+
+  // camera: over the right shoulder, looking at the opponent
+  camera.position.set(-0.8, 4.2, 13.5);
+  camera.lookAt(0.4, 2.2, -6);
+
+  // my hands: right hand follows my fingertip on the panel; left idles
+  const [myL, myR] = me.userData.arms;
+  if (myTip) myR.target.set(.8 + (myTip.x - .5) * 1.2, 2.7 + (.5 - myTip.y) * 1.2, -1.2);
+  myL.target.set(-.7, 1.3 + Math.sin(t * 2) * .05, -.2);
+  me.userData.arms.forEach(poseArm);
+
+  // finishing a drawing readies the spell; then aim by hand side and push (or click) to throw
+  if (!ready && !drawing && myPanel.pts.filter(Boolean).length > 1 && now - lastDrawAt > 500) {
+    ready = true; aimSide = (myTip?.x ?? .3) < .5 ? 'left' : 'right';
+    status.textContent = handSeen ? 'Ready: move your hand left or right to aim, push toward the camera to throw.' : 'Ready: move the mouse left or right to aim, click to throw.';
+  }
+  const myTarget = ready ? (aimSide === 'left' ? oppA : oppB) : null;
+  turnTo(me, myTarget, -1, 0, dt);
+  showAim(myRib, me, myTarget ?? oppA, ready, dt, true);
+
+  // bot script: idle -> draw shape -> cast at a random enemy
+  for (const bot of bots) {
+    const [L, R] = bot.wiz.userData.arms, st = bot.state, pan = bot.panel;
+    st.t += dt;
+    if (st.phase === 'idle' && st.t > 3) {
+      const keys = Object.keys(shapes);
+      const key = keys[Math.floor(Math.random() * keys.length)];
+      const el = pickEl(bot.lastEl); bot.lastEl = el;
+      bot.state = { phase: 'draw', t: 0, key, el, shape: shapes[key] };
+      pan.color = EL_COL[el]; pan.power = bot.wiz.userData.power[el] / 100;
+      pan.pts = [];
+    }
+    const s2 = bot.state;
+    if (s2.phase === 'draw') {
+      const n = Math.min(s2.shape.length, Math.floor(s2.t / 1.4 * s2.shape.length));
+      pan.pts = s2.shape.slice(0, n); pan.redraw();
+      const p = s2.shape[Math.max(0, n - 1)];
+      const mx = bot.facesUs ? -(p.x - .5) : (p.x - .5);
+      R.target.set(mx * 2.2, 2.2 + (.5 - p.y) * 2.2, 1.2 * -bot.fwd);
+      if (n >= s2.shape.length) {
+        bot.state = { phase: 'aim', t: 0, key: s2.key, el: s2.el, tg: bot.targets()[Math.floor(Math.random() * 2)] };
+      }
+    } else if (s2.phase === 'aim') {
+      R.target.set(.5, 2.6, 1.0 * -bot.fwd);
+      if (s2.t > 1.1) {
+        const tg = s2.tg, key = s2.key, el = s2.el, pw = bot.wiz.userData.power[el] / 100;
+        bot.state = { phase: 'idle', t: 0 };
+        pan.pts = []; pan.redraw();
+        spend(bot.wiz, el);
+        if (key === 'triangle' && pw >= CUT / 100) applyStatus(bot.wiz, 'shield', 5); // triangle: shield yourself instead of throwing
+        else fire(new THREE.Vector3(...bot.at), new THREE.Vector3(tg.position.x, 1.8, tg.position.z), new THREE.Color(EL_COL[el]).getHex(), () => onHitBy(tg, el === 'I' ? 'chill' : el === 'U' ? 'curse' : null, !bot.facesUs, pw), pw);
+      }
+    } else {
+      R.target.set(.6, 1.3 + Math.sin(t * 1.7) * .06, .3 * -bot.fwd);
+    }
+    const aimAt = bot.state.phase === 'aim' ? bot.state.tg : null;
+    turnTo(bot.wiz, aimAt, bot.fwd, bot.base, dt);
+    showAim(bot.rib, bot.wiz, aimAt ?? bot.targets()[0], !!aimAt, dt);
+    L.target.set(-.6, 1.3 + Math.sin(t * 1.9 + 1) * .06, .3 * -bot.fwd);
+    bot.wiz.userData.arms.forEach(poseArm);
+  }
+
+  updateStatus(now, t, dt);
+  if (now - (frame.sparkAt || 0) > 90) { frame.sparkAt = now; for (const pn of [myPanel, ...bots.map((b) => b.panel)]) if (pn.pts.length && pn.power >= CUT / 100) pn.redraw(); }
+  runes.forEach((r, i) => {
+    r.rotation.z += dt * (i ? -.15 : .15);
+    const lit = r.userData.lit ? 1.25 + Math.sin(t * 12) * .08 : 1; r.userData.lit = 0;
+    const k = r.scale.x + (lit - r.scale.x) * Math.min(1, dt * 10); r.scale.set(k, k, 1);
+  });
+
+  // projectiles
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i]; b.t += dt / .9;
+    for (const sp of b.sparks) { sp.position.set((Math.random() - .5) * .9, (Math.random() - .5) * .9, (Math.random() - .5) * .9); sp.rotation.set(Math.random() * 3, Math.random() * 3, 0); }
+    b.m.position.lerpVectors(b.from, b.to, b.t); b.m.position.y += Math.sin(b.t * Math.PI) * 1.2;
+    if (b.t >= 1) { scene.remove(b.m); bolts.splice(i, 1); b.onHit(); }
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
