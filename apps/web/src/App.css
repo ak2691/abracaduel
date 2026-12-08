@@ -1870,6 +1870,7 @@ html[data-theme] .book-overlay .sb-det { background: rgba(15, 16, 21, .5); }
 .duel.three > .arena3d { position: absolute; inset: 0; z-index: 0; contain: strict; }
 .arena3d > canvas { display: block; width: 100%; height: 100%; }
 .a3d-head-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.a3d-fps { position: absolute; right: 10px; top: 44px; z-index: 5; white-space: pre; font: 600 12px/1.3 ui-monospace, monospace; color: #b8f5b0; background: rgba(0,0,0,.5); padding: 4px 7px; border-radius: 4px; pointer-events: none; }
 .a3d-heads { position: absolute; left: 0; top: 0; display: flex; gap: 3px; will-change: transform; }
 .a3d-ico { min-width: 22px; height: 22px; padding: 0 3px; box-sizing: border-box; border-radius: 5px; display: grid; place-items: center;
   font-size: 12px; position: relative; background: rgba(12, 8, 28, .8); border: 1.5px solid var(--c); }

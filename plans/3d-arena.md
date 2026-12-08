@@ -50,6 +50,12 @@ The user is happy with this as the base. Change it only on request; build new 3D
 - Your own effects show in your HUD, not above your head.
 - **Parry timer aid:** a ring closes on your wizard as a parryable spell flies at you and turns white inside the parry window. Follows the Parry timer setting.
 
+## Hits (Dec 7: burst + recoil)
+- A bolt that lands makes a short glow burst in its colour, bigger with power, white-centred when it did its full effect. The target jolts back and its robe flashes.
+- If a shield or guard takes it, the bubble flashes instead and the target doesn't jolt.
+- A parried bolt pops in a small white burst.
+- Cost: up to 12 pooled sprites sharing one texture, no particles, no camera shake.
+
 ## Power
 - The seven element pools and the parry pool stay as they are. One shared mana pool was rejected: it slows the pace and takes away the reason to rotate elements.
 - Other players' pools are never displayed. Power is read from the spell itself:
@@ -61,11 +67,12 @@ The user is happy with this as the base. Change it only on request; build new 3D
 - Rejected: rings showing every element's power, stepped pips, penalties for repeating an element.
 
 ## Risks
+- **Performance (Dec 7):** the 3D scene costs under 1 ms a frame (24 draw calls). Fixed: per-bolt lights caused shader rebuilds (now 4 pooled lights). Hand tracking on the main thread is what drops frames (90–130 fps on 144 Hz); in a Web Worker the arena holds 144 but drawing lags behind the hand, so tracking stays on the main thread (`?workerhands` to compare). Drawing feel beats frame rate. A render worker (OffscreenCanvas) was also tried: drawing felt much worse and fps stayed ~100, since tracking and three.js share one GPU. Kept behind `?worker3d` only. The same dips happen in 2D: they come from tracking, not 3D. Tracker comparison on the user's laptop (Dec 7), page thread vs worker: page GPU 25 ms hand delay, 0 skipped, ~110 fps; worker GPU ~10 reads/s, 60–80 ms; worker CPU 12–16 reads/s, 50–60 ms, 2–4 skipped, 144 fps. Decision: page thread stays (delay matters most). One read costs ~15 ms of MediaPipe itself, even with no 3D. Webcams drop to ~15 fps in dim light, which halves reads. `?fps` shows the per-part readout.
 - **Performance:** hand tracking plus a 3D scene. Assume phones keep up like desktops for now; test on a phone after deploying.
 - **Readability:** thickness differences between close power levels are hard to see. The white core carries the cutoff read, which is the one that matters.
 
 ## Next steps
-1. **Missing in 3D Training:** hit and impact effects, shield and reflect visuals, your own status looks, the dummy hint aid.
+1. **Missing in 3D Training:** shield and reflect visuals, your own status looks, the dummy hint aid.
 2. **Other modes in 3D:** 1v1 online, Tower, duo. Then remove the 2D arena (no long-term toggle).
 3. **Layouts:** mirror for left-handed players; phone and portrait sizes.
 4. **Art direction** (mock options first): characters, rune circles, arena, charge marker shapes. Low-poly, self-hosted.

@@ -1,6 +1,6 @@
 // Spellcasting prototype: sign an element letter to charge, then pinch (or point) and draw a shape.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { DrawingUtils, HandLandmarker, type NormalizedLandmark } from '@mediapipe/tasks-vision'
+import { HandLandmarker, type NormalizedLandmark } from '@mediapipe/tasks-vision'
 import { allowCamera, browserProblem, camAllowed, openCamera, type CameraInfo } from './camera'
 import { classify, loadRecognizer, trueShape, type Hand } from './recognition'
 import { directionLetter, passesGate } from './rules'
@@ -26,6 +26,7 @@ import { HP_MAX, HP_MIN, QUICK_CHAT, TEAM_MAX } from './protocol'
 import { pencil, play, useFightSfx } from './sfx'
 import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, DUMMY_POOL2_KEY, loadDummyTwo, saveDummyTwo, loadDummyPace, saveDummyPace, CAST_PCT, SPELL_PCT, GAP_MS, type DummyPace, loadDummyAids, saveDummyAids, type DummyAids, loadChatter, saveChatter } from './settings'
 import { DummySpells } from './DummySpells'
+import { PERF_ON, addPerf } from './perfStats'
 import { Arena3DView } from './arena3d/Arena3DView'
 import type { MyInk } from './arena3d/view'
 import { growth, handOpen, isFist, isOpen, isPull, isPush, palmSample, splitHands, type PalmSample, type Wrist } from './handInput'
@@ -271,7 +272,15 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
     return () => clearTimeout(t)
   }, [fight.say?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   const fightRef = useRef(fight) // read by the camera loop (e.g. "am I silenced?")
+  // Dev / ?fps: one tick's whole cost (advance the fight, render, commit), for the 3D readout.
+  const renderStart = useRef(0)
+  useLayoutEffect(() => {
+    if (!PERF_ON || !renderStart.current) return
+    addPerf('page', performance.now() - renderStart.current)
+    renderStart.current = 0
+  })
   const ink3d = useRef<MyInk | null>(null) // your stroke, for the 3D view
+  const kick3d = useRef<(() => void) | null>(null) // sends the latest ink and fight to the 3D view now
   const threeRef = useRef(false) // the 3D view is showing (the camera loop then draws no stroke on your camera)
   // Your charge and readied spell, as the fight decided them (online: the server).
   // A charge you just signed shows at once; the fight confirms it (online, a round trip later) or,
@@ -307,8 +316,10 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
     let wasOver = false
     const id = setInterval(() => {
       const t = performance.now()
+      if (PERF_ON) renderStart.current = t
       const snap = arena.current.update(t)
       fightRef.current = snap
+      kick3d.current?.()
       // A menu covers the arena (Nov 26): the fight goes on, but the page redraws only MENU_REDRAW_MS apart, so
       // scrolling the menu isn't interrupted by a whole-page re-render every tick.
       const redraw = !menuRef.current || t - drawnAt >= MENU_REDRAW_MS
@@ -449,6 +460,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
 
   useEffect(() => {
     let stopped = false
+    let stopOverlay = () => {}
     let stream: MediaStream | null = null
 
     async function start() {
@@ -465,10 +477,39 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         video.srcObject = stream
         await video.play()
         const canvas = canvasRef.current!
-        canvas.width = video.videoWidth
-        canvas.height = video.videoHeight
         const ctx = canvas.getContext('2d')!
-        const drawer = new DrawingUtils(ctx)
+        // Dec 7: the overlay is drawn at the size it shows on screen, not the camera's full resolution (it was
+        // clearing and redrawing 1280x720 every frame for a small box). All drawing code still works in camera
+        // pixels (W, H); a transform scales it down.
+        let overlayK = 0
+        const fitOverlay = () => {
+          const vw = video.videoWidth || 1
+          const vh = video.videoHeight || 1
+          const k = Math.min(1, Math.max(0.2, Math.max(canvas.clientWidth / vw, canvas.clientHeight / vh) * devicePixelRatio))
+          const cw = Math.round(vw * k)
+          const ch = Math.round(vh * k)
+          if (canvas.width !== cw || canvas.height !== ch || k !== overlayK) {
+            canvas.width = cw
+            canvas.height = ch
+            overlayK = k
+            ctx.setTransform(cw / vw, 0, 0, ch / vh, 0, 0)
+          }
+        }
+        let overlayDirty = true
+        const overlayRo = new ResizeObserver(() => (overlayDirty = true))
+        overlayRo.observe(canvas)
+        stopOverlay = () => overlayRo.disconnect()
+        /** A hand skeleton as one path (MediaPipe's helper stroked each bone separately). */
+        const drawHand = (h: NormalizedLandmark[], color: string, width: number, W: number, H: number) => {
+          ctx.beginPath()
+          for (const c of HandLandmarker.HAND_CONNECTIONS) {
+            ctx.moveTo(h[c.start].x * W, h[c.start].y * H)
+            ctx.lineTo(h[c.end].x * W, h[c.end].y * H)
+          }
+          ctx.lineWidth = width
+          ctx.strokeStyle = color
+          ctx.stroke()
+        }
         setStatus('')
 
         const smoother = new LandmarkSmoother()
@@ -562,7 +603,26 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           fade = { pts, color: fits ? chargeInfo(el).color : '#888', t: now }
         }
 
+        // Tracking runs in a worker, so a frame can arrive while the last one is still being read: skip it.
+        let busy = false
+        let trackMs = 0
         const loop = async () => {
+          if (busy) {
+            if (PERF_ON) addPerf('skip', 0)
+            if (!stopped) video.requestVideoFrameCallback(loop)
+            return
+          }
+          busy = true
+          try {
+            const s0 = performance.now()
+            await step()
+            if (PERF_ON) addPerf('hands', performance.now() - s0 - trackMs) // main-thread work only
+            trackMs = 0
+          } finally {
+            busy = false
+          }
+        }
+        const step = async () => {
           if (stopped) return
           video.requestVideoFrameCallback(loop)
           if (video.currentTime === lastVideoTime) return
@@ -570,7 +630,10 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           const now = performance.now()
           // The signing hand is whichever one doesn't draw (the letter model reads it as that hand).
           const signHand: Hand = drawHandRef.current === 'right' ? 'left' : 'right'
+          const t0 = performance.now()
           const all = await tracker2.detectAll(video, now)
+          trackMs = performance.now() - t0
+          if (PERF_ON) addPerf('track', trackMs)
           const split = splitHands(all.image, all.handed, signHand, roles)
           const found = split.sign
           const drawFound = split.draw
@@ -603,13 +666,13 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           }
 
           // The phone was turned: the frames changed shape, so the overlay follows.
-          if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
-            canvas.width = video.videoWidth
-            canvas.height = video.videoHeight
+          if (overlayDirty || Math.round(video.videoWidth * overlayK) !== canvas.width) {
+            overlayDirty = false
+            fitOverlay()
           }
-          const W = canvas.width
-          const H = canvas.height
-          ctx.clearRect(0, 0, W, H)
+          const W = video.videoWidth
+          const H = video.videoHeight
+          ctx.clearRect(0, 0, W, H) // camera pixels, through the transform
           // Hand shape is read in true proportions, the same on any camera shape (see trueShape()).
           // Drawing on screen and stroke points keep the real frame.
           const shapeLm = lm && trueShape(lm, W, H)
@@ -703,7 +766,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           const penHand = dLm
           const pen: Pt | null = penHand ? { x: penHand[8].x * W, y: penHand[8].y * H } : null
           if (dLm && pen) {
-            drawer.drawConnectors(dLm, HandLandmarker.HAND_CONNECTIONS, { color: 'rgba(255,255,255,0.5)', lineWidth: 2 })
+            drawHand(dLm, 'rgba(255,255,255,0.5)', 2, W, H)
             // Pen cursor: hollow while hovering, filled while drawing.
             ctx.beginPath()
             ctx.arc(pen.x, pen.y, 0.012 * W, 0, 2 * Math.PI)
@@ -727,7 +790,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
             const locked = (view.locked?.player ?? 0) > 0 // interrupted or whiffed
             const dim = view.fizzled.player > 0 || staggered || locked || view.silenced.player > 0
             if (dim) ctx.globalAlpha = 0.3
-            drawer.drawConnectors(lm, HandLandmarker.HAND_CONNECTIONS, { color: dim ? '#888' : myCharge ? chargeInfo(myCharge).color : '#e2b714', lineWidth: 3 })
+            drawHand(lm, dim ? '#888' : myCharge ? chargeInfo(myCharge).color : '#e2b714', 3, W, H)
             ctx.globalAlpha = 1
             // Can't act (fizzled, staggered, interrupted, whiffed, silenced, recovering from a parry): a ring on
             // the palm drains as the timer, with the cause's symbol in the middle. The timer runs in the fight,
@@ -795,7 +858,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               ctx.textBaseline = 'middle'
               ctx.fillStyle = '#ffffff'
               ctx.shadowColor = '#000'
-              ctx.shadowBlur = 8
+              ctx.shadowBlur = 8 * overlayK
               ctx.fillText(flash, 0, 0)
               ctx.restore()
             }
@@ -944,7 +1007,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
             // Flash both palms while the parry shows.
             if (now - parryAt < 300) {
               ctx.lineWidth = 6
-              ctx.strokeStyle = '#ffffff'; ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 18
+              ctx.strokeStyle = '#ffffff'; ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 18 * overlayK
               for (const h of [lm, dLm]) {
                 if (!h) continue
                 ctx.beginPath()
@@ -1023,7 +1086,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               ctx.globalAlpha = 0.35 + 0.25 * Math.sin(now / 120)
               ctx.fillStyle = chargeInfo(myReady.el).color
               ctx.shadowColor = chargeInfo(myReady.el).color
-              ctx.shadowBlur = 40
+              ctx.shadowBlur = 40 * overlayK
               ctx.beginPath()
               ctx.arc(cx, cy, 0.08 * W, 0, 2 * Math.PI)
               ctx.fill()
@@ -1068,7 +1131,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
             ctx.lineJoin = pixel ? 'miter' : 'round'
             const cartoon = document.documentElement.dataset.theme === 'cartoon'
             ctx.shadowColor = color
-            ctx.shadowBlur = pixel || cartoon ? 0 : 20
+            ctx.shadowBlur = (pixel || cartoon ? 0 : 20) * overlayK
             ctx.beginPath()
             ctx.moveTo(pts[0].x, pts[0].y)
             for (const p of pts) ctx.lineTo(p.x, p.y)
@@ -1096,6 +1159,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           const box = { w: boxW, h: boxH, vw: boxW / boxK, vh: boxH / boxK }
           if (stroke.length || !fade) ink3d.current = { camPx, box, pts: stroke, W, H, color: myCharge ? chargeInfo(myCharge).color : '#ffffff', power: myCharge ? (view.power.player?.[myCharge] ?? 100) / 100 : 1, pen, down: pointing, pull: pullAt !== null ? Math.min(1, (now - pullAt) / LOB_PULL_MS) : 0 }
           else ink3d.current = { camPx, box, pts: fade.pts, W, H, color: fade.color, power: 1, pen, down: false, pull: pullAt !== null ? Math.min(1, (now - pullAt) / LOB_PULL_MS) : 0 }
+          kick3d.current?.() // straight to the 3D worker
+          if (PERF_ON) addPerf('lag', performance.now() - now)
           if (fade) {
             const a = 1 - (now - fade.t) / 1200
             if (a <= 0) fade = null
@@ -1115,6 +1180,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
     start()
     return () => {
       stopped = true
+      stopOverlay()
       stream?.getTracks().forEach((t) => t.stop())
     }
   }, [hand, camOn, camPaused])
@@ -1464,7 +1530,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
       )}
 
       <section className={`duel${three ? ' three' : ''}`}>
-        {three && <Arena3DView fightRef={fightRef} inkRef={ink3d} team={isTeam} parryCue={parryTimer} />}
+        {three && <Arena3DView fightRef={fightRef} inkRef={ink3d} kickRef={kick3d} team={isTeam} parryCue={parryTimer} />}
         <div className="duel-side you" ref={youRef} data-fid="player">
           <div className="camera">
             <video ref={videoRef} playsInline muted />

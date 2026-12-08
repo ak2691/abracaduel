@@ -20,26 +20,117 @@ export interface Handed {
 const TASKS_WASM = `${import.meta.env.BASE_URL}mediapipe/0.10.14`
 const TASKS_MODEL = `${import.meta.env.BASE_URL}mediapipe/hand_landmarker-f16-v1.task`
 
+const OPTIONS = {
+  // Finding a hand from scratch needs a visible palm, so once we have a hand we want to keep it.
+  // Detection stays moderate (avoids "hands" in the background), but the "still a hand?"
+  // thresholds are low so tracking holds on through fast moves and rotations.
+  minHandDetectionConfidence: 0.3,
+  // Nov 25: were 0.15. That low, after a fast blurred move tracking could latch onto a ghost (a copy of
+  // the other hand, a smudge) and never look for the real hand again until it moved. A lost hand is
+  // found again within a frame or two anyway.
+  minHandPresenceConfidence: 0.3,
+  minTrackingConfidence: 0.3,
+}
+
+type All = Awaited<ReturnType<HandTracker['detectAll']>>
+type FromWorker = { type: 'ready' } | { type: 'failed'; error: string } | ({ type: 'result'; id: number } & All)
+
+/** Dec 7 (opt-in, see below): tracking in a Web Worker, so detection never holds up the page or the 3D arena's frames. Resolves
+ *  null if the worker can't start (old browser), and the caller falls back to the main thread. */
+async function createWorkerTracker(numHands: number): Promise<HandTracker | null> {
+  // Dec 7: off by default. The worker keeps the 3D arena at full frame rate, but its round trip added a visible
+  // delay between your hand and your stroke, and drawing is the core mechanic. ?workerhands turns it on to compare.
+  if (!new URLSearchParams(location.search).has('workerhands')) return null
+  const SEND = new URLSearchParams(location.search).get('workerhands') || 'small'
+  if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return null
+  let worker: Worker
+  try {
+    worker = new Worker(new URL('./handWorker.ts', import.meta.url), { type: 'module' })
+  } catch {
+    return null
+  }
+  const pending = new Map<number, (r: All) => void>()
+  const started = new Promise<boolean>((resolve) => {
+    worker.onmessage = (e: MessageEvent<FromWorker>) => {
+      const m = e.data
+      if (m.type === 'ready') resolve(true)
+      else if (m.type === 'failed') resolve(false)
+      else {
+        pending.get(m.id)?.({ image: m.image, world: m.world, handed: m.handed })
+        pending.delete(m.id)
+      }
+    }
+    worker.onerror = () => resolve(false)
+  })
+  const abs = (u: string) => new URL(u, location.href).href
+  worker.postMessage({ type: 'init', wasm: abs(TASKS_WASM), model: abs(TASKS_MODEL), numHands, delegate: DELEGATE, options: OPTIONS })
+  if (!(await started)) {
+    worker.terminate()
+    return null
+  }
+  let nextId = 0
+  const detectAll = async (frame: HTMLVideoElement | HTMLCanvasElement, now: number): Promise<All> => {
+    // A VideoFrame wraps the camera's current frame without copying it (no wait); older browsers copy to a bitmap.
+    // How the frame travels (?workerhands=<mode>), Dec 7 trial: a real webcam's VideoFrame read ~100 ms per frame in
+    // the worker on one laptop (fine with a synthetic stream). 'small' (default): a 640-wide RGB copy, made off the
+    // main thread by the browser. 'full': the same at full size. 'vf': the raw VideoFrame.
+    const bitmap: VideoFrame | ImageBitmap =
+      SEND === 'vf' && typeof VideoFrame !== 'undefined' && frame instanceof HTMLVideoElement
+        ? new VideoFrame(frame, { timestamp: Math.round(now * 1000) })
+        : SEND === 'full'
+          ? await createImageBitmap(frame)
+          : await createImageBitmap(frame, { resizeWidth: 640, resizeHeight: Math.round((640 * ((frame as HTMLVideoElement).videoHeight || frame.height || 360)) / ((frame as HTMLVideoElement).videoWidth || frame.width || 640)), resizeQuality: 'low' })
+    const id = nextId++
+    return new Promise<All>((resolve) => {
+      pending.set(id, resolve)
+      worker.postMessage({ type: 'frame', id, bitmap, now }, [bitmap])
+    })
+  }
+  return { detect: async (frame, now) => (await detectAll(frame, now)).image[0] ?? null, detectAll }
+}
+
+// Dec 7 trial: CPU model and a smaller frame copy, to cut frame dips. Measured per frame (2 hands, page blocked):
+// GPU 1280px 12.7 ms, GPU 480px 13.5 ms, CPU 1280px 31.7 ms, CPU 480px 25.8 ms. Neither helped, so the default
+// stays GPU on the full frame. ?cpuhands and ?track=<px wide> remain for testing.
+const Q = new URLSearchParams(location.search)
+const DELEGATE: 'CPU' | 'GPU' = Q.has('cpuhands') ? 'CPU' : 'GPU'
+const TRACK_W = Number(Q.get('track')) || 0
+
+let small: OffscreenCanvas | HTMLCanvasElement | null = null
+let smallCtx: CanvasRenderingContext2D | null = null
+/** The frame shrunk to TRACK_W wide (same shape), or the frame itself if it's already that small. */
+function shrink(frame: HTMLVideoElement | HTMLCanvasElement): HTMLVideoElement | HTMLCanvasElement | OffscreenCanvas {
+  const fw = frame instanceof HTMLVideoElement ? frame.videoWidth : frame.width
+  const fh = frame instanceof HTMLVideoElement ? frame.videoHeight : frame.height
+  if (!TRACK_W || !fw || fw <= TRACK_W) return frame
+  const w = TRACK_W
+  const h = Math.round((fh * TRACK_W) / fw)
+  if (!small) {
+    small = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : document.createElement('canvas')
+    smallCtx = small.getContext('2d', { willReadFrequently: DELEGATE === 'CPU' }) as CanvasRenderingContext2D
+  }
+  if (small.width !== w || small.height !== h) {
+    small.width = w
+    small.height = h
+  }
+  smallCtx!.drawImage(frame, 0, 0, w, h)
+  return small
+}
+
 async function createNewTracker(numHands: number): Promise<HandTracker> {
+  const off = await createWorkerTracker(numHands).catch(() => null)
+  if (off) return off
   const fileset = await FilesetResolver.forVisionTasks(TASKS_WASM)
   const landmarker = await HandLandmarker.createFromOptions(fileset, {
-    baseOptions: { modelAssetPath: TASKS_MODEL, delegate: 'GPU' },
+    baseOptions: { modelAssetPath: TASKS_MODEL, delegate: DELEGATE },
     runningMode: 'VIDEO',
     numHands,
-    // Finding a hand from scratch needs a visible palm, so once we have a hand we want to keep it.
-    // Detection stays moderate (avoids "hands" in the background), but the "still a hand?"
-    // thresholds are low so tracking holds on through fast moves and rotations.
-    minHandDetectionConfidence: 0.3,
-    // Nov 25: were 0.15. That low, after a fast blurred move tracking could latch onto a ghost (a copy of
-    // the other hand, a smudge) and never look for the real hand again until it moved. A lost hand is
-    // found again within a frame or two anyway.
-    minHandPresenceConfidence: 0.3,
-    minTrackingConfidence: 0.3,
+    ...OPTIONS,
   })
   return {
-    detect: async (frame, now) => landmarker.detectForVideo(frame, now).landmarks[0] ?? null,
+    detect: async (frame, now) => landmarker.detectForVideo(shrink(frame), now).landmarks[0] ?? null,
     detectAll: async (frame, now) => {
-      const r = landmarker.detectForVideo(frame, now)
+      const r = landmarker.detectForVideo(shrink(frame), now)
       const handed = r.landmarks.map((_, i): Handed => {
         const c = r.handedness?.[i]?.[0]
         return { label: c?.categoryName === 'Left' || c?.categoryName === 'Right' ? c.categoryName : null, score: c?.score ?? 0 }

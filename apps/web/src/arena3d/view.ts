@@ -22,6 +22,19 @@ export function effectCut(el: string, shape?: string | null): number {
 }
 const fullEffect = (el: string, shape: string | null | undefined, pw: number) => pw >= effectCut(el, shape) - 1e-6
 
+/** Works on the page and in the render worker (Dec 7: 3D draws in a worker where it can). */
+const mkCanvas = (w: number, h: number): HTMLCanvasElement | OffscreenCanvas => {
+  if (typeof document === 'undefined') return new OffscreenCanvas(w, h)
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  return c
+}
+const ctx2d = (c: HTMLCanvasElement | OffscreenCanvas) => c.getContext('2d') as CanvasRenderingContext2D
+
+/** What to show above an opponent's head, in screen px: the host page draws it as HTML. */
+export type HeadState = { x: number; y: number; html: string }
+
 type Arm = { shoulder: THREE.Vector3; arm: THREE.Mesh; hand: THREE.Mesh; target: THREE.Vector3 }
 type Wiz = {
   g: THREE.Group
@@ -32,7 +45,6 @@ type Wiz = {
   robe: THREE.Color
   fx: { frost: THREE.Mesh; wisps: THREE.Group; bubble: THREE.Mesh }
   rune: THREE.Mesh
-  headEl: HTMLDivElement
   panelAt: THREE.Vector3
   mark: THREE.Group // the charged element's shape, over the signing hand
   markEl: string | null
@@ -48,19 +60,46 @@ const CAM_LINE = 10
  *  a little smaller for being further back. PANEL_SCREEN is the fallback (screen-height share) before the camera runs. */
 const PANEL_SCREEN = 0.36
 const FOE_SCALE = 0.85
-/** Dec 7: your drawing frame is your camera box (same size, same crop), centred here on screen (share of width,
- *  height): in front of your wizard, to its drawing-hand side. */
-const MY_SCREEN = { x: 0.457, y: 0.68 }
+/** Dec 7 (later): your drawing frame shows your camera box's crop and shape, but bigger than the box, so a
+ *  normal-sized drawing is easy to follow in the arena: MY_H of the screen height, centred at MY_SCREEN (share of
+ *  width, height), over the middle of the arena. The line keeps its share of the frame, so it scales too. */
+const MY_SCREEN = { x: 0.45, y: 0.68 }
+const MY_H = 0.45
 const MY_DIST = 9 // how far in front of the camera it floats
 /** Bots draw their shape across 80% of their box; a player's drawing spans about half their camera frame. Bot
  *  drawings are shrunk to that, so theirs and yours look the same size. */
 const BOT_SPAN = 0.6
 const CHILL = new THREE.Color(0x9fd8ff)
+// Shared bolt shapes, and a fixed set of bolt lights: adding or removing a light makes three.js rebuild every lit
+// material's shader, which hitched the frame each time a bolt appeared or landed (Dec 7).
+const BOLT_GEO = new THREE.SphereGeometry(0.3, 12, 10)
+const CORE_GEO = new THREE.SphereGeometry(0.17, 10, 8)
+const BOLT_LIGHTS = 4
+const WHITE = new THREE.Color(0xffffff)
+const BURST_MS = 260 // a landing flash
+const RECOIL_MS = 320 // the target's jolt back
+
+/** A soft round glow, shared by every burst. */
+const burstTexture = (() => {
+  let tex: THREE.Texture | null = null
+  return () => {
+    if (tex) return tex
+    const c = mkCanvas(64, 64)
+    const g = ctx2d(c)
+    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+    r.addColorStop(0, 'rgba(255,255,255,1)')
+    r.addColorStop(0.35, 'rgba(255,255,255,.75)')
+    r.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = r
+    g.fillRect(0, 0, 64, 64)
+    tex = new THREE.CanvasTexture(c)
+    return tex
+  }
+})()
 
 function runeTexture(color: string) {
-  const c = document.createElement('canvas')
-  c.width = c.height = 512
-  const g = c.getContext('2d')!
+  const c = mkCanvas(512, 512)
+  const g = ctx2d(c)
   g.translate(256, 256)
   g.strokeStyle = color
   g.shadowColor = color
@@ -200,18 +239,30 @@ export class Arena3D {
   private wiz: Partial<Record<Fid, Wiz>> = {}
   private panels: Partial<Record<Fid, Panel>> = {}
   private bolts = new Map<number, THREE.Mesh>()
-  private heads: HTMLElement
+  /** Above-head icons per opponent (null: hidden); the host turns these into HTML. */
+  heads: Partial<Record<Fid, HeadState | null>> = {}
+  /** Dev: stand-ins for the camera box when there's no camera (see zones3d). */
+  devCamPx = 0
+  devBox: MyInk['box'] | undefined = undefined
   private lastT = 0
   private w = 1
   private h = 1
   private tmpA = new THREE.Vector3()
   private tmpB = new THREE.Vector3()
+  private tmpHead = new THREE.Vector3()
+  /** Pooled landing flashes (Dec 7: burst + recoil). */
+  private bursts: { sp: THREE.Sprite; at: number; size: number }[] = []
+  private landSeen = new Set<number>()
+  private boltLights: THREE.PointLight[] = []
+  private inkSrc: Pt[] | null = null
+  private inkLen = 0
+  private hitAt: Partial<Record<Fid, number>> = {}
+  private blockAt: Partial<Record<Fid, number>> = {}
   private rings = new Map<number, THREE.Mesh>()
   /** Where your fingertip is on your drawing: a ring while the pen is up, a filled dot in the charge colour while drawing. */
   private pointer = (() => {
-    const c = document.createElement('canvas')
-    c.width = c.height = 64
-    const g = c.getContext('2d')!
+    const c = mkCanvas(64, 64)
+    const g = ctx2d(c)
     const tex = new THREE.CanvasTexture(c)
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }))
     sp.renderOrder = 12
@@ -252,10 +303,9 @@ export class Arena3D {
   /** Parry timer aid: a ring closes on you as a parryable spell flies at you, white inside the parry window. */
   parryCue = false
 
-  constructor(canvas: HTMLCanvasElement, heads: HTMLElement, team: boolean) {
-    this.heads = heads
+  constructor(canvas: HTMLCanvasElement | OffscreenCanvas, team: boolean, dpr: number) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
+    this.renderer.setPixelRatio(Math.min(dpr, 1.5))
     const s = this.scene
     s.background = new THREE.Color(0x1a1530)
     s.fog = new THREE.Fog(0x1a1530, 25, 70)
@@ -319,6 +369,7 @@ export class Arena3D {
     g.add(frost, wisps, bubble)
     g.position.set(x, 0, z)
     const base = facesUs ? Math.PI : 0
+    g.rotation.order = 'YXZ' // the recoil tilt stays in the wizard's own frame
     g.rotation.y = base
     this.scene.add(g)
     const rune = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: runeTexture(ringColor), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))
@@ -328,21 +379,16 @@ export class Arena3D {
     const glow = new THREE.PointLight(ringColor, 3, 5)
     glow.position.set(x, 0.4, z)
     this.scene.add(glow)
-    const headEl = document.createElement('div')
-    headEl.className = 'a3d-heads'
-    this.heads.appendChild(headEl)
     const mark = new THREE.Group()
     g.add(mark)
-    return { g, arms, fwd, base, mat, robe: new THREE.Color(robe), fx: { frost, wisps, bubble }, rune, headEl, panelAt, mark, markEl: null }
+    return { g, arms, fwd, base, mat, robe: new THREE.Color(robe), fx: { frost, wisps, bubble }, rune, panelAt, mark, markEl: null }
   }
 
   private makePanel(at: THREE.Vector3, size: number, aspect = 1): Panel {
     const S = 512 // sharp at the size your drawing shows
     const SH = Math.round(S / aspect)
-    const c = document.createElement('canvas')
-    c.width = S
-    c.height = SH
-    const ctx = c.getContext('2d')!
+    const c = mkCanvas(S, SH)
+    const ctx = ctx2d(c)
     const tex = new THREE.CanvasTexture(c)
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }))
     sprite.renderOrder = 10 // a drawing is never hidden behind its caster
@@ -411,7 +457,12 @@ export class Arena3D {
     if (target) target.rune.scale.setScalar(1.25 + Math.sin(t * 12) * 0.08)
     const mp = this.panels.player!
     if (ink && ink.W) {
-      mp.pts = ink.pts.map((p) => this.inBox(ink, p))
+      // Re-mapped only when the camera loop hands over new points (it runs at camera rate, not screen rate).
+      if (ink.pts !== this.inkSrc || ink.pts.length !== this.inkLen) {
+        this.inkSrc = ink.pts
+        this.inkLen = ink.pts.length
+        mp.pts = ink.pts.map((p) => this.inBox(ink, p))
+      }
       mp.color = ink.color
       mp.power = ink.power
       mp.frac = CAM_LINE / ink.box.vw
@@ -458,14 +509,15 @@ export class Arena3D {
     // Sized by distance so each shows at PANEL_SCREEN of the screen height.
     const tanHalf = Math.tan(((cam.fov / 2) * Math.PI) / 180)
     // Dev: window.__camPx stands in for the camera box size, to measure layouts without a camera.
-    const camPx = ink?.camPx || (import.meta.env.DEV ? (window as unknown as { __camPx?: number }).__camPx : 0) || 0
+    const camPx = ink?.camPx || this.devCamPx || 0
     const cam1 = camPx ? camPx / this.h : PANEL_SCREEN // your camera box's drawing size
-    // Yours: pinned at MY_SCREEN, exactly your camera box's size (dev: window.__box stands in without a camera).
-    const box = ink?.box ?? (import.meta.env.DEV ? (window as unknown as { __box?: MyInk['box'] }).__box : undefined) ?? { w: 280, h: 210, vw: 0, vh: 0 }
+    // Yours: pinned at MY_SCREEN, MY_H tall, your camera box's shape (dev: window.__box stands in without a camera).
+    const box = ink?.box ?? this.devBox ?? { w: 280, h: 210, vw: 0, vh: 0 }
     mp.sprite.position.set(MY_SCREEN.x * 2 - 1, 1 - MY_SCREEN.y * 2, 0.5).unproject(cam).sub(cam.position).setLength(MY_DIST).add(cam.position)
     me.panelAt.copy(mp.sprite.position) // your bolts start from your drawing
     const perPx = (2 * MY_DIST * tanHalf) / this.h
-    mp.sprite.scale.set(box.w * perPx, box.h * perPx, 1)
+    const myH = MY_H * this.h
+    mp.sprite.scale.set(myH * (box.w / box.h) * perPx, myH * perPx, 1)
     mp.update()
     for (const [id, p] of Object.entries(this.panels)) {
       if (id === 'player') continue
@@ -475,16 +527,30 @@ export class Arena3D {
     }
     for (const w of Object.values(this.wiz)) w!.rune.rotation.z += dt * 0.15
 
-    this.updateBolts(on ? snap.bolts : [], now)
+    this.updateBolts(on ? snap.bolts : [], now, snap)
+    this.updateBursts()
     this.updateRings(on && this.parryCue ? snap.bolts : [], now)
     this.updateBodies(snap, on, t)
     this.renderer.render(this.scene, cam)
   }
 
-  private updateBolts(bolts: Snapshot['bolts'], now: number) {
+  private updateBolts(bolts: Snapshot['bolts'], now: number, snap: Snapshot) {
     const live = new Set<number>()
     for (const b of bolts) {
       const k = (now - b.t) / b.fly
+      // Landing: a burst where it hits; the target jolts back unless a shield took it (then the bubble flashes).
+      const prev = this.bolts.get(b.id)
+      if (prev && !this.landSeen.has(b.id) && (b.parried || k >= 1)) {
+        this.landSeen.add(b.id)
+        const pw = b.power ?? 1
+        if (b.parried) this.burst(prev.position, '#ffffff', 1.2)
+        else if (b.by !== b.to) {
+          const blocked = snap.guard[b.to] > 0 || snap.shield[b.to] > 0
+          this.burst(prev.position, b.color, (1.6 + 1.6 * pw) * (fullEffect(b.el, b.shape, pw) ? 1.25 : 1), fullEffect(b.el, b.shape, pw))
+          if (blocked) this.blockAt[b.to] = performance.now()
+          else this.hitAt[b.to] = performance.now()
+        }
+      }
       if (k < 0 || k >= 1 || b.parried || b.kind === 'fizzle') continue
       const from = this.wiz[b.by]
       const to = this.wiz[b.to]
@@ -496,10 +562,10 @@ export class Arena3D {
         const core = fullEffect(b.el, b.shape, pw)
         const c = new THREE.Color(b.color)
         // Full effect: a white-hot centre in a bright halo. Otherwise a flat, dim ball. Size and light follow power.
-        m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), new THREE.MeshBasicMaterial({ color: core ? c : c.clone().multiplyScalar(0.6), transparent: true, opacity: core ? 0.55 : 0.85 }))
+        m = new THREE.Mesh(BOLT_GEO, new THREE.MeshBasicMaterial({ color: core ? c : c.clone().multiplyScalar(0.6), transparent: true, opacity: core ? 0.55 : 0.85 }))
         m.scale.setScalar(0.45 + 0.85 * pw)
-        m.add(new THREE.PointLight(b.color, (core ? 5 : 2) * pw, 3 + 4 * pw))
-        if (core) m.add(new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })))
+        m.userData.light = { color: new THREE.Color(b.color), i: (core ? 5 : 2) * pw, d: 3 + 4 * pw }
+        if (core) m.add(new THREE.Mesh(CORE_GEO, new THREE.MeshBasicMaterial({ color: 0xffffff })))
         this.scene.add(m)
         this.bolts.set(b.id, m)
       }
@@ -511,8 +577,59 @@ export class Arena3D {
     for (const [id, m] of this.bolts) {
       if (live.has(id)) continue
       this.scene.remove(m)
-      m.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
+      m.traverse((o) => ((o as THREE.Mesh).material as THREE.Material | undefined)?.dispose())
       this.bolts.delete(id)
+    }
+    if (!this.boltLights.length) {
+      for (let i = 0; i < BOLT_LIGHTS; i++) {
+        const l = new THREE.PointLight(0xffffff, 0, 1)
+        this.scene.add(l)
+        this.boltLights.push(l)
+      }
+    }
+    let li = 0
+    for (const m of this.bolts.values()) {
+      const l = this.boltLights[li++]
+      if (!l) break
+      const d = m.userData.light as { color: THREE.Color; i: number; d: number }
+      l.color.copy(d.color)
+      l.intensity = d.i
+      l.distance = d.d
+      l.position.copy(m.position)
+    }
+    for (; li < BOLT_LIGHTS; li++) this.boltLights[li].intensity = 0
+  }
+
+  private burst(at: THREE.Vector3, color: string, size: number, core = false) {
+    let b = this.bursts.find((x) => !x.sp.visible)
+    if (!b) {
+      if (this.bursts.length >= 12) b = this.bursts.reduce((a, x) => (x.at < a.at ? x : a))
+      else {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: burstTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))
+        sp.renderOrder = 11
+        this.scene.add(sp)
+        b = { sp, at: 0, size: 1 }
+        this.bursts.push(b)
+      }
+    }
+    b.sp.position.copy(at)
+    ;(b.sp.material as THREE.SpriteMaterial).color.set(color).lerp(WHITE, core ? 0.65 : 0)
+    b.at = performance.now()
+    b.size = size
+    b.sp.visible = true
+  }
+
+  private updateBursts() {
+    const t = performance.now()
+    for (const b of this.bursts) {
+      if (!b.sp.visible) continue
+      const k = (t - b.at) / BURST_MS
+      if (k >= 1) {
+        b.sp.visible = false
+        continue
+      }
+      b.sp.scale.setScalar(b.size * (0.35 + 0.65 * Math.sqrt(k)))
+      ;(b.sp.material as THREE.SpriteMaterial).opacity = 1 - k * k
     }
   }
 
@@ -631,9 +748,8 @@ export class Arena3D {
     return out
   }
 
-  private headHtml = new Map<Fid, string>()
   private updateBodies(snap: Snapshot, on: boolean, t: number) {
-    const v = new THREE.Vector3()
+    const v = this.tmpHead
     for (const [id, w] of Object.entries(this.wiz) as [Fid, Wiz][]) {
       const chill = on && snap.chill[id] > 0
       w.fx.frost.visible = chill
@@ -643,21 +759,28 @@ export class Arena3D {
         b.position.set(Math.cos(a) * 0.7, 2.6 + Math.sin(t * 3 + i) * 0.2, Math.sin(a) * 0.7)
       })
       w.fx.bubble.visible = on && (snap.guard[id] > 0 || snap.shield[id] > 0)
+      const now = performance.now()
+      const bl = this.blockAt[id] === undefined ? 0 : Math.max(0, 1 - (now - this.blockAt[id]!) / BURST_MS)
+      ;(w.fx.bubble.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.5 * bl
+      w.fx.bubble.scale.setScalar(1 + 0.08 * bl)
+      const hit = this.hitAt[id] === undefined ? 0 : Math.max(0, 1 - (now - this.hitAt[id]!) / RECOIL_MS)
+      w.g.rotation.x = -w.fwd * 0.28 * (hit > 0.8 ? (1 - hit) / 0.2 : hit / 0.8) // snap back fast, ease forward
       w.mat.color.copy(w.robe).lerp(CHILL, chill ? 0.5 : 0)
-      if (id === 'player') {
-        w.headEl.style.display = 'none' // your own effects show in your corner
-        continue
-      }
+      if (hit > 0) w.mat.emissive.setScalar(0.6 * hit * hit)
+      else w.mat.emissive.setScalar(0)
+      if (id === 'player') continue // your own effects show in your corner
       v.set(0, 3.75, 0)
       w.g.localToWorld(v)
       v.project(this.camera)
-      w.headEl.style.transform = `translate(${(v.x * 0.5 + 0.5) * this.w}px, ${(-v.y * 0.5 + 0.5) * this.h}px) translate(-50%, -100%)`
       const html = on ? this.iconsOf(snap, id).map(([i, c, n]) => `<div class="a3d-ico" style="--c:${c}">${i}<b>${n}</b></div>`).join('') : ''
-      if (html !== this.headHtml.get(id)) {
-        this.headHtml.set(id, html)
-        w.headEl.innerHTML = html
-      }
+      // Whole px, so the host only updates the page when something visibly changed.
+      this.heads[id] = { x: Math.round((v.x * 0.5 + 0.5) * this.w), y: Math.round((-v.y * 0.5 + 0.5) * this.h), html }
     }
+  }
+
+  /** Dev: draw calls in the last frame. */
+  drawCalls() {
+    return this.renderer.info.render.calls
   }
 
   /** Dev: each drawing area's screen rectangle (px), to check they don't overlap. */
@@ -677,7 +800,6 @@ export class Arena3D {
   }
 
   dispose() {
-    for (const w of Object.values(this.wiz)) w!.headEl.remove()
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh
       m.geometry?.dispose()
