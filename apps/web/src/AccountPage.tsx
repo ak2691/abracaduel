@@ -52,7 +52,7 @@ export function AccountPage({ onHome }: { onHome: () => void }) {
   )
 }
 
-/** Sign in (approved mockup): one button, what we keep said plainly. */
+/** Sign in: just the button (Dec 13: no explaining text; the privacy policy is linked from home). */
 function SignIn({ failed }: { failed: boolean }) {
   const me = useMe()!
   const [devName, setDevName] = useState('Tester')
@@ -60,7 +60,6 @@ function SignIn({ failed }: { failed: boolean }) {
   return (
     <div className="pf-sign">
       <h2>Sign in</h2>
-      <p className="pf-note">Keep your name, rating and friends. Signing in only gives us your email; it never shows in the game.</p>
       {failed && <p className="pf-note pf-err">Sign-in didn't finish. Try again.</p>}
       {/* Full page visits: the provider's sign-in page, then back here with a session cookie. */}
       <a className={`gbtn ${me.signIn.google ? '' : 'off'}`} href={me.signIn.google ? '/auth/google' : undefined} aria-disabled={!me.signIn.google}>
@@ -73,7 +72,6 @@ function SignIn({ failed }: { failed: boolean }) {
         Continue with Google
       </a>
       {!me.signIn.google && <p className="pf-note">Sign-in isn't set up on this server yet.</p>}
-      <span className="pf-note">You can still play Casual and the Tower without an account.</span>
       {me.signIn.dev && (
         <div className="pf-dev">
           <input value={devName} onChange={(e) => setDevName(e.target.value)} aria-label="Test account name" maxLength={16} />
