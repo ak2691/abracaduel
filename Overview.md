@@ -53,6 +53,7 @@ an ASL course: "the spellbook is the real ASL alphabet". Video never leaves the 
 | UI look, HUD, mobile rules | `UI Design.md` |
 | Practice AI | `AI Difficulty.md`, `plans/ai-*.md`, `apps/web/src/battle.ts` |
 | Balance log | `plans/balance.md` |
+| Classes (design, not built) | `plans/classes.md` |
 | Ideas for later | `Future Plans.md` |
 | Deploying | `deploy/README.md`; server notes in `server/README.md` |
 | Privacy policy (must match the code) | `apps/web/src/PrivacyPage.tsx`, rules in `CLAUDE.md` |
