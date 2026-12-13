@@ -126,7 +126,7 @@ export const shapesFor = (el: string) =>
   el === 'A' ? ANGELIC_SHAPES : el === 'U' ? UNHOLY_SHAPES : el in COMBO_CHARGES ? [COMBO_SHAPE[el]] : el in ELEMENTS ? [...PUNCHES, SIGNATURE[el]] : []
 
 /** Shapes held to the stricter signature threshold when recognized. */
-export const STRICT_SHAPES = new Set([...Object.values(SIGNATURE), 'aegis', 'mirror', ...UNHOLY_SHAPES, ...Object.values(COMBO_SHAPE).filter((x) => x !== 'plasma' && x !== 'sun')]) // Plasma and Sunfire: loose (hard to draw)
+export const STRICT_SHAPES = new Set([...Object.values(SIGNATURE), 'aegis', 'mirror', ...UNHOLY_SHAPES.filter((x) => x !== 'blade'), ...Object.values(COMBO_SHAPE).filter((x) => x !== 'plasma' && x !== 'sun')]) // Plasma, Sunfire, Execute: loose (70% instead of 90%)
 
 /** Short labels for the guide. */
 /** The shortest way to say a charge (Nov 28, the phone teammate card): an element's letter ("F"), a combo's first

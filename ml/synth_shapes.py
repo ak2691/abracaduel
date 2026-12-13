@@ -37,13 +37,14 @@ import numpy as np
 CLASSES = ["none", "h", "circle", "star", "hourglass", "flame", "cage", "zigzag7", "battlements", "spiral",
            "aegis", "mirror", "scythe", "veil", "blade", "volcano", "cloud", "yinyang",
            "iceberg", "puff", "thermo", "plasma", "sun", "tomb"]
-RES = 128  # resample for the raster / sequence
-SEQ = 32  # points kept for the sequence part
-GRID = 16
+RES = 128  # resample for the raster / orientation channels
+GRID = 20  # smooth max-pooled appearance grid (order-independent)
+OGRID = 8  # 4 undirected orientation channels on an 8x8 grid (order-independent)
 TURN_N = 64  # resample for turning measures
-N_FEATURES = SEQ * 2 + GRID * GRID + 8
+N_FEATURES = GRID * GRID + 4 * OGRID * OGRID + 6
 TIP_H = 0.12  # how far the stroke must turn back (fraction of size) for a tip to count
 CORNER_K = 4
+SQRT1_2 = float(np.sqrt(0.5))
 
 
 # ---------------------------------------------------------------- features (mirror in shapes.ts)
@@ -54,24 +55,56 @@ def resample(p: np.ndarray, n: int) -> np.ndarray:
     return np.stack([np.interp(t, cum, p[:, 0]), np.interp(t, cum, p[:, 1])], 1)
 
 
+def _splat_max(grid: np.ndarray, xs: np.ndarray, ys: np.ndarray, vals: np.ndarray) -> None:
+    """Bilinear max-pooled splat into a 2D grid. Invariant to stroke order, reversal, and retracing."""
+    G = grid.shape[0]
+    u = np.clip((xs + 0.5) * (G - 2) + 0.5, 0.0, G - 1.0001)
+    v = np.clip((ys + 0.5) * (G - 2) + 0.5, 0.0, G - 1.0001)
+    ix = np.floor(u).astype(int)
+    iy = np.floor(v).astype(int)
+    fx = u - ix
+    fy = v - iy
+    np.maximum.at(grid, (iy, ix), vals * (1.0 - fx) * (1.0 - fy))
+    np.maximum.at(grid, (iy, ix + 1), vals * fx * (1.0 - fy))
+    np.maximum.at(grid, (iy + 1, ix), vals * (1.0 - fx) * fy)
+    np.maximum.at(grid, (iy + 1, ix + 1), vals * fx * fy)
+
+
 def features(points: np.ndarray) -> np.ndarray:
+    """Purely appearance-based, stroke-order-independent features (mirrored in shapes.ts):
+    - 20x20 bilinear max-pooled silhouette grid (400)
+    - 4 undirected orientation channels (0, 45, 90, 135 deg) on 8x8 max-pooled grid (256)
+    - 6 order-independent scalars: width/size, height/size, total abs turn, sharp corners, up/down tips."""
     p = resample(np.asarray(points, float), RES)
     lo, hi = p.min(0), p.max(0)
     wh = hi - lo
     s = max(wh.max(), 1e-6)
     q = (p - (lo + hi) / 2) / s  # centred, longest side = 1, aspect kept
-    idx = np.rint(np.arange(SEQ) * (RES - 1) / (SEQ - 1)).astype(int)
-    seq = q[idx].reshape(-1)
+    # 1. Appearance grid (max-pooled so retracing and stroke order have zero effect)
     grid = np.zeros((GRID, GRID), np.float32)
-    c = np.clip(np.floor((q + 0.5) * GRID).astype(int), 0, GRID - 1)
-    grid[c[:, 1], c[:, 0]] = 1
+    _splat_max(grid, q[:, 0], q[:, 1], np.ones(RES, np.float32))
+    # 2. Undirected 4-orientation channels (cos^4 along 0, 45, 90, 135 deg: identical for +d and -d)
+    orient = np.zeros((4, OGRID, OGRID), np.float32)
+    dq = np.diff(q, axis=0)
+    seg_len = np.hypot(dq[:, 0], dq[:, 1])
+    valid = seg_len > 1e-9
+    if np.any(valid):
+        mx = 0.5 * (q[:-1, 0] + q[1:, 0])[valid]
+        my = 0.5 * (q[:-1, 1] + q[1:, 1])[valid]
+        ux = dq[valid, 0] / seg_len[valid]
+        uy = dq[valid, 1] / seg_len[valid]
+        d1 = (ux + uy) * SQRT1_2
+        d3 = (ux - uy) * SQRT1_2
+        chs = (ux * ux) ** 2, (d1 * d1) ** 2, (uy * uy) ** 2, (d3 * d3) ** 2
+        for k, vals in enumerate(chs):
+            _splat_max(orient[k], mx, my, vals.astype(np.float32))
+    # 3. Turning & sharp corners (order-independent summaries)
     t = resample(p, TURN_N)
     sm = (t[np.maximum(np.arange(TURN_N) - 1, 0)] + t + t[np.minimum(np.arange(TURN_N) + 1, TURN_N - 1)]) / 3
     d = np.diff(sm, axis=0)
     ang = np.arctan2(d[:, 1], d[:, 0])
     turn = np.angle(np.exp(1j * np.diff(ang)))
     two_pi = 2 * np.pi
-    gap = np.hypot(*(p[-1] - p[0])) / s
     # sharp corners: direction change across CORNER_K points either side > 45 deg, separate peaks
     K = CORNER_K
     bend = np.zeros(TURN_N)
@@ -98,8 +131,8 @@ def features(points: np.ndarray) -> np.ndarray:
         else:
             if y < ext: ext = y
             elif y - ext > TIP_H: up, mode, ext = up + 1, 1, y
-    scal = [abs(turn.sum()) / two_pi / 4, np.abs(turn).sum() / two_pi / 6, gap, wh[0] / s, wh[1] / s, corners / 10, up / 10, down / 10]
-    return np.concatenate([seq, grid.reshape(-1), scal]).astype(np.float32)
+    scal = [np.abs(turn).sum() / two_pi / 6, wh[0] / s, wh[1] / s, corners / 10, up / 10, down / 10]
+    return np.concatenate([grid.reshape(-1), orient.reshape(-1), scal]).astype(np.float32)
 
 
 # ---------------------------------------------------------------- drawing helpers
@@ -494,19 +527,40 @@ class Gen:
         p = np.stack([t - b * np.sin(t), b * np.cos(t) * self.u(0.8, 1.4)], 1)
         return self.finish(p, rot=10)
 
-    def blade(self, post=True, tri=True, old=False):
-        """Guillotine: post above a box, triangle blade under it (one stroke; the post is drawn up and back)."""
+    def blade(self, post=True, tri=True, old=False, order=None):
+        """Guillotine: post above a box, triangle blade under it (any natural stroke order, looser proportions)."""
         if old:  # the old Execute: triangle on a short post
             h, w = self.u(0.8, 1.2), self.u(0.8, 1.2)
-            return self.finish(self.sharp([[0.5 * w, h + 0.4], [0.5 * w, h], [w, h], [0.5 * w, 0], [0, h], [0.5 * w, h]], 0.025), rot=10)
-        bh, px, ph, tp = self.u(0.4, 0.7), self.u(0.3, 0.7), self.u(0.3, 0.6), self.u(0.5, 0.95)
+            return self.finish(self.sharp([[0.5 * w, h + 0.4], [0.5 * w, h], [w, h], [0.5 * w, 0], [0, h], [0.5 * w, h]], 0.025), rot=12)
+        bh = self.u(0.28, 0.90)
+        px = self.u(0.22, 0.78)
+        ph = self.u(0.22, 0.85)
+        tp = self.u(0.35, 1.15)
+        tx = self.u(0.72, 1.06)
+        pd = self.u(-0.10, 0.10)  # real hands don't retrace the post pixel-exact: allow a narrow V/drift
+        P = [px + pd * 0.5, -ph]
+        M1 = [px, 0.0]
+        M2 = [np.clip(px + pd, 0.08, 0.92), 0.0]
+        TL, TR, BL, BR = [0.0, 0.0], [1.0, 0.0], [0.0, bh], [1.0, bh]
+        T = [tx, bh + tp]
         if post and tri:
-            vs = [[0, bh], [1, bh + tp], [1, bh], [0, bh], [0, 0], [px, 0], [px, -ph], [px, 0], [1, 0], [1, bh]]
+            k = int(self.r.integers(4)) if order is None else order
+            if k == 0:    # guide order: triangle -> box -> post -> box
+                vs = [BL, T, BR, BL, TL, M1, P, M2, TR, BR]
+            elif k == 1:  # post-first -> box -> triangle
+                vs = [P, M1, TR, TL, BL, BR, TR, BR, T, BL]
+            elif k == 2:  # box-first (bottom-left up) -> post -> triangle
+                vs = [BL, TL, M1, P, M2, TR, BR, BL, T, BR]
+            else:         # tip-first -> box -> post
+                vs = [T, BL, TL, M1, P, M2, TR, BR, BL, BR, T]
         elif post:
-            vs = [[px, -ph], [px, 0], [0, 0], [0, bh], [1, bh], [1, 0], [px, 0]]
+            vs = [P, M1, TL, BL, BR, TR, M2] if self.r.random() < 0.5 else [TL, M1, P, M2, TR, BR, BL, TL]
         else:
-            vs = [[0, bh], [1, bh + tp], [1, bh], [0, bh], [0, 0], [1, 0], [1, bh]]
-        return self.finish(self.sharp(vs, 0.02) * [self.u(0.8, 1.3), 1], rot=10)
+            vs = [BL, T, BR, BL, TL, TR, BR] if self.r.random() < 0.5 else [TL, TR, BR, BL, T, BR, BL, TL]
+        p = self.sharp(vs, 0.03)
+        if self.r.random() < 0.25:
+            p = dense(chaikin(self.jv(vs, 0.03), self.u(0.06, 0.16)))
+        return self.finish(p * [self.u(0.65, 1.45), 1], rot=14)
 
     def volcano(self, smoke=True, base=True):
         cw = self.u(0.25, 0.4)  # crater width

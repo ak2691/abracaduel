@@ -1,10 +1,14 @@
 // Arenas: what the Spells page fights in. Practice = an AI enemy in the browser; online = a real
 // opponent through the server (online.ts). Both give the page the same Snapshot to draw.
+import { hideShrouded } from './teamView'
 import { personaOf } from './botHands'
 import { CHILL_HEAVY_MS, CHILL_MS, THERMAL, Combat, COUNTER_CUTOFF, POWER_STEP, FIZZLE_LOCK_MS, FLY_MS, TWILIGHT_MS, MAX_HP, PARRY_POWER, PARRY_WINDOW_MS, STATIC_CUTOFF, LOB_PULL_MS, LOB_MIN_MS, canLob, type CombatView, type Fid, type Side, flightOf } from './combat'
 import { BEATS, chargeInfo, COMBOS_ON, COMBO_MIX, COMBO_SHAPE, COUNTER, QUICK, SIGNATURE, SPELL_TAGS, type SpellTag, hasTag, UNHOLY_SHAPES, ANGELIC_SHAPES, mixCounter, signsFor, spellName } from './spells'
 import { samplePath } from './shapePaths'
 import { spiralPoints } from './shapes'
+
+/** Your HP as the bot may see it: while you're Shrouded, what you had when it went up (as a person would). */
+const seenHp = (v: CombatView) => (v.shroud.player > 0 && v.hp.player > 0 ? v.shroudHp.player : v.hp.player)
 
 export type { Side } from './combat'
 
@@ -21,14 +25,6 @@ export interface OppCast {
   phase: 'charge' | 'draw' | 'ready'
   shape?: string // the readied spell's shape (online), for short labels
   points: Pt01[] // their drawing so far, as fractions of `view`
-  // Bots (local clock): the whole drawing and when it's drawn, so the page can reveal it every screen frame
-  // instead of in 25 ms steps (Dec 5: the steps read as jitter on fast bots).
-  all?: Pt01[]
-  // Online: the latest version of this cast, read every screen frame so new stroke points show as they arrive
-  // rather than on the next 25 ms page redraw (Dec 5).
-  live?: () => OppCast | null
-  drawFrom?: number
-  drawTo?: number
   // The box the points are in: a player's visible camera view (width / height), shown filling your
   // panel the way their camera filled theirs ('cover'); the AI's square box, shown whole ('contain').
   view: { aspect: number; fit: 'cover' | 'contain' }
@@ -46,7 +42,7 @@ export interface Snapshot extends CombatView {
   say?: { key: Bark; n: number; i?: number } | null // practice: something it says (the text lives in Ladder.tsx); n counts up per line
 }
 /** When a practice opponent talks: at the start, now and then when its habit kicks in, once when it's low, at the end. */
-export type Bark = 'start' | 'habit' | 'low' | 'win' | 'lose' | 'partnerLow' // partnerLow: Duo Tower, its partner is low
+export type Bark = 'start' | 'habit' | 'low' | 'win' | 'lose'
 const BARK_GAP_MS = 15000 // at most one mid-match line this often
 
 export interface Arena {
@@ -78,7 +74,7 @@ export interface AiStyle {
   speed: number // multiplies charge/draw times (lower = faster)
   ramp: boolean // gets a little faster as the fight goes on
   healBelow: number // heals when its HP is under this share
-  healGap?: number // ms it waits between its own heals (default 6000; Duo Tower's healer pair waits longer)
+  healGap?: number // ms it waits between its own heals (default 6000)
   react: number // chance it tries to counter a charge of yours
   reactMs: [number, number] // how long it takes to notice and start (min, max)
   circle: number // share of counters that are full counterspells (the rest are quick interrupts)
@@ -407,23 +403,22 @@ type EnemyCast = ReturnType<typeof spellOf> & {
 /** Spells that hit directly (a Mirror would send them back). */
 const isDirect = (el: string, shape: string) => el !== 'A' && shape !== 'scythe' && shape !== 'veil' && shape !== COUNTER && shape !== QUICK
 
-/** What a bot needs from the fight. A Combat, or a view of a team fight that shows it as a 1v1 (Duo Tower,
- *  duo.ts: the bot is always 'enemy' and whoever it's after is 'player'). */
+/** What a bot needs from the fight. The bot is always 'enemy', and you 'player'. */
 export type FightLike = Pick<Combat, 'chargeOf' | 'clearCast' | 'cursed' | 'drawing' | 'drew' | 'isLocked' | 'isSilenced' | 'parry' | 'powerOf' | 'push' | 'sign' | 'staticAt' | 'strokeCancelled' | 'strokeSince' | 'uncharge' | 'update' | 'view'> & {
   readonly winner: Side | null
 }
 
 export class PracticeArena implements Arena {
   private combat: FightLike = new Combat()
-  private clock = 0 // the time of its last update (its own clock: the page's, or the game server's)
-  private healNext = false // Duo Tower: its partner is low; the next cast is a heal (it goes to the most hurt)
+  private clock = 0 // the time of its last update (its own clock)
+  private healNext = false // the next cast is a heal (Alden, right after hurting you)
   private running = false
   private enemy: EnemyCast | null = null
   private nextEnemyAt = 0
   private started = 0
   private style = AI.adept
   private persona: ReturnType<typeof personaOf> // how this bot casts (rhythm and hand), ladder bots only
-  private who = '' // ladder bot id ('' for Duo Tower styles): picks its tell
+  private who = '' // ladder bot id: picks its tell
   private seenHits = new Set<number>() // Rook: its hits it already celebrated
   private holdTell: number | null = null // Vell / Lady Glass: when it started holding still for you
   private baseStyle = AI.adept // its style before moods (moods adjust a copy every tick)
@@ -505,7 +500,7 @@ export class PracticeArena implements Arena {
     this.persona = personaOf(difficulty)
     this.who = difficulty
   }
-  /** Start with any style (Duo Tower bots: a floor's skill with its own kit and habit). `p`: 0..1 up the tower. */
+  /** Start with any style (start() and the sims). `p`: 0..1 up the tower. */
   startWith(now: number, style: AiStyle, p: number, combat?: FightLike) {
     this.p = p
     this.persona = undefined
@@ -587,66 +582,19 @@ export class PracticeArena implements Arena {
   }
 
   /** Say something (start, win and lose always; mid-match lines no more than every BARK_GAP_MS). */
-  quiet = new Set<Bark>() // Duo Tower: lines it never starts on its own (a twin who only finishes sentences)
-  /** Take back its last line (Duo Tower: the second of a pair waits for the first). */
-  hush() {
-    this.said = null
-  }
   private bark(key: Bark, now: number) {
-    if (this.quiet.has(key)) return
     const always = key === 'start' || key === 'win' || key === 'lose'
     if (!always && now - this.lastBark < BARK_GAP_MS) return
     this.say(key, now)
   }
-  /** Say a line now, whatever the gap (Duo Tower: its partner's lines, a twin's echo). `i` picks which habit line. */
-  say(key: Bark, now: number, i = Math.floor(Math.random() * 1000)) {
+  /** Say a line now, whatever the gap. `i` picks which habit line. */
+  private say(key: Bark, now: number, i = Math.floor(Math.random() * 1000)) {
     this.lastBark = now
     this.said = { key, n: (this.said?.n ?? 0) + 1, i }
   }
   /** Its last line (n counts up with each one). */
   get saying() {
     return this.said
-  }
-
-  // ---- Duo Tower hooks (duo.ts): the pair brain nudges its timing and its next cast ----
-  /** When its spell in progress will land (null = nothing in progress, or a counter: those can't wait). */
-  landsAt(): number | null {
-    const e = this.enemy
-    return e && !e.counter && e.shape !== QUICK ? e.ends + flightOf(e.el, e.shape) : null
-  }
-  /** Hold its spell in progress so it lands at `t` or later (sync and stagger with its partner). */
-  landAt(t: number) {
-    const e = this.enemy
-    if (e && !e.counter && e.shape !== QUICK) e.ends = Math.max(e.ends, t - flightOf(e.el, e.shape))
-  }
-  /** Start its next cast now, if it's idle (a partner's setup just landed). */
-  hurry(now: number) {
-    if (!this.enemy) this.nextEnemyAt = Math.min(this.nextEnemyAt, now)
-  }
-  /** Its next cast is a heal (its partner is low; heals go to the most hurt on its side). */
-  healSoon() {
-    if (this.style.healBelow > 0 || this.magic.includes('aegis')) this.healNext = true
-  }
-  /** Busy casting (or about to throw). */
-  get busy() {
-    return this.enemy !== null
-  }
-  /** Its cast in progress, without the drawing (the game server sends this; the page draws it). */
-  castInfo(now: number) {
-    const e = this.enemy
-    if (!e) return null
-    const t = now - e.start
-    const phase: OppCast['phase'] = t < e.chargeMs ? 'charge' : t < e.chargeMs + e.drawMs ? 'draw' : 'ready'
-    return {
-      id: e.start,
-      el: e.el,
-      shape: e.shape,
-      name: phase === 'ready' ? e.name : null,
-      phase,
-      drawn: this.paced(e.drawMs ? Math.max(0, Math.min(1, (t - e.chargeMs) / e.drawMs)) : 1),
-      progress: Math.min(1, t / (e.ends - e.start)),
-      pull: e.pulled && now > e.ends - e.pulled ? Math.min(1, (now - (e.ends - e.pulled)) / LOB_PULL_MS) : undefined, // a Lob's pull back
-    }
   }
 
   /** Share of its drawing shown at this share of the drawing time, in its bot's pace (botHands.ts). */
@@ -665,7 +613,7 @@ export class PracticeArena implements Arena {
     s.habitStrength = b.habitStrength
     s.miss = b.miss
     s.comboRate = b.comboRate
-    const me = v.hp.enemy / v.maxHp.enemy, foe = v.hp.player / v.maxHp.player
+    const me = v.hp.enemy / v.maxHp.enemy, foe = seenHp(v) / v.maxHp.player
     this.low = me < 0.33
     this.mess = false
     const more = (n: number) => (s.habitStrength = Math.min(1, (b.habitStrength ?? 0) + n))
@@ -1051,7 +999,7 @@ export class PracticeArena implements Arena {
     // your charge off (more likely vs light attacks, which are too quick to counter).
     const repeating = predict(this.moves) !== null || predict(this.history) !== null
     const stun = s.stun * (predict(this.moves) === 'L' ? 1.3 : 1)
-    if (repeating && this.unanswered >= 2 && Math.random() < stun && !(v.hp.player / v.maxHp.player < 0.2)) {
+    if (repeating && this.unanswered >= 2 && Math.random() < stun && !(seenHp(v) / v.maxHp.player < 0.2)) {
       // Lightning too weak for static (under STATIC_CUTOFF) can't stop anything.
       const stoppers = ANTI_LIGHT.filter(([el]) => this.els.includes(el) && (el !== 'L' || this.combat.powerOf('enemy', 'L', now) >= STATIC_CUTOFF))
       if (stoppers.length) {
@@ -1078,7 +1026,7 @@ export class PracticeArena implements Arena {
     const parryPower = (v.power?.player?.[PARRY_POWER] ?? 100) / 100
     if (s.read > 0 && this.turtling(now, v) && Math.random() < lerp(0.4, 1, s.read)) shape = parryPower <= 0.7 ? 'signature' : 'line'
     if (s.capitalize && (v.silenced.player > 1200 || (v.staggered?.player ?? 0) > 600)) shape = 'signature' // you can't counter (or parry) it now
-    else if (s.capitalize && v.hp.player / v.maxHp.player < 0.2) shape = 'line' // finish fast
+    else if (s.capitalize && seenHp(v) / v.maxHp.player < 0.2) shape = 'line' // finish fast
     return this.cast(el, shape === 'signature' ? SIGNATURE[el] : shape, sp)
   }
 
@@ -1264,7 +1212,7 @@ export class PracticeArena implements Arena {
       // It saw this element coming (your charges follow a pattern): it's already set to counter it.
       const expected = s.read > 0 && !healing && predict(this.history.slice(0, -1)) === pc.el
       // Heals: always worth stopping, and more so when you're low (it expects one then).
-      const low = this.combat.view(now).hp.player / MAX_HP < 0.4
+      const low = seenHp(this.combat.view(now)) / MAX_HP < 0.4
       // Healing again soon after the last one: it's waiting for that.
       const again = healing && s.read > 0 && now - this.lastPlayerHeal < 12000
       if (again && s.healPunish && Math.random() < 0.5 && this.punishHeal(now)) return
@@ -1530,9 +1478,6 @@ export class PracticeArena implements Arena {
       phase,
       points: e.points.slice(0, Math.max(0, Math.ceil(drawn * e.points.length))),
       view: { aspect: 1, fit: 'contain' },
-      all: e.points,
-      drawFrom: now - t + e.chargeMs,
-      drawTo: now - t + e.chargeMs + e.drawMs,
       progress: t / (e.ends - e.start),
       pull: e.pulled && now > e.ends - e.pulled ? Math.min(1, (now - (e.ends - e.pulled)) / LOB_PULL_MS) : undefined,
     }
@@ -1844,7 +1789,7 @@ export class PracticeArena implements Arena {
         this.bark(this.combat.winner === 'enemy' ? 'win' : 'lose', now)
       }
     }
-    return { ...this.combat.view(now), enemyCast: this.enemyView(now), running: this.running, hint: this.running ? this.hint(now) : null, say: this.said }
+    return { ...hideShrouded(this.combat.view(now)), enemyCast: this.enemyView(now), running: this.running, hint: this.running ? this.hint(now) : null, say: this.said }
   }
 }
 
@@ -1940,7 +1885,7 @@ export class DummyArena implements Arena {
         this.combat.push('enemy', now, e.pulled ?? 0)
       }
     }
-    return { ...this.combat.view(now), enemyCast: this.enemyView(now), running: true }
+    return { ...hideShrouded(this.combat.view(now)), enemyCast: this.enemyView(now), running: true }
   }
   private enemyView(now: number): OppCast | null {
     const e = this.enemy
@@ -1955,9 +1900,6 @@ export class DummyArena implements Arena {
       phase,
       points: e.points.slice(0, Math.max(0, Math.ceil(drawn * e.points.length))),
       view: { aspect: 1, fit: 'contain' },
-      all: e.points,
-      drawFrom: now - t + e.chargeMs,
-      drawTo: now - t + e.chargeMs + e.drawMs,
       progress: t / (e.ends - e.start),
       pull: e.pulled && now > e.ends - e.pulled ? Math.min(1, (now - (e.ends - e.pulled)) / LOB_PULL_MS) : undefined,
     }

@@ -3,9 +3,12 @@
 import { memo, useEffect, useRef, type RefObject } from 'react'
 import type { Snapshot } from '../battle'
 import type { Fid } from '../combat'
+import type { ModelId } from './botModels'
+import type { MapId } from './arenaMaps'
+import type { Look } from './wizardModel'
 import { Arena3D, type HeadState, type MyInk } from './view'
 import type { FromRender, ToRender } from './renderWorker'
-import { PERF_ON as SHOW_FPS, perf, resetPerf } from '../perfStats'
+import { PERF_ON as SHOW_FPS, PERF_FULL, perf, resetPerf } from '../perfStats'
 
 type Dev = { __camPx?: number; __box?: MyInk['box']; zones3d?: () => unknown }
 const dev = () => window as unknown as Dev
@@ -14,17 +17,21 @@ const canUseWorker = () =>
   // GPU is shared with hand tracking either way), so the arena draws on the page.
   typeof Worker !== 'undefined' && 'transferControlToOffscreen' in HTMLCanvasElement.prototype && new URLSearchParams(location.search).has('worker3d')
 
-/** Who your readied spell turns you toward: the aim the fight has (team), else the one foe. Heals aim at no one. */
-const aimOf = (snap: Snapshot): Fid | null => {
+/** Who your readied spell turns you toward: who the page says it would go to (team fights), else the one foe.
+ *  With no teammate, heals aim at no one. */
+const aimOf = (snap: Snapshot, to: Fid | null | undefined): Fid | null => {
   const rd = snap.ready.player
-  return rd && rd.el !== 'A' ? (snap.aim.player ?? 'enemy') : null
+  if (!rd) return null
+  if (rd.el === 'A') return to && to !== 'player' ? to : null
+  return to ?? snap.aim.player ?? 'enemy'
 }
 
 type R3 = { fps: number; worst: number; viewShare: number; viewWorst: number; draws: number }
 
 /** kickRef: the page calls it right after updating your ink or the fight, so the worker gets them at once
- *  instead of on the page's next frame (which a tracker wait can hold up). */
-export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef, team, parryCue }: { fightRef: RefObject<Snapshot>; inkRef: RefObject<MyInk | null>; kickRef?: RefObject<(() => void) | null>; team: boolean; parryCue: boolean }) {
+ *  instead of on the page's next frame (which a tracker wait can hold up). bot: the tower bot (or training dummy) you're facing.
+ *  ally: you have a teammate. aimRef: who your readied spell would go to. map: else a random one. asleep: something covers it, so stop drawing. looks: what others wear (keep the same object for the whole fight). */
+export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef, aimRef, team, ally, map, looks, bot, parryCue, hints, asleep }: { fightRef: RefObject<Snapshot>; inkRef: RefObject<MyInk | null>; kickRef?: RefObject<(() => void) | null>; aimRef?: RefObject<Fid | null>; team: boolean; ally?: boolean; map?: MapId; looks?: Partial<Record<Fid, Look>>; bot?: ModelId; parryCue: boolean; asleep?: boolean; hints?: Partial<Record<Fid, { text: string; color: string }>> }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const headsRef = useRef<HTMLDivElement>(null)
   const fpsRef = useRef<HTMLDivElement>(null)
@@ -34,6 +41,14 @@ export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef
     cueRef.current = parryCue
     setCue.current(parryCue)
   }, [parryCue])
+  const asleepRef = useRef(false)
+  useEffect(() => void (asleepRef.current = !!asleep), [asleep])
+  const hintsRef = useRef(hints)
+  const setHints = useRef<(h: typeof hints) => void>(() => {})
+  useEffect(() => {
+    hintsRef.current = hints
+    setHints.current(hints)
+  }, [hints])
 
   useEffect(() => {
     const host = hostRef.current!
@@ -66,7 +81,7 @@ export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef
       }
     }
 
-    // Readout (dev, or ?fps). The page's own frame rate, plus the 3D numbers from wherever the arena draws.
+    // Readout, just above the camera: the frame rate (dev). With ?fps, also the 3D numbers and what the hands cost.
     let frames = 0
     let since = 0
     let last = 0
@@ -87,8 +102,17 @@ export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef
       const pageFps = (frames * 1000) / span
       if (!inWorker) r3 = { fps: pageFps, worst: pageWorst, viewShare: viewMs / span, viewWorst, draws: r3.draws }
       const row = (name: string, k: keyof typeof perf) => `\n${name} ${((perf[k].ms / span) * 100).toFixed(0)}%  worst ${perf[k].worst.toFixed(1)} ms`
-      fps.textContent =
-        `3D ${Math.round(r3.fps)} fps  slowest ${Math.round(r3.worst)} ms` +
+      // Sits on the camera box's top edge, wherever that is at this screen size.
+      const cam = host.parentElement?.querySelector('.duel-side.you > .camera')?.getBoundingClientRect()
+      const box = host.getBoundingClientRect()
+      if (cam) {
+        const beside = !!host.parentElement?.querySelector(':scope > .coach') // the tutorial's card is above the camera
+        fps.style.right = `${box.right - (beside ? cam.left - 6 : cam.right)}px`
+        fps.style.bottom = `${box.bottom - cam.top + (beside ? -18 : 4)}px`
+      }
+      fps.textContent = !PERF_FULL
+        ? `${Math.round(r3.fps)} fps`
+        : `3D ${Math.round(r3.fps)} fps  slowest ${Math.round(r3.worst)} ms` +
         `\n3D work ${(r3.viewShare * 100).toFixed(0)}%  worst ${r3.viewWorst.toFixed(1)} ms  draws ${r3.draws}` +
         (inWorker ? `\npage ${Math.round(pageFps)} fps  slowest ${Math.round(pageWorst)} ms` : '\n(3D on the page thread)') +
         row('page tick', 'page') +
@@ -112,9 +136,11 @@ export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef
       const w = new Worker(new URL('./renderWorker.ts', import.meta.url), { type: 'module' })
       const send = (m: ToRender, transfer: Transferable[] = []) => w.postMessage(m, transfer)
       const off = canvas.transferControlToOffscreen()
-      send({ type: 'init', canvas: off, team, dpr: devicePixelRatio, ...size(), origin: performance.timeOrigin, stats: SHOW_FPS }, [off])
+      send({ type: 'init', canvas: off, team, ally, map, looks, bot, dpr: devicePixelRatio, ...size(), origin: performance.timeOrigin, stats: SHOW_FPS }, [off])
       send({ type: 'cue', on: cueRef.current })
       setCue.current = (on) => send({ type: 'cue', on })
+      send({ type: 'hints', hints: hintsRef.current ?? {} })
+      setHints.current = (h) => send({ type: 'hints', hints: h ?? {} })
       let zonesWait: ((z: unknown) => void) | null = null
       w.onmessage = (e: MessageEvent<FromRender>) => {
         const m = e.data
@@ -137,7 +163,7 @@ export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef
         const snap = fightRef.current
         const ink = inkRef.current
         if (snap === sentSnap && ink === sentInk) return
-        send({ type: 'state', snap: snap !== sentSnap ? snap : undefined, ink: ink !== sentInk ? ink : undefined, aim: aimOf(snap) })
+        send({ type: 'state', snap: snap !== sentSnap ? snap : undefined, ink: ink !== sentInk ? ink : undefined, aim: aimOf(snap, aimRef?.current) })
         sentSnap = snap
         sentInk = ink
       }
@@ -160,31 +186,44 @@ export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef
     }
 
     // On the page thread.
-    const v = new Arena3D(canvas, team, devicePixelRatio)
+    const v = new Arena3D(canvas, team, devicePixelRatio, { bot, ally, map, looks })
     v.parryCue = cueRef.current
     setCue.current = (on) => {
       v.parryCue = on
+    }
+    v.hints = hintsRef.current ?? {}
+    setHints.current = (h) => {
+      v.hints = h ?? {}
     }
     if (import.meta.env.DEV) dev().zones3d = () => v.zones()
     const fit = () => v.resize(size().w, size().h)
     const ro = new ResizeObserver(fit)
     ro.observe(host)
     fit()
+    let lastHeadsVer = -1
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
-      readout(now)
+      if (asleepRef.current) return
+      if (SHOW_FPS) readout(now)
       if (import.meta.env.DEV) {
         v.devCamPx = dev().__camPx ?? 0
         v.devBox = dev().__box
       }
       const snap = fightRef.current
-      const f0 = performance.now()
-      v.frame(snap, inkRef.current, aimOf(snap), now)
-      const ms = performance.now() - f0
-      viewMs += ms
-      viewWorst = Math.max(viewWorst, ms)
-      r3.draws = v.drawCalls()
-      applyHeads(v.heads)
+      if (SHOW_FPS) {
+        const f0 = performance.now()
+        v.frame(snap, inkRef.current, aimOf(snap, aimRef?.current), now)
+        const ms = performance.now() - f0
+        viewMs += ms
+        viewWorst = Math.max(viewWorst, ms)
+        r3.draws = v.drawCalls()
+      } else {
+        v.frame(snap, inkRef.current, aimOf(snap, aimRef?.current), now)
+      }
+      if (v.headsVersion !== lastHeadsVer) {
+        lastHeadsVer = v.headsVersion
+        applyHeads(v.heads)
+      }
     }
     raf = requestAnimationFrame(tick)
     return () => {
@@ -195,7 +234,7 @@ export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef
       canvas.remove()
       headEls.forEach((el) => el.remove())
     }
-  }, [fightRef, inkRef, kickRef, team])
+  }, [fightRef, inkRef, kickRef, aimRef, team, ally, map, looks, bot])
 
   return (
     <div ref={hostRef} className="arena3d" aria-hidden="true">

@@ -35,7 +35,7 @@ export const MIRROR_MS = 4000 // Mirror: the next direct-damage spell within thi
 export const DOOM_MS = 2500 // Doom: land a cast within this time...
 export const DOOM_DMG = 30 // ...or take this
 export const DOOM_LIFT = 0.7 // ...and the cast that lifts it must be at this power or more
-export const SHROUD_MS = 6000 // Shroud: they can't see your charge or your drawing (Nov 24: was 5 s; now shrunk by low power)
+export const SHROUD_MS = 6000 // Shroud: they see only that you're hidden and the spells you throw (Dec 11: HP frozen too) (Nov 24: was 5 s; now shrunk by low power)
 export const SHROUD_MIN_MS = 3000 // a weak Shroud never drops below this
 // Execute (Nov 24): no longer about HP (it took over every late game). Double damage on a cursed target:
 // burning, chilled, static, Doomed, Exposed, fogged or no-heal when it lands. Low power still shrinks it.
@@ -176,7 +176,8 @@ export interface Float {
 export const FLY_MS = { light: 320, heavy: 700, signature: 850 }
 const COMBO_FLY_MS = 900
 // Lob (Dec 3, replaced Super; "charge" is the element you sign): pull the hand back with a heavy or bigger attack
-// ready, hold, then push. A timing tool, not a power move: no extra damage and a normal power cost. It scales with
+// ready, hold, then push. Since Dec 12 the hold also builds damage (lobDmg: up to x LOB_DMG), at a normal power cost,
+// so it's worth the 2 s instead of throwing again. A parry sends it back without the extra. It scales with
 // the hold, from LOB_MIN_MS (k = 1/4) up to LOB_PULL_MS (k = 1, full): flight x (1 + hold in s), so up to LOB_FLY
 // slower, and a parry window up to LOB_PARRY_MS wider (+50 ms at the shortest hold). Shorter holds: a plain throw.
 // Getting hit while pulling changes nothing; a parried Lob comes back at normal speed and window.
@@ -185,13 +186,16 @@ export const LOB_MIN_MS = 500
 /** How much of a Lob a hold of `heldMs` gives: 0 (none), else LOB_MIN_MS / LOB_PULL_MS up to 1. */
 export const lobK = (heldMs: number) => (heldMs < LOB_MIN_MS ? 0 : Math.min(1, heldMs / LOB_PULL_MS))
 export const LOB_FLY = 3
+export const LOB_DMG = 1.5 // damage at a full hold: direct hits, burns, Storm's pulses, Doom (never heals, durations or status %)
+/** A hold's damage multiplier: 1.13 at LOB_MIN_MS up to LOB_DMG. */
+export const lobDmg = (k = 0) => 1 + (LOB_DMG - 1) * k
 export const LOB_PARRY_MS = 200 // the parry window's extra at a full hold (scales with k: +50 ms at k = 1/4)
 /** Attacks only, heavy and up: no lights, counterspells, Angelic (heals, Regen, Aegis), Shroud, Twilight (no damage) or Glacier. */
 export const canLob = (el: string, shape: string) =>
   !!shape && shape !== 'line' && shape !== QUICK && shape !== COUNTER && shape !== 'veil' && el !== 'glacier' && el !== 'A' && el !== 'twilight'
 /** Counters are already hard to land, so they fly faster: the counterspell 2×, the quick interrupt 3×. */
 const flyMs = (shape: string, tier: keyof typeof FLY_MS, el: string) => (shape === COUNTER ? 240 : shape === QUICK ? 160 : el in COMBO_CHARGES ? COMBO_FLY_MS : FLY_MS[tier])
-/** How long a spell flies before it lands (Duo Tower: a pair times its landings, not its throws). */
+/** How long a spell flies before it lands. */
 export function flightOf(el: string, shape: string) {
   if (el === 'glacier') return GLACIER_MS
   const p = PUNCHES.indexOf(shape)
@@ -279,7 +283,8 @@ export interface CombatView {
   aegisMs: Record<Fid, number> // Aegis: ms left before it fades
   mirror: Record<Fid, number> // ms of Mirror left
   doom: Record<Fid, number> // ms until Doom hits (0 = none)
-  shroud: Record<Fid, number> // ms of Shroud left (the other side can't see your charge or drawing)
+  shroud: Record<Fid, number> // ms of Shroud left (the other side sees almost nothing of you: teamView.hideShrouded)
+  shroudHp: Record<Fid, number> // HP when the Shroud went up: what the other side sees until it ends (or you hit 0)
   guard: Record<Fid, number> // ms of Twilight's guard left (takes less damage)
   exposed: Record<Fid, number> // ms of Twilight's curse left (takes more damage)
   soaked: Record<Fid, number> // ms of Soaked left (next Lightning hit does more)
@@ -318,6 +323,10 @@ export interface FighterStats {
 const newStats = (): FighterStats => ({ casts: 0, byElement: {}, bySpell: {}, fastestMs: null, castMsTotal: 0, drawings: 0, fizzles: 0, parries: 0, parryMisses: 0, silences: 0, dealt: 0, taken: 0, healed: 0 })
 const bump = (r: Record<string, number>, k: string) => (r[k] = (r[k] ?? 0) + 1)
 
+// Bolts, notes and floats share one count that never restarts: the 3D view, hit shakes and sounds remember the ids they've
+// shown, so a new fight starting over at 0 had its first spells skipped as already shown (Dec 12, the tutorial).
+let nextId = 0
+
 export class Combat {
   /** Per-fighter match stats (online results). */
   stats: Record<Fid, FighterStats> = {}
@@ -350,6 +359,7 @@ export class Combat {
   private doomAt: Record<Fid, number> = {}
   private doomBy: Record<Fid, Fid> = {}
   private shroudUntil: Record<Fid, number> = {}
+  private shroudHp: Record<Fid, number> = {} // HP when they went hidden (what the other side keeps seeing)
   private guardUntil: Record<Fid, number> = {}
   private exposedUntil: Record<Fid, number> = {}
   private soakedUntil: Record<Fid, number> = {}
@@ -371,13 +381,13 @@ export class Combat {
   private lastParryable: Record<Fid, { at: number }> = {} // the last parryable spell that landed on each side (a late parry)
   private pendingWeak = false // the counterspell / interrupt landing right now was cast under COUNTER_CUTOFF power
   private pendingMiss = false // the spell landing right now was thrown from Steam's fog: it misses
+  private landBoost = 1 // extra damage of the Slow spell landing right now (lobDmg)
   private landScale = 1 // the power of the spell landing right now (a reflected one hits softer)
   private landCastPower = 1 // just the cast-power part of landScale (Lightning's static cutoff)
   private doomScale: Record<Fid, number> = {} // a Doom's power when it landed
   private by: Fid | null = null // who caused the damage being dealt right now
   floats: Float[] = []
   bolts: Bolt[] = []
-  private nextId = 0
   winner: Side | null = null
 
   /** 1v1: `dummy`: the enemy can't be hurt (training dummy, infinite health). `trainee`: nor can you.
@@ -446,12 +456,28 @@ export class Combat {
   }
   /** When each weakened element is back to full power (for the server: unlike the power, these hold still between casts). */
   powerEnds(now: number): Record<Fid, Record<string, number>> {
-    const end = (s: Fid, w: { n: number; at: number }) => Math.max(w.at, this.groundedUntil[s] ?? 0) + w.n * POWER_DECAY_MS
-    return Object.fromEntries(this.ids.map((s) => [s, Object.fromEntries(Object.entries(this.loss[s]).map(([e, w]) => [e, end(s, w)] as const).filter(([, t]) => t > now))]))
+    const out: Record<Fid, Record<string, number>> = {}
+    for (const s of this.ids) {
+      const ground = this.groundedUntil[s] ?? 0
+      const rec: Record<string, number> = {}
+      const loss = this.loss[s]
+      for (const e in loss) {
+        const w = loss[e]
+        const t = (w.at > ground ? w.at : ground) + w.n * POWER_DECAY_MS
+        if (t > now) rec[e] = t
+      }
+      out[s] = rec
+    }
+    return out
   }
   /** The power `side`'s next spell of `el` would have (1 = fresh). */
   powerOf(side: Fid, el: string, now: number) {
     return Math.max(POWER_FLOOR, 1 - POWER_STEP * this.lossOf(side, el, now))
+  }
+  /** Currently readied spell for `side`, or null. */
+  readyOf(side: Fid): { el: string; shape: string } | null {
+    const r = this.ready[side]
+    return r ? { el: r.el, shape: r.shape } : null
   }
 
   /** Out of the fight (no HP left). Out fighters can't act or be targeted. */
@@ -496,17 +522,17 @@ export class Combat {
   private bolt(by: Fid, to: Fid, name: string, color: string, kind: Bolt['kind'], now: number, el = '', shape = '') {
     const p = PUNCHES.indexOf(shape)
     const tier: Bolt['tier'] = p === 0 || shape === QUICK ? 'light' : p === 1 || shape === COUNTER || el === 'A' || !shape ? 'heavy' : 'signature'
-    const b: Bolt = { id: this.nextId++, from: this.team[by], by, to, name, color, kind, el, shape, tier, fly: flyMs(shape, tier, el), t: now }
+    const b: Bolt = { id: nextId++, from: this.team[by], by, to, name, color, kind, el, shape, tier, fly: flyMs(shape, tier, el), t: now }
     this.bolts.push(b)
     return b
   }
 
   private note(side: Fid, name: string, detail: string, color: string, ok: boolean, now: number, sup?: number) {
-    this.notes.push({ id: this.nextId++, side, name, detail, color, ok, t: now, ...(sup !== undefined ? { lob: sup } : {}) })
+    this.notes.push({ id: nextId++, side, name, detail, color, ok, t: now, ...(sup !== undefined ? { lob: sup } : {}) })
   }
 
   private float(side: Fid, text: string, color: string, now: number) {
-    this.floats.push({ id: this.nextId++, side, text, color, t: now })
+    this.floats.push({ id: nextId++, side, text, color, t: now })
   }
 
   /** Change HP; returns the damage actually dealt (for Water's mend). */
@@ -550,7 +576,7 @@ export class Combat {
 
   /** A direct hit on `target`: Ice's chill mark adds its bonus and is used up. */
   private hit(target: Fid, amount: number, color: string, now: number): number {
-    amount = Math.round(amount * this.landScale)
+    amount = Math.round(amount * this.landScale * this.landBoost)
     const c = this.chill[target]
     if (c && c.until > now && amount > 0) {
       amount = Math.round(amount * (1 + c.pct))
@@ -888,7 +914,7 @@ export class Combat {
       if (castPower < 1) bolt.power = castPower
     }
     if (miss) {
-      this.fogShots[caster] = Math.max(0, this.fogShots[caster] - Math.round(this.directDamage(el, shape, target, now) * castPower))
+      this.fogShots[caster] = Math.max(0, this.fogShots[caster] - Math.round(this.directDamage(el, shape, target, now) * castPower * lobDmg(k)))
     }
     // Counterspells and interrupts (Nov 26) lower their element's power too (Dec 3: a counterspell 15%, like a light,
     // to encourage countering; a combo counterspell 15% from both of its elements), but their stun and lock times never shrink. Instead
@@ -1004,7 +1030,7 @@ export class Combat {
     b.fly = 0
     b.power = share
     b.landed = true
-    this.landScale = (f.power ?? 1) * (f.castPower ?? 1) * share
+    this.landScale = (f.power ?? 1) * (f.castPower ?? 1) * share * lobDmg(f.bolt.lobK)
     this.by = f.caster
     this.hit(side, dmg, chargeInfo(f.el).color, now)
     this.by = null
@@ -1176,6 +1202,7 @@ export class Combat {
     }
 
     if (shape === 'veil') {
+      if (!(this.shroudUntil[target] > now)) this.shroudHp[target] = this.hp[target]
       this.shroudUntil[target] = now + this.dur(SHROUD_MS, SHROUD_MIN_MS)
       this.float(target, 'Shrouded', color, now)
       return
@@ -1197,14 +1224,11 @@ export class Combat {
       if (shape === 'scythe') {
         this.doomAt[target] = now + DOOM_MS
         this.doomBy[target] = caster
-        this.doomScale[target] = this.landScale
+        this.doomScale[target] = this.landScale * this.landBoost
         this.float(target, 'Doomed!', color, now)
         this.note(target, 'Doomed!', `throw a spell within ${DOOM_MS / 1000} s`, color, false, now)
       } else if (shape === 'blade') {
-        const cursed = this.cursed(target, now)
         this.hit(target, this.executeDmg(target, now), color, now)
-        // The tutorial's Slow spell combo watches for this (lob: how slow it was).
-        if (cursed) this.note(caster, 'Cursed Execute', `${EXECUTE.cursed} damage`, color, true, now, bolt.lobK)
       }
       return
     }
@@ -1288,7 +1312,7 @@ export class Combat {
         break
       case 'storm': // 5 s of damaging static; a throw in a pulse fizzles and gets zapped
         this.hit(target, STORM.hit, color, now)
-        this.static[target] = { start: now, on: 350, off: 600, count: STORM.count, dmg: Math.round(STORM.pulse * this.landScale), zap: Math.round(STORM.zap * this.landScale), hits: 0, by: caster, soft: this.landCastPower < STATIC_CUTOFF }
+        this.static[target] = { start: now, on: 350, off: 600, count: STORM.count, dmg: Math.round(STORM.pulse * this.landScale * this.landBoost), zap: Math.round(STORM.zap * this.landScale * this.landBoost), hits: 0, by: caster, soft: this.landCastPower < STATIC_CUTOFF }
         this.float(target, 'Storm!', color, now)
         break
       case 'glacier': // it took GLACIER_MS to get here
@@ -1345,7 +1369,7 @@ export class Combat {
 
   /** Split `total` damage over `ticks` ticks (every TICK_MS, starting on the next tick). */
   private burn(target: Fid, total: number, ticks: number, color: string, now: number, leech = false) {
-    total = Math.round(total * this.landScale)
+    total = Math.round(total * this.landScale * this.landBoost)
     // Whole numbers that add up exactly (e.g. 4 over 3 ticks = 2, 1, 1).
     for (let k = 0; k < ticks; k++) {
       const amount = Math.floor(total / ticks) + (k < total % ticks ? 1 : 0)
@@ -1435,14 +1459,15 @@ export class Combat {
     // Spells land in arrival order (a fast punch can beat a slow signature thrown earlier);
     // a finished match drops whatever is still in the air.
     // Online: a parryable spell lands its target's lag later on the server (see LAG_CAP_MS).
-    this.flying.sort((x, y) => x.landAt - y.landAt)
+    if (this.flying.length > 1) this.flying.sort((x, y) => x.landAt - y.landAt)
     const due = (f: (typeof this.flying)[number]) => f.landAt + (f.bolt.parryable ? this.lag[f.target] ?? 0 : 0) <= now
-    while (!this.winner) {
+    while (!this.winner && this.flying.length) {
       const i = this.flying.findIndex(due)
       if (i < 0) break
       const f = this.flying.splice(i, 1)[0]
       if (f.bolt.parryable) this.lastParryable[f.target] = { at: f.landAt }
       this.landScale = (f.power ?? 1) * (f.castPower ?? 1)
+      this.landBoost = lobDmg(f.bolt.lobK)
       this.landCastPower = f.castPower ?? 1
       this.by = f.caster
       this.pendingMiss = !!f.miss
@@ -1456,9 +1481,10 @@ export class Combat {
       this.by = null
       this.landEl = null
       this.landScale = 1
+      this.landBoost = 1
       this.landCastPower = 1
     }
-    if (this.winner) this.flying = []
+    if (this.winner && this.flying.length) this.flying = []
     for (const t of this.ticking) {
       while (t.left > 0 && now >= t.next && !this.winner) {
         this.by = t.by
@@ -1470,19 +1496,32 @@ export class Combat {
         t.next += TICK_MS
       }
     }
-    this.ticking = this.ticking.filter((t) => t.left > 0 && !this.winner)
-    this.floats = this.floats.filter((f) => now - f.t < 1200)
-    this.notes = this.notes.filter((n) => now - n.t < 2000)
-    this.bolts = this.bolts.filter((b) => now - b.t < b.fly + 2000) // its flight (5 s for a Glacier), then the impact
+    if (this.ticking.length) this.ticking = this.ticking.filter((t) => t.left > 0 && !this.winner)
+    if (this.floats.length) this.floats = this.floats.filter((f) => now - f.t < 1200)
+    if (this.notes.length) this.notes = this.notes.filter((n) => now - n.t < 2000)
+    if (this.bolts.length) this.bolts = this.bolts.filter((b) => now - b.t < b.fly + 2000) // its flight (5 s for a Glacier), then the impact
   }
 
-  view(now: number): CombatView {
+  view(now: number, skipPower = false): CombatView {
     const chill = (s: Fid) => {
       const c = this.chill[s]
       return c && c.until > now ? Math.round(c.pct * 100) : 0
     }
-    const tick = (s: Fid, sign: number) => this.ticking.some((t) => t.side === s && t.left > 0 && Math.sign(t.amount) === sign)
-    const per = <T,>(fn: (s: Fid) => T): Record<Fid, T> => Object.fromEntries(this.ids.map((s) => [s, fn(s)]))
+    const tick = (s: Fid, sign: number) => {
+      for (let i = 0; i < this.ticking.length; i++) {
+        const t = this.ticking[i]
+        if (t.side === s && t.left > 0 && Math.sign(t.amount) === sign) return true
+      }
+      return false
+    }
+    const per = <T,>(fn: (s: Fid) => T): Record<Fid, T> => {
+      const out: Record<Fid, T> = {}
+      for (let i = 0; i < this.ids.length; i++) {
+        const s = this.ids[i]
+        out[s] = fn(s)
+      }
+      return out
+    }
     return {
       fighters: this.fighters.map((f) => ({ ...f })),
       aim: { ...this.aimAt },
@@ -1511,6 +1550,7 @@ export class Combat {
       mirror: per((s) => Math.max(0, this.mirrorUntil[s] - now)),
       doom: per((s) => (this.doomAt[s] ? Math.max(0, this.doomAt[s] - now) : 0)),
       shroud: per((s) => Math.max(0, this.shroudUntil[s] - now)),
+      shroudHp: per((s) => this.shroudHp[s] ?? 0),
       guard: per((s) => Math.max(0, this.guardUntil[s] - now)),
       exposed: per((s) => Math.max(0, this.exposedUntil[s] - now)),
       soaked: per((s) => Math.max(0, this.soakedUntil[s] - now)),
@@ -1528,11 +1568,28 @@ export class Combat {
       fog: per((s) => (this.fogShots[s] > 0 ? Math.max(0, this.fogUntil[s] - now) : 0)),
       fogShots: per((s) => (this.fogUntil[s] > now ? this.fogShots[s] : 0)),
       noHeal: per((s) => Math.max(0, this.noHealUntil[s] - now)),
-      power: per((s) => Object.fromEntries(Object.keys(this.loss[s]).map((e) => [e, Math.floor(this.powerOf(s, e, now) * 100)] as const).filter(([, p]) => p < 100))),
+      power: skipPower
+        ? {}
+        : per((s) => {
+            const p: Record<string, number> = {}
+            for (const e in this.loss[s]) {
+              const v = Math.floor(this.powerOf(s, e, now) * 100)
+              if (v < 100) p[e] = v
+            }
+            return p
+          }),
       storm: per((s) => !!this.static[s]?.dmg && this.staticAt(s, now) !== null),
       glacier: per((s) => {
-        const g = this.flying.filter((f) => f.target === s && f.el === 'glacier').map((f) => f.landAt - now)
-        return g.length ? Math.max(0, Math.min(...g)) : 0
+        if (!this.flying.length) return 0
+        let soon = Infinity
+        for (let i = 0; i < this.flying.length; i++) {
+          const f = this.flying[i]
+          if (f.target === s && f.el === 'glacier') {
+            const left = f.landAt - now
+            if (left < soon) soon = left
+          }
+        }
+        return soon < Infinity ? Math.max(0, soon) : 0
       }),
       notes: [...this.notes],
       dealt: { ...this.dealt },

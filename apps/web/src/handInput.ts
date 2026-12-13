@@ -27,12 +27,6 @@ export function isPush(buf: PalmSample[]) {
   const each = 1 + (g - 1) * PUSH_EVEN
   return growth(buf, 's') >= g && growth(buf, 'w') >= each && growth(buf, 'l') >= each && steady(buf)
 }
-/** A closed fist: every fingertip curled in near the wrist (an open hand's tips are about twice as far). */
-export const isFist = (h: NormalizedLandmark[]) => {
-  const palm = Math.hypot(h[0].x - h[9].x, h[0].y - h[9].y) || 1
-  const tips = [8, 12, 16, 20].map((t) => Math.hypot(h[t].x - h[0].x, h[t].y - h[0].y) / palm)
-  return Math.max(...tips) < 1.15
-}
 /** A pull: a push backwards (the palm shrank by the same share, evenly). Starts a charge (combat.ts LOB_PULL_MS). */
 export function isPull(buf: PalmSample[]) {
   if (buf.length < 2) return false

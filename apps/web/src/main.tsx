@@ -1,3 +1,4 @@
+import { loadMyLook } from './arena3d/wizardLooks'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource/barlow-condensed/500.css'
@@ -34,7 +35,8 @@ document.documentElement.dataset.theme = theme && THEMES.includes(theme) ? theme
 const PRELOAD = [...'ACEFHILUW'].map((l) => `/asl/${l}.svg`).concat(['/hands/asl-five.svg', '/hands/asl-one.svg'])
 const preload = () => {
   PRELOAD.forEach((src) => (new Image().src = src))
-  prebakePortraits(LADDER.map((b) => b.id)) // bot portraits (Dec 5): ready before the Bots page opens
+  loadMyLook() // a new player's wizard is picked on their first visit, and kept
+  LADDER.forEach((b) => (new Image().src = `/bots/${b.id}.webp`)) // bot portraits: ready before the Bots page opens
 }
 if ('requestIdleCallback' in window) requestIdleCallback(preload, { timeout: 3000 })
 else setTimeout(preload, 1500)
@@ -45,7 +47,6 @@ import './redesign-pages.css'
 import './redesign-profile.css'
 import App from './App.tsx'
 import { LADDER } from './battle'
-import { prebakePortraits } from './oilPortraits'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -51,7 +51,8 @@ export function createSocial(d: SocialDeps) {
   async function presenceChanged(userId: string) {
     try {
       const r = await db.query(`SELECT friend_id FROM friends WHERE user_id = $1 AND status = 'friends'`, [userId])
-      for (const row of r.rows) await pushList(String(row.friend_id))
+      const online = r.rows.map((row) => String(row.friend_id)).filter((fid) => d.socketsOf(fid).length > 0)
+      if (online.length) await Promise.all(online.map((fid) => pushList(fid)))
     } catch (err) {
       console.error('presence update failed', (err as Error).message)
     }

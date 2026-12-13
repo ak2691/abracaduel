@@ -1,23 +1,31 @@
 // Messages between the browser and the game server (one WebSocket per player, JSON).
 import type { CombatView, Fid, Side } from './combat'
-import type { BotInfo } from './duo'
 
 export const ROOM_MAX = 4 // up to 2 per team
 export const TEAM_MAX = 2
 export const HP_MIN = 50 // Nov 25: was 100; custom games set any whole number in range
 export const HP_MAX = 700 // Nov 25: was 600
 
+/** A Wardrobe look on the wire: which option of each list (arena3d/wizardLooks.ts packLook), so nothing free-form
+ *  can be sent to other players. Never saved or logged. */
+export type LookCode = number[]
+/** The arenas a match can be played in (names and looks: arena3d/arenaMaps.ts). */
+export const MAP_IDS = ['tower', 'lake', 'ember', 'grave'] as const
+export type MapId = (typeof MAP_IDS)[number]
+export const LOOK_PARTS = 8
+export const isLookCode = (x: unknown): x is LookCode => Array.isArray(x) && x.length === LOOK_PARTS && x.every((n) => Number.isInteger(n) && n >= 0 && n < 32)
+
 export type ClientMsg =
-  | { t: 'hello'; token: string } // first message: who you are (kept across refreshes, so you can rejoin)
-  | { t: 'create'; progress?: number; duo?: boolean } // duo: a Duo Tower room (from the Tower page); progress: its floors you've cleared
-  | { t: 'join'; code: string; progress?: number; duo?: boolean } // duo: joining from the Tower page (Duo Tower codes only)
-  | { t: 'floor'; floor: number } // host only: the Duo Tower floor to fight
+  | { t: 'hello'; token: string; look?: LookCode } // first message: who you are (kept across refreshes, so you can rejoin); look = your Wardrobe look
+  | { t: 'create' }
+  | { t: 'join'; code: string }
   | { t: 'ready' }
   | { t: 'unready' } // take back Ready (lobby only)
   | { t: 'leave' }
   | { t: 'forfeit' } // vote to forfeit (again = take it back); the whole team must vote
   | { t: 'team' } // switch to the other team (lobby only)
   | { t: 'hp'; seat: number; hp: number } // host only: a player's max HP for the next match
+  | { t: 'map'; map: MapId | null } // host only: the next match's map (null = random each time)
   // What your browser recognized. The server decides what it does (charge, ready, throw, fizzle)
   // and relays the results to the others so they can read you:
   | { t: 'sign'; el: string } // a held letter that is an element
@@ -85,17 +93,12 @@ export interface SeatInfo {
   here: boolean // connected
   name?: string // signed in: their wizard name (guests have none)
   portrait?: string
-}
-
-/** A Duo Tower room: the floor picked, and the highest one anyone in the room may pick. */
-export interface DuoRoom {
-  floor: number
-  unlocked: number
+  look?: LookCode // their Wardrobe look
 }
 
 export type ServerMsg =
   | { t: 'welcome'; resumed: boolean; name: string; guest: boolean } // resumed = you were put back into your room; name = what others see you as (guests: "Guest48213")
-  | { t: 'lobby'; code: string; seats: SeatInfo[]; you: number; host: number; duo?: DuoRoom | null; quick?: boolean; ranked?: boolean; counting?: boolean } // counting = the setup countdown is on (who's Ready changes during it); host = the seat that sets HP; duo = a Duo Tower room; quick = made by the queue; ranked = a Ranked match (no rematch)
+  | { t: 'lobby'; code: string; seats: SeatInfo[]; you: number; host: number; quick?: boolean; ranked?: boolean; counting?: boolean; map: MapId | null; field: MapId } // map = the host's pick (null = random), field = where this match is played; counting = the setup countdown is on (who's Ready changes during it); host = the seat that sets HP; duo = a Duo Tower room; quick = made by the queue; ranked = a Ranked match (no rematch)
   | { t: 'rated'; before: number; after: number; games: number; won: boolean } // your Ranked rating after a match (games = Ranked matches played, placements included)
   | { t: 'queue'; queue: QueueInfo } // your place in quick match (sent on every change)
   | { t: 'party'; party: PartyInfo | null }
@@ -120,7 +123,6 @@ export type ServerMsg =
 export interface StateFields extends CombatView {
   paused: boolean
   conn: Record<Fid, 'away' | 'left'>
-  bots: Record<Fid, BotInfo>
   names: Record<Fid, string> // each player's name (wizard name, or Guest12345), by the ids you see them as
 }
 

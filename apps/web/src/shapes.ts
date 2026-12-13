@@ -19,10 +19,11 @@ export interface ShapeModel {
 }
 
 const RES = 128
-const SEQ = 32
-const GRID = 16
+const GRID = 20
+const OGRID = 8
 const TURN_N = 64
 const CORNER_K = 4
+const SQRT1_2 = Math.SQRT1_2
 const DOOM_CURVE = 74 // Nov 27: was 70 (now with CURVE_STEP; real triangles reached 69, real curves 77+); degrees the scythe blade must turn smoothly (see bladeCurve)
 const CURVE_STEP = 6 // Nov 27 (tuned on synthetic scythes): the most turning one step (of 64) may add to a bend: a corner can't count as a curve
 const CURVE_QUIET = 1.5 // a step turning less than this is straight
@@ -31,10 +32,21 @@ const TIP_SHARP = 95 // Nov 27: degrees the blade turns over 2 steps at its far 
 const TIP_ARRIVE = 20 // Nov 27: degrees below level the outer edge comes into the tip (real scythes droop 25-75; flat caps 12-13)
 const TIP_H = 0.12 // how far the stroke must turn back (fraction of size) for a tip to count
 
-export async function loadShapeModel(): Promise<ShapeModel> {
-  const m = await fetch('/models/shapes.json').then((r) => r.json())
-  const layers = m.layers.map((l: Dense & { w: number[]; b: number[] }) => ({ ...l, w: Float32Array.from(l.w), b: Float32Array.from(l.b) }))
-  return { labels: m.labels, layers }
+let shapeModelPromise: Promise<ShapeModel> | null = null
+export function loadShapeModel(): Promise<ShapeModel> {
+  if (!shapeModelPromise) {
+    shapeModelPromise = fetch('/models/shapes.json')
+      .then((r) => r.json())
+      .then((m) => {
+        const layers = m.layers.map((l: Dense & { w: number[]; b: number[] }) => ({ ...l, w: Float32Array.from(l.w), b: Float32Array.from(l.b) }))
+        return { labels: m.labels, layers }
+      })
+      .catch((err) => {
+        shapeModelPromise = null
+        throw err
+      })
+  }
+  return shapeModelPromise
 }
 
 /** Evenly spaced along the path (linear interpolation on arc length). */
@@ -62,6 +74,25 @@ export function pathLength(pts: Pt[]) {
 
 const wrap = (d: number) => Math.atan2(Math.sin(d), Math.cos(d))
 
+function splatMax(buf: Float32Array, offset: number, G: number, x: number, y: number, val: number) {
+  const u = Math.min(G - 1.0001, Math.max(0, (x + 0.5) * (G - 2) + 0.5))
+  const v = Math.min(G - 1.0001, Math.max(0, (y + 0.5) * (G - 2) + 0.5))
+  const ix = Math.floor(u)
+  const iy = Math.floor(v)
+  const fx = u - ix
+  const fy = v - iy
+  const w00 = val * (1 - fx) * (1 - fy)
+  const w01 = val * fx * (1 - fy)
+  const w10 = val * (1 - fx) * fy
+  const w11 = val * fx * fy
+  const i00 = offset + iy * G + ix
+  const i10 = i00 + G
+  if (w00 > buf[i00]) buf[i00] = w00
+  if (w01 > buf[i00 + 1]) buf[i00 + 1] = w01
+  if (w10 > buf[i10]) buf[i10] = w10
+  if (w11 > buf[i10 + 1]) buf[i10 + 1] = w11
+}
+
 export function shapeFeatures(points: Pt[]): Float32Array {
   const p = resample(points, RES)
   const xs = p.map((q) => q.x)
@@ -70,15 +101,30 @@ export function shapeFeatures(points: Pt[]): Float32Array {
   const s = Math.max(x1 - x0, y1 - y0, 1e-6)
   const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2]
   const q = p.map((v) => ({ x: (v.x - cx) / s, y: (v.y - cy) / s }))
-  const f = new Float32Array(SEQ * 2 + GRID * GRID + 8)
-  for (let i = 0; i < SEQ; i++) {
-    const v = q[Math.round((i * (RES - 1)) / (SEQ - 1))]
-    f[2 * i] = v.x
-    f[2 * i + 1] = v.y
+  const oBase = GRID * GRID
+  const oStride = OGRID * OGRID
+  const sBase = oBase + 4 * oStride
+  const f = new Float32Array(sBase + 6)
+  // 1. Appearance grid (bilinear max-pooled: invariant to stroke order, reversal, and retracing)
+  for (let i = 0; i < RES; i++) splatMax(f, 0, GRID, q[i].x, q[i].y, 1)
+  // 2. Undirected 4-orientation channels (0, 45, 90, 135 deg) on 8x8 max-pooled grid
+  for (let i = 0; i < RES - 1; i++) {
+    const dx = q[i + 1].x - q[i].x
+    const dy = q[i + 1].y - q[i].y
+    const len = Math.hypot(dx, dy)
+    if (len <= 1e-9) continue
+    const mx = 0.5 * (q[i].x + q[i + 1].x)
+    const my = 0.5 * (q[i].y + q[i + 1].y)
+    const ux = dx / len
+    const uy = dy / len
+    const d1 = (ux + uy) * SQRT1_2
+    const d3 = (ux - uy) * SQRT1_2
+    splatMax(f, oBase, OGRID, mx, my, (ux * ux) ** 2)
+    splatMax(f, oBase + oStride, OGRID, mx, my, (d1 * d1) ** 2)
+    splatMax(f, oBase + 2 * oStride, OGRID, mx, my, (uy * uy) ** 2)
+    splatMax(f, oBase + 3 * oStride, OGRID, mx, my, (d3 * d3) ** 2)
   }
-  const clampCell = (v: number) => Math.min(GRID - 1, Math.max(0, Math.floor((v + 0.5) * GRID)))
-  for (const v of q) f[SEQ * 2 + clampCell(v.y) * GRID + clampCell(v.x)] = 1
-  // Turning (how much the stroke curls) and sharp corners.
+  // 3. Turning (how much the stroke curls) and sharp corners.
   const t = resample(p, TURN_N)
   const sm = t.map((_, i) => {
     const a = t[Math.max(0, i - 1)]
@@ -87,13 +133,8 @@ export function shapeFeatures(points: Pt[]): Float32Array {
   })
   const ang: number[] = []
   for (let i = 0; i < TURN_N - 1; i++) ang.push(Math.atan2(sm[i + 1].y - sm[i].y, sm[i + 1].x - sm[i].x))
-  let signed = 0
   let abs = 0
-  for (let i = 1; i < ang.length; i++) {
-    const d = wrap(ang[i] - ang[i - 1])
-    signed += d
-    abs += Math.abs(d)
-  }
+  for (let i = 1; i < ang.length; i++) abs += Math.abs(wrap(ang[i] - ang[i - 1]))
   const bend = new Array(TURN_N).fill(0)
   for (let i = CORNER_K; i < TURN_N - CORNER_K; i++) {
     const a1 = Math.atan2(sm[i].y - sm[i - CORNER_K].y, sm[i].x - sm[i - CORNER_K].x)
@@ -126,16 +167,13 @@ export function shapeFeatures(points: Pt[]): Float32Array {
       else if (y - ext > TIP_H) [up, mode, ext] = [up + 1, 1, y]
     }
   }
-  const o = SEQ * 2 + GRID * GRID
   const TWO_PI = 2 * Math.PI
-  f[o] = Math.abs(signed) / TWO_PI / 4
-  f[o + 1] = abs / TWO_PI / 6
-  f[o + 2] = Math.hypot(p[p.length - 1].x - p[0].x, p[p.length - 1].y - p[0].y) / s
-  f[o + 3] = (x1 - x0) / s
-  f[o + 4] = (y1 - y0) / s
-  f[o + 5] = corners / 10
-  f[o + 6] = up / 10
-  f[o + 7] = down / 10
+  f[sBase] = abs / TWO_PI / 6
+  f[sBase + 1] = (x1 - x0) / s
+  f[sBase + 2] = (y1 - y0) / s
+  f[sBase + 3] = corners / 10
+  f[sBase + 4] = up / 10
+  f[sBase + 5] = down / 10
   return f
 }
 
@@ -352,16 +390,25 @@ function stormParts(points: Pt[]) {
   return { q, w, h, y0, bottom }
 }
 
-/** Storm's bumps (Nov 25): along the stroke until it drops into the bolt, count the tops that rise clearly
- *  above the dips around them (by 20% of the cloud's height). Uneven or wobbly bumps still count once each. */
+/** Storm's bumps (Nov 25): along the longest contiguous cloud stretch (works whether the cloud or the bolt
+ *  was drawn first), count the tops that rise clearly above the dips around them. */
 export function cloudBumps(points: Pt[]) {
   const { q, h, y0, bottom } = stormParts(points)
   if (bottom === y0 || bottom > y0 + 0.7 * h) return 0
   const prom = 0.15 * (bottom - y0) // Nov 26: was 0.2
   const below = bottom + 0.04 * h
+  let bestStart = 0, bestLen = 0, curStart = -1
+  for (let i = 0; i <= q.length; i++) {
+    const inCloud = i < q.length && q[i].y <= below
+    if (inCloud && curStart < 0) curStart = i
+    else if (!inCloud && curStart >= 0) {
+      if (i - curStart > bestLen) [bestStart, bestLen] = [curStart, i - curStart]
+      curStart = -1
+    }
+  }
   let n = 0, seekTop = true, lo = Infinity, hi = -Infinity
-  for (const v of q) {
-    if (v.y > below) break // into the bolt
+  for (let i = bestStart; i < bestStart + bestLen; i++) {
+    const v = q[i]
     if (seekTop) {
       lo = Math.min(lo, v.y)
       if (v.y > lo + prom) [n, seekTop, hi] = [n + 1, false, v.y]
@@ -429,15 +476,13 @@ export function bladeCurve(points: Pt[]) {
  *  and bladeCurve judge it, so how far the little point sticks out past the handle doesn't matter. Mirrored
  *  drawings (blade to the left) count too. */
 export function scytheParts(points: Pt[]) {
-  return scytheSide(points, 1) !== null || scytheSide(points, -1) !== null
+  return scytheTip(points) !== null
 }
-/** The blade's tip (null if the parts aren't there): `sharp`, degrees turned over 2 steps of 64 at the blade's far
- *  end (a scythe comes to a point; a round balloon or U-shaped end doesn't), and `arrive`, how steeply the outer
- *  edge comes down into it (a scythe's blade droops to its tip; a flat cap comes in level). */
+/** The blade's tip (null if the parts aren't there): checks both stroke directions and left/right mirror. */
 export function scytheTip(points: Pt[]) {
-  const a = scytheSide(points, 1)
-  const b = scytheSide(points, -1)
-  return !a ? b : !b ? a : a.reach >= b.reach ? a : b
+  const rev = [...points].reverse()
+  const cands = [scytheSide(points, 1), scytheSide(points, -1), scytheSide(rev, 1), scytheSide(rev, -1)].filter((x): x is NonNullable<typeof x> => x !== null)
+  return cands.sort((a, b) => b.reach - a.reach)[0] ?? null
 }
 export const scytheTipOk = (t: { sharp: number; arrive: number } | null) => !!t && t.sharp >= TIP_SHARP && t.arrive >= TIP_ARRIVE
 /** The parts, seen with the blade on `dir`'s side: null if missing, else the tip's shape. */
@@ -624,7 +669,7 @@ export function readStroke(model: ShapeModel, pts: Pt[], el: string | null) {
   // checks (a cheat test let round-topped Meteors and scribbles through at any lower minimum).
   if (el && el !== 'C' && !(el in COMBO_MIX) && (!shape || !isValidSpell(el, shape)) && m.name !== 'line') {
     const cands = [...shapesFor(el), ...(el in BEATS || el === 'A' || el === 'U' ? [COUNTER] : [])]
-    shape = matchAmong(m, pts, cands, (n) => (n === COUNTER ? 0.3 : STRICT_SHAPES.has(n) ? Infinity : n === 'h' ? 0.4 : 0.5))
+    shape = matchAmong(m, pts, cands, (n) => (n === COUNTER ? 0.3 : STRICT_SHAPES.has(n) ? Infinity : n === 'h' ? 0.4 : n === 'blade' ? 0.65 : 0.5))
   }
   return { shape, m }
 }

@@ -2,7 +2,7 @@
 // Instead, when there's more below (or above), the panel gets `more-below` (`more-above`): a soft fade at its bottom edge and a small
 // bouncing arrow (App.css). One watcher for the whole app: it checks scrolling panels when they scroll,
 // when the window resizes, and every half second (content changes, panels opening).
-const PANELS = '.tut-body, .tutorial, .dm-body, .menu-card, .book-leaf.right, .tower-wrap .tower, .lobby-screen'
+const PANELS = '.dm-body, .menu-card, .book-leaf.right, .tower-wrap .tower, .lobby-screen'
 
 function check(el: Element) {
   const e = el as HTMLElement

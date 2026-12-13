@@ -31,27 +31,49 @@ interface ModelJson {
 }
 
 // The model is a tiny 77 → 256 → 64 → 25 network (24 letters + "none"), so we run it in plain TypeScript.
-export async function loadRecognizer(): Promise<Recognizer> {
-  const model = (await fetch(LETTER_MODEL_URL).then((r) => r.json())) as ModelJson
-  const layers = model.layers.map((l) => ({ ...l, w: Float32Array.from(l.w), b: Float32Array.from(l.b) }))
-  return { layers, labels: model.labels, pairs: model.pairs, dims: model.dims ?? 3, noneMin: model.noneMin ?? 0.5 }
+let recognizerPromise: Promise<Recognizer> | null = null
+export function loadRecognizer(): Promise<Recognizer> {
+  if (!recognizerPromise) {
+    recognizerPromise = fetch(LETTER_MODEL_URL)
+      .then((r) => r.json() as Promise<ModelJson>)
+      .then((model) => {
+        const layers = model.layers.map((l) => ({ ...l, w: Float32Array.from(l.w), b: Float32Array.from(l.b) }))
+        return { layers, labels: model.labels, pairs: model.pairs, dims: model.dims ?? 3, noneMin: model.noneMin ?? 0.5 }
+      })
+      .catch((err) => {
+        recognizerPromise = null
+        throw err
+      })
+  }
+  return recognizerPromise
 }
 
 export function runLayer(layer: Dense, input: Float32Array): Float32Array {
-  const out = new Float32Array(layer.outputs)
-  for (let o = 0; o < layer.outputs; o++) {
-    let sum = layer.b[o]
-    for (let i = 0; i < layer.inputs; i++) sum += input[i] * layer.w[i * layer.outputs + o]
-    out[o] = sum
+  const inputs = layer.inputs
+  const outputs = layer.outputs
+  const w = layer.w
+  const out = new Float32Array(outputs)
+  out.set(layer.b)
+  // Row-major traversal keeps W accesses sequential in cache and skips zeroed ReLU inputs.
+  for (let i = 0; i < inputs; i++) {
+    const xi = input[i]
+    if (xi === 0) continue
+    const row = i * outputs
+    for (let o = 0; o < outputs; o++) out[o] += xi * w[row + o]
   }
   if (layer.activation === 'relu') {
-    for (let o = 0; o < out.length; o++) if (out[o] < 0) out[o] = 0
+    for (let o = 0; o < outputs; o++) if (out[o] < 0) out[o] = 0
   } else {
     let max = -Infinity
-    for (const v of out) max = Math.max(max, v)
+    for (let o = 0; o < outputs; o++) if (out[o] > max) max = out[o]
     let total = 0
-    for (let o = 0; o < out.length; o++) total += out[o] = Math.exp(out[o] - max)
-    for (let o = 0; o < out.length; o++) out[o] /= total
+    for (let o = 0; o < outputs; o++) {
+      const e = Math.exp(out[o] - max)
+      out[o] = e
+      total += e
+    }
+    const inv = 1 / total
+    for (let o = 0; o < outputs; o++) out[o] *= inv
   }
   return out
 }

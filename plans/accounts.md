@@ -58,12 +58,12 @@ Add for ranked:
 - **Decided (Nov 27): parties.** Make a party, invite a friend from the friend list or share a party code (the same
   4-letter code look as today's rooms). The leader queues; party of up to 2. Solo players can queue 2v2 and
   get a random teammate.
-  - Alternative: code lobbies only (Duo Tower style). Simpler, but no friend invites and no solo 2v2 queue.
+  - Alternative: code lobbies only. Simpler, but no friend invites and no solo 2v2 queue.
 - Queues: **Casual 1v1, Casual 2v2, Ranked 1v1, Ranked 2v2.**
 - **Guests (decided Nov 27, chess.com style):** a unique name like `Guest38291` (kept per tab), Casual only, and
   only matched with other guests. Custom rooms with a code stay open to guests and accounts together (invite a
   friend who hasn't signed up); those games are never rated and guests aren't recorded.
-- **Camera (changed Nov 27):** queueing doesn't use the camera. Every online match (Custom and Duo Tower too,
+- **Camera (changed Nov 27):** queueing doesn't use the camera. Every online match (Custom too,
   Nov 28) starts with a 20 s setup
   countdown: the camera turns on, and each player presses Ready once it's running; when all are ready it drops to
   3 s (AFK players are already caught by the Accept). No best of 3 for now.
@@ -109,14 +109,14 @@ What anyone can see:
   - Favorite element and most-cast spell, in their colors.
   - Letters signed, spells drawn, drawings that read right (%).
   - Parries landed, counterspells landed, Dooms survived.
-- **Tower:** wizards beaten in the Tower (of the ladder), highest Duo Tower floor.
+- **Tower:** wizards beaten in the Tower (of the ladder).
 - **Badges** (a few for v1): First Win, Reflected a Meteor, 10 parries in one match, Beat Lady Glass,
   Won without healing.
 - **Recent matches:** last 20: result, mode, opponent(s), rating change, the spell that ended it.
 
 Kept private: the email and sign-in provider. No video is ever stored or sent (unchanged).
 
-**Built Nov 27 (step 5):** every online match except Duo Tower is saved when it ends (`matches`, `match_players`
+**Built Nov 27 (step 5):** every online match is saved when it ends (`matches`, `match_players`
 in `server/db/schema.sql`): mode, size, start and end, how it ended (knockout, forfeit, left), the finishing spell,
 and per player the account (or the guest's name), team, win, and stats counted by `Combat` (`FighterStats`: casts
 per element and spell, fastest and average charge-to-throw, drawings read, fizzles, parries, stuns landed, damage
@@ -125,7 +125,7 @@ dealt and taken, healing). `GET /api/matches` returns your last 20.
 **Built Nov 27 (profile):** `GET /api/profile?name=` (public) totals every saved match; `ProfilePage.tsx` shows it
 as the signed-in account page (Edit wizard opens the name and portrait form). Opponents' names open their profiles.
 Badges for now: First Win, Ten Parries, No Heals Needed, Beat Lady Glass. Not yet: Reflected a Meteor, Dooms
-survived, Duo Tower floor (still only in the browser), Ranked 2v2.
+survived, Ranked 2v2.
 
 ## Friends and chat
 
@@ -176,7 +176,7 @@ neighbours (sorted, walk out until past the window) instead of every pair; 2v2 t
 `users` (id, username, portrait, created), `identities` (provider, provider id → user), `sessions`
 (hash, user, expires), `ratings` (user, queue, rating, deviation, volatility, games), `matches` and
 `match_players` (team, rating before/after, per-match stats), `friends` (pair, status), `blocks`, `reports`,
-`progress` (Tower and Duo Tower: moves from localStorage to the account on sign-in).
+`progress` (Tower: moves from localStorage to the account on sign-in).
 
 ## Hosting (with this branch)
 

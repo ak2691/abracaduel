@@ -1,6 +1,6 @@
 // Status icons: one small line drawing each (24×24, stroked, round caps), used everywhere a status shows:
 // on your hand (canvas, Path2D) and in the status row under every health bar (SVG). Pictures first; the only
-// words are the short cause under a "can't act" ring. The Info page and the tutorial's Status card list them.
+// words are the short cause under a "can't act" ring.
 
 /** "Can't act": one symbol for every cause (a circle with a slash), a ring that drains as the timer, and a
  *  word under it saying why. Recovering after a good parry is the one exception: a green shield, no word. */
@@ -48,11 +48,7 @@ export type RowIcon = keyof typeof ROW_ICONS | HandState
 
 export const iconPath = (k: RowIcon): string => (k in HAND_ICONS ? HAND_ICONS[k as HandState] : ROW_ICONS[k as keyof typeof ROW_ICONS])
 
-/** The one "can't act" symbol, for the legends (every cause shares it). */
-export const CANT_ACT_NAME = "Can't act: the word under it says why (fizzled, staggered, interrupted, whiffed, silenced)"
-export const LEGEND_HAND: RowIcon[] = ['fizzled']
-
-/** What each one means, for the Info page legend and the tutorial's Status card. */
+/** What each one means, shown when you hover an icon. */
 export const ICON_NAMES: Record<RowIcon, string> = {
   fizzled: 'Fizzled: your spell fell apart',
   staggered: 'Staggered: a missed parry',
@@ -67,7 +63,7 @@ export const ICON_NAMES: Record<RowIcon, string> = {
   regen: 'Regenerating',
   aegis: 'Aegis: damage stored (push to send it back)',
   mirror: 'Mirror: the next hit goes back',
-  shroud: 'Shroud: your spell is hidden',
+  shroud: 'Shroud: you are hidden',
   guard: 'Guarded: take less damage',
   exposed: 'Exposed: take more damage',
   soaked: 'Soaked: the next Lightning hit does more',
@@ -77,4 +73,13 @@ export const ICON_NAMES: Record<RowIcon, string> = {
   noHeal: 'No healing',
   doom: 'Doom: before it ends, throw a spell at 70% power or higher',
   glacier: 'Glacier on its way',
+}
+
+/** Each icon's glyph colour (Dec 12): the same colour as that status's look on the body in 3D (burn orange,
+ *  Static yellow, chill ice...), so the icon and the wizard read as one thing. The border keeps good/bad. */
+export const ICON_COLORS: Record<RowIcon, string> = {
+  fizzled: '#ffe14d', staggered: '#ffe14d', interrupted: '#ffe14d', whiffed: '#ffe14d', silenced: '#ff6b6b', recover: '#e8f2ff',
+  chill: '#9fdcff', static: '#ffe14d', storm: '#c9d2ff', burn: '#ff8a3d', regen: '#7dffa0', aegis: '#ffd24d', mirror: '#e8f2ff',
+  shroud: '#b9b2d6', guard: '#d6b8ff', exposed: '#c58aff', soaked: '#5aa8ff', grounded: '#c89a62', blessed: '#ffe27a',
+  fog: '#e8ecf4', noHeal: '#ff8aa0', doom: '#c58aff', glacier: '#9fdcff',
 }

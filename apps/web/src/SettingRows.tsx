@@ -2,7 +2,7 @@
 // the left in the title font, a full-width control in the middle (end words under a slider), and the exact
 // value in a box on the right. Used by the in-match menu and home Settings.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ALLY_VIEW_MAX, ALLY_VIEW_MIN, PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getAllyView, getBarSide, setAllyView, setBarSide, getPushGrowth, getSignDelay, setPushGrowth, setSignDelay } from './settings'
+import { PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getTrailSetting, getParticleSetting, setParticleSetting, setTrailSetting, getPushGrowth, getSignDelay, setPushGrowth, setSignDelay } from './settings'
 import { getVolume, play, setVolume } from './sfx'
 
 export function SlabSlider(p: { label: string; min: number; max: number; value: number; lo: string; hi: string; unit?: string; step?: number; show?: string; onChange: (v: number) => void; onRelease?: () => void; hint?: string; children?: ReactNode }) {
@@ -55,39 +55,49 @@ export function SlabChoice<T extends string>(p: { label: string; value: T; optio
   )
 }
 
-export function BarSideSlab() {
-  const [side, setSide] = useState(getBarSide)
+export function SpellTrailsSlab() {
+  const [mode, setMode] = useState(getTrailSetting)
   return (
     <SlabChoice
-      label="Health bar"
-      value={side}
-      options={[{ v: 'left', name: 'Left' }, { v: 'right', name: 'Right' }]}
-      hint="Which side your health bars sit on. Status icons and power fill the other side."
+      label="Spell trails"
+      value={mode}
+      options={[{ v: 'clean', name: 'Clean' }, { v: 'full', name: 'Full' }, { v: 'off', name: 'Off' }]}
+      hint="Lessens or hides flying spell particle trails so drawings and incoming spells stay clear in busy fights."
       onChange={(v) => {
-        setSide(v)
-        setBarSide(v)
+        setMode(v)
+        setTrailSetting(v)
       }}
     />
   )
 }
 
-/** 2v2: how big your teammate's view is (their strip on a phone, their drawing on a computer). */
-export function AllyViewSlab() {
-  const [px, setPx] = useState(getAllyView)
+export function EffectParticlesSlab() {
+  const [level, setLevel] = useState(getParticleSetting)
   return (
-    <SlabSlider
-      label="Teammate view"
-      min={ALLY_VIEW_MIN}
-      max={ALLY_VIEW_MAX}
-      value={px}
-      lo="Small"
-      hi="Big"
-      hint="In 2v2, how much room your teammate's name, status and drawing get."
+    <SlabChoice
+      label="Effect particles"
+      value={level}
+      options={[{ v: 'low', name: 'Low' }, { v: 'medium', name: 'Medium' }, { v: 'high', name: 'High' }]}
+      hint="How many sparks, embers and droplets every spell effect shows. Lower it for slower devices or calmer fights."
       onChange={(v) => {
-        setPx(v)
-        setAllyView(v)
+        setLevel(v)
+        setParticleSetting(v)
       }}
     />
+  )
+}
+
+/** Dec 7: laptops with two graphics chips often run the browser on the weaker built-in one, which made hand
+ *  tracking slow and the arena drop frames (fixed by switching to the dedicated chip). A web page can't switch it,
+ *  so this tells players how. Not shown on phones and tablets, which use their one chip. */
+export function GpuTipSlab() {
+  const ua = navigator.userAgent
+  if (/Android|iPhone|iPad|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return null
+  return (
+    <div className="slab gpu-tip">
+      <span className="slab-label">Choppy?</span>
+      <p className="slab-hint">Make sure your browser runs on your computer's dedicated graphics card (GPU), not the built-in one. Set it to high performance in your system's graphics settings, then restart the browser.</p>
+    </div>
   )
 }
 

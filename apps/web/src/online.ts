@@ -1,9 +1,9 @@
 // Online play: one WebSocket to the game server. The server runs the fight; this mirrors its
 // state for the page, relays your casting steps, and builds the opponent's cast from theirs.
+import { myLookCode } from './arena3d/wizardLooks'
 import { MAX_HP, POWER_DECAY_MS, POWER_FLOOR, POWER_STEP, LOB_PULL_MS, type CombatView, type Fid } from './combat'
-import { spellOf, type Arena, type OppCast, type Pt01 } from './battle'
-import { COUNTDOWNS, type ClientMsg, type DuoRoom, type OppEvent, type PartyInfo, type QueueInfo, type SeatInfo, type ServerMsg, type StateFields } from './protocol'
-import type { BotInfo } from './duo'
+import { type Arena, type OppCast, type Pt01 } from './battle'
+import { COUNTDOWNS, type ClientMsg, type MapId, type OppEvent, type PartyInfo, type QueueInfo, type SeatInfo, type ServerMsg, type StateFields } from './protocol'
 import type { TeamSnapshot } from './team'
 import { chargeInfo, spellName } from './spells'
 import { loadMe } from './account'
@@ -21,9 +21,10 @@ export interface LobbyInfo {
   awayUntil: number | null // performance.now() time a disconnected player's seat is held until
   note: string | null // errors, "a player left"
   forfeit: { votes: number; needed: number; mine: boolean } | null // your team's forfeit vote, if one is going
-  duo: DuoRoom | null // a Duo Tower room (you two against a pair of bots)
   quick: boolean // this room was made by quick match
   ranked: boolean // ...for Ranked (rated, no rematch)
+  map: MapId | null // the host's map for the next match (null = random)
+  field: MapId // the map this match is played on (the server picks, so everyone's is the same)
   rated: { before: number; after: number; games: number; won: boolean } | null // your rating change from the last Ranked match
   name: string | null // what others see you as (your wizard name, or "Guest48213")
   guest: boolean
@@ -75,6 +76,7 @@ const EMPTY_VIEW: CombatView = {
   mirror: { player: 0, enemy: 0 },
   doom: { player: 0, enemy: 0 },
   shroud: { player: 0, enemy: 0 },
+  shroudHp: { player: 0, enemy: 0 },
   guard: { player: 0, enemy: 0 },
   exposed: { player: 0, enemy: 0 },
   soaked: { player: 0, enemy: 0 },
@@ -114,36 +116,20 @@ function sessionToken() {
     return crypto.randomUUID()
   }
 }
-/** Duo Tower floors you've cleared (this browser). The room unlocks one past the best of its players. */
-export function duoProgress() {
-  try {
-    return Math.max(0, Number(localStorage.getItem('duo-progress')) || 0)
-  } catch {
-    return 0
-  }
-}
-function saveDuoProgress(floor: number) {
-  try {
-    if (floor > duoProgress()) localStorage.setItem('duo-progress', String(floor))
-  } catch {
-    /* ignore */
-  }
-}
-
 /** Remember that this tab is in an online room, so a refresh reopens online mode. */
-export function setOnlineFlag(on: boolean, page: 'online' | 'duo' = 'online') {
+export function setOnlineFlag(on: boolean) {
   try {
-    if (on) sessionStorage.setItem('spells-online', page)
+    if (on) sessionStorage.setItem('spells-online', 'online')
     else sessionStorage.removeItem('spells-online')
   } catch {
     /* ignore */
   }
 }
-/** The page this tab's online room belongs to (Duel or the Tower's Duo), or null. */
-export function getOnlineFlag(): 'online' | 'duo' | null {
+/** 'online' if this tab is in an online room, or null. */
+export function getOnlineFlag(): 'online' | null {
   try {
     const v = sessionStorage.getItem('spells-online')
-    return v === 'duo' ? 'duo' : v ? 'online' : null
+    return v ? 'online' : null
   } catch {
     return null
   }
@@ -158,15 +144,13 @@ export class OnlineArena implements Arena {
   private ends: Partial<Record<(typeof COUNTDOWNS)[number], Record<Fid, number>>> = {} // performance.now() end times (0 = none)
   private powerEnds: Record<Fid, Record<string, number>> | null = null // performance.now() time each weakened element is back to full
   private frozenAt: number | null = null // paused: countdowns hold at this time
+  private boltT = new Map<number, number>() // when each spell in flight was thrown, on our clock (performance.now())
   private conn: Record<Fid, 'away' | 'left'> = {}
   private myPullAt: number | null = null // your Lob's pull, as confirmed by the server (performance.now())
   private names: Record<Fid, string> = {} // players' names by fighter id (online)
   private casts: Record<Fid, OppCast | null> = {} // everyone else's spell in progress, by their id as you see them
-  private bots: Record<Fid, BotInfo> = {} // Duo Tower: the pair, as the server runs them
-  private botPts = new Map<string, Pt01[]>() // each bot cast's drawing (the server sends just its shape and progress)
   private sentAim: Fid | null | undefined = undefined
   private outbox: Pt01[] = [] // your stroke points not sent yet
-  private liveOf: Record<string, () => OppCast | null> = {} // one stable reader per fighter (OppCast.live)
   private sentAt = 0 // when the last stroke message went
   private sendTimer = 0 // a send waiting out the 60/s cap
   private outAspect = 16 / 9 // your visible view's width / height
@@ -181,9 +165,10 @@ export class OnlineArena implements Arena {
     awayUntil: null,
     note: null,
     forfeit: null,
-    duo: null,
     quick: false,
     ranked: false,
+    map: null,
+    field: 'tower',
     rated: null,
     queue: { state: 'off' },
     party: null,
@@ -192,9 +177,7 @@ export class OnlineArena implements Arena {
     guest: true,
   }
 
-  readonly duo: boolean // opened from the Tower's Duo: it makes and joins Duo Tower rooms only
-  constructor(duo = false) {
-    this.duo = duo
+  constructor() {
     this.connect()
   }
 
@@ -202,7 +185,7 @@ export class OnlineArena implements Arena {
     const ws = (this.ws = new WebSocket(wsUrl()))
     ws.onopen = () => {
       this.droppedAt = null
-      ws.send(JSON.stringify({ t: 'hello', token: this.token } satisfies ClientMsg))
+      ws.send(JSON.stringify({ t: 'hello', token: this.token, look: myLookCode() } satisfies ClientMsg))
     }
     ws.onmessage = (e) => this.onMessage(JSON.parse(e.data) as ServerMsg)
     ws.onclose = () => {
@@ -230,11 +213,11 @@ export class OnlineArena implements Arena {
   // Lobby actions
   create() {
     this.info = { ...this.info, note: null }
-    this.send({ t: 'create', progress: duoProgress(), duo: this.duo })
+    this.send({ t: 'create' })
   }
   join(code: string) {
     this.info = { ...this.info, note: null }
-    this.send({ t: 'join', code, progress: duoProgress(), duo: this.duo })
+    this.send({ t: 'join', code })
   }
   ready() {
     this.send({ t: 'ready' })
@@ -279,13 +262,12 @@ export class OnlineArena implements Arena {
   declineMatch() {
     this.send({ t: 'decline' })
   }
-  /** Host: the Duo Tower floor to fight. */
-  setFloor(floor: number) {
-    this.send({ t: 'floor', floor })
-  }
   /** Host: a player's max HP for the next match. */
   setHp(seat: number, hp: number) {
     this.send({ t: 'hp', seat, hp })
+  }
+  setMap(map: MapId | null) {
+    this.send({ t: 'map', map })
   }
   leave() {
     this.send({ t: 'leave' })
@@ -307,14 +289,14 @@ export class OnlineArena implements Arena {
         }
         return
       case 'lobby': {
-        setOnlineFlag(true, this.duo ? 'duo' : 'online')
+        setOnlineFlag(true)
         const was = this.info.phase
         // Mid-fight lobby updates (someone reconnecting) don't end the fight; the result arrives in 'state'.
         // After a fight, keep showing the result until someone readies up.
         // During the setup countdown, updates only say who's Ready: the countdown keeps going.
         const counting = !!m.counting && was === 'countdown'
         const phase = counting ? 'countdown' : was === 'fighting' ? 'fighting' : was === 'over' && !m.seats.some((s) => s.ready) ? 'over' : 'lobby'
-        this.info = { ...this.info, chat: m.code === this.info.code ? this.info.chat : [], phase, code: m.code, seats: m.seats, you: m.you, host: m.host, countdownEnds: counting ? this.info.countdownEnds : null, duo: m.duo ?? null, quick: !!m.quick, ranked: !!m.ranked }
+        this.info = { ...this.info, chat: m.code === this.info.code ? this.info.chat : [], phase, code: m.code, seats: m.seats, you: m.you, host: m.host, countdownEnds: counting ? this.info.countdownEnds : null, quick: !!m.quick, ranked: !!m.ranked, map: m.map ?? null, field: m.field ?? 'tower' }
         if (!m.seats.some((s) => !s.here)) this.info.awayUntil = null
         return
       }
@@ -330,8 +312,6 @@ export class OnlineArena implements Arena {
         return
       case 'state':
         this.onState(m.at, m.d)
-        // A Duo Tower floor cleared: this browser remembers it (the room then moves on to the next floor).
-        if (m.d.over === 'player' && this.info.duo && this.info.phase === 'fighting') saveDuoProgress(this.info.duo.floor)
         if (m.d.over) this.info = { ...this.info, phase: 'over' }
         return
       case 'pulled':
@@ -380,9 +360,9 @@ export class OnlineArena implements Arena {
     this.view = EMPTY_VIEW
     this.ends = {}
     this.powerEnds = null
+    this.boltT.clear()
     this.frozenAt = null
     this.conn = {}
-    this.bots = {}
     this.names = {}
   }
 
@@ -395,12 +375,14 @@ export class OnlineArena implements Arena {
       else if (!d.paused && this.frozenAt !== null) {
         const held = now - this.frozenAt
         for (const r of [...Object.values(this.ends), ...Object.values(this.powerEnds ?? {})]) for (const id in r) if (r[id]) r[id] += held
+        for (const [id, t] of this.boltT) this.boltT.set(id, t + held)
+        this.view = { ...this.view, bolts: this.view.bolts.map((b) => ({ ...b, t: b.t + held })) }
         this.frozenAt = null
       }
       this.info = { ...this.info, paused: d.paused }
     }
     const base = this.frozenAt ?? now
-    const { conn, bots, power, names, ...rest } = d
+    const { conn, power, names, ...rest } = d
     delete rest.paused
     if (power) this.powerEnds = Object.fromEntries(Object.entries(power).map(([id, r]) => [id, Object.fromEntries(Object.entries(r).map(([el, end]) => [el, base + (end - at)]))]))
     for (const k of COUNTDOWNS) {
@@ -409,9 +391,17 @@ export class OnlineArena implements Arena {
       this.ends[k] = Object.fromEntries(Object.entries(r).map(([id, end]) => [id, end > 0 ? base + (end - at) : 0]))
       delete rest[k]
     }
+    // Spells' throw times too: the arena draws them flying on our clock. Set once per spell, so an update that
+    // arrives late doesn't make one jump.
+    if (rest.bolts) {
+      const was = this.boltT
+      this.boltT = new Map(rest.bolts.map((b) => [b.id, was.get(b.id) ?? base + (b.t - at)]))
+      rest.bolts = rest.bolts.map((b) => ({ ...b, t: this.boltT.get(b.id)! }))
+    }
+    if (rest.notes) rest.notes = rest.notes.map((n) => ({ ...n, t: base + (n.t - at) }))
+    if (rest.floats) rest.floats = rest.floats.map((f) => ({ ...f, t: base + (f.t - at) }))
     this.view = { ...this.view, ...rest }
     if (conn) this.conn = conn
-    if (bots) this.bots = bots
     if (names) this.names = names
   }
 
@@ -419,12 +409,36 @@ export class OnlineArena implements Arena {
   private viewNow(): CombatView {
     const t = this.frozenAt ?? performance.now()
     const out: CombatView = { ...this.view }
-    for (const [k, r] of Object.entries(this.ends)) out[k as (typeof COUNTDOWNS)[number]] = Object.fromEntries(Object.entries(r).map(([id, end]) => [id, end ? Math.max(0, Math.round(end - t)) : 0]))
+    // Paused: spells in flight hang where they are.
+    const held = performance.now() - t
+    if (held > 0 && out.bolts.length && this.frozenAt !== null) out.bolts = out.bolts.map((b) => ({ ...b, t: b.t + held }))
+    for (const k in this.ends) {
+      const r = this.ends[k as (typeof COUNTDOWNS)[number]]
+      if (!r) continue
+      const rec: Record<Fid, number> = {}
+      for (const id in r) {
+        const end = r[id]
+        rec[id] = end ? Math.max(0, Math.round(end - t)) : 0
+      }
+      out[k as (typeof COUNTDOWNS)[number]] = rec
+    }
     // Weakened elements' power now, in % (as Combat.view gives it): it climbs back over time.
     if (this.powerEnds) {
       // Grounded: recovery is stopped until it ends, so the power holds still until then.
-      const pct = (end: number, id: Fid) => Math.floor(Math.max(POWER_FLOOR, 1 - (POWER_STEP * Math.max(0, end - Math.max(t, this.ends.grounded?.[id] ?? 0))) / POWER_DECAY_MS) * 100)
-      out.power = Object.fromEntries(Object.entries(this.powerEnds).map(([id, r]) => [id, Object.fromEntries(Object.entries(r).map(([el, end]) => [el, pct(end, id)] as const).filter(([, p]) => p < 100))]))
+      const grounded = this.ends.grounded
+      const power: Record<Fid, Record<string, number>> = {}
+      for (const id in this.powerEnds) {
+        const r = this.powerEnds[id]
+        const base = Math.max(t, grounded?.[id] ?? 0)
+        const rec: Record<string, number> = {}
+        for (const el in r) {
+          const left = r[el] - base
+          const p = Math.floor(Math.max(POWER_FLOOR, 1 - (POWER_STEP * (left > 0 ? left : 0)) / POWER_DECAY_MS) * 100)
+          if (p < 100) rec[el] = p
+        }
+        power[id] = rec
+      }
+      out.power = power
     }
     return out
   }
@@ -442,7 +456,7 @@ export class OnlineArena implements Arena {
         const o = cur ?? base(null)
         // Fractions of what they saw in their window; shown filling this panel the same way.
         const pts = ev.pts.map(([x, y]) => ({ x, y }))
-        set({ ...o, phase: 'draw', name: null, points: [...o.points, ...pts].slice(-600), view: { aspect: ev.a, fit: 'cover' }, live: (this.liveOf[from] ??= () => this.casts[from] ?? null) })
+        set({ ...o, phase: 'draw', name: null, points: [...o.points, ...pts].slice(-600), view: { aspect: ev.a, fit: 'cover' } })
         return
       }
       case 'readied':
@@ -532,36 +546,6 @@ export class OnlineArena implements Arena {
     // A Lob's pull back: how far along (their pull was timed from when the server relayed it).
     const now = performance.now()
     const live = Object.fromEntries(Object.entries(this.casts).map(([id, c]) => [id, c?.pullAt !== undefined ? { ...c, pull: Math.min(1, (now - c.pullAt) / LOB_PULL_MS) } : c]))
-    const casts = { ...live, ...this.botCasts() }
-    return { ...this.viewNow(), casts, enemyCast: casts.enemy ?? null, conn: this.conn, bots: this.bots, names: this.names, running: this.info.phase === 'fighting' }
-  }
-
-  /** The bots' spells in progress, drawn here from what the server says (shape and how far along). */
-  private botCasts(): Record<Fid, OppCast | null> {
-    const out: Record<Fid, OppCast | null> = {}
-    for (const [id, b] of Object.entries(this.bots)) {
-      const c = b.cast
-      if (!c) {
-        out[id] = null
-        continue
-      }
-      const key = `${id}:${c.id}:${c.el}:${c.shape}`
-      let pts = this.botPts.get(key)
-      if (!pts) {
-        if (this.botPts.size > 40) this.botPts.clear()
-        this.botPts.set(key, (pts = spellOf(c.el, c.shape, 1).points))
-      }
-      out[id] = {
-        el: c.el,
-        name: c.name,
-        color: chargeInfo(c.el).color,
-        phase: c.phase,
-        points: c.phase === 'charge' ? [] : pts.slice(0, Math.max(0, Math.ceil(c.drawn * pts.length))),
-        view: { aspect: 1, fit: 'contain' },
-        progress: c.progress,
-        pull: c.pull,
-      }
-    }
-    return out
+    return { ...this.viewNow(), casts: live, enemyCast: live.enemy ?? null, conn: this.conn, names: this.names, running: this.info.phase === 'fighting' }
   }
 }

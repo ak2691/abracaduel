@@ -3,7 +3,6 @@
 // colored smoke behind them). Built as SVG markup and baked to an image once (raster.ts), so nothing here
 // runs per frame. Each bot has its own eyes, brows, mouth and build to fit its story.
 import { lineColor } from './botColors'
-import { bake } from './raster'
 
 type Skin = { lit: string; mid: string; deep: string; blush: string }
 type EyeO = {
@@ -362,10 +361,4 @@ export function oilSvg(id: string): string {
   g += `<rect width="200" height="200" fill="url(#vig)"/>`
   return `<svg viewBox="0 0 200 200" width="200" height="200" xmlns="http://www.w3.org/2000/svg">${defs}<g filter="url(#paint)">${g}</g>
   <rect width="200" height="200" filter="url(#grain)" opacity=".22" style="mix-blend-mode:overlay"/><rect width="200" height="200" filter="url(#canvas)" opacity=".12" style="mix-blend-mode:soft-light"/></svg>`
-}
-
-/** Bakes every portrait in the background right after the page loads, one at a time, so the Bots page has them
- *  ready (main.tsx). */
-export function prebakePortraits(ids: string[]) {
-  ids.reduce((p, id) => p.then(() => bake(`oil|${id}`, oilSvg(id), 256)).then(() => undefined), Promise.resolve())
 }

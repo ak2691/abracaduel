@@ -4,6 +4,7 @@
 import { memo, useEffect, useState } from 'react'
 import { RankBadge } from './PlayMenu'
 import { PLACEMENTS, rankOf } from './ranks'
+import { ResultStage, type Podium } from './ResultStage'
 
 export type ResultButton = { label: string; onClick: () => void }
 export interface MatchStats {
@@ -31,16 +32,15 @@ function CountUp({ from, to }: { from: number; to: number }) {
 }
 
 export const Results = memo(function Results(props: {
-  won: boolean
+  podium: Podium
   rated: { before: number; after: number; games: number } | null
   stats: MatchStats
   left: ResultButton
   main: ResultButton
   right: ResultButton | null
 }) {
-  const { won, rated, stats, left, main, right } = props
-  // Dec 4: your home background behind the results (dimmed in CSS), the one this page load picked.
-  const [bg] = useState(() => document.querySelector<HTMLElement>('.home-backdrop .bdp')?.style.backgroundImage ?? '')
+  const { podium, rated, stats, left, main, right } = props
+  const won = podium.won
   const c = won ? '#6be38a' : '#e0566b'
   const r = rated ? rankOf(rated.after) : null
   const placing = rated ? rated.games < PLACEMENTS : false
@@ -60,18 +60,20 @@ export const Results = memo(function Results(props: {
   const diff = rated ? rated.after - rated.before : 0
   const up = rated && !placing && rankOf(rated.before).label !== r!.label && rated.after > rated.before
   return (
-    <div className={`res ${won ? 'won' : 'lost'}`} style={{ '--c': c, '--t': r?.color ?? '#ffd23f' } as React.CSSProperties} role="dialog" aria-label={won ? 'Victory' : 'Defeat'}>
-      {bg && <i className="res-bg" style={{ backgroundImage: bg }} aria-hidden />}
+    <div className={`res ${won ? 'won' : 'lost'} ${rated ? 'rated' : ''}`} style={{ '--c': c, '--t': r?.color ?? '#ffd23f', '--room': `url(/backdrops/room-${podium.map}.webp)`, '--room-tall': `url(/backdrops/room-${podium.map}-tall.webp)` } as React.CSSProperties} role="dialog" aria-label={won ? 'Victory' : 'Defeat'}>
+      <i className="res-bg" aria-hidden />
       <div className="top">
         <h2>{won ? 'Victory' : 'Defeat'}</h2>
       </div>
+      <ResultStage podium={podium} />
+      <div className="res-foot">
       {rated && (
         <div className="rank">
           {placing ? (
             <h3>Placement {rated.games} of {PLACEMENTS}</h3>
           ) : (
             <>
-              <span className="badge"><RankBadge rating={rated.after} size={132} /></span>
+              <span className="badge"><RankBadge rating={rated.after} size={84} /></span>
               {up && <span className="up">Rank up</span>}
               <h3>{r!.label}</h3>
             </>
@@ -107,6 +109,7 @@ export const Results = memo(function Results(props: {
         <button className="btn home" onClick={left.onClick}>{left.label}</button>
         <button className="btn go" onClick={main.onClick}>{main.label}</button>
         {right ? <button className="btn rem" onClick={right.onClick}>{right.label}</button> : <span />}
+      </div>
       </div>
     </div>
   )

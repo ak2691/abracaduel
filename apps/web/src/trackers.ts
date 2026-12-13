@@ -117,11 +117,21 @@ function shrink(frame: HTMLVideoElement | HTMLCanvasElement): HTMLVideoElement |
   return small
 }
 
+/** A canvas whose WebGL context already asks for the dedicated GPU (Dec 8): MediaPipe reuses the context it
+ *  finds, so tracking runs on the faster chip on two-GPU laptops, for this page only. Browsers may ignore it. */
+function gpuCanvas(): HTMLCanvasElement | OffscreenCanvas | undefined {
+  if (DELEGATE !== 'GPU') return undefined
+  const c: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas')
+  const gl = c.getContext('webgl2', { powerPreference: 'high-performance' })
+  return gl ? c : undefined
+}
+
 async function createNewTracker(numHands: number): Promise<HandTracker> {
   const off = await createWorkerTracker(numHands).catch(() => null)
   if (off) return off
   const fileset = await FilesetResolver.forVisionTasks(TASKS_WASM)
   const landmarker = await HandLandmarker.createFromOptions(fileset, {
+    canvas: gpuCanvas(),
     baseOptions: { modelAssetPath: TASKS_MODEL, delegate: DELEGATE },
     runningMode: 'VIDEO',
     numHands,

@@ -1,6 +1,6 @@
 """Train the spell-shape network on synthetic drawings (synth_shapes.py).
 
-Model: 328 -> 256 -> 96 -> 24 MLP (same JSON layer format as letters.json).
+Model: 662 -> 192 -> 96 -> 24 MLP (same JSON layer format as letters.json).
 Usage:  .venv/Scripts/python train_shapes.py
 Output: ../apps/web/public/models/shapes.json
 """
@@ -17,6 +17,8 @@ from synth_shapes import CLASSES, N_FEATURES, dataset
 
 OUT = Path("../apps/web/public/models/shapes.json")
 torch.manual_seed(0)
+dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+print("device:", dev)
 
 print("generating...")
 Xtr, Ytr = dataset(5000, seed=1, none_mult=5, real=True)
@@ -24,18 +26,19 @@ Xte, Yte = dataset(400, seed=999, none_mult=5)
 print(Xtr.shape, Xte.shape)
 
 model = nn.Sequential(
-    nn.Linear(N_FEATURES, 256), nn.ReLU(), nn.Dropout(0.2),
-    nn.Linear(256, 96), nn.ReLU(), nn.Dropout(0.1),
+    nn.Linear(N_FEATURES, 192), nn.ReLU(), nn.Dropout(0.2),
+    nn.Linear(192, 96), nn.ReLU(), nn.Dropout(0.1),
     nn.Linear(96, len(CLASSES)),
-)
-xt, yt = torch.tensor(Xtr), torch.tensor(Ytr, dtype=torch.long)
+).to(dev)
+xt, yt = torch.tensor(Xtr, device=dev), torch.tensor(Ytr, dtype=torch.long, device=dev)
+xte = torch.tensor(Xte, device=dev)
 counts = np.bincount(Ytr, minlength=len(CLASSES))
-lossf = nn.CrossEntropyLoss(weight=torch.tensor(counts.sum() / counts / len(CLASSES), dtype=torch.float32))
+lossf = nn.CrossEntropyLoss(weight=torch.tensor(counts.sum() / counts / len(CLASSES), dtype=torch.float32, device=dev))
 opt = torch.optim.Adam(model.parameters(), 1e-3, weight_decay=1e-5)
 sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, 60)
 for ep in range(60):
     model.train()
-    perm = torch.randperm(len(xt))
+    perm = torch.randperm(len(xt), device=dev)
     for i in range(0, len(xt), 256):
         b = perm[i:i + 256]
         opt.zero_grad()
@@ -45,12 +48,12 @@ for ep in range(60):
     if ep % 10 == 9:
         model.eval()
         with torch.no_grad():
-            acc = (model(torch.tensor(Xte)).argmax(1).numpy() == Yte).mean()
+            acc = (model(xte).argmax(1).cpu().numpy() == Yte).mean()
         print(f"epoch {ep + 1}: test acc {acc:.3f}")
 
 model.eval()
 with torch.no_grad():
-    pred = model(torch.tensor(Xte)).argmax(1).numpy()
+    pred = model(xte).argmax(1).cpu().numpy()
 print(classification_report(Yte, pred, target_names=CLASSES, digits=3))
 print("confusion (rows = true):", CLASSES)
 print(confusion_matrix(Yte, pred))
@@ -58,8 +61,8 @@ print(confusion_matrix(Yte, pred))
 layers = []
 lin = [m for m in model if isinstance(m, nn.Linear)]
 for i, m in enumerate(lin):
-    w = m.weight.detach().numpy().T
+    w = m.weight.detach().cpu().numpy().T
     layers.append({"inputs": w.shape[0], "outputs": w.shape[1], "activation": "softmax" if i == len(lin) - 1 else "relu",
-                   "w": [round(float(v), 5) for v in w.reshape(-1)], "b": [round(float(v), 5) for v in m.bias.detach().numpy()]})
+                   "w": [round(float(v), 5) for v in w.reshape(-1)], "b": [round(float(v), 5) for v in m.bias.detach().cpu().numpy()]})
 OUT.write_text(json.dumps({"labels": CLASSES, "layers": layers}))
 print("wrote", OUT)

@@ -1,8 +1,8 @@
 // Training dummy with a second enemy (Overview.md, "Team modes"): you against two dummies, each with
 // its own spells. Nobody can be hurt. The fight engine supports teams; this is the first use of it.
+import { hideShrouded } from './teamView'
 import { signsFor } from './spells'
 import { LOB_MIN_MS, LOB_PULL_MS, Combat, canLob, type Fid, type FighterSpec } from './combat'
-import type { BotInfo } from './duo'
 import { DUMMY_EVERY_MS, dummyParry, dummyPick, dummySpell, signTimes, spellOf, type Arena, type OppCast, type Snapshot } from './battle'
 
 export const FOES: Fid[] = ['enemy', 'enemy2'] // left, right
@@ -18,7 +18,6 @@ type BotCast = ReturnType<typeof spellOf> & { start: number; ends: number; signs
 
 export interface TeamSnapshot extends Snapshot {
   casts: Record<Fid, OppCast | null> // each dummy's spell in progress
-  bots?: Record<Fid, BotInfo> // Duo Tower: who each bot is and what it last said
 }
 
 export class TeamArena implements Arena {
@@ -136,6 +135,6 @@ export class TeamArena implements Arena {
     if (this.attacking) for (const id of FOES) this.bot(id, now)
     const casts: Record<Fid, OppCast | null> = {}
     for (const id of FOES) casts[id] = this.attacking ? this.castView(id, now) : null
-    return { ...this.combat.view(now), casts, enemyCast: casts.enemy ?? null, running: true }
+    return { ...hideShrouded(this.combat.view(now)), casts, enemyCast: casts.enemy ?? null, running: true }
   }
 }

@@ -62,51 +62,43 @@ export function setPushGrowth(v: number) {
 }
 
 
-// 2v2 teammate view size (Nov 28): the height of the teammate's drawing panel on portrait phones, in px (the desktop card's
-// drawing grows with it). Applied as the CSS variable --ally-h on the page.
-export const ALLY_VIEW_MIN = 44
-export const ALLY_VIEW_MAX = 130
-const ALLY_KEY = 'spells-ally-view'
-let allyView = (() => {
+// 3D spell flight trails: Clean (default, low clutter for 2v2/3v3), Full (dense particles), or Off (no flight trails).
+export type TrailSetting = 'clean' | 'full' | 'off'
+const TRAILS_KEY = 'spells-trails'
+let trailSetting: TrailSetting = (() => {
   try {
-    const v = Number(localStorage.getItem(ALLY_KEY))
-    return v >= ALLY_VIEW_MIN && v <= ALLY_VIEW_MAX ? v : 72
+    const v = localStorage.getItem(TRAILS_KEY)
+    return v === 'full' || v === 'off' ? v : 'clean'
   } catch {
-    return 72
+    return 'clean'
   }
 })()
-const applyAllyView = () => typeof document !== 'undefined' && document.documentElement.style.setProperty('--ally-h', `${allyView}px`)
-applyAllyView()
-export const getAllyView = () => allyView
-export function setAllyView(px: number) {
-  allyView = Math.min(ALLY_VIEW_MAX, Math.max(ALLY_VIEW_MIN, Math.round(px)))
-  applyAllyView()
+export const getTrailSetting = () => trailSetting
+export function setTrailSetting(v: TrailSetting) {
+  trailSetting = v
   try {
-    localStorage.setItem(ALLY_KEY, String(allyView))
+    localStorage.setItem(TRAILS_KEY, v)
   } catch {
     /* not saved */
   }
 }
-
-// Health bar side (Nov 28): the bar is short, on one side of the frame, with HP beside it and the status icons and
-// power in the room left over. Left (default) or right. Applied as data-bar-side on the page.
-export type BarSide = 'left' | 'right'
-const BAR_SIDE_KEY = 'spells-bar-side'
-let barSide: BarSide = (() => {
+// 3D effect particles (Dec 12): how many particles every spell effect draws. High is the full look; Low thins
+// them for slower devices or calmer fights.
+export type ParticleSetting = 'low' | 'medium' | 'high'
+const PARTICLES_KEY = 'spells-particles'
+let particleSetting: ParticleSetting = (() => {
   try {
-    return localStorage.getItem(BAR_SIDE_KEY) === 'right' ? 'right' : 'left'
+    const v = localStorage.getItem(PARTICLES_KEY)
+    return v === 'low' || v === 'medium' ? v : 'high'
   } catch {
-    return 'left'
+    return 'high'
   }
 })()
-const applyBarSide = () => typeof document !== 'undefined' && (document.documentElement.dataset.barSide = barSide)
-applyBarSide()
-export const getBarSide = () => barSide
-export function setBarSide(v: BarSide) {
-  barSide = v
-  applyBarSide()
+export const getParticleSetting = () => particleSetting
+export function setParticleSetting(v: ParticleSetting) {
+  particleSetting = v
   try {
-    localStorage.setItem(BAR_SIDE_KEY, v)
+    localStorage.setItem(PARTICLES_KEY, v)
   } catch {
     /* not saved */
   }

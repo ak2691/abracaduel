@@ -29,6 +29,12 @@ self.onmessage = async (e: MessageEvent<Init | Frame>) => {
       const fileset = await FilesetResolver.forVisionTasks(m.wasm)
       landmarker = await HandLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: m.model, delegate: m.delegate },
+        // Ask for the dedicated GPU (MediaPipe reuses this context).
+        canvas: (() => {
+          if (m.delegate !== 'GPU') return undefined
+          const c = new OffscreenCanvas(1, 1)
+          return c.getContext('webgl2', { powerPreference: 'high-performance' }) ? c : undefined
+        })(),
         runningMode: 'VIDEO',
         numHands: m.numHands,
         ...m.options,

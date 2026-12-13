@@ -3,13 +3,18 @@
 // Here the arena keeps its own frame rate; the page only sends it the fight state and your ink as they change.
 import { Arena3D, type HeadState, type MyInk } from './view'
 import type { Snapshot } from '../battle'
+import type { MapId } from './arenaMaps'
+import type { Look } from './wizardModel'
 import type { Fid } from '../combat'
 
+import type { ModelId } from './botModels'
+
 export type ToRender =
-  | { type: 'init'; canvas: OffscreenCanvas; team: boolean; dpr: number; w: number; h: number; origin: number; stats: boolean }
+  | { type: 'init'; canvas: OffscreenCanvas; team: boolean; ally?: boolean; map?: MapId; looks?: Partial<Record<Fid, Look>>; bot?: ModelId; dpr: number; w: number; h: number; origin: number; stats: boolean }
   | { type: 'resize'; w: number; h: number }
   | { type: 'state'; snap?: Snapshot; ink?: MyInk | null; aim: Fid | null }
   | { type: 'cue'; on: boolean }
+  | { type: 'hints'; hints: Partial<Record<Fid, { text: string; color: string }>> }
   | { type: 'dev'; camPx: number; box?: MyInk['box'] }
   | { type: 'zones' }
   | { type: 'dispose' }
@@ -26,7 +31,7 @@ let aim: Fid | null = null
 let offset = 0 // add to this worker's clock to get the page's (bolt times are the page's performance.now)
 let stats = false
 let raf = 0
-let headsKey = ''
+let headsVer = -1
 // Stats for the readout, per half second.
 let frames = 0
 let since = 0
@@ -40,11 +45,10 @@ const post = (m: FromRender) => postMessage(m)
 const loop = (t: number) => {
   raf = requestAnimationFrame(loop)
   if (!view || !snap) return
-  const f0 = performance.now()
+  const f0 = stats ? performance.now() : 0
   view.frame(snap, ink, aim, t + offset)
-  const k = JSON.stringify(view.heads)
-  if (k !== headsKey) {
-    headsKey = k
+  if (view.headsVersion !== headsVer) {
+    headsVer = view.headsVersion
     post({ type: 'heads', heads: view.heads })
   }
   if (!stats) return
@@ -70,7 +74,7 @@ self.onmessage = (e: MessageEvent<ToRender>) => {
   const m = e.data
   switch (m.type) {
     case 'init':
-      view = new Arena3D(m.canvas, m.team, m.dpr)
+      view = new Arena3D(m.canvas, m.team, m.dpr, { bot: m.bot, ally: m.ally, map: m.map, looks: m.looks })
       view.resize(m.w, m.h)
       offset = performance.timeOrigin - m.origin
       stats = m.stats
@@ -86,6 +90,9 @@ self.onmessage = (e: MessageEvent<ToRender>) => {
       break
     case 'cue':
       if (view) view.parryCue = m.on
+      break
+    case 'hints':
+      if (view) view.hints = m.hints
       break
     case 'dev':
       if (view) {

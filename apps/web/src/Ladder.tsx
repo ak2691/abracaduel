@@ -2,12 +2,13 @@ import { Children, memo, useEffect, useId, useRef, type ReactElement, type React
 import { LADDER, type Bark, type Difficulty } from './battle'
 import { brawlerPortrait, GLOW, GLOW_COLOR } from './portraits'
 import { favColor } from './botColors'
+import { BotStage } from './BotStage'
 import { PaintPortrait } from './paintPortraits'
 
 /** What each practice opponent says (text only): at the start (also its line on the tower), now and then
  *  when its habit kicks in, once when it's low, and when it wins or loses. Written as the character talking,
  *  hinting at its habit instead of explaining it (plans/ai-personalities.md). */
-export const CHAT: Record<Difficulty, Record<Exclude<Bark, 'habit' | 'partnerLow'>, string> & { habit: string[] }> = {
+export const CHAT: Record<Difficulty, Record<Exclude<Bark, 'habit'>, string> & { habit: string[] }> = {
   pebble: {
     start: "Eh? A duel? Fine. Just don't expect me to hurry.",
     habit: ['Here comes a big one. Take your time.', 'Slow and heavy. Always worked for me.'],
@@ -101,7 +102,7 @@ export const CHAT: Record<Difficulty, Record<Exclude<Bark, 'habit' | 'partnerLow
   },
 }
 /** The line for a bark (habit: one of its lines at random). */
-export const chatLine = (d: Difficulty, key: Bark) => (key === 'habit' ? CHAT[d].habit[Math.floor(Math.random() * CHAT[d].habit.length)] : key === 'partnerLow' ? '' : CHAT[d][key])
+export const chatLine = (d: Difficulty, key: Bark) => (key === 'habit' ? CHAT[d].habit[Math.floor(Math.random() * CHAT[d].habit.length)] : CHAT[d][key])
 /** The badges: read from the bot itself (battle.ts AI), so they can't drift from what it really throws.
  *  Its attack elements, plus Angelic if it heals or casts Aegis, plus Unholy if it casts any curse. */
 
@@ -147,7 +148,7 @@ export const Portrait = memo(function Portrait({ id }: { id: string }) {
 
 /** The practice ladder as a cut-away wizard tower: each floor a room with the bot in its window, tier bands
  *  between the tiers, Pebble at the door, Ascendant in the crowned top room. */
-export const Tower = memo(function Tower({ value, onPick, start, onStart }: { value: Difficulty; onPick: (d: Difficulty) => void; start?: 'go' | 'cam' | 'blocked' | 'counting'; onStart?: () => void }) {
+export const Tower = memo(function Tower({ value, onPick, start, onStart, help }: { value: Difficulty; onPick: (d: Difficulty) => void; start: 'go' | 'cam' | 'blocked'; onStart: () => void; help?: string }) {
   const box = useRef<HTMLDivElement>(null)
   // A thumb that lands on a floor and then scrolls the tower must not pick that floor: a tap only counts if
   // the finger barely moved and the tower didn't scroll in between.
@@ -170,31 +171,30 @@ export const Tower = memo(function Tower({ value, onPick, start, onStart }: { va
     if (box.current) ro.observe(box.current)
     return () => ro.disconnect()
   }, [value])
-  // Bots (Dec 4, chess.com style): the picked bot up top with its line, then every bot as an icon with its name
-  // under it, left to right, top to bottom, easiest first.
+  // Bots (Dec 12): the whole page. The picked bot stands in the arena as its own 3D model; beside it (below it on a
+  // phone) its name and line, every bot's face, easiest first, and Start battle.
   const pick = LADDER.find((b) => b.id === value)!
   return (
-    <div className="rd-bots" style={{ '--fav': favColor(pick.id) } as React.CSSProperties}>
-      <div className="bot-pick" style={{ borderTopColor: favColor(pick.id) }}>
-        <span className="bot-ico big"><PaintPortrait id={pick.id} /></span>
-        <div className="bot-who">
+    <div className="bots3d" style={{ '--fav': favColor(pick.id) } as React.CSSProperties}>
+      <BotStage id={pick.id} />
+      <div className="bots-panel">
+        <div className="bot-pick">
           <h2>{pick.name}</h2>
           <span className="bot-lv">Level {LADDER.indexOf(pick) + 1}{TRAIT[pick.id] ? ` ${TRAIT[pick.id]}` : ''}</span>
           <p className="bot-quote">&ldquo;{CHAT[value].start}&rdquo;</p>
         </div>
-        {start && onStart && (
-          <button className="cta bot-start" disabled={start !== 'go'} onClick={onStart}>
-            {start === 'blocked' ? 'Camera blocked' : start === 'cam' ? 'Starting camera' : 'Start battle'}
-          </button>
-        )}
-      </div>
-      <div className="bot-grid" ref={box}>
-        {LADDER.map((b) => (
-          <button key={b.id} className={`bot ${value === b.id ? 'on' : ''}`} onPointerDown={pressed} onClick={(e) => tapped(e, b.id)} aria-pressed={value === b.id}>
-            <span className="bot-ico"><PaintPortrait id={b.id} /></span>
-            <b>{b.name}</b>
-          </button>
-        ))}
+        <div className="bot-grid" ref={box}>
+          {LADDER.map((b) => (
+            <button key={b.id} className={`bot ${value === b.id ? 'on' : ''}`} onPointerDown={pressed} onClick={(e) => tapped(e, b.id)} aria-pressed={value === b.id}>
+              <PaintPortrait id={b.id} />
+              <b>{b.name}</b>
+            </button>
+          ))}
+        </div>
+        {help && <small className="setup-help">{help}</small>}
+        <button className="bot-start" disabled={start !== 'go'} onClick={onStart}>
+          {start === 'blocked' ? 'Camera blocked' : start === 'cam' ? 'Starting camera' : 'Start battle'}
+        </button>
       </div>
     </div>
   )

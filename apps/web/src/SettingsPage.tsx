@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { Hand } from './recognition'
 import { DRAW_HAND_KEY, loadDrawHand } from './settings'
 import { PageTop } from './HomeCorner'
-import { BarSideSlab, PushSlab, SignDelaySlab, SlabChoice, SlabSection, HintLine, VolumeSlab } from './SettingRows'
+import { GpuTipSlab, PushSlab, SignDelaySlab, SlabChoice, SlabSection, HintLine, SpellTrailsSlab, EffectParticlesSlab, VolumeSlab } from './SettingRows'
 
 const save = (k: string, v: string) => {
   try {
@@ -35,7 +35,9 @@ export function SettingsPage({ onHome }: { onHome: () => void }) {
           <SignDelaySlab />
         </SlabSection>
         <SlabSection title="Display">
-          <BarSideSlab />
+          <SpellTrailsSlab />
+          <EffectParticlesSlab />
+          <GpuTipSlab />
         </SlabSection>
         <SlabSection title="Sound">
           <VolumeSlab />

@@ -148,6 +148,7 @@ player's own early display").
 - Spell changes (Rocked, Aegis, Tidal Wave) not built: on hold while you tinker.
 
 ## Lob, counterspell cost, power floor (Decided Dec 3, built Dec 3)
+- **Dec 12 change:** the hold now also builds damage, up to 1.5x at 2 s (plans/balance.md). The rest below still holds.
 - **Lob (replaces Super):** a timing tool, not a power move. Pull back and hold 0.5-2 s (under 0.5 s: a plain
   throw). Flight x (1 + hold in s): 1.5x at 0.5 s, 2x at 1 s, 3x at 2 s (heavy 2.1 s, signature 2.55 s, combo
   2.7 s at full). Parry window: base +50 ms at 0.5 s up to +200 ms at 2 s (heavy 350, signature 400, combo 300).

@@ -104,15 +104,16 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown> |
 export async function accountOf(req: IncomingMessage): Promise<(Account & { renew: boolean }) | null> {
   const token = cookies(req)[SID]
   if (!token || token.length > 64) return null
+  const hash = sha256(token)
   const r = await db.query(
     `SELECT u.id, u.username, u.portrait, u.tower_beaten, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND s.expires_at > now()`,
-    [sha256(token)],
+    [hash],
   )
   const row = r.rows[0]
   if (!row) return null
   const renew = new Date(row.expires_at).getTime() - Date.now() < RENEW_DAYS * 86400_000
-  if (renew) await db.query(`UPDATE sessions SET expires_at = now() + interval '${SESSION_DAYS} days' WHERE token_hash = $1`, [sha256(token)])
+  if (renew) await db.query(`UPDATE sessions SET expires_at = now() + interval '${SESSION_DAYS} days' WHERE token_hash = $1`, [hash])
   return { id: String(row.id), username: row.username, portrait: row.portrait, beaten: row.tower_beaten ?? [], renew }
 }
 

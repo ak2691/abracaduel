@@ -16,9 +16,8 @@ import { fileURLToPath } from 'node:url'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { Combat, MAX_HP, canLob, type Fid, type Side } from '../apps/web/src/combat.ts'
-import { COUNTDOWNS, QUICK_CHAT, HP_MAX, HP_MIN, ROOM_MAX, TEAM_MAX, type ClientMsg, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
-import { hideShrouded, idsFor, viewFor } from '../apps/web/src/teamView.ts'
-import { DuoBots, DUO_HP, DUO_TOP } from '../apps/web/src/duo.ts'
+import { COUNTDOWNS, QUICK_CHAT, HP_MAX, HP_MIN, MAP_IDS, ROOM_MAX, TEAM_MAX, isLookCode, type ClientMsg, type LookCode, type MapId, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
+import { hideShrouded, idsFor, viewMapped } from '../apps/web/src/teamView.ts'
 import { readStroke, type Pt, type ShapeModel } from '../apps/web/src/shapes.ts'
 import { db, setupDatabase, startCleanup } from './db.ts'
 import { addMatchToTotals, backfillTotals, totalsOf } from './totals.ts'
@@ -28,7 +27,7 @@ import { DELETED_NAME, accountOf, handleAuth, sameOrigin, type Account } from '.
 import { createSocial } from './social.ts'
 
 const PORT = Number(process.env.PORT ?? 8787)
-const SETUP_MS = 20_000 // every online match (Nov 28: Custom and Duo Tower too): time to turn the camera on...
+const SETUP_MS = 20_000 // every online match (Nov 28: Custom too): time to turn the camera on...
 const ALL_READY_MS = 3_000 // ...cut to this once everyone has pressed Ready
 const TICK_MS = 25 // how often a running fight is advanced (spells landing, ticks); local play redraws every frame
 const GRACE_MS = 15000 // a disconnected player keeps their seat this long
@@ -50,14 +49,25 @@ const MAX_SOCKETS = 3000 // open sockets in total, from everyone: a flood from m
 
 /** A sliding-window counter: at most `max` hits per `ms` for each key (a socket, an address, an account). */
 function limiter(max: number, ms: number) {
-  const hits = new Map<unknown, number[]>()
-  return (key: unknown) => {
+  const objHits = new WeakMap<object, number[]>()
+  const strHits = new Map<string, number[]>()
+  return (key: object | string) => {
     const now = Date.now()
-    const h = (hits.get(key) ?? []).filter((t) => now - t < ms)
-    if (h.length >= max) return hits.set(key, h), false
+    const isObj = typeof key === 'object' && key !== null
+    const prev = isObj ? objHits.get(key) : strHits.get(key as string)
+    const h = prev ? prev.filter((t) => now - t < ms) : []
+    if (h.length >= max) {
+      if (isObj) objHits.set(key, h)
+      else strHits.set(key as string, h)
+      return false
+    }
     h.push(now)
-    if (hits.size > 50_000) hits.clear()
-    hits.set(key, h)
+    if (isObj) {
+      objHits.set(key, h)
+    } else {
+      if (strHits.size > 50_000) strHits.clear()
+      strHits.set(key as string, h)
+    }
     return true
   }
 }
@@ -89,8 +99,9 @@ interface Seat {
   ready: boolean
   hp: number // max HP for the next match
   fid: Fid | null // fighter id in the current match (null = not in it)
+  idMap?: Record<Fid, Fid> // cached server fid -> this seat's POV fid for the current match
+  flip?: boolean // cached: true when this seat's team is 'enemy'
   forfeit: boolean // voted to forfeit this match
-  progress: number // Duo Tower floors this player has cleared (their browser remembers it)
   sent: Record<string, string> // each state field as last sent to this socket (JSON), so only changes go out
   ink: Pt[] // the stroke being drawn, as the browser's recognizer sees it (camera pixels, up to scale)
   pullAt?: number | null // a Lob's pull back started (server time); timed here, not trusted from the browser
@@ -104,13 +115,14 @@ interface Room {
   combat: Combat
   timer: ReturnType<typeof setTimeout> | null // countdown or tick
   pausedAt: number | null
-  duo: { floor: number } | null // a Duo Tower room: the players (up to 2) against a pair of bots
-  bots: DuoBots | null // the pair, during a Duo Tower match
   raw: Record<string, string> // each state field as last built, on the server's ids (JSON): unchanged = nobody needs an update
   quick: boolean // made by quick match (no host settings; a title of its own)
   ranked: boolean // a Ranked match: rated when it ends, and no rematch
-  match: MatchRecord | null // the match being played, to save when it ends (not Duo Tower)
+  map: MapId | null // the host's map (null = random each match)
+  field: MapId // the map of the match being played (or last played)
+  match: MatchRecord | null // the match being played, to save when it ends
   countdownEnds: number // server time the countdown ends (0 = none)
+  wasShrouded?: boolean // true when any fighter was shrouded on the previous sendState
 }
 /** Who played (taken at the start: a player who leaves is still in the result) and how it ended. */
 interface MatchRecord {
@@ -118,14 +130,11 @@ interface MatchRecord {
   players: { fid: Fid; team: Side; userId: string | null; name: string }[]
   endedBy: 'knockout' | 'forfeit' | 'left'
 }
-const BOT_IDS: [Fid, Fid] = ['b0', 'b1']
-const isBot = (id: Fid) => (BOT_IDS as Fid[]).includes(id)
-/** The highest Duo Tower floor this room may pick: one past the best anyone here has cleared. */
-const unlocked = (room: Room) => Math.min(DUO_TOP, Math.max(0, ...room.seats.map((s) => s.progress)) + 1)
 
 const rooms = new Map<string, Room>()
 const seatOfToken = new Map<string, { room: Room; seat: Seat }>()
 const tokenOfWs = new Map<WebSocket, string>()
+const lookOfWs = new WeakMap<WebSocket, LookCode>() // a player's Wardrobe look: shown to their room, gone with the connection
 const wsOfToken = new Map<string, Set<WebSocket>>() // the reverse, so finding someone's sockets isn't a scan
 function bindToken(ws: WebSocket, token: string) {
   unbindWs(ws)
@@ -151,8 +160,6 @@ function newCode() {
   }
 }
 
-/** A player's Duo Tower progress, as their browser reports it (floors cleared, 0..DUO_TOP). */
-const progressOf = (n: unknown) => Math.min(DUO_TOP, Math.max(0, Math.round(Number(n) || 0)))
 const send = (ws: WebSocket | null | undefined, msg: ServerMsg) => {
   if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg))
 }
@@ -160,13 +167,16 @@ const others = (room: Room, seat: Seat) => room.seats.filter((s) => s !== seat)
 const teamSize = (room: Room, t: Side) => room.seats.filter((s) => s.team === t).length
 
 function sendLobby(room: Room) {
-  const seats = room.seats.map((s) => ({ team: s.team, ready: s.ready, hp: s.hp, here: !!s.ws, name: s.player?.name ?? guestName(s.token), portrait: s.player?.portrait }))
-  const duo = room.duo && { floor: room.duo.floor, unlocked: unlocked(room) }
-  room.seats.forEach((s, i) => send(s.ws, { t: 'lobby', code: room.code, seats, you: i, host: 0, duo, quick: room.quick, ranked: room.ranked, counting: room.phase === 'countdown' }))
+  const seats = room.seats.map((s) => ({ team: s.team, ready: s.ready, hp: s.hp, here: !!s.ws, name: s.player?.name ?? guestName(s.token), portrait: s.player?.portrait, look: s.ws ? lookOfWs.get(s.ws) : undefined }))
+  room.seats.forEach((s, i) => send(s.ws, { t: 'lobby', code: room.code, seats, you: i, host: 0, quick: room.quick, ranked: room.ranked, counting: room.phase === 'countdown', map: room.map, field: room.field }))
 }
 
 /** Each countdown (ms left) as its end time on the server's clock, so it holds still between events. */
-const endTimes = (r: Record<Fid, number>, at: number) => Object.fromEntries(Object.entries(r).map(([id, ms]) => [id, ms > 0 ? at + ms : 0]))
+function endTimes(r: Record<Fid, number>, at: number) {
+  const out: Record<Fid, number> = {}
+  for (const id in r) out[id] = r[id] > 0 ? at + r[id] : 0
+  return out
+}
 
 /** The fight, to each player from their side: only the fields that changed since their last update (none = no message). */
 const load = { states: 0, stateMs: 0, sent: 0 } // for STATS: sendState calls, time spent in them, messages sent
@@ -174,48 +184,92 @@ function sendState(room: Room) {
   const t0 = performance.now()
   load.states++
   const at = room.pausedAt ?? Date.now()
-  const view = room.combat.view(at)
+  const view = room.combat.view(at, true)
   const paused = room.pausedAt !== null
   // Who's disconnected (seat held) or gone (seat removed), so their cards can say so.
   const conn: Record<Fid, 'away' | 'left'> = {}
   for (const f of view.fighters) {
-    if (isBot(f.id)) continue
-    const seat = room.seats.find((s) => s.fid === f.id)
+    let seat: Seat | undefined
+    for (let i = 0; i < room.seats.length; i++) {
+      if (room.seats[i].fid === f.id) {
+        seat = room.seats[i]
+        break
+      }
+    }
     if (!seat) conn[f.id] = 'left'
     else if (!seat.ws) conn[f.id] = 'away'
   }
-  const botInfo = room.bots?.info(at)
   // Most ticks nothing changed (countdowns are end times, so they hold still): then there's nothing to
   // work out per player, unless someone needs the whole state (just started, or a new socket).
-  const raw: Record<string, unknown> = { ...view, paused, conn, bots: botInfo ?? {} }
+  const raw: Record<string, unknown> = { ...view, paused, conn }
   for (const k of COUNTDOWNS) raw[k] = endTimes(view[k], at)
   const powerEnds = room.combat.powerEnds(at) // like the countdowns: when each weakened element is back to full power
   raw.power = powerEnds
-  let changed = false
-  for (const [k, v] of Object.entries(raw)) {
-    const j = JSON.stringify(v)
+  const changedKeys: string[] = []
+  let connChanged = false
+  for (const k in raw) {
+    const j = JSON.stringify(raw[k])
     if (room.raw[k] !== j) {
       room.raw[k] = j
-      changed = true
+      changedKeys.push(k)
+      if (k === 'conn') connChanged = true
     }
   }
-  if (!changed && room.seats.every((s) => !s.fid || s.sent.fighters)) return void (load.stateMs += performance.now() - t0)
+  let anyShroud = false
+  for (const id in view.shroud) {
+    if (view.shroud[id] > 0) {
+      anyShroud = true
+      break
+    }
+  }
+  const wasShrouded = !!room.wasShrouded
+  room.wasShrouded = anyShroud
+  if (!changedKeys.length && !wasShrouded && room.seats.every((s) => !s.fid || s.sent.fighters)) {
+    load.stateMs += performance.now() - t0
+    return
+  }
   for (const s of room.seats) {
     if (!s.fid || !s.ws || s.ws.readyState !== s.ws.OPEN) continue
-    const map = idsFor(view.fighters, s.fid)
-    const mine = Object.fromEntries(Object.entries(conn).map(([id, c]) => [map[id] ?? id, c]))
-    const bots = botInfo ? Object.fromEntries(Object.entries(botInfo).map(([id, b]) => [map[id] ?? id, b.cast && view.shroud[id] > 0 ? { ...b, cast: null } : b])) : {}
-    const names = Object.fromEntries(room.seats.filter((x) => x.fid).map((x) => [map[x.fid!] ?? x.fid!, x.player?.name ?? guestName(x.token)]))
-    const fields: StateFields = { ...hideShrouded(viewFor(view, s.fid)), paused, conn: mine, bots, names }
+    const map = s.idMap ?? idsFor(view.fighters, s.fid)
+    const flip = s.flip ?? s.team !== 'player'
+    const mine: Record<Fid, 'away' | 'left'> = {}
+    for (const id in conn) mine[map[id] ?? id] = conn[id]
+    const names: Record<Fid, string> = {}
+    for (const x of room.seats) {
+      if (x.fid) names[map[x.fid] ?? x.fid] = x.player?.name ?? guestName(x.token)
+    }
+    const mapped = viewMapped(view, map, flip)
+    const clean = anyShroud ? hideShrouded(mapped) : mapped
+    const fields: StateFields = { ...clean, paused, conn: mine, names }
     for (const k of COUNTDOWNS) fields[k] = endTimes(fields[k], at)
-    fields.power = Object.fromEntries(Object.entries(powerEnds).map(([id, r]) => [map[id] ?? id, r]))
+    const mappedPower: Record<Fid, Record<string, number>> = {}
+    for (const id in powerEnds) mappedPower[map[id] ?? id] = powerEnds[id]
+    fields.power = mappedPower
     // The message is put together from each field's JSON, which is also what's compared.
+    const full = !s.sent.fighters || anyShroud || wasShrouded
     let d = ''
-    for (const [k, v] of Object.entries(fields)) {
-      const j = JSON.stringify(v)
-      if (s.sent[k] === j) continue
-      s.sent[k] = j
-      d += `${d ? ',' : ''}"${k}":${j}`
+    if (full) {
+      for (const k in fields) {
+        const j = JSON.stringify((fields as unknown as Record<string, unknown>)[k])
+        if (s.sent[k] === j) continue
+        s.sent[k] = j
+        d += `${d ? ',' : ''}"${k}":${j}`
+      }
+    } else {
+      for (let i = 0; i < changedKeys.length; i++) {
+        const k = changedKeys[i]
+        const j = JSON.stringify((fields as unknown as Record<string, unknown>)[k])
+        if (s.sent[k] === j) continue
+        s.sent[k] = j
+        d += `${d ? ',' : ''}"${k}":${j}`
+      }
+      if (connChanged || !s.sent.names) {
+        const j = JSON.stringify(names)
+        if (s.sent.names !== j) {
+          s.sent.names = j
+          d += `${d ? ',' : ''}"names":${j}`
+        }
+      }
     }
     if (d) {
       s.ws.send(`{"t":"state","at":${at},"d":{${d}}}`)
@@ -225,13 +279,14 @@ function sendState(room: Room) {
   load.stateMs += performance.now() - t0
 }
 
-/** The finished match, into the database (accounts on, not Duo Tower). Runs once: the record is taken off the
+/** The finished match, into the database (accounts on). Runs once: the record is taken off the
  *  room first. A failure is logged and never touches the game. */
 async function saveMatch(room: Room) {
   const m = room.match
   room.match = null
-  if (!m || !accountsOn || !room.combat.winner) return
   const combat = room.combat
+  const winner = combat.winner
+  if (!m || !accountsOn || !winner) return
   const count = (t: Side) => m.players.filter((p) => p.team === t).length
   try {
     // A player who deleted their account during the match is saved like a guest (their user row is gone).
@@ -243,28 +298,31 @@ async function saveMatch(room: Room) {
     const mode = room.ranked ? 'ranked' : room.quick ? 'casual' : 'custom'
     const r = await db.query(
       `INSERT INTO matches (mode, size, started_at, ended_by, winner_team, finisher) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-      [mode, `${count('player')}v${count('enemy')}`, m.startedAt, m.endedBy, combat.winner, m.endedBy === 'knockout' ? combat.finisher : null],
+      [mode, `${count('player')}v${count('enemy')}`, m.startedAt, m.endedBy, winner, m.endedBy === 'knockout' ? combat.finisher : null],
     )
     const id = r.rows[0].id
-    const ratings = room.ranked ? await rateMatch(m, combat.winner) : new Map<string, { before: number; after: number; games: number }>()
+    const ratings = room.ranked ? await rateMatch(m, winner) : new Map<string, { before: number; after: number; games: number }>()
     // Casual from the queue: a hidden rating, only to find closer opponents (never shown, nothing stored per match).
-    if (room.quick && !room.ranked) await rateMatch(m, combat.winner, 'casual')
-    for (const p of m.players) {
-      const rt = p.userId ? ratings.get(p.userId) : undefined
-      await db.query(`INSERT INTO match_players (match_id, user_id, name, team, won, rating_before, rating_after, stats) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, [
-        id,
-        p.userId,
-        p.name,
-        p.team,
-        p.team === combat.winner,
-        rt ? Math.round(rt.before) : null,
-        rt ? Math.round(rt.after) : null,
-        JSON.stringify(combat.stats[p.fid] ?? {}),
-      ])
-      if (p.userId) await addMatchToTotals(p.userId, mode, p.team === combat.winner, m.endedBy, combat.stats[p.fid] ?? {})
-      // Tell them (any socket they're on now).
-      if (rt) for (const s of room.seats) if (s.player?.userId === p.userId) send(s.ws, { t: 'rated', before: Math.round(rt.before), after: Math.round(rt.after), games: rt.games, won: p.team === combat.winner })
-    }
+    if (room.quick && !room.ranked) await rateMatch(m, winner, 'casual')
+    await Promise.all(
+      m.players.map(async (p) => {
+        const rt = p.userId ? ratings.get(p.userId) : undefined
+        const won = p.team === winner
+        await db.query(`INSERT INTO match_players (match_id, user_id, name, team, won, rating_before, rating_after, stats) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, [
+          id,
+          p.userId,
+          p.name,
+          p.team,
+          won,
+          rt ? Math.round(rt.before) : null,
+          rt ? Math.round(rt.after) : null,
+          JSON.stringify(combat.stats[p.fid] ?? {}),
+        ])
+        if (p.userId) await addMatchToTotals(p.userId, mode, won, m.endedBy, combat.stats[p.fid] ?? {})
+        // Tell them (any socket they're on now).
+        if (rt) for (const s of room.seats) if (s.player?.userId === p.userId) send(s.ws, { t: 'rated', before: Math.round(rt.before), after: Math.round(rt.after), games: rt.games, won })
+      }),
+    )
   } catch (err) {
     console.error('saving a match failed', (err as Error).message)
   }
@@ -319,7 +377,6 @@ function stopTimer(room: Room) {
 
 /** Ready to go: everyone here and ready, and both teams have someone (at most TEAM_MAX each). */
 function canStart(room: Room) {
-  if (room.duo) return room.seats.length >= 1 && room.seats.length <= TEAM_MAX && room.seats.every((s) => s.ws && s.ready)
   const a = teamSize(room, 'player')
   const b = teamSize(room, 'enemy')
   return a >= 1 && b >= 1 && a <= TEAM_MAX && b <= TEAM_MAX && room.seats.every((s) => s.ws && s.ready)
@@ -327,6 +384,9 @@ function canStart(room: Room) {
 
 function startCountdown(room: Room) {
   room.phase = 'countdown'
+  // Random: any map but the one just played.
+  const rest = MAP_IDS.filter((m) => m !== room.field)
+  room.field = room.map ?? rest[Math.floor(Math.random() * rest.length)]
   room.seats.forEach((s) => touchToken(s.token))
   room.seats.forEach((s, i) => {
     s.fid = `f${i}`
@@ -334,18 +394,14 @@ function startCountdown(room: Room) {
     s.sent = {} // the browser starts the match from a blank view: send everything
     s.ink = []
   })
-  if (room.duo) {
-    // Duo Tower: the players (fixed HP) against the floor's pair (a little tougher).
-    room.combat = new Combat({ fighters: [...room.seats.map((s) => ({ id: s.fid!, team: 'player' as Side, maxHp: MAX_HP })), ...BOT_IDS.map((id) => ({ id, team: 'enemy' as Side, maxHp: DUO_HP }))] })
-    room.bots = new DuoBots(room.combat, room.duo.floor, BOT_IDS, room.seats.map((s) => s.fid!))
-  } else {
-    room.combat = new Combat({ fighters: room.seats.map((s) => ({ id: s.fid!, team: s.team, maxHp: s.hp })) })
-    room.bots = null
+  room.combat = new Combat({ fighters: room.seats.map((s) => ({ id: s.fid!, team: s.team, maxHp: s.hp })) })
+  room.wasShrouded = false
+  for (const s of room.seats) {
+    s.idMap = idsFor(room.combat.roster, s.fid!)
+    s.flip = s.team !== 'player'
   }
   room.pausedAt = null
-  room.match = room.duo
-    ? null
-    : { startedAt: null, endedBy: 'knockout', players: room.seats.map((s) => ({ fid: s.fid!, team: s.team, userId: s.player?.userId ?? null, name: s.player?.name ?? guestName(s.token) })) }
+  room.match = { startedAt: null, endedBy: 'knockout', players: room.seats.map((s) => ({ fid: s.fid!, team: s.team, userId: s.player?.userId ?? null, name: s.player?.name ?? guestName(s.token) })) }
   // Setup: everyone sees the arena (HP, opponents) and can try signing and drawing, which counts for nothing;
   // each presses Ready once their camera is on, and the countdown then drops to ALL_READY_MS.
   room.seats.forEach((s) => (s.ready = false))
@@ -359,7 +415,6 @@ function startCountdown(room: Room) {
 
 function beginFight(room: Room) {
   room.timer = null
-  room.bots?.start(Date.now())
   if (room.match) room.match.startedAt = new Date()
   room.phase = 'fighting'
   room.seats.forEach((s) => send(s.ws, { t: 'start' }))
@@ -386,14 +441,7 @@ function endFight(room: Room) {
   room.seats.forEach((s) => touchToken(s.token))
   stopTimer(room)
   void saveMatch(room)
-  room.bots?.update(Date.now()) // their last words
-  // Duo Tower: a win clears the floor for everyone in the room, and the next one is up.
-  if (room.duo && room.bots && room.combat.winner === 'player') {
-    room.seats.forEach((s) => (s.progress = Math.max(s.progress, room.duo!.floor)))
-    room.duo.floor = Math.min(DUO_TOP, room.duo.floor + 1)
-  }
   sendState(room)
-  room.bots = null
   room.phase = 'over'
   room.seats.forEach((s) => (s.ready = false))
   room.pausedAt = null
@@ -406,7 +454,6 @@ function tick(room: Room) {
     if (room.pausedAt === null) {
       const now = Date.now()
       room.combat.update(now)
-      room.bots?.update(now)
     }
     sendState(room)
     if (room.combat.winner) return endFight(room)
@@ -850,9 +897,9 @@ function startQuickMatch(p: Proposal) {
     if (at) removeSeat(at.room, at.seat, false)
     sendQueue(m.ws, { state: 'off' })
   }
-  const seat = (m: Member, team: Side): Seat => ({ token: m.token, ws: m.ws, awayTimer: null, team, ready: true, hp: MAX_HP, fid: null, forfeit: false, progress: 0, sent: {}, ink: [], player: playerOf(m.ws), chatAt: 0 })
+  const seat = (m: Member, team: Side): Seat => ({ token: m.token, ws: m.ws, awayTimer: null, team, ready: true, hp: MAX_HP, fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(m.ws), chatAt: 0 })
   const seats = [...playersOf(p.teams[0]).map((m) => seat(m, 'player')), ...playersOf(p.teams[1]).map((m) => seat(m, 'enemy'))]
-  const r: Room = { code: newCode(), seats, phase: 'lobby', combat: new Combat(), timer: null, pausedAt: null, duo: null, bots: null, raw: {}, quick: true, ranked: entries[0].mode === 'ranked', match: null, countdownEnds: 0 }
+  const r: Room = { code: newCode(), seats, phase: 'lobby', combat: new Combat(), timer: null, pausedAt: null, raw: {}, quick: true, ranked: entries[0].mode === 'ranked', match: null, countdownEnds: 0, map: null, field: MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] }
   rooms.set(r.code, r)
   r.seats.forEach((s) => seatOfToken.set(s.token, { room: r, seat: s }))
   sendLobby(r)
@@ -951,7 +998,7 @@ function onChat(room: Room, seat: Seat, line: number) {
   const name = seat.player?.name ?? guestName(seat.token)
   const fighters = room.combat.roster
   for (const s of room.seats) {
-    const from = seat.fid && s.fid && room.phase !== 'lobby' ? idsFor(fighters, s.fid)[seat.fid] : null
+    const from = seat.fid && s.fid && room.phase !== 'lobby' ? (s.idMap ?? idsFor(fighters, s.fid))[seat.fid] : null
     send(s.ws, { t: 'chat', from, name, line, you: s === seat })
   }
 }
@@ -1003,6 +1050,7 @@ function partyCodeFor(userId: string) {
 const social = createSocial({ send, socketsOf, presenceOf, partyCodeFor })
 // Presence changes are batched: a match starting touches several players at once.
 const touched = new Set<string>()
+const lastPresence = new Map<string, Presence>()
 let touchTimer: ReturnType<typeof setTimeout> | null = null
 function touch(tokenOrId: string | null | undefined) {
   if (!accountsOn || !tokenOrId) return
@@ -1011,7 +1059,13 @@ function touch(tokenOrId: string | null | undefined) {
     touchTimer = null
     const ids = [...touched]
     touched.clear()
-    for (const id of ids) void social.presenceChanged(id)
+    for (const id of ids) {
+      const next = presenceOf(id)
+      if (next === lastPresence.get(id)) continue
+      if (next === 'offline') lastPresence.delete(id)
+      else lastPresence.set(id, next)
+      void social.presenceChanged(id)
+    }
   }, 500)
 }
 const touchToken = (token: string) => token.startsWith('user:') && touch(token)
@@ -1085,12 +1139,23 @@ function relay(room: Room, from: Seat, ev: OppEvent) {
   // Shrouded: their charge, strokes and readied spell stay on the server (only the throw itself is shown).
   if (ev.kind !== 'cast' && room.combat.shrouded(from.fid, Date.now())) return
   const fighters = room.combat.roster
-  for (const s of others(room, from)) if (s.fid) send(s.ws, { t: 'opp', from: idsFor(fighters, s.fid)[from.fid], ev })
+  const isStroke = ev.kind === 'stroke'
+  for (let i = 0; i < room.seats.length; i++) {
+    const s = room.seats[i]
+    if (s === from || !s.fid || !s.ws || s.ws.readyState !== s.ws.OPEN) continue
+    // Drop non-essential stroke previews for backed-up connections so slow clients can't build server memory.
+    if (isStroke && s.ws.bufferedAmount > 128 * 1024) continue
+    const map = s.idMap ?? idsFor(fighters, s.fid)
+    s.ws.send(JSON.stringify({ t: 'opp', from: map[from.fid], ev }))
+  }
 }
 
 function onMessage(ws: WebSocket, msg: ClientMsg) {
   if (msg.t === 'hello') {
-    if (typeof msg.token === 'string' && msg.token.length >= 8 && msg.token.length <= 64) onHello(ws, msg.token)
+    if (typeof msg.token === 'string' && msg.token.length >= 8 && msg.token.length <= 64) {
+      if (isLookCode(msg.look)) lookOfWs.set(ws, msg.look)
+      onHello(ws, msg.token)
+    }
     return
   }
   if (msg.t === 'social' || msg.t === 'friends' || msg.t === 'invite') {
@@ -1113,9 +1178,8 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       if (!roomOps(ws)) return send(ws, { t: 'error', msg: 'Slow down a moment.' })
       if (at) removeSeat(at.room, at.seat, false)
       leaveQueue(ws, token)
-      const seat: Seat = { token, ws, awayTimer: null, team: 'player', ready: false, hp: MAX_HP, fid: null, forfeit: false, progress: progressOf(msg.progress), sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
-      const r: Room = { code: newCode(), seats: [seat], phase: 'lobby', combat: new Combat(), timer: null, pausedAt: null, duo: null, bots: null, raw: {}, quick: false, ranked: false, match: null, countdownEnds: 0 }
-      if (msg.duo) r.duo = { floor: unlocked(r) } // a Duo Tower room (made on the Tower page)
+      const seat: Seat = { token, ws, awayTimer: null, team: 'player', ready: false, hp: MAX_HP, fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
+      const r: Room = { code: newCode(), seats: [seat], phase: 'lobby', combat: new Combat(), timer: null, pausedAt: null, raw: {}, quick: false, ranked: false, match: null, countdownEnds: 0, map: null, field: MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] }
       rooms.set(r.code, r)
       seatOfToken.set(token, { room: r, seat })
       sendLobby(r)
@@ -1128,14 +1192,11 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       if (at?.room === r) return
       if (r.seats.length >= ROOM_MAX) return send(ws, { t: 'error', msg: 'That room is full.' })
       if (r.phase === 'fighting' || r.phase === 'countdown') return send(ws, { t: 'error', msg: 'That room is in a match. Try again when it ends.' })
-      // Duo Tower rooms are joined from the Tower page, Duel rooms from Duel.
-      if (!!r.duo !== !!msg.duo) return send(ws, { t: 'error', msg: r.duo ? 'That code is for a Duo Tower room. Join it from the Tower.' : 'That code is for a Duel room. Join it from Duel.' })
-      if (r.duo && r.seats.length >= TEAM_MAX) return send(ws, { t: 'error', msg: 'That room is full.' })
       if (at) removeSeat(at.room, at.seat, false)
       leaveQueue(ws, token)
-      // The smaller team gets the new player (team 2 on a tie, so a 1v1 fills first). Duo Tower: your team.
-      const team: Side = r.duo ? 'player' : teamSize(r, 'enemy') <= teamSize(r, 'player') ? 'enemy' : 'player'
-      const seat: Seat = { token, ws, awayTimer: null, team, ready: false, hp: MAX_HP, fid: null, forfeit: false, progress: progressOf(msg.progress), sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
+      // The smaller team gets the new player (team 2 on a tie, so a 1v1 fills first).
+      const team: Side = teamSize(r, 'enemy') <= teamSize(r, 'player') ? 'enemy' : 'player'
+      const seat: Seat = { token, ws, awayTimer: null, team, ready: false, hp: MAX_HP, fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
       r.seats.push(seat)
       seatOfToken.set(token, { room: r, seat })
       r.phase = 'lobby'
@@ -1182,15 +1243,8 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       if (!lobby || !seat.ready) return
       seat.ready = false
       return sendLobby(room)
-    case 'floor': {
-      const n = Math.round(Number(msg.floor))
-      if (!lobby || room.seats[0] !== seat || !room.duo || !(n >= 1 && n <= unlocked(room))) return
-      room.duo.floor = n
-      room.seats.forEach((s) => (s.ready = false))
-      return sendLobby(room)
-    }
     case 'team': {
-      if (room.duo || room.quick) return // quick match: the teams the queue made
+      if (room.quick) return // quick match: the teams the queue made
       const to: Side = seat.team === 'player' ? 'enemy' : 'player'
       if (!lobby || teamSize(room, to) >= TEAM_MAX) return
       seat.team = to
@@ -1199,11 +1253,15 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
     }
     case 'hp': {
       const target = room.seats[Number(msg.seat)]
-      if (room.duo || room.quick || !lobby || room.seats[0] !== seat || !target) return // quick match: everyone at the standard HP
+      if (room.quick || !lobby || room.seats[0] !== seat || !target) return // quick match: everyone at the standard HP
       target.hp = Math.min(HP_MAX, Math.max(HP_MIN, Math.round(Number(msg.hp) || MAX_HP))) // exact whole numbers (Nov 25: was rounded to 10)
       room.seats.forEach((s) => (s.ready = false))
       return sendLobby(room)
     }
+    case 'map':
+      if (room.quick || !lobby || room.seats[0] !== seat || (msg.map !== null && !MAP_IDS.includes(msg.map))) return
+      room.map = msg.map // only looks: nobody has to ready up again
+      return sendLobby(room)
     case 'forfeit':
       // A vote (pressing again takes it back). Alone on your team, it ends the match at once.
       if (room.phase !== 'fighting' || !seat.fid) return
@@ -1257,8 +1315,16 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
     }
     case 'aim': {
       // Their ids -> the server's.
-      const mine = idsFor(room.combat.roster, side)
-      const target = typeof msg.target === 'string' ? Object.keys(mine).find((k) => mine[k] === msg.target) ?? null : null
+      const mine = seat.idMap ?? idsFor(room.combat.roster, side)
+      let target: Fid | null = null
+      if (typeof msg.target === 'string') {
+        for (const k in mine) {
+          if (mine[k] === msg.target) {
+            target = k
+            break
+          }
+        }
+      }
       room.combat.aim(side, target)
       return
     }
@@ -1274,7 +1340,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       return relay(room, seat, { kind: 'cleared' })
     case 'pull': {
       // A Lob's pull back: only with a lobbable spell ready. The opponent sees it gather.
-      const r = room.combat.view(now).ready[side]
+      const r = room.combat.readyOf(side)
       if (!r || !canLob(r.el, r.shape) || seat.pullAt) return
       seat.pullAt = now
       send(seat.ws, { t: 'pulled' }) // your hold ring starts from this, so it never shows more than the server counts
@@ -1300,10 +1366,17 @@ const TYPES: Record<string, string> = {
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.json': 'application/json',
+  '.map': 'application/json',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.wasm': 'application/wasm',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ogg': 'audio/ogg',
+  '.mp3': 'audio/mpeg',
+  '.txt': 'text/plain; charset=utf-8',
 }
 const accountsOn = await setupDatabase()
 if (accountsOn) {
@@ -1350,8 +1423,8 @@ const http = createServer(async (req, res) => {
 })
 
 // Compression: state updates are near-identical JSON 40 times a second, so with the shared window
-// (context takeover) each one shrinks to a small diff. Tiny messages aren't worth compressing.
-const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: MAX_MSG_BYTES, perMessageDeflate: { threshold: 128 } })
+// (context takeover) each one shrinks to a small diff. Level 1 keeps CPU low at 40 Hz; tiny messages skip deflate.
+const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: MAX_MSG_BYTES, perMessageDeflate: { threshold: 128, zlibDeflateOptions: { level: 1 } } })
 const alive = new WeakMap<WebSocket, boolean>()
 const perIp = new Map<string, number>()
 const limits = { dropped: 0, kicked: 0, refused: 0 } // for STATS
@@ -1374,7 +1447,16 @@ wss.on('connection', (ws, req) => {
   perIp.set(ip, (perIp.get(ip) ?? 0) + 1)
   if (!local) ipOfWs.set(ws, ip)
   // The account, looked up once; messages wait for it (in order), so 'hello' always knows who this is.
-  const authed: Promise<void> = (accountsOn ? accountOf(req).catch(() => null) : Promise.resolve(null)).then((a) => void accountOfWs.set(ws, a))
+  let authedDone = !accountsOn
+  if (!accountsOn) accountOfWs.set(ws, null)
+  const authed: Promise<void> | null = accountsOn
+    ? accountOf(req)
+        .catch(() => null)
+        .then((a) => {
+          accountOfWs.set(ws, a)
+          authedDone = true
+        })
+    : null
   let tokens = BURST
   let filled = performance.now()
   let kicked = false
@@ -1411,13 +1493,15 @@ wss.on('connection', (ws, req) => {
     }
     if (!msg || typeof msg !== 'object') return
     // One bad message must never take the server (and every other room) down.
-    void authed.then(() => {
+    const run = () => {
       try {
         onMessage(ws, msg)
       } catch (err) {
         console.error('message failed', (msg as { t?: unknown }).t, err)
       }
-    })
+    }
+    if (authedDone) run()
+    else void authed!.then(run)
   })
   ws.on('close', () => {
     const token = tokenOfWs.get(ws)
@@ -1471,6 +1555,13 @@ setInterval(() => {
     }
     alive.set(ws, false)
     ws.ping()
+  }
+  // Prune expired queue miss cooldowns so the map stays bounded.
+  if (misses.size) {
+    const now = Date.now()
+    for (const [t, m] of misses) {
+      if (m.until > 0 && m.until < now) misses.delete(t)
+    }
   }
 }, PING_MS)
 

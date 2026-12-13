@@ -8,6 +8,10 @@ import { loadProfile, useMe } from './account'
 import { PLACEMENTS, TIERS, rankOf } from './ranks'
 import { Avatar } from './Avatar'
 import { PageTop } from './HomeCorner'
+import { Still } from './Still'
+import { TURN, wizardStill } from './arena3d/wizardStill'
+import { PRESETS, loadMyLook } from './arena3d/wizardLooks'
+import type { Look } from './arena3d/wizardModel'
 
 export type PlayTab = 'casual' | 'ranked' | 'custom'
 /** Ranked is off for now (Nov 30): the rules are still changing. The server refuses Ranked queues too. */
@@ -27,8 +31,41 @@ export const PlayMenu = memo(function PlayMenu(props: {
   onHome: () => void
 }) {
   const { arena, joinCode, setJoinCode, queue, onFind, party, onHome } = props
-  // While searching or answering a match: its own timer (the page behind doesn't redraw this).
+  const [look] = useState(loadMyLook)
+  const queueing = queue.state !== 'off'
+  useEffect(() => {
+    if (!queueing) return
+    // Drawn while you wait, so Match found comes up whole.
+    void wizardStill(look, TURN.left)
+    void wizardStill(PRESETS.W, TURN.right)
+    new Image().src = '/backdrops/room-tower.webp'
+  }, [queueing, look])
   const [, tick] = useState(0)
+  // A match that fell through says why on the Match found screen itself, for a moment, then closes.
+  const lastFound = useRef<Extract<Queue, { state: 'found' }> | null>(null)
+  const told = useRef<Queue | null>(null) // a note shown there isn't repeated on the page
+  if (queue.state === 'found') lastFound.current = queue
+  else if (queue.state === 'searching' || !queue.note) lastFound.current = null
+  const missed = queue.state === 'off' && lastFound.current ? queue.note : undefined
+  if (missed) told.current = queue
+  useEffect(() => {
+    if (!missed) return
+    const t = setTimeout(() => {
+      lastFound.current = null
+      tick((n) => n + 1)
+    }, MISSED_MS)
+    return () => clearTimeout(t)
+  }, [missed])
+  // Any other queue note ("You missed two matches...") shows under the tiles for a few seconds (p3-note's fade).
+  useEffect(() => {
+    if (queue.state !== 'off' || !queue.note || told.current === queue) return
+    const t = setTimeout(() => {
+      told.current = queue
+      tick((n) => n + 1)
+    }, NOTE_MS)
+    return () => clearTimeout(t)
+  }, [queue])
+  // While searching or answering a match: its own timer (the page behind doesn't redraw this).
   useEffect(() => {
     if (queue.state === 'off') return
     const id = setInterval(() => tick((n) => n + 1), 250)
@@ -109,8 +146,8 @@ export const PlayMenu = memo(function PlayMenu(props: {
             })}
           </div>
         )}
-        {(view === 'casual' || view === 'ranked') && (follower || (queue.state === 'off' && queue.note)) && (
-          <p className="p3-note">{follower ? 'Your party leader queues.' : queue.state === 'off' ? queue.note : ''}</p>
+        {(view === 'casual' || view === 'ranked') && (follower || (queue.state === 'off' && queue.note && told.current !== queue)) && (
+          <p className={`p3-note ${follower ? '' : 'brief'}`} role="status">{follower ? 'Your party leader queues.' : queue.state === 'off' ? queue.note : ''}</p>
         )}
         {view === 'custom' && (
           <div className="p3-tiles two">
@@ -140,7 +177,7 @@ export const PlayMenu = memo(function PlayMenu(props: {
           </div>
         )}
       </div>
-      {queue.state === 'found' && <MatchFound queue={queue} arena={arena} />}
+      {(queue.state === 'found' || missed) && lastFound.current && <MatchFound queue={lastFound.current} missed={missed} arena={arena} look={look} />}
     </div>
   )
 })
@@ -166,35 +203,52 @@ const clockText = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** Match found (approved mockup): only you and your own party are shown; everyone else is a "?" until the
- *  match starts (the server doesn't send their names either), so nobody can dodge. */
-function MatchFound({ queue, arena }: { queue: Extract<Queue, { state: 'found' }>; arena: OnlineArena | null }) {
+/** How long "You didn't accept in time" stays up (the fade in redesign-play.css ends with it). */
+const MISSED_MS = 3200
+/** How long other queue notes stay on the page. */
+const NOTE_MS = 5000
+
+/** Match found (Dec 12): you're already standing in the arena, across from a shadow. Only you and your own party are
+ *  shown; everyone else is a shadow until the match starts (the server doesn't send their names either), so nobody
+ *  can dodge. The Accept button drains as the time runs out. */
+function MatchFound({ queue, missed, arena, look }: { queue: Extract<Queue, { state: 'found' }>; missed?: string; arena: OnlineArena | null; look: Look }) {
   const me = useMe()
   const left = Math.max(0, queue.endsAt - performance.now())
+  const [ms] = useState(left) // the bar runs on its own from here
+  const seat = (key: string, name: string, ok: boolean, side: 'left' | 'right', mine = false) => (
+    <div key={key} className={`fo-seat ${mine ? 'mine' : 'shadow'} ${ok ? 'ok' : ''}`}>
+      <div className="fo-wiz">
+        <i className="fo-ring" />
+        <Still who={mine ? look : PRESETS.W} side={side} />
+        {!mine && <b className="mf-q">?</b>}
+      </div>
+      <b className="fo-name">{name}</b>
+      <span className={`fo-state ${ok ? 'on' : ''}`}>{ok ? 'Accepted' : missed ? 'Not accepted' : 'Waiting'}</span>
+    </div>
+  )
   const allies = queue.others.filter((o) => o.ally)
   const foes = queue.others.filter((o) => !o.ally)
-  const total = queue.others.length + 1
-  const done = queue.others.filter((o) => o.accepted).length + (queue.you ? 1 : 0)
-  const slot = (key: string, name: string | null, ok: boolean, anon: boolean) => (
-    <span key={key} className={`p2-slot ${anon ? 'anon' : ''} ${ok ? 'ok' : ''}`}>{!anon && <Avatar name={name} />}</span>
-  )
   return (
-    <div className="p2-found" role="alertdialog" aria-label="Match found">
-      <div className="fbox">
-        <h2>Match found</h2>
-        <div className="vs">
-          <div className="side1">
-            {slot('you', me?.account?.username ?? 'you', queue.you, false)}
-            {allies.map((o, i) => slot(`a${i}`, o.name, o.accepted, !o.name))}
-          </div>
-          <em>VS</em>
-          <div className="side2">{foes.map((_, i) => slot(`f${i}`, null, foes[i].accepted, true))}</div>
+    <div className={`mf ${missed ? 'missed' : ''}`} role="alertdialog" aria-label={missed ?? 'Match found'}>
+      <h2 key={missed}>{missed ?? 'Match found'}</h2>
+      <div className={`fo-stage ${queue.others.length > 1 ? 'teams' : 'duo'}`}>
+        <div className="fo-team one">
+          {seat('you', me?.account?.username ?? 'You', queue.you, 'left', true)}
+          {allies.map((o, i) => seat(`a${i}`, o.name ?? 'Teammate', o.accepted, 'left'))}
         </div>
-        <div className="acc">
-          <button className="rd-btn main" disabled={queue.you} onClick={() => arena?.acceptMatch()}>{queue.you ? 'Accepted' : 'Accept'}</button>
-          <div className="tm"><i style={{ width: `${(left / 10000) * 100}%` }} /></div>
-          <div className="cnt"><span>{done} of {total} accepted</span><b>{Math.ceil(left / 1000)} s</b></div>
-        </div>
+        <div className="fo-team two">{foes.map((o, i) => seat(`f${i}`, 'Opponent', o.accepted, 'right'))}</div>
+      </div>
+      <div className="mf-act">
+        {missed ? null : queue.you ? (
+          <span className="mf-wait">Waiting for {queue.others.length > 1 ? 'the others' : 'your opponent'}</span>
+        ) : (
+          <button className="rd-btn mf-go" autoFocus onClick={() => arena?.acceptMatch()}>
+            <i style={{ animationDuration: `${ms}ms` }} />
+            <span>Accept</span>
+            <span className="s">{Math.ceil(left / 1000)}</span>
+          </button>
+        )}
+        {!queue.you && !missed && <button className="rd-btn mf-no" onClick={() => arena?.declineMatch()}>Decline</button>}
       </div>
     </div>
   )

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   HEAL, REGEN, AEGIS_HP, AEGIS_BREAK, AEGIS_MS, GROUNDED_MS, COUNTER_DRAIN, TIDAL_WASH_CUTOFF, STATIC_CUTOFF, GLACIER_DMG, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SOAK, STORM, SUNFIRE, THERMAL,
   TWILIGHT_MS, DOOM_DMG, DOOM_MS, DOOM_LIFT, SHROUD_MS, EXECUTE, BURN, CHILL, CHILL_MS, CHILL_HEAVY_MS, COUNTER_SILENCE_MS, FIZZLE_LOCK_MS, PRISON_CHILL,
-  PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, COUNTER_CUTOFF, COUNTER_CHIP, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, POWER_FLOOR, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, LOB_PULL_MS, LOB_MIN_MS, LOB_FLY, LOB_PARRY_MS, SOAK, BLESS,
+  PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, COUNTER_CUTOFF, COUNTER_CHIP, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, POWER_FLOOR, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, LOB_PULL_MS, LOB_DMG, LOB_MIN_MS, LOB_FLY, LOB_PARRY_MS, SOAK, BLESS,
   SIG_HIT,
 } from './combat'
 import { COMBO, COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, COMBOS_ON, COUNTER, ELEMENTS, SIGNATURE } from './spells'
@@ -92,24 +92,12 @@ const CUTOFF_CHIPS: Record<string, string> = {
 }
 const cutChip = (key: string) => (CUTOFF_CHIPS[key] ? [CUTOFF_CHIPS[key]] : [])
 
-/** A spell's direct damage, for the Tutorial's spell pages (null: it does no direct damage). */
-export function spellDamage(el: string, shape: string): number | null {
-  if (shape === 'circle') return null
-  if (shape === 'line') return PUNCH[el]?.[0] ?? null
-  if (shape === 'h') return PUNCH[el]?.[1] ?? null
-  if (COMBO_DOES[el]) return COMBO_DOES[el].dmg || null
-  if (el === 'U' && shape === 'scythe') return DOOM_DMG
-  if (el === 'U' && shape === 'blade') return EXECUTE.base
-  if (SIGS[el] && el !== 'A' && el !== 'U') return SIGS[el].dmg
-  return null
-}
-
 const MAGIC: { el: 'A' | 'U'; shape: string; name: string; does: string; chips: string[] }[] = [
   { el: 'A', shape: 'star', name: 'Heal', does: `Heals you at once and Blesses you: your next direct hit within ${s(BLESS.ms)} does +${BLESS.bonus * 100}% damage. At 100% Angelic power, it also clears your curses. Under a Grave, it clears the Grave and heals nothing.`, chips: [`+${HEAL} HP`, `Blessed +${BLESS.bonus * 100}%`] },
   { el: 'A', shape: 'hourglass', name: 'Regen', does: 'Heals you over 2.5 s, more than Heal. An Unholy counterspell ends it.', chips: [`+${REGEN.amount * REGEN.ticks} HP`, '2.5 s'] },
   { el: 'A', shape: 'aegis', name: 'Aegis', does: `Takes the damage you take, burns and curses included, so it doesn't hurt you, then fires what it holds back at them after ${s(AEGIS_MS)} (or sooner: push with no spell ready). Hit with ${AEGIS_BREAK} or more in all, it breaks and sends nothing. An Unholy counterspell shatters it onto you.`, chips: [`Holds up to ${AEGIS_HP}`, `Breaks at ${AEGIS_BREAK}`, s(AEGIS_MS)] },
   { el: 'U', shape: 'scythe', name: 'Doom', does: `They take ${DOOM_DMG} unless they throw a spell at ${DOOM_LIFT * 100}%+ power within ${s(DOOM_MS)}.`, chips: [`${DOOM_DMG} dmg`, s(DOOM_MS)] },
-  { el: 'U', shape: 'veil', name: 'Shroud', does: "Hides your charge and drawing from them.", chips: [s(SHROUD_MS)] },
+  { el: 'U', shape: 'veil', name: 'Shroud', does: "Hides you from them: your charge, drawing, statuses and HP. They still see the spells you throw.", chips: [s(SHROUD_MS)] },
   { el: 'U', shape: 'blade', name: 'Execute', does: 'Double damage if they have a curse when it lands: burning, chilled, grounded, static, Doomed and more.', chips: [`${EXECUTE.base} dmg`, `${EXECUTE.cursed} cursed`] },
 ]
 
@@ -239,7 +227,7 @@ const GROUPS: { name: string; rows: StatusInfo[] }[] = [
       { icon: 'aegis', name: 'Aegis', effect: `Takes the damage you take, burns and curses included, and fires it back.`, stats: ['The number on the icon is the damage it holds', `Holds up to ${AEGIS_HP}`, `Breaks at ${AEGIS_BREAK} taken: nothing comes back`, `Fires after ${s(AEGIS_MS)}, or push with no spell ready`, 'An Unholy counterspell shatters it onto you'], good: true },
       { icon: 'blessed', name: 'Blessed', effect: 'Your next direct hit does more damage.', stats: [PCT, 'Used up by that hit'], good: true },
       { icon: 'guard', name: 'Guarded', effect: 'Every hit you take does less damage.', stats: [PCT, ONE], good: true },
-      { icon: 'shroud', name: 'Shrouded', effect: "They can't see your charge or drawing.", stats: [], good: true },
+      { icon: 'shroud', name: 'Shrouded', effect: "They can't see your charge, drawing, statuses or HP.", stats: [], good: true },
     ],
   },
 ]
@@ -312,7 +300,7 @@ const PAGES: Page[] = [
   { ch: 'basics', title: 'Charge', art: <div className="book-signs wrap">{[...ATTACK_ELS, 'A', 'U'].map((l) => <span key={l} className="book-sign-cap" style={{ color: ELEMENTS[l].color }}><Sign l={l} size={68} /><small>{ELEMENTS[l].name}</small></span>)}</div>, how: 'Sign a letter with one hand and hold it.', does: 'Your hand charges with that element. Open all five fingers and hold to drop it.' },
   { ch: 'basics', title: 'Draw', art: <DrawDemo />, how: "Keep holding the letter. Trace a shape with your other hand's index finger.", does: 'Open your signing hand to finish. The yellow dot is one place to start: any start or direction works.' },
   { ch: 'basics', title: 'Throw', art: <ThrowArt />, how: 'Open your signing hand to a 5, then push it quickly at the camera.', does: `A slow drift doesn't count. Push within ${s(READY_LIFE_MS)} of drawing, or the spell fizzles.` },
-  { ch: 'basics', title: 'Slow spell', art: <SlowArt />, how: `With a heavy or bigger attack ready, pull your signing hand back, hold, then push.`, does: `Hold ${s(LOB_MIN_MS)} to ${s(LOB_PULL_MS)}: the longer, the slower it flies. Same damage, but you pick when it lands. A ring fills on your hand, and they see it too. Example: a slow Execute, then an Earth light. The light lands first and grounds them, so Execute hits for ${EXECUTE.cursed}, not ${EXECUTE.base}. Can't slow: lights, counterspells, Angelic, Shroud, Twilight, Glacier.`, chips: [`Up to ${LOB_FLY}× slower`, `Parry window up to +${LOB_PARRY_MS} ms`] },
+  { ch: 'basics', title: 'Slow spell', art: <SlowArt />, how: `With a heavy or bigger attack ready, pull your signing hand back, hold, then push.`, does: `Hold ${s(LOB_MIN_MS)} to ${s(LOB_PULL_MS)}: the longer, the harder it hits and the slower it flies. Energy gathers around you while you hold, and they see it too. A parry sends it back without the extra damage. Example: a slow Execute, then an Earth light. The light lands first and grounds them, so Execute hits for ${EXECUTE.cursed * LOB_DMG}, not ${EXECUTE.base * LOB_DMG}. Can't slow: lights, counterspells, Angelic, Shroud, Twilight, Glacier.`, chips: [`Up to ${LOB_DMG}× damage`, `Up to ${LOB_FLY}× slower`, `Parry window up to +${LOB_PARRY_MS} ms`] },
   { ch: 'basics', title: 'What beats what', art: <BeatWheel />, how: 'Each element beats the next one, round the circle. Angelic and Unholy beat each other.', does: 'Counter with the element that beats theirs.' },
   ...ATTACK_ELS.flatMap((el): Page[] => [
     { ch: 'elements', title: `${ELEMENTS[el].name} light`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="line" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw one line.`, does: ATTACK_DOES[el](0), chips: [`${PUNCH[el][0]} dmg`, 'Fast', ...cutChip(`${el}:line`)] },

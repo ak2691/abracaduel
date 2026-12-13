@@ -13,7 +13,7 @@ html[data-theme] .rd-page .box.danger { background: #1a1014; border-top-color: #
 html[data-theme] .rd-page .box.danger h3 { color: #e0566b; }
 html[data-theme] .rd-page .rd-btn.wide { width: 100%; margin-top: 8px; }
 html[data-theme] .rd-page .rd-btn.red { color: #e0566b; }
-html[data-theme] .rd-page .rd-btn.go { background: #2a1a12; border-top-color: #ff8a4a; color: #fff; }
+html[data-theme] .rd-page .rd-btn.go { background: #2a1a12; border-color: #ff8a4a; color: #fff; }
 .pf-row { display: flex; flex-wrap: wrap; gap: 8px; } .pf-row .rd-btn { flex: 1; }
 .pf-btns { display: flex; flex-direction: column; gap: 8px; } html[data-theme] .pf-btns .rd-btn { width: 100%; }
 

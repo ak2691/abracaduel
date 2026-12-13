@@ -33,7 +33,7 @@ CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS tower_beaten text[] NOT NULL DEFAULT '{}';
 ALTER TABLE users ALTER COLUMN portrait SET DEFAULT 'apprentice';
 
--- Nov 27: online match results (Casual, Custom; Ranked later). Duo Tower and the solo Tower aren't recorded.
+-- Nov 27: online match results (Casual, Custom; Ranked later). Bot fights aren't recorded.
 CREATE TABLE IF NOT EXISTS matches (
   id bigserial PRIMARY KEY,
   mode text NOT NULL, -- 'casual' | 'custom' (later 'ranked')
