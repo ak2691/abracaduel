@@ -1,6 +1,8 @@
 // Spell = element (an ASL letter, signed first) × shape (drawn with the index finger).
 // A circle with a diagonal line (a null sign) is the counterspell. Design notes: Overview.md.
 
+import { SUMMON_CHARGES, summonName, summonShapes, type ClassId } from './classes'
+
 export const ELEMENTS: Record<string, { name: string; color: string }> = {
   F: { name: 'Fire', color: '#ff6a3d' },
   I: { name: 'Ice', color: '#8fd8ff' },
@@ -11,8 +13,15 @@ export const ELEMENTS: Record<string, { name: string; color: string }> = {
   U: { name: 'Unholy', color: '#a05cd6' }, // curses and debuffs
 }
 
-/** The element (or C) a recognized letter charges, or null. */
-export const elementOfSign = (letter: string): string | null => (ELEMENTS[letter] || (letter === COMBO && COMBOS_ON) ? letter : null)
+/** Angelic and Unholy (and the combos that mix them) are off while classes are tried out (Dec 13, plans/classes.md):
+ *  with no counterspells, nothing punished a heal. true brings them back everywhere (rules, bots, guides). */
+export const MAGIC_ON: boolean = false
+/** Can an Elementalist use this element today? */
+export const elementOn = (el: string) => el in ELEMENTS && (MAGIC_ON || (el !== 'A' && el !== 'U'))
+
+/** The element (or C, or a Summoner's charge) a recognized letter charges, or null. */
+export const elementOfSign = (letter: string, cls: ClassId = 'elementalist'): string | null =>
+  cls === 'summoner' ? (Object.keys(SUMMON_CHARGES).find((k) => SUMMON_CHARGES[k].letter === letter) ?? null) : (elementOn(letter) || (letter === COMBO && COMBOS_ON) ? letter : null)
 
 /** Counter cycle: each element beats the next. Used by counterspells. */
 export const BEATS: Record<string, string> = { W: 'F', F: 'I', I: 'E', E: 'L', L: 'W', A: 'U', U: 'A' }
@@ -20,6 +29,9 @@ export const beats = (a: string, b: string) => BEATS[a] === b
 
 /** The counterspell's shape: a circle with a diagonal line through it (the key stays 'circle'), with any element in the counter cycle. */
 export const COUNTER = 'circle'
+/** Counterspells are off while classes are tried out (Dec 13, plans/classes.md): casts are stopped by spells that stun
+ *  or knock a charge away, not by matching elements. true brings them back everywhere (rules, bots, guides). */
+export const COUNTERS_ON: boolean = false
 /** The quick interrupt (charge the counter element and push, no drawing). Removed Nov 30: stopping a cast always
  *  costs a drawing now (counterspell) or a timed parry. The id stays so old code paths and replays still type-check. */
 export const QUICK = 'jab'
@@ -51,9 +63,10 @@ export const COMBO_CHARGES: Record<string, { name: string; color: string }> = {
   sunfire: { name: 'Sunfire', color: '#ffd23d' },
   grave: { name: 'Grave', color: '#8a7a9c' },
 }
-/** Each combo's one drawing (its signature). */
+/** Each combo's one drawing (its signature). Combos that are switched off aren't in it. */
 export const COMBO_SHAPE: Record<string, string> = {
-  magma: 'volcano', storm: 'cloud', glacier: 'iceberg', twilight: 'yinyang', steam: 'puff', thermal: 'thermo', plasma: 'plasma', sunfire: 'sun', grave: 'tomb',
+  magma: 'volcano', storm: 'cloud', glacier: 'iceberg', steam: 'puff', thermal: 'thermo', plasma: 'plasma',
+  ...(MAGIC_ON ? { twilight: 'yinyang', sunfire: 'sun', grave: 'tomb' } : {}),
 }
 /** The letters each combo mixes, in guide order. */
 export const COMBO_MIX: Record<string, string[]> = {
@@ -95,7 +108,7 @@ export const SPELL_TAGS: Record<string, SpellTag[]> = {
   // Combos
   magma: ['burst'],
   storm: ['antiLight'],
-  glacier: ['unparryable'],
+  glacier: COUNTERS_ON ? ['unparryable'] : [],
   twilight: ['lastStand', 'selfHeal'],
   steam: ['pressure'],
   thermal: ['payoff', 'setup'],
@@ -106,7 +119,7 @@ export const SPELL_TAGS: Record<string, SpellTag[]> = {
 export const hasTag = (spell: string, tag: SpellTag) => SPELL_TAGS[spell]?.includes(tag) ?? false
 
 /** Elements that can go into a combo. */
-export const MIXABLE = ['F', 'I', 'W', 'E', 'L', 'A', 'U']
+export const MIXABLE = ['F', 'I', 'W', 'E', 'L', ...(MAGIC_ON ? ['A', 'U'] : [])]
 /** The letters to sign for a charge: a combo is C, then its two elements. */
 export const signsFor = (el: string) => (el in COMBO_MIX ? [COMBO, ...COMBO_MIX[el]] : isMixCounter(el) ? [COMBO, el[1], el[2]] : [el])
 export const comboOf = (mix: string[]) => COMBOS[[...mix].sort().join('')] ?? null
@@ -120,10 +133,10 @@ export const mixBeats = (counter: string, mix: string[]) => {
 }
 /** Name and color of any charge: an element, the combo being mixed, or a locked combo. */
 export const chargeInfo = (el: string) =>
-  ELEMENTS[el] ?? COMBO_CHARGES[el] ?? (isMixCounter(el) ? { name: `${ELEMENTS[el[1]].name} + ${ELEMENTS[el[2]].name}`, color: COMBO_INFO.color } : COMBO_INFO)
+  ELEMENTS[el] ?? COMBO_CHARGES[el] ?? SUMMON_CHARGES[el] ?? (isMixCounter(el) ? { name: `${ELEMENTS[el[1]].name} + ${ELEMENTS[el[2]].name}`, color: COMBO_INFO.color } : COMBO_INFO)
 
 export const shapesFor = (el: string) =>
-  el === 'A' ? ANGELIC_SHAPES : el === 'U' ? UNHOLY_SHAPES : el in COMBO_CHARGES ? [COMBO_SHAPE[el]] : el in ELEMENTS ? [...PUNCHES, SIGNATURE[el]] : []
+  el === 'A' ? ANGELIC_SHAPES : el === 'U' ? UNHOLY_SHAPES : el in COMBO_CHARGES ? [COMBO_SHAPE[el]] : el in ELEMENTS ? [...PUNCHES, SIGNATURE[el]] : summonShapes(el)
 
 /** Shapes held to the stricter signature threshold when recognized. */
 export const STRICT_SHAPES = new Set([...Object.values(SIGNATURE), 'aegis', 'mirror', ...UNHOLY_SHAPES.filter((x) => x !== 'blade'), ...Object.values(COMBO_SHAPE).filter((x) => x !== 'plasma' && x !== 'sun')]) // Plasma, Sunfire, Execute: loose (70% instead of 90%)
@@ -176,9 +189,10 @@ export const FORMS: Record<string, string> = {
 export const isValidSpell = (el: unknown, shape: unknown): boolean => {
   if (typeof el !== 'string' || typeof shape !== 'string') return false
   if (el in COMBO_CHARGES) return COMBO_SHAPE[el] === shape
-  if (isMixCounter(el)) return shape === COUNTER
-  if (!(el in ELEMENTS)) return false
-  if (shape === COUNTER) return el in BEATS
+  if (isMixCounter(el)) return COUNTERS_ON && shape === COUNTER
+  if (el in SUMMON_CHARGES) return summonShapes(el).includes(shape)
+  if (!elementOn(el)) return false
+  if (shape === COUNTER) return COUNTERS_ON && el in BEATS
   if (shape === QUICK) return false // the quick interrupt was removed (Nov 30)
   return shapesFor(el).includes(shape)
 }
@@ -194,6 +208,8 @@ const NAMES: Record<string, Record<string, string>> = {
 }
 
 export const spellName = (el: string, shape: string) =>
-  el in COMBO_CHARGES
+  el in SUMMON_CHARGES
+    ? summonName(el, shape)
+    : el in COMBO_CHARGES
     ? COMBO_CHARGES[el].name
     : isMixCounter(el) ? `${chargeInfo(el).name} Counterspell` : shape === COUNTER ? `${ELEMENTS[el].name} Counterspell` : shape === QUICK ? `${ELEMENTS[el].name} Interrupt` : NAMES[el]?.[shape] ?? `${ELEMENTS[el].name} ${FORMS[shape] ?? shape}`

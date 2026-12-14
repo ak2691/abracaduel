@@ -3,7 +3,7 @@
 // "none" class for near-misses (wrong peak count, upside down, rounded instead of sharp...).
 // features() must match ml/synth_shapes.py.
 import { runLayer, type Dense } from './recognition'
-import { BEATS, COMBO_MIX, COUNTER, STRICT_SHAPES, isValidSpell, shapesFor } from './spells'
+import { BEATS, COMBO_MIX, COUNTER, COUNTERS_ON, STRICT_SHAPES, isValidSpell, shapesFor } from './spells'
 
 export interface Pt {
   x: number
@@ -47,6 +47,24 @@ export function loadShapeModel(): Promise<ShapeModel> {
       })
   }
   return shapeModelPromise
+}
+
+let summonShapeModelPromise: Promise<ShapeModel> | null = null
+/** Lazy-loaded Summoner shape network (ml/train_summon_shapes.py). */
+export function loadSummonShapeModel(): Promise<ShapeModel> {
+  if (!summonShapeModelPromise) {
+    summonShapeModelPromise = fetch('/models/summon_shapes.json')
+      .then((r) => r.json())
+      .then((m) => {
+        const layers = m.layers.map((l: Dense & { w: number[]; b: number[] }) => ({ ...l, w: Float32Array.from(l.w), b: Float32Array.from(l.b) }))
+        return { labels: m.labels, layers }
+      })
+      .catch((err) => {
+        summonShapeModelPromise = null
+        throw err
+      })
+  }
+  return summonShapeModelPromise
 }
 
 /** Evenly spaced along the path (linear interpolation on arc length). */
@@ -567,10 +585,11 @@ export function recognizeShape(model: ShapeModel, points: Pt[]): ShapeMatch & { 
     return { name: 'circle', score: 1, top }
   }
   top = top.map((t) => (t.name === 'circle' ? { ...t, prob: 0 } : t)).sort((a, b) => b.prob - a.prob)
-  if (x[model.labels.indexOf('circle')] > 0.5) return { name: 'none', score: top[0].prob, top, near: 'circle', why: 'needs a diagonal line through it' }
+  const circleIdx = model.labels.indexOf('circle')
+  if (circleIdx >= 0 && x[circleIdx] > 0.5) return { name: 'none', score: top[0].prob, top, near: 'circle', why: 'needs a diagonal line through it' }
   // Meteor: the network can't count spikes reliably, so a rule does. Exactly 4 spikes (and a network that
   // at least leans Meteor) is a Meteor even if the drawing is wobbly; any other count never is.
-  const flame = top.find((t) => t.name === 'flame')!.prob
+  const flame = top.find((t) => t.name === 'flame')?.prob ?? 0
   if (top[0].name === 'flame' || flame >= 0.3) {
     const n = spikeCount(points)
     if (n === 4) return { name: 'flame', score: flame, top }
@@ -668,7 +687,7 @@ export function readStroke(model: ShapeModel, pts: Pt[], el: string | null) {
   // the counter circle 30%, a heavy 40%, Angelic heals 50%. Signatures and combos keep their strict
   // checks (a cheat test let round-topped Meteors and scribbles through at any lower minimum).
   if (el && el !== 'C' && !(el in COMBO_MIX) && (!shape || !isValidSpell(el, shape)) && m.name !== 'line') {
-    const cands = [...shapesFor(el), ...(el in BEATS || el === 'A' || el === 'U' ? [COUNTER] : [])]
+    const cands = [...shapesFor(el), ...(COUNTERS_ON && (el in BEATS || el === 'A' || el === 'U') ? [COUNTER] : [])]
     shape = matchAmong(m, pts, cands, (n) => (n === COUNTER ? 0.3 : STRICT_SHAPES.has(n) ? Infinity : n === 'h' ? 0.4 : n === 'blade' ? 0.65 : 0.5))
   }
   return { shape, m }

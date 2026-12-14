@@ -55,6 +55,7 @@ export function StatusRow({ view, side, hand = false, max = 5 }: { view: CombatV
     (view.grounded?.[side] ?? 0) > 0 && { k: 'grounded', ms: view.grounded[side] },
     view.fog[side] > 0 && { k: 'fog', ms: view.fog[side], n: view.fogShots?.[side] },
     view.noHeal[side] > 0 && { k: 'noHeal', ms: view.noHeal[side] },
+    (view.dust?.[side] ?? 0) > 0 && { k: 'dust', n: view.dust[side] },
     view.glacier[side] > 0 && { k: 'glacier', ms: view.glacier[side] },
     view.regen[side] && { k: 'regen', good: true },
     view.mirror[side] > 0 && { k: 'mirror', ms: view.mirror[side], good: true },

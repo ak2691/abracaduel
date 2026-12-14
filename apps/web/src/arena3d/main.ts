@@ -10,10 +10,10 @@ import { openCamera } from '../camera'
 import { loadShapeModel, pathLength, readStroke, type Pt } from '../shapes'
 import { BadFrameGuard, LandmarkSmoother } from '../smoothing'
 import { directionLetter, passesGate } from '../rules'
-import { COUNTER, ELEMENTS, SIGNATURE, chargeInfo, elementOfSign, spellName } from '../spells'
+import { MAGIC_ON, COUNTER, ELEMENTS, SIGNATURE, chargeInfo, elementOfSign, spellName } from '../spells'
 import { ALL_DUMMY_SPELLS, DUMMY_POOL2_KEY, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool } from '../settings'
 import { TeamArena, type TeamSnapshot } from '../team'
-import { COUNTER_CUTOFF, PLASMA, STATIC_CUTOFF, TIDAL_WASH_CUTOFF, type Fid } from '../combat'
+import { COUNTER_CUTOFF, PLASMA, QUAKE_CUTOFF, STATIC_CUTOFF, TIDAL_WASH_CUTOFF, type Fid } from '../combat'
 import { growth, handOpen, isOpen, isPush, palmSample, splitHands, type PalmSample, type Wrist } from '../handInput'
 
 // ---------- constants (the same values as SpellPage.tsx) ----------
@@ -221,9 +221,9 @@ const WIZ: Record<Fid, Wiz> = { player: me, enemy: oppA, enemy2: oppB }
 function effectCut(el: string, shape?: string | null): number {
   if (shape === COUNTER) return COUNTER_CUTOFF
   if (el === 'L' || el === 'storm') return STATIC_CUTOFF
-  if (el === 'W' && shape === SIGNATURE.W) return TIDAL_WASH_CUTOFF
+  if (MAGIC_ON && el === 'W' && shape === SIGNATURE.W) return TIDAL_WASH_CUTOFF
   if (el === 'plasma') return PLASMA.cutoff
-  if (el === 'E' && shape === SIGNATURE.E) return 1 // Earthquake's knockdown
+  if (el === 'E' && shape === SIGNATURE.E) return QUAKE_CUTOFF // Earthquake's knockdown
   if (el === 'A' && shape === 'star') return 1 // Heal clears curses only at full power
   return 0
 }

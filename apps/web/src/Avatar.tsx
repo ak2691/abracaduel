@@ -17,7 +17,7 @@ export function Avatar({ name, portrait, sign }: { name: string | null | undefin
   const c = s ? SIGN_COLOR[s] : '#8d8ba0'
   return (
     <span className="portrait avatar" style={{ '--c': c } as React.CSSProperties} aria-hidden="true">
-      {s ? <i style={{ '--sign': `url(/asl/${s}.svg)` } as React.CSSProperties} /> : <b>?</b>}
+      {s ? <i style={{ '--sign': `url(/asl/${s}.png)` } as React.CSSProperties} /> : <b>?</b>}
     </span>
   )
 }

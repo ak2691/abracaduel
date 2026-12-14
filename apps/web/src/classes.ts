@@ -1,0 +1,113 @@
+// Wizard classes and the Summoner's kit (design: plans/classes.md). The rules that use these live in combat.ts.
+// Numbers were set from crude simulated duels (Dec 13, plans/balance.md), to tune in playtests.
+
+export type ClassId = 'elementalist' | 'summoner'
+export type FamiliarId = 'wolf' | 'dragon' | 'golem' | 'fairy' | 'raven'
+
+export interface SummonCharge {
+  name: string
+  color: string
+  letter: string // the sign shown in guides
+  reads: string[] // letters the model may call this sign (no other Summoner sign looks like them)
+}
+/** Removed for now to keep Summoner's resource count even with Elementalist (6 charges). */
+export const WAND = 'wand'
+/** Pack commands: sign, draw a line, open the hand, then one hand move commands every familiar at once. */
+export const PACK = 'pack'
+export const SUMMON_CHARGES: Record<string, SummonCharge> = {
+  wolf: { name: 'Wolf', color: '#b9c6de', letter: 'W', reads: ['W'] },
+  dragon: { name: 'Dragon', color: '#ff5f57', letter: 'C', reads: ['C'] },
+  golem: { name: 'Golem', color: '#c49a5c', letter: 'A', reads: ['A', 'E', 'S', 'T', 'M', 'N'] },
+  fairy: { name: 'Fairy', color: '#ff9ad5', letter: 'F', reads: ['F'] },
+  raven: { name: 'Raven', color: '#9a86ff', letter: 'L', reads: ['L'] },
+  pack: { name: 'Pack', color: '#ffd166', letter: 'V', reads: ['V'] },
+}
+/** Human-readable hand sign names and cues (matches ml/synth_summon_signs.py). */
+export const SUMMON_SIGN_DESC: Record<string, { name: string; img: string; cue: string }> = {
+  wolf: { name: 'Claw', img: '/hands/sign-claw.png', cue: 'Spread all 5 fingers and hook them forward, thumb clear of your index finger' },
+  dragon: { name: 'Horns', img: '/hands/sign-horns.png', cue: 'Index + pinky up, middle/ring curled, thumb tucked' },
+  golem: { name: 'Fist', img: '/hands/sign-fist.png', cue: 'Closed fist facing the camera' },
+  fairy: { name: 'Tips-to-Thumb', img: '/hands/sign-tips.png', cue: 'Palm upright, all 4 fingertips touching your thumb' },
+  raven: { name: 'L', img: '/hands/sign-l.png', cue: 'Index finger up, thumb out to the side, the rest folded' },
+  pack: { name: 'V', img: '/hands/sign-v.png', cue: 'Index and middle fingers up in a V, the other two folded' },
+}
+/** The picture of a sign: a Summoner charge's own hand, or an ASL letter. */
+export const signImg = (sign: string) => SUMMON_SIGN_DESC[sign]?.img ?? `/asl/${sign}.png`
+/** Which Summoner sign a hand is making: only these six compete, so nothing else can be read by mistake. */
+export function readSummonSign(prob: (letter: string) => number) {
+  let best = { letter: '', confidence: 0 }
+  for (const c of Object.values(SUMMON_CHARGES)) {
+    const confidence = c.reads.reduce((t, l) => t + prob(l), 0)
+    if (confidence > best.confidence) best = { letter: c.letter, confidence }
+  }
+  return best
+}
+/** The drawing that calls each familiar (Summoner shape model: ml/synth_summon_shapes.py). */
+export const SUMMON_SHAPE: Record<FamiliarId, string> = {
+  wolf: 'fangs', // twin fangs (W)
+  dragon: 'wings', // open wings (M)
+  golem: 'diamond', // diamond
+  fairy: 'bowtie', // sideways hourglass
+  raven: 'zed', // Z, either way round
+}
+export const isFamiliar = (el: string): el is FamiliarId => el in SUMMON_SHAPE
+
+export const PACK_SHAPES = ['line', 'hourglass', 'aegis', 'blade'] as const // Rally, Surge, Intercept, Sacrifice
+const PACK_NAMES: Record<string, string> = { line: 'Rally', hourglass: 'Surge', aegis: 'Intercept', blade: 'Sacrifice' }
+
+/** What a Summoner charge can cast: a familiar's call and an order (line), the wand's two attacks, or pack commands. */
+export const summonShapes = (el: string): string[] =>
+  el === WAND ? ['line', 'h'] : el === PACK ? [...PACK_SHAPES] : isFamiliar(el) ? ['line', SUMMON_SHAPE[el]] : []
+
+const ORDERS: Record<FamiliarId, string> = { wolf: 'Wolf bite', dragon: 'Dragon blast', golem: 'Golem stone', fairy: 'Fairy dust', raven: 'Raven strike' }
+export const summonName = (el: string, shape: string) =>
+  el === WAND ? (shape === 'h' ? 'Heavy Wand' : 'Wand') : el === PACK ? (PACK_NAMES[shape] ?? 'Pack') : isFamiliar(el) ? (shape === 'line' ? ORDERS[el] : SUMMON_CHARGES[el].name) : el
+
+// ---- Numbers --------------------------------------------------------------------------------
+
+export const PACK_MAX = 2 // familiars out at once (a third replaces the one with the least life)
+export const PACK_FIRST_MS = 800 // first action after calling a familiar
+/** Each familiar acts on its own cadence (ms) instead of sharing one turn. */
+export const CADENCE_MS: Record<FamiliarId, number> = { wolf: 3000, dragon: 8000, golem: 3200, fairy: 3600, raven: 3400 }
+// Life is a familiar's HP and time left; strength is locked to its letter's power when called.
+export const CALL_COST = 1.5 // power a call takes, in 30% steps; it starts coming back only once the familiar is gone
+export const LIFE_DRAIN = 0.07 // per second
+export const LIFE_HIT = 0.01 // per point of direct damage its wizard takes
+export const LIFE_DOT = 0.006 // per point of burn / Storm pulse damage its wizard takes
+export const LIFE_ORDER = 0.1 // an order (acts right now)
+export const BITE = [9, 15, 22] // each bite that lands makes the next harder
+export const BREATH_MS = 8000 // the Dragon's full breath
+export const BREATH_CURVE = 1.5 // blast = breath to this power: early blasts are weaker, but usable as a timing mix-up
+export const BLAST = 80 // at a full breath and full summon power
+export const STONE_BLOCK = 25 // taken off the next hit
+export const STONE_THROW = 46
+export const DUST_MAX = 3
+export const DUST_MS = 8000
+export const DUST_DMG = 12 // extra damage per dust when a Wand, ordered, or big hit sets it off
+export const DUST_HEAL = 12 // ...and this much healing for the Summoner
+export const PECK = 8
+export const PECK_DRAIN = 0.05 // off every power the target has, each second...
+export const PECK_TICKS = 3 // ...this many times (a new peck restarts it, never stacks)
+export const SWOOP_LOCK_MS = 750 // the Raven's strike: their cast is gone and they can't start another for this long
+export const SWOOP_FLY_MS = 200 // faster than a light so reactions can catch heavies and signatures
+export const STRIKE_FIRST_MS = 1500 // how soon after calling the Raven its strike is ready
+export const STRIKE_MS = 4000 // ...and how long it takes to recharge after each strike (an order before that is a peck)
+export const WAND_HASTE_MS = 450 // Wand light on hit: advances active familiars' next action / Dragon breath by this much
+export const WAND_HEAL_LIFE = 0.08 // Heavy Wand on hit: restores this much life to active familiars (up to their summon power)
+// Pack commands
+export const SURGE_MS = 4500 // Surge: familiars act 2x faster, drain 1.25x faster
+export const SURGE_SPEED = 2
+export const SURGE_DRAIN = 1.25
+export const INTERCEPT_MS = 3000 // Intercept: next direct hit is absorbed by the pack instead of the wizard's HP
+export const INTERCEPT_MULT = 1.5 // pack takes 1.5x life damage when intercepting (saves HP, risks your board)
+export const SACRIFICE_DMG = 44 // Sacrifice: dismisses lowest-life familiar in a burst and starts its cooldown now
+
+/** A familiar as the screen sees it. */
+export interface FamiliarView {
+  id: FamiliarId
+  life: number // 0..1
+  strike: boolean // Raven: its strike is ready
+  stone: boolean
+  step: number // Wolf: how hard the next bite is (0..2)
+  breath: number // Dragon: 0..1
+}

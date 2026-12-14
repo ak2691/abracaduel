@@ -743,3 +743,133 @@ small alone (~9% per element per heavy) but stacks with Plasma; watch Plasma -> 
 - Full hold, all damage: Earth heavy 21 -> 32, Fire heavy 26 -> 39, Meteor 50 -> 75, Execute 30 -> 45 (cursed 60 -> 90), Doom 30 -> 45, Storm 75 -> 113, Sunfire 75 -> 113, Magma 90 -> 136 (39% of 350 HP, the biggest single cast).
 - Check vs the rest: one heavy's power cost for 1.5 heavies of damage, so it's the power-efficient choice, while casting twice is still more damage per second if your power holds. Counterplay is unchanged and real: 2 s standing still with a readied spell, a flight up to 3x slower, a parry window up to +200 ms, and everyone sees the energy gather. Watch: slowed Magma and Sunfire (the burn half can't be parried once it lands), and slowed Execute into an Earth light (90).
 - Sim (40/pair, quick): order kept, every floor over 50%. Morwen vs Alden 75% (was 57%), Rook vs Vell 78%, Lady Glass vs Tamsin 75%, Archwizard vs Lady Glass 83% (was 63%). Bots not retuned; they slow 10-35% of their big spells, so the higher floors hit a little harder.
+
+## Dec 13: Summoner, first numbers (Training only)
+- Slow spell is called super again; nothing about it changed.
+- How: crude scripted duels, each side casting on a fixed rhythm, the foe throwing only heavies and never parrying. 60 per plan. Guard and bait aren't in them, so this only says whether the numbers are in the right area.
+- First guesses were far too weak (every Summoner plan lost, even parrying 30%). Raised: bites 6/9/12 -> 16/22/28, blast 45 -> 120 (8 s -> 6 s breath), stone 10 -> 20 and throw 20 -> 44, dust 4 dmg/5 HP -> 10/12, peck 2 -> 10, wand 5/15, one action every 3 s -> 2 s, life lost per damage 1.5% -> 1.25%, per order 15% -> 10%. A call costs 45% power instead of dropping to the floor.
+- Result, parrying 30%: Golem + Wolf 67%, rotating all 58%, Wolf + Fairy 55%, Dragon + Fairy 33%, Raven + Wolf 32%, Golem + Dragon 15%, Wand alone 0%. Never parrying: every Summoner plan loses, while the same Elementalist script just wins.
+- So the Summoner still looks weaker than the Elementalist. Only calling and parrying half wins 0 to 13%, so passive play isn't strong.
+- Raven after that: its drain now takes 5% on top of what power recovers that second. Before, recovery hid most of it (93% left after 6 s).
+- Vs the rest: hits that stun (Frozen Prison) stop the pack; heavies and combos kill familiars fastest (80 damage at full life); Golem weakens one big hit, so lights first. Elementalist rules are unchanged.
+
+## Dec 13: A replaced familiar acts as it leaves
+- Was: it just disappeared. Now it does its order once (Wolf bites 2x, Dragon blasts, Golem throws, Fairy adds 2 dust, Raven pecks, or cancels if on guard), at whatever life it has left.
+- Same scripts, parrying 30%: rotating Wolf, Dragon, Golem, Fairy and Wand 57% -> 90%. Two-familiar plans never swap, so they're unchanged (Wolf + Fairy 55%). The Elementalist script still wins 100%.
+- Watch: swapping may beat keeping a pair. If so, make the last action unordered strength (Wolf 1x, Fairy 1 dust) before touching the 45% call cost.
+- Same day, user's call: the last action is normal strength, not order strength. Wolf 1x, Fairy 1 dust, a guarding Raven only pecks; Dragon (blast by breath) and Golem (throw, 44) are the same either way. Rotating all: 90% -> 87%, so most of the gain is the Dragon's and Golem's last hits. Next lever if it's still too strong: the Golem throws only if its stone is up.
+
+## Dec 13: Parting attack removed; Summoner simulated properly
+- A replaced familiar just leaves again: forcing an attack is what an order (the light) is for.
+- New script: both sides spend real time signing and drawing, both parry 30% or 60% of hits, 80 duels a cell. The Summoner calls whichever familiar has the most power. Opponents: heavies only, lights only, and a full Elementalist (lights, heavies and signatures, no combos, supers or counterspells). The earlier scripts re-called drained familiars, so their numbers aren't comparable.
+
+| Plan | Average | Vs full Elementalist, parry 30% / 60% |
+|---|---|---|
+| Full Elementalist (control) | 59% | 54% / 55% |
+| Summoner, never orders | 61% | 15% / 54% |
+| Summoner, orders when they pay off | 75% | 48% / 63% |
+
+- Spamming orders is worse than well-timed ones (83% vs 88%, against simpler opponents). Wolf order 2x -> 1.5x, or order cost 10% -> 20% life, changed almost nothing (87%).
+- Taking one familiar away from the good-orders plan: no Wolf 57%, no Raven 69%, others 75 to 79%. The Wolf carries the class.
+- Softer numbers tried, not applied: bites 12/17/22, blast 100, dust 7 dmg/8 HP, peck 6 gives 57% average, but 25% / 43% vs the full Elementalist. One action every 2.5 s instead of 2 s gives 64%, 40% / 44%.
+- Limits: no Guard, combos, supers, counterspells or bluffing, and 80 duels is about +/-10 points a cell.
+
+## Dec 13: Wolf toned down, setup familiars hit harder
+- Bites 16/22/28 -> 10/16/24 (ordered 32/44/56 -> 20/32/48). Blast 120 -> 135, stone throw 44 -> 52, dust 10 -> 14 damage. Why: Summoner is meant to be the slow, planned, heavy-hitting class, and the Wolf (the least setup) carried it.
+- New opponent in the script: an Elementalist without Angelic and Unholy that uses lights, heavies, 1 s supers, signatures and the six element combos. Against itself it wins 49%. The 75% in the entry above was against simpler opponents. 200 duels a cell, both sides parrying 0 / 30 / 60%.
+
+| Summoner plan | Before | After |
+|---|---|---|
+| Orders at good moments | 4 / 47 / 74%, average 42% | 3 / 45 / 72%, average 40% |
+| Never orders | 0 / 34 / 62%, average 32% | 0 / 29 / 66%, average 32% |
+| Good orders, no Wolf | 0 / 28 / 42%, average 23% | 2 / 44 / 56%, average 34% |
+
+- Only weakening the Wolf (same bites, nothing raised) gave 37% average. Bigger raises (blast 150, throw 60, dust 16) gave 45%, not used: single orders would hit too hard.
+- Watch: with no parries the Summoner almost never wins (3%); with many it's well ahead (72%). Skill at parrying decides this matchup more than the numbers do. Fairy and Golem still add little in scripts (the plan does as well without either).
+- Limits: no counterspells, Guard or bluffing; about +/-7 points a cell.
+
+## Dec 13: Small Golem and Fairy buff
+- Golem's stone takes 20 -> 26 off the next hit. Fairy dust heals 12 -> 16 each. Damage unchanged, so orders don't hit harder.
+- Same script as above, 400 duels a cell (about +/-5 points), parrying 0 / 30 / 60%:
+
+| Summoner plan | Before | After |
+|---|---|---|
+| Good orders | 4 / 46 / 71%, average 40% | 5 / 54 / 74%, average 44% |
+| Good orders, no Golem | average 43% | average 44% |
+| Good orders, no Fairy | average 44% | average 43% |
+
+- Both used to make the plan slightly worse; now they break even. Bigger buffs (stone 32, heal 20) gave 48%, not used.
+- Vs the rest: a full-life stone now eats any single heavy (hardest is Earth's 21), so break it with a light first. Signatures, combos and supers still get through.
+
+## Dec 13: Dragon and Wolf burst cut, Summoner made sturdier
+- User playtest: once they're out, lights do 50 to 100 damage far too easily, and an early Dragon blast is a better Wolf. True: the blast grew evenly with the breath, so ordering it early cost nothing.
+- Dragon: breath 6 -> 8 s, and damage now follows the breath squared (half a breath = a quarter). Wolf's ordered bite 2x -> 1.5x (15 / 24 / 36). To make up for it without damage: familiars lose 1.25% -> 1% life per damage, stone 26 -> 30, dust heal 16 -> 20.
+- One order on a fresh Dragon, by time since the call: 2 s 40 -> 7, 4 s 68 -> 26, blast on its own 86 (at 6 s) -> 70 (at 8 s).
+
+| Still dummy, lights drawn in about 1 s | Best 5 s | First 20 s |
+|---|---|---|
+| Elementalist, normal mix | 95 | 170 |
+| Elementalist, only combos | 122 | 241 |
+| Dragon + Wolf, before | 189 | 293 |
+| Dragon + Wolf, after | 123 | 200 |
+
+- Duels vs the Elementalist without Angelic and Unholy, 200 a cell, parrying 0 / 30 / 60%: good orders across all five 4 / 52 / 76% -> 4 / 50 / 74%. Always Dragon + Wolf first: average 21% -> 15%. It has no defense, so it loses to anyone who fights back.
+- Limits: no Guard, counterspells or bluffing; about +/-7 points a cell.
+
+## Dec 13: Orders have no bonus
+- User's call: acting right away is already strong. Ordered bite 1.5x -> 1x, ordered dust 2 -> 1. Every order is now the normal action, just sooner.
+- Still dummy, Dragon + Wolf: best 5 s 123 -> 105, first 20 s 195 -> 176 (Elementalist: normal mix 102 / 182, only combos 122 / 242).
+- Duels vs the Elementalist without Angelic and Unholy, parrying 0 / 30 / 60%: good orders 1 / 45 / 68% (average 38%) -> 1 / 41 / 62% (34%). Never orders: 31%. 200 a cell, about +/-7 points, so orders now add little in scripts; their value is timing, which scripts play badly.
+- Summoner is now a bit behind in duels. Not compensated yet: counterspells don't work on it at all, and fixing that changes the matchup.
+
+## Dec 13: Counterspells off (trial)
+- `COUNTERS_ON = false` in `spells.ts`. Advancing Glacier can now be parried (100 ms window). Earthquake knocks the charge off from 70% Earth power (was 100%). Bots whose habit was countering now set up, punish openings, or interrupt with their own stoppers.
+- Each top bot against itself, all spells, 30 fights each:
+
+| Bot | Length, with -> without | Healed by both | Combos, share of casts |
+|---|---|---|---|
+| Gideon | 124 -> 177 s | 396 -> 1141 | 3 -> 8% |
+| Tamsin | 108 -> 169 s | 317 -> 1198 | 3 -> 7% |
+| Lady Glass | 98 -> 144 s | 227 -> 1073 | 2 -> 6% |
+| The Archwizard | 103 -> 113 s | 269 -> 834 | 2 -> 7% |
+
+- The cause is healing: the Unholy counterspell was what punished it. With no Angelic or Unholy (40 fights each), it flips: Gideon 74 -> 59 s, Tamsin 71 -> 53 s, and combos about double.
+- Stuns fell from about 5 a minute to under 1. Casts rose about 10%. Parries barely changed.
+- Tower order still holds except Nyx, who now loses to Master Ito (wins 33%, was 63%, 60 fights). Not retuned while this is a trial.
+- Summoner, good orders, vs the Elementalist without Angelic and Unholy at 0 / 30 / 60% parry: 1 / 45 / 71%, average 39% (was 34%; within noise).
+- Limits: bots, not people. Heals are still unanswered.
+
+## Dec 13: Angelic and Unholy off (trial)
+- `MAGIC_ON = false` in `spells.ts`. Off: Heal, Regen, Aegis, Doom, Shroud, Execute, Twilight, Sunfire, Grave. Tidal Wave (28) and Water lights and heavies are the only heals left.
+- Bots: Nyx and Morwen lived on curses. Nyx now punishes openings and throws Steam instead of Sunfire; Morwen chills, then goes heavy, with Glacier instead of Grave.
+- Each top bot against itself, 30 fights each:
+
+| Bot | As before Dec 13 | Counterspells off | Angelic and Unholy off too |
+|---|---|---|---|
+| Gideon | 124 s | 177 s | 63 s |
+| Tamsin | 108 s | 169 s | 54 s |
+| Lady Glass | 98 s | 144 s | 47 s |
+| The Archwizard | 103 s | 113 s | 48 s |
+
+- Healing falls to about 45 to 60 HP a fight. Combos are 9 to 12% of their casts, up from 2 to 3%.
+- Tower: no floor loses to the one below. Nearly even: Morwen and Master Ito (56%), Nyx and Proctor Vell (50%). Big jump: Master Ito to Nyx (93%). 60 to 80 fights a pair.
+- Watch: top fights are half as long as they were. If they feel too short, raise HP before touching spells.
+
+## Dec 13: Raven's Guard became a strike that recharges
+- Guard mode (an H first, then a light) is gone. The light strikes when the Raven's ring shows: 4 s after its call, then 4 s after each strike, hit or miss. An earlier order is a normal peck.
+- Share of the opponent's casts stopped over 30 s, Raven alone, 60 runs each. "Reacting" = the order starts 0.3 s after they begin drawing.
+
+| Their casts | No recharge, spammed | No recharge, reacting | 4 s, spammed | 4 s, reacting |
+|---|---|---|---|---|
+| Lights | 40% | 30% | 2% | 10% |
+| Heavies | 62% | 59% | 10% | 12% |
+| Signatures | 65% | 54% | 4% | 8% |
+| Combos | 61% | 84% | 0% | 22% |
+
+- With no recharge it could stop many casts in a row. At 4 s it never stopped two in a row. 6 s and 8 s were tried: 0 to 7%, too weak to bother with.
+- Limits: the opponent never baits or parries, and the Raven works alone.
+
+## Dec 14: Pack takes a line first; Raven's drawing is a Z
+- Pack commands now cost a line and an open hand before the move, about as long as ordering one familiar. Rally still orders both for one cast, so it stays worth it with two out. Numbers unchanged.
+- Surge and Intercept now show on the familiars before they pay off, so an opponent can read them: hold a big spell while the familiars stand in front, or spend a light on them.
+- Raven's Z has three lines, like the V and flick before it, and one fewer than the other four. Not simulated, since no damage or timing number moved. Watch: Pack may feel slow in a rush.

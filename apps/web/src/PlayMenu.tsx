@@ -97,20 +97,20 @@ export const PlayMenu = memo(function PlayMenu(props: {
       <div className="p3-pg">
         {view === 'modes' && (
           <div className="p3-tiles three">
-            <button className="p3-tile" style={{ '--c': '#ff8a4a', '--sign': 'url(/asl/F.svg)' } as React.CSSProperties} onClick={() => setView('casual')}>
+            <button className="p3-tile" style={{ '--c': '#ff8a4a', '--sign': 'url(/asl/F.png)' } as React.CSSProperties} onClick={() => setView('casual')}>
               <i className="big" />
               <h2>Casual</h2>
               <div className="what">Queue 1v1 or 2v2. No rating.</div>
               {recLine(rec?.casual ?? null)}
             </button>
-            <button className={`p3-tile ${RANKED_ON ? '' : 'off'}`} disabled={!RANKED_ON} style={{ '--c': '#ffe14d', '--sign': 'url(/asl/L.svg)' } as React.CSSProperties} onClick={() => setView('ranked')}>
+            <button className={`p3-tile ${RANKED_ON ? '' : 'off'}`} disabled={!RANKED_ON} style={{ '--c': '#ffe14d', '--sign': 'url(/asl/L.png)' } as React.CSSProperties} onClick={() => setView('ranked')}>
               <i className="big" />
               <h2>Ranked</h2>
               <div className="what">Climb the ranks.</div>
               {recLine(rec?.ranked ?? null)}
               {!RANKED_ON && <span className="pm-soon">Coming soon</span>}
             </button>
-            <button className="p3-tile" style={{ '--c': '#8fd8ff', '--sign': 'url(/asl/I.svg)' } as React.CSSProperties} onClick={() => setView('custom')}>
+            <button className="p3-tile" style={{ '--c': '#8fd8ff', '--sign': 'url(/asl/I.png)' } as React.CSSProperties} onClick={() => setView('custom')}>
               <i className="big" />
               <h2>Custom</h2>
               <div className="what">Play friends with a room code. Up to 4, you set the HP.</div>
@@ -124,7 +124,7 @@ export const PlayMenu = memo(function PlayMenu(props: {
               const mine = queue.state === 'searching' && queue.size === size
               const cant = (duo && size === '1v1') || follower
               return (
-                <div key={size} className={`p3-tile ${cant ? 'off' : ''}`} style={{ '--c': view === 'ranked' ? '#ffe14d' : '#ff8a4a', '--sign': `url(/hands/asl-${size === '1v1' ? 'one' : 'two'}.svg)` } as React.CSSProperties}>
+                <div key={size} className={`p3-tile ${cant ? 'off' : ''}`} style={{ '--c': view === 'ranked' ? '#ffe14d' : '#ff8a4a', '--sign': `url(/hands/asl-${size === '1v1' ? 'one' : 'two'}.png)` } as React.CSSProperties}>
                   <i className="big" />
                   <h2>{size}</h2>
                   <div className="what">{size === '1v1' ? 'You against one wizard.' : 'You and a teammate against two. Your party plays together.'}</div>
@@ -151,7 +151,7 @@ export const PlayMenu = memo(function PlayMenu(props: {
         )}
         {view === 'custom' && (
           <div className="p3-tiles two">
-            <div className="p3-tile" style={{ '--c': '#8fd8ff', '--sign': 'url(/hands/asl-four.svg)' } as React.CSSProperties}>
+            <div className="p3-tile" style={{ '--c': '#8fd8ff', '--sign': 'url(/hands/asl-four.png)' } as React.CSSProperties}>
               <i className="big" />
               <h2>Join a room</h2>
               <div className="what">Type the 4-letter code a friend sent you.</div>
@@ -166,7 +166,7 @@ export const PlayMenu = memo(function PlayMenu(props: {
                 <button className="rd-btn pm-go" type="submit" disabled={joinCode.length !== 4}>Join</button>
               </form>
             </div>
-            <div className="p3-tile" style={{ '--c': '#8fd8ff', '--sign': 'url(/asl/C.svg)' } as React.CSSProperties}>
+            <div className="p3-tile" style={{ '--c': '#8fd8ff', '--sign': 'url(/asl/C.png)' } as React.CSSProperties}>
               <i className="big" />
               <h2>Create a room</h2>
               <div className="what">Get a code to share. Up to 4 players. You set the HP.</div>

@@ -2,6 +2,7 @@
 // its own spells. Nobody can be hurt. The fight engine supports teams; this is the first use of it.
 import { hideShrouded } from './teamView'
 import { signsFor } from './spells'
+import type { ClassId } from './classes'
 import { LOB_MIN_MS, LOB_PULL_MS, Combat, canLob, type Fid, type FighterSpec } from './combat'
 import { DUMMY_EVERY_MS, dummyParry, dummyPick, dummySpell, signTimes, spellOf, type Arena, type OppCast, type Snapshot } from './battle'
 
@@ -21,6 +22,7 @@ export interface TeamSnapshot extends Snapshot {
 }
 
 export class TeamArena implements Arena {
+  cls: ClassId = 'elementalist' // your class (takes effect on reset)
   private combat = new Combat({ fighters: SPECS })
   attacking = false
   castPct = 100 // cast time, as a share of the default (same setting as the single dummy)
@@ -36,7 +38,7 @@ export class TeamArena implements Arena {
   private knockedSeen: Record<Fid, number> = {}
 
   reset() {
-    this.combat = new Combat({ fighters: SPECS })
+    this.combat = new Combat({ fighters: SPECS.map((f) => (f.id === 'player' ? { ...f, cls: this.cls } : f)) })
     this.restartCasts()
   }
   setAttacking(on: boolean) {
@@ -66,8 +68,11 @@ export class TeamArena implements Arena {
   uncharge() {
     this.combat.uncharge('player')
   }
-  push(heldMs = 0) {
-    this.combat.push('player', performance.now(), heldMs)
+  packCmd(cmd: 'rally' | 'surge' | 'intercept' | 'sacrifice') {
+    this.combat.packCommand('player', cmd, performance.now())
+  }
+  push(heldMs = 0, snap = false, arc = false) {
+    this.combat.push('player', performance.now(), heldMs, snap, arc)
   }
   parry() {
     this.combat.parry('player', performance.now())

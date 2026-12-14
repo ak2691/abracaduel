@@ -1,8 +1,8 @@
 // The 3D fight view (plans/3d-arena.md): draws a fight snapshot as wizards on rune circles. Rules and input stay
 // in the fight screen; this only reads the snapshot and your ink each animation frame (never on the React tick).
 import * as THREE from 'three'
-import { COUNTER, ELEMENTS, SIGNATURE, chargeInfo } from '../spells'
-import { COUNTER_CUTOFF, PARRY_WINDOW_MS, PLASMA, STATIC_CUTOFF, TIDAL_WASH_CUTOFF, type Fid } from '../combat'
+import { MAGIC_ON, COUNTER, ELEMENTS, SIGNATURE, chargeInfo } from '../spells'
+import { COUNTER_CUTOFF, PARRY_WINDOW_MS, PLASMA, QUAKE_CUTOFF, STATIC_CUTOFF, TIDAL_WASH_CUTOFF, type Fid } from '../combat'
 import type { Snapshot } from '../battle'
 import { makeBot, type BotModel, type ModelId } from './botModels'
 import type { TeamSnapshot } from '../team'
@@ -14,19 +14,24 @@ import { WizardModel, type Look } from './wizardModel'
 import { MAPS, buildArena, type Arena, type MapId } from './arenaMaps'
 import { otherLooks, loadMyLook } from './wizardLooks'
 import { makeAirWall, makeKi, type AirWall, type Ki } from './forces'
+import { PackView, familiarMini, warmPack } from './familiars'
+import { FamiliarBolt, type BoltFx } from './familiarFx'
+import { MarkFx, WAND_GEO, WandBolt, warmMarks } from './familiarMarks'
+import { needFamiliars } from './familiarKit'
+import { WAND, isFamiliar } from '../classes'
 import { bodyStatus, setParticleScale, tipSparkle } from './spellFx'
 import { modelsReady, whenModels } from './spellModels'
 
 /** Your stroke, as the fight screen's camera loop leaves it: pixel points in the camera frame (W x H). */
-export type MyInk = { camPx: number; box: { w: number; h: number; vw: number; vh: number }; pts: Pt[]; W: number; H: number; color: string; power: number; pen: Pt | null; down: boolean; pull: number } // pen: the drawing fingertip whenever it's seen; down: drawing // pull: 0..1 through a Lob's pull back
+export type MyInk = { camPx: number; box: { w: number; h: number; vw: number; vh: number }; pts: Pt[]; W: number; H: number; color: string; power: number; pen: Pt | null; down: boolean; pull: number; snap?: boolean } // pen: the drawing fingertip whenever it's seen; down: drawing // pull: 0..1 through a Lob's pull back
 
 /** The power this spell needs for its extra effect (0 = none: it always does everything, only scaled). */
 export function effectCut(el: string, shape?: string | null): number {
   if (shape === COUNTER) return COUNTER_CUTOFF
   if (el === 'L' || el === 'storm') return STATIC_CUTOFF
-  if (el === 'W' && shape === SIGNATURE.W) return TIDAL_WASH_CUTOFF
+  if (MAGIC_ON && el === 'W' && shape === SIGNATURE.W) return TIDAL_WASH_CUTOFF
   if (el === 'plasma') return PLASMA.cutoff
-  if (el === 'E' && shape === SIGNATURE.E) return 1 // Earthquake's knockdown
+  if (el === 'E' && shape === SIGNATURE.E) return QUAKE_CUTOFF // Earthquake's knockdown
   if (el === 'A' && shape === 'star') return 1 // Heal clears curses only at full power
   return 0
 }
@@ -74,7 +79,7 @@ type Wiz = {
   markEl: string | null
   aegis: ReturnType<typeof makeAegis> | null
   aegisWas: number
-  ki: Ki // a Slow spell's energy, while it's held (forces.ts)
+  ki: Ki // a super's energy, while it's held (forces.ts)
   air: AirWall // a parry's wall of air
   pulled: number // 0..1, eased: how far into the hold stance
   out: number // 0..1, eased: knocked out, lying on its back
@@ -291,6 +296,15 @@ const U_DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, 
 function elementShape(el: string, color: string): THREE.Object3D {
   const mat = elMat(color)
   const g = new THREE.Group()
+  if (isFamiliar(el)) {
+    const m = familiarMini(el)
+    if (m) {
+      m.scale.setScalar(0.42)
+      m.position.y = el === 'fairy' || el === 'raven' ? -0.65 : -0.35
+      g.add(m)
+    }
+    return g
+  }
   switch (el) {
     case 'F': {
       const a = new THREE.Mesh(EL_GEOS.F1, mat)
@@ -339,6 +353,9 @@ function elementShape(el: string, color: string): THREE.Object3D {
       }
       break
     }
+    case WAND:
+      g.add(new THREE.Mesh(WAND_GEO, mat))
+      break
     default: // C with nothing mixed yet: three small orbs
       for (let i = 0; i < 3; i++) {
         const o = new THREE.Mesh(EL_GEOS.C, mat)
@@ -356,9 +373,13 @@ export class Arena3D {
   private camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200)
   private wiz: Partial<Record<Fid, Wiz>> = {}
   private wizList: [Fid, Wiz][] = []
+  private packs: Partial<Record<Fid, PackView>> = {}
+  private ids: Fid[] = []
+  private marks = new MarkFx(this.scene, { feet: (f) => this.wiz[f]?.g.position, drawing: (f) => this.wiz[f]?.panelAt, pack: (f) => this.packs[f] })
   private panels: Partial<Record<Fid, Panel>> = {}
   private panelList: [Fid, Panel][] = []
   private bolts = new Map<number, THREE.Mesh>()
+  private famBolts = new Map<number, { fx: BoltFx; from: THREE.Vector3; landed: boolean }>() // familiars' attacks
   private fxRoot = new THREE.Group()
   private spells = new Map<number, Live>()
   private spellSeen = new Set<number>()
@@ -374,6 +395,7 @@ export class Arena3D {
   headsVersion = 0
   /** Dev: stand-ins for the camera box when there's no camera (see zones3d). */
   devCamPx = 0
+  devLook: { eye: [number, number, number]; at: [number, number, number] } | null = null // view3d.html: look from here instead
   devBox: MyInk['box'] | undefined = undefined
   private lastT = 0
   private w = 1
@@ -435,6 +457,8 @@ export class Arena3D {
   private seenBolts = new Set<number>()
   private parriedSeen = new Set<number>()
   private throwAt: Partial<Record<Fid, number>> = {}
+  private arcThrow: Partial<Record<Fid, boolean>> = {}
+  private snapWas = false
   private parryAt: Partial<Record<Fid, number>> = {}
   private parryHit: Partial<Record<Fid, boolean>> = {}
   private kiFull: Partial<Record<Fid, boolean>> = {}
@@ -489,6 +513,8 @@ export class Arena3D {
       this.panels[id] = this.makePanel(this.wiz[id]!.panelAt, 1, 1, 384)
     }
     this.wizList = Object.entries(this.wiz) as [Fid, Wiz][]
+    this.ids = this.wizList.map(([id]) => id)
+    for (const [id, w] of this.wizList) this.packs[id] = new PackView(this.scene, w.g.position, isFoe(id), runeTexture())
     this.panelList = Object.entries(this.panels) as [Fid, Panel][]
     // Pre-create fixed bolt lights BEFORE prewarm() so lit shaders compile once with the final light count.
     for (let i = 0; i < BOLT_LIGHTS; i++) {
@@ -503,6 +529,9 @@ export class Arena3D {
     else void whenModels.then(() => this.disposed || this.prewarm())
   }
   private disposed = false
+  private boltDt = 0
+  private famAsked = false // a Summoner is here: its models are on the way
+  private breathWas: Partial<Record<Fid, number>> = {} // each Dragon's breath last frame (a blast empties it)
 
   /** Builds every effect once and compiles its shaders, so the first cast of each doesn't stall a frame. */
   private prewarm() {
@@ -519,6 +548,15 @@ export class Arena3D {
     aegis.dispose()
     for (const m of made) m.dispose()
     for (const c of charges) dropSpell(c)
+    g.removeFromParent()
+  }
+
+  /** Draws one of each familiar once, so the first call doesn't stall a frame. */
+  private prewarmFamiliars() {
+    const g = warmPack(runeTexture())
+    g.add(warmMarks())
+    this.scene.add(g)
+    this.renderer.render(this.scene, this.camera) // never seen: the next frame is drawn over it
     g.removeFromParent()
   }
 
@@ -792,11 +830,21 @@ export class Arena3D {
     this.snapNow.snap = snap
     this.snapNow.now = now
     this.updateSpells(on ? snap.bolts : [], now, dt, snap)
+    this.boltDt = dt
     this.updateBolts(on ? snap.bolts : [], now, snap)
+    for (const [id] of this.wizList) this.breathWas[id] = snap.familiars?.[id]?.find?.((f) => f.id === 'dragon')?.breath || this.breathWas[id]
     this.updateBursts()
     this.updateRings(on && this.parryCue ? snap.bolts : [], now)
     this.updateBodies(snap, on, t, now, dt)
+    this.marks.update(snap, on, this.ids, now, dt)
     updateFx(now, dt)
+    if (this.devLook) {
+      const c = new THREE.PerspectiveCamera(35, this.w / this.h, 0.1, 200)
+      c.position.fromArray(this.devLook.eye)
+      c.lookAt(...this.devLook.at)
+      this.renderer.render(this.scene, c)
+      return
+    }
     this.renderer.render(this.scene, cam)
   }
 
@@ -805,6 +853,10 @@ export class Arena3D {
     live.clear()
     for (const b of bolts) {
       if (this.spellSeen.has(b.id)) continue // drawn by updateSpells
+      if (isFamiliar(b.el) || b.el === WAND) {
+        this.updateFamiliarBolt(b, now, snap)
+        continue
+      }
       const k = (now - b.t) / b.fly
       // Landing: a burst where it hits; the target jolts back unless a shield took it (then the bubble flashes).
       const prev = this.bolts.get(b.id)
@@ -859,7 +911,21 @@ export class Arena3D {
       m.traverse((o) => ((o as THREE.Mesh).material as THREE.Material | undefined)?.dispose())
       this.bolts.delete(id)
     }
+    for (const [id, f] of this.famBolts) {
+      if (live.has(id)) continue
+      f.fx.dispose()
+      this.famBolts.delete(id)
+    }
     let li = 0
+    for (const { fx } of this.famBolts.values()) {
+      const l = this.boltLights[li]
+      if (!l || !fx.light.i || !fx.obj.visible) continue
+      li++
+      l.color.copy(fx.light.color)
+      l.intensity = fx.light.i
+      l.distance = fx.light.d
+      l.position.copy(fx.obj.position)
+    }
     for (const m of this.bolts.values()) {
       const l = this.boltLights[li++]
       if (!l) break
@@ -870,6 +936,47 @@ export class Arena3D {
       l.position.copy(m.position)
     }
     for (; li < BOLT_LIGHTS; li++) this.boltLights[li].intensity = 0
+  }
+
+  /** A Summoner's attack. A familiar's: it moves, its own effect flies, and that effect lands. The Wand's: from the drawing. */
+  private updateFamiliarBolt(b: Bolt, now: number, snap: Snapshot) {
+    const from = this.wiz[b.by]
+    const to = this.wiz[b.to]
+    if (!from || !to || b.by === b.to) return // a call: its circle and body show it (PackView)
+    const at = this.tmpB.copy(to.g.position).setY(1.8)
+    const ms = now - b.t
+    let f = this.famBolts.get(b.id)
+    if (!f) {
+      if (ms < 0 || ms >= b.fly || this.landSeen.has(b.id)) return
+      const swoop = b.el === 'raven' && b.name === 'Swoop'
+      const pack = b.reflected ? undefined : this.packs[b.by] // sent back by a parry: no familiar's doing
+      pack?.attack(b.el, at, b.t, swoop ? b.fly : 0)
+      const breath = b.el === 'dragon' ? (this.breathWas[b.by] ?? 1) : 1
+      const fx = isFamiliar(b.el) ? new FamiliarBolt(b.el, b.power ?? 1, breath, swoop) : new WandBolt(b.tier !== 'light', b.power ?? 1)
+      if (b.reflected) {
+        const ring = new THREE.Mesh(REFLECT_GEO, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }))
+        ring.scale.setScalar(1.6)
+        fx.obj.add(ring)
+      }
+      this.scene.add(fx.obj)
+      f = { fx, from: pack?.from(b.el, at, new THREE.Vector3()) ?? from.panelAt.clone(), landed: false }
+      this.famBolts.set(b.id, f)
+    }
+    if (!f.landed && (b.parried || ms >= b.fly)) {
+      f.landed = true
+      this.landSeen.add(b.id)
+      f.fx.obj.position.copy(b.parried ? f.fx.obj.position : at)
+      if (b.parried) this.burst(f.fx.obj.position, '#ffffff', 1.2)
+      else if (b.kind !== 'missed') {
+        f.fx.land(now)
+        if (b.el === WAND) this.marks.wandHit(at, from.g.position, b.tier !== 'light', now)
+        if (snap.guard[b.to] > 0 || snap.shield[b.to] > 0) this.blockAt[b.to] = performance.now()
+        else if (b.el !== 'fairy') this.hitAt[b.to] = performance.now()
+      }
+    }
+    if (f.landed || b.kind === 'fizzle') return
+    this.boltLive.add(b.id)
+    f.fx.update(f.from, at, ms, b.fly, now, this.boltDt)
   }
 
   /** Which full effect a bolt gets (null: the plain ball). */
@@ -989,7 +1096,7 @@ export class Arena3D {
           if (snap.guard[b.to] > 0 || snap.shield[b.to] > 0) this.blockAt[b.to] = performance.now()
           else this.hitAt[b.to] = performance.now()
         }
-        // A Slow spell lands heavier: a second soft flash in its colour, sized by the hold.
+        // A super lands heavier: a second soft flash in its colour, sized by the hold.
         if (b.lobK && to && b.by !== b.to) this.burst(this.tmpA.copy(to.g.position).setY(1.8), b.color, 1.8 + 1.4 * b.lobK)
         if (s.charge) {
           setFrame(this.fxRoot, false)
@@ -1093,7 +1200,10 @@ export class Arena3D {
     for (const b of on ? snap.bolts : []) {
       if (!this.seenBolts.has(b.id)) {
         this.seenBolts.add(b.id)
-        if (b.kind !== 'fizzle' && now - b.t < 300) this.throwAt[b.by] = b.t
+        if (b.kind !== 'fizzle' && now - b.t < 300) {
+          this.throwAt[b.by] = b.t
+          this.arcThrow[b.by] = !!b.arc
+        }
       }
       if (b.parried && !this.parriedSeen.has(b.id)) {
         this.parriedSeen.add(b.id)
@@ -1116,7 +1226,7 @@ export class Arena3D {
       const cast = !on || id === 'player' ? null : casts ? casts[id] : id === 'enemy' ? snap.enemyCast : null
       const shroud = isFoe(id) && snap.shroud[id] > 0
       const pull = id === 'player' ? (on ? ink?.pull ?? 0 : 0) : cast?.phase === 'ready' && !shroud ? cast.pull ?? 0 : 0
-      // Holding a Slow spell: both hands cup the gathering energy. You hold it at your hip, where you can see it from
+      // Holding a super: both hands cup the gathering energy. You hold it at your hip, where you can see it from
       // behind; a foe holds it in front of its chest, facing you.
       const mine = !isFoe(id) // your teammate too: you see its back
       w.pulled += ((pull > 0 ? 1 : 0) - w.pulled) * Math.min(1, dt * 9)
@@ -1135,9 +1245,23 @@ export class Arena3D {
       // The hold is full: one soft burst from the orb, once.
       if (pull >= 1 && !this.kiFull[id]) this.burst(orbAt, readyEl ? chargeInfo(readyEl).color : '#ffffff', 5, true)
       this.kiFull[id] = pull >= 1
+      // Wrist-Twist Snap armed: one subtle arcane flash at the hand when armed.
+      if (id === 'player') {
+        const sn = on && !!ink?.snap
+        if (sn && !this.snapWas) this.burst(orbAt, '#ffe14d', 4, true)
+        this.snapWas = sn
+      }
       w.air.update(this.parryAt[id], !!this.parryHit[id], now)
       const th = ease(260, this.throwAt[id])
-      if (th > 0) L.target.lerp(this.tmpA.set(-0.4, 1.7, f * 1.0), Math.sin(th * Math.PI))
+      if (th > 0) {
+        const k = Math.sin(th * Math.PI)
+        if (this.arcThrow[id]) {
+          L.target.lerp(this.tmpA.set(-0.42, 2.55, f * 0.45), k)
+          R.target.lerp(this.tmpA.set(0.42, 2.55, f * 0.45), k)
+        } else {
+          L.target.lerp(this.tmpA.set(-0.4, 1.7, f * 1.0), k)
+        }
+      }
       const pa = ease(this.parryHit[id] ? 560 : 400, this.parryAt[id])
       w.thrust = Math.max(th > 0 ? Math.sin(th * Math.PI) : 0, pa > 0 ? Math.sin(pa * Math.PI) : 0)
       if (pa > 0) {
@@ -1157,7 +1281,7 @@ export class Arena3D {
             m.position.x = (i - (all.length - 1) / 2) * 0.32
             w.mark.add(m)
           })
-        } else if (ch) w.mark.add(elementShape(ch, ELEMENTS[ch]?.color ?? '#ffffff'))
+        } else if (ch) w.mark.add(elementShape(ch, chargeInfo(ch)?.color ?? '#ffffff'))
       }
       w.mark.visible = !!ch
       if (ch) {
@@ -1217,6 +1341,11 @@ export class Arena3D {
     for (let wi = 0; wi < this.wizList.length; wi++) {
       const [id, w] = this.wizList[wi]
       const chill = on && snap.chill[id] > 0
+      if (!this.famAsked && snap.summoner) {
+        this.famAsked = true
+        void needFamiliars().then(() => this.disposed || this.prewarmFamiliars())
+      }
+      this.packs[id]?.update(on ? snap.familiars?.[id] ?? [] : [], now, this.w < this.h, on && (snap.surge?.[id] ?? 0) > 0, on && (snap.intercept?.[id] ?? 0) > 0)
       // Body statuses as particles (Dec 12), from the feet.
       const feet = this.tmpFeet.copy(w.g.position)
       if (on) {
@@ -1362,6 +1491,10 @@ export class Arena3D {
       ;(b.sp.material as THREE.Material).dispose()
     }
     this.bursts.length = 0
+    for (const f of this.famBolts.values()) f.fx.dispose()
+    this.famBolts.clear()
+    for (const p of Object.values(this.packs)) p?.dispose()
+    this.marks.dispose()
     for (const [, p] of this.panelList) p.dispose()
     this.pointer.removeFromParent()
     ;(this.pointer.material as THREE.Material).dispose()

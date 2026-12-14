@@ -1,7 +1,7 @@
 # Abracaduel: Future Plans
 
 Ideas for later, not commitments. Trimmed Dec 4 2026: built items (parry, combos, team modes, Angelic/Unholy,
-slow spell, quick match, accounts, parties) are in `Overview.md`.
+supers, quick match, accounts, parties) are in `Overview.md`.
 
 **Input principle:** every fight input must read fast and reliably from one ordinary webcam. No depth cameras or
 special hardware; no interlocking two-hand shapes.

@@ -123,7 +123,7 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
       <BackdropDots />
       <nav className="h2-bands" aria-label="Game modes">
         {BANDS.map((b) => (
-          <button key={b.page} className={`band band-${b.cls}`} style={{ '--sign': `url(/asl/${b.el}.svg)` } as React.CSSProperties} onClick={() => slideTo(b.page)}>
+          <button key={b.page} className={`band band-${b.cls}`} style={{ '--sign': `url(/asl/${b.el}.png)` } as React.CSSProperties} onClick={() => slideTo(b.page)}>
             <span className="glyph" aria-hidden="true">
               <svg viewBox="0 0 40 40"><path d={strokes[b.page]} /></svg>
               <span className="knock"><i /></span>

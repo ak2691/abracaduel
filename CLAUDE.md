@@ -39,3 +39,10 @@ panels, lists) will stutter unless it's kept off that path. Every new one:
 - **Check it** on a phone-size viewport too, with the arena running behind (e.g. dummy attacks on).
 
 Fixed Nov 26 for the Training dummy menu (it scrolled at what felt like 24–30 fps).
+
+## New or retrained ML models: smoke-test in Node before wiring
+
+Whenever adding or retraining any `apps/web/public/models/*.json` model:
+
+- **Run a Node smoke test** that loads the exported `.json` and calls the *real* TypeScript inference functions (`classify()` in `recognition.ts` or `readStroke()` in `shapes.ts`) on at least one sample per class, using real MediaPipe coordinate conventions (`y` down, `z` toward camera).
+- **Never assume Elementalist labels or fixed input dims** in shared recognition code: infer `dims` from `layers[0].inputs` when omitted, and never use non-null `!` assertions on `top.find(...)` (class-specific models won't contain every Elementalist label).

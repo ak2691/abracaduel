@@ -8,12 +8,12 @@ const PUSH_EVEN = 0.6 // a push grows the palm's width and length each by at lea
 /** The palm, measured for push detection, in 3D (the tracker's depth estimate, on x's scale): its size
  *  (three edges: wrist, index knuckle, pinky knuckle), its width (knuckle to knuckle) and its length (wrist
  *  to middle knuckle). On screen alone, turning the hand edge-on shrinks it and turning back "grows" it. */
-export type PalmSample = { t: number; s: number; w: number; l: number; o: number }
+export type PalmSample = { t: number; s: number; w: number; l: number; o: number; y: number }
 export function palmSample(h: NormalizedLandmark[], W: number, H: number, t: number): PalmSample {
   const e = (a: number, b: number) => Math.hypot((h[a].x - h[b].x) * W, (h[a].y - h[b].y) * H, (h[a].z - h[b].z) * W)
   // o: how far the fingers are out (each tip vs its knuckle, from the wrist), the same at any distance.
   const o = [[8, 5], [12, 9], [16, 13], [20, 17]].reduce((t, [tip, mcp]) => t + e(tip, 0) / Math.max(1e-6, e(mcp, 0)), 0) / 4
-  return { t, s: (e(0, 5) + e(0, 17) + e(5, 17)) / 3, w: e(5, 17), l: e(0, 9), o }
+  return { t, s: (e(0, 5) + e(0, 17) + e(5, 17)) / 3, w: e(5, 17), l: e(0, 9), o, y: h[9].y * H }
 }
 // Nov 30: opening a letter into a 5 (fast) spreads the knuckles and read as a push. A real push keeps the hand's
 // shape and only grows: the fingers' reach (o) must stay within SHAPE_STEADY across the window.
@@ -27,6 +27,20 @@ export function isPush(buf: PalmSample[]) {
   const each = 1 + (g - 1) * PUSH_EVEN
   return growth(buf, 's') >= g && growth(buf, 'w') >= each && growth(buf, 'l') >= each && steady(buf)
 }
+/** An upward push (Arc): a push whose hand also rose by at least 45% of its palm length. */
+export function isUpPush(buf: PalmSample[]) {
+  if (buf.length < 2) return false
+  return buf[0].y - buf[buf.length - 1].y >= 0.45 * buf[0].l
+}
+/** Pack hand moves: straight down (Rally) or straight up (Surge) by at least 55% of palm length. */
+export function isDropDown(buf: PalmSample[]) {
+  if (buf.length < 2) return false
+  return buf[buf.length - 1].y - buf[0].y >= 0.55 * buf[0].l
+}
+export function isLiftUp(buf: PalmSample[]) {
+  if (buf.length < 2) return false
+  return buf[0].y - buf[buf.length - 1].y >= 0.55 * buf[0].l
+}
 /** A pull: a push backwards (the palm shrank by the same share, evenly). Starts a charge (combat.ts LOB_PULL_MS). */
 export function isPull(buf: PalmSample[]) {
   if (buf.length < 2) return false
@@ -35,6 +49,14 @@ export function isPull(buf: PalmSample[]) {
   const shrink = (k: 's' | 'w' | 'l') => Math.max(...buf.map((x) => x[k])) / buf[buf.length - 1][k]
   return shrink('s') >= g && shrink('w') >= each && shrink('l') >= each && steady(buf)
 }
+/** Ergonomic wrist tilt (~30 deg from upright) to arm a Snap-Cast (faster flight) before pushing. */
+const TWIST_RAD = (30 * Math.PI) / 180
+export function isTwisted(h: NormalizedLandmark[], W: number, H: number) {
+  const dx = (h[9].x - h[0].x) * W
+  const dy = (h[0].y - h[9].y) * H // positive when pointing up
+  return Math.abs(Math.atan2(dx, dy)) >= TWIST_RAD
+}
+
 /** All four fingers out (each tip well past its knuckle, from the wrist). Push samples are only compared
  *  within one hand shape: opening a letter into a 5 spreads the knuckles and reads as the palm "growing". */
 export function handOpen(h: NormalizedLandmark[], W: number, H: number) {

@@ -1209,8 +1209,11 @@ html[data-theme] .wardrobe-page .wd-sw { padding: 4px; }
   background: rgba(16, 15, 26, .88); border: 1.5px solid #0e0d18; border-left: 3.5px solid var(--el); border-radius: 5px;
   font-family: var(--title, inherit); line-height: 1; white-space: nowrap; box-sizing: border-box; }
 .power-bar3d > span.cur { outline: 2px solid var(--el); outline-offset: 1px; background: color-mix(in srgb, var(--el) 16%, rgba(16, 15, 26, .94)); }
+/* A Summoner's familiar that's out: filled, and its number is its life. */
+.power-bar3d > span.out { background: color-mix(in srgb, var(--el) 38%, rgba(16, 15, 26, .94)); border-color: var(--el); }
 .power-bar3d > span b { font-size: 14px; font-weight: 800; color: var(--el); }
 .power-bar3d > span .pv { font-style: normal; font-size: 15px; font-weight: 800; color: #fffaf0; }
+.power-bar3d .power-sign { width: 22px; height: 22px; margin: -4px 0; flex: none; object-fit: contain; background: #fff; border-radius: 3px; }
 .power-bar3d .power-shield { width: 12px; height: 12px; flex: none; fill: var(--el); stroke: #0e0d18; stroke-width: 1.8; }
 .power-bar3d em { position: absolute; top: -5px; right: -4px; width: 14px; height: 13px; pointer-events: none; }
 .power-bar3d em q { position: absolute; width: 4px; height: 4px; background: #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(14, 13, 24, .85), 0 0 5px #fff; }
@@ -1239,7 +1242,7 @@ html[data-theme] .controls3d button.btn-stop { background: #2a1f22 !important; b
 
 @media (max-width: 959px) {
   .duel.three { --pw: 208px; --cam-w: min(calc(50vw - var(--pw) / 2 - 18px), 210px, 50vh); }
-  .power-bar3d { display: grid; grid-template-columns: repeat(4, 1fr); width: var(--pw); }
+  .power-bar3d { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: var(--pw); }
   .power-bar3d > span { padding: 0; }
   .dealt3d { display: none; }
   .dealt3d-mob { display: block; }
@@ -1257,6 +1260,7 @@ html[data-theme] .controls3d button.btn-stop { background: #2a1f22 !important; b
   .power-bar3d > span b { font-size: 12px; }
   .power-bar3d > span .pv { font-size: 13px; }
   .power-bar3d .power-shield { width: 10px; height: 10px; }
+  .power-bar3d .power-sign { width: 16px; height: 16px; margin: 0 -2px 0 -1px; }
 }
 /* Bot fights: one button (the menu), so nothing to fold. */
 .controls3d.solo .controls3d-btns { display: flex !important; }
@@ -1352,7 +1356,7 @@ html[data-theme] .duel.three .duel-side.opp .quick-chat { left: auto; right: 12p
 }
 html[data-theme] .duel.three .fighter { padding-bottom: 0; }
 html[data-theme] .duel-page .duel.three .setup-card .setup-count { position: static !important; transform: none !important; inset: auto !important; margin: 0 !important; width: auto; height: auto; font-size: 44px !important; line-height: 1 !important; }
-/* A foe's hold on a Slow spell, where the frame is narrow: just "1.3x", so its name stays readable. */
+/* A foe's hold on a super, where the frame is narrow: just "1.3x", so its name stays readable. */
 .w-slow { display: none; }
 @media (max-width: 519px), (max-height: 500px) {
   html[data-theme] .duel.three .charge3d .slowing > :not(.w-slow) { display: none !important; }

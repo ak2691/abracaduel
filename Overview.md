@@ -8,16 +8,16 @@ A wizard duel cast with your hands in front of a webcam. **Sign an ASL letter to
 shape with the other hand's index finger, push toward the camera to throw.** A hand-sign game for everyone, not
 an ASL course: "the spellbook is the real ASL alphabet". Video never leaves the device.
 
-- **Elements:** F Fire, I Ice, L Lightning, E Earth, W Water (counter cycle: Water > Fire > Ice > Earth >
-  Lightning > Water), plus A Angelic (heals, buffs) and U Unholy (curses), which counter each other.
+- **Elements:** F Fire, I Ice, L Lightning, E Earth, W Water. A Angelic (heals, buffs) and
+  U Unholy (curses) are switched off as a trial, with the three combos that use them (`plans/classes.md`).
 - **Spells:** line = light, H = heavy, one signature drawing per element, Angelic/Unholy drawings, and combos
   (sign C, then two elements: Magma, Steam, Storm, ...). Numbers live in `apps/web/src/combat.ts`; the
   Spellbook and Tutorial read the same constants.
-- **Power:** each element has a power %; casting drains it and it refills over time. Under the cutoff,
-  counterspells fail. **Statuses** (Soaked, Shroud, no-heal, ...) show as icons on each fighter's name row.
-- **Defense:** the counterspell (sign the element that beats theirs, draw a circle, push) and the parry (push both
-  hands just before a hit; bigger spells have a bigger window; `plans/parry.md`).
-- **Slow spell:** pull back, hold, then push: same damage, slower flight, so you pick when it lands.
+- **Power:** each element has a power %; casting drains it and it refills over time. Some
+  effects need a minimum. **Statuses** (Soaked, Shroud, no-heal, ...) show as icons on each fighter's name row.
+- **Defense:** the parry (push both hands just before a hit; bigger spells have a bigger window; `plans/parry.md`), and
+  spells that stun or knock a charge away. Counterspells are switched off as a trial (`plans/classes.md`).
+- **Super:** pull back, hold, then push: up to 1.5x damage and a slower flight, so you pick when it lands.
 - Balance history: `plans/balance.md`. A rules redesign (marks and reactions) lives on branch `rules-v2`.
 
 ## Modes
@@ -25,8 +25,8 @@ an ASL course: "the spellbook is the real ASL alphabet". Video never leaves the 
 - **Play:** Casual queue (1v1 or 2v2, parties of two), Ranked (coming soon), Custom rooms with a 4-letter code
   (up to 4 players, host sets each player's HP). The server runs every online fight (`server/`).
 - **Bots:** practice wizards from easy to hard (`AI Difficulty.md`, `apps/web/src/battle.ts`).
-- **Training dummy:** one or two dummies, chosen spells, speeds and aids.
-- **Tutorial:** chapters (Basics, Elements, Signatures, Angelic & Unholy, Combos, Slow spell, Status & aiming)
+- **Training dummy:** one or two dummies, chosen spells, speeds and aids. The Summoner class is playable here only.
+- **Tutorial:** chapters (Basics, Elements, Signatures, Angelic & Unholy, Combos, Supers and aiming, Status & aiming)
   with Try it steps on the dummy.
 - **Accounts (optional):** Google sign-in, wizard name and portrait, friends, match history. Guests play
   everything except Ranked (`plans/accounts.md`).
@@ -50,10 +50,11 @@ an ASL course: "the spellbook is the real ASL alphabet". Video never leaves the 
 | --- | --- |
 | How it's built | `Tech Stack.md` |
 | Recognition, retraining | `Recognition.md` |
+| Training a hand model: what works, what fails | `Training Hand Models.md` |
 | UI look, HUD, mobile rules | `UI Design.md` |
 | Practice AI | `AI Difficulty.md`, `plans/ai-*.md`, `apps/web/src/battle.ts` |
 | Balance log | `plans/balance.md` |
-| Classes (design, not built) | `plans/classes.md` |
+| Classes (Summoner is in Training) | `plans/classes.md` |
 | Ideas for later | `Future Plans.md` |
 | Deploying | `deploy/README.md`; server notes in `server/README.md` |
 | Privacy policy (must match the code) | `apps/web/src/PrivacyPage.tsx`, rules in `CLAUDE.md` |

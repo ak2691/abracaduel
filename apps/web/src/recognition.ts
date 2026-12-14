@@ -48,6 +48,29 @@ export function loadRecognizer(): Promise<Recognizer> {
   return recognizerPromise
 }
 
+const DEFAULT_PAIRS: [number, number][] = [
+  [4, 8], [4, 12], [4, 16], [4, 20], [8, 12], [8, 16], [8, 20], [12, 16], [12, 20], [16, 20],
+  [4, 5], [4, 9], [4, 13], [4, 17],
+]
+let summonRecPromise: Promise<Recognizer> | null = null
+/** Lazy-loaded Summoner hand-sign network (ml/train_summon_signs.py). */
+export function loadSummonRecognizer(): Promise<Recognizer> {
+  if (!summonRecPromise) {
+    summonRecPromise = fetch('/models/summon_signs.json')
+      .then((r) => r.json() as Promise<ModelJson>)
+      .then((model) => {
+        const layers = model.layers.map((l) => ({ ...l, w: Float32Array.from(l.w), b: Float32Array.from(l.b) }))
+        const dims = model.dims ?? (layers[0]?.inputs === 56 ? 2 : 3)
+        return { layers, labels: model.labels, pairs: model.pairs ?? DEFAULT_PAIRS, dims, noneMin: model.noneMin ?? 0.65 }
+      })
+      .catch((err) => {
+        summonRecPromise = null
+        throw err
+      })
+  }
+  return summonRecPromise
+}
+
 export function runLayer(layer: Dense, input: Float32Array): Float32Array {
   const inputs = layer.inputs
   const outputs = layer.outputs

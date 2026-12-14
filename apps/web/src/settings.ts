@@ -1,6 +1,7 @@
 // Player settings saved between visits (home Settings panel and the in-game Esc menu).
+import type { ClassId } from './classes'
 import type { Hand } from './recognition'
-import { COMBOS_ON, COMBO_SHAPE, SIGNATURE, shapesFor } from './spells'
+import { COMBOS_ON, COMBO_SHAPE, elementOn, SIGNATURE, shapesFor } from './spells'
 
 export const DRAW_HAND_KEY = 'spells-draw-hand'
 export function loadDrawHand(): Hand {
@@ -106,7 +107,7 @@ export function setParticleSetting(v: ParticleSetting) {
 
 // Training dummy: which spells it may throw when attacking, as "element:shape" ("F:line", "A:star", ...).
 export const DUMMY_POOL_KEY = 'spells-dummy-pool'
-export const DUMMY_ELEMENTS = ['F', 'I', 'W', 'E', 'L', 'A', 'U']
+export const DUMMY_ELEMENTS = ['F', 'I', 'W', 'E', 'L', 'A', 'U'].filter(elementOn)
 export const DUMMY_COMBOS = COMBOS_ON ? Object.keys(COMBO_SHAPE) : []
 export const ALL_DUMMY_SPELLS = [...DUMMY_ELEMENTS, ...DUMMY_COMBOS].flatMap((el) => shapesFor(el).map((sh) => `${el}:${sh}`))
 export const DUMMY_POOL2_KEY = 'spells-dummy-pool-2' // the second enemy's spells
@@ -150,6 +151,22 @@ export function saveDummyTwo(on: boolean) {
 }
 
 // Training dummy pace: cast time as a % of the default, and the time between casts (ms).
+const DUMMY_CLASS_KEY = 'spells-dummy-class' // the class you play in Training
+export function loadDummyClass(): ClassId {
+  try {
+    return localStorage.getItem(DUMMY_CLASS_KEY) === 'summoner' ? 'summoner' : 'elementalist'
+  } catch {
+    return 'elementalist'
+  }
+}
+export function saveDummyClass(cls: ClassId) {
+  try {
+    localStorage.setItem(DUMMY_CLASS_KEY, cls)
+  } catch {
+    /* not saved */
+  }
+}
+
 const DUMMY_PACE_KEY = 'spells-dummy-pace'
 export const CAST_PCT = { min: 50, max: 200 }
 export const GAP_MS = { min: 500, max: 8000, def: 2600 }

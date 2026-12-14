@@ -83,7 +83,7 @@ export function ProfileView({ name, onOpen, actions }: { name: string; onOpen: (
           <div className="pgrid four">
             <div><span>Spells cast</span><b>{num(p.casting.casts)}</b></div>
             <div><span>Parries</span><b>{num(p.casting.parries)}</b></div>
-            <div><span>Counterspells</span><b>{num(p.casting.silences)}</b></div>
+            <div><span>Stuns</span><b>{num(p.casting.silences)}</b></div>
             <div><span>Bots beaten</span><b>{p.towerBeaten}/{p.towerTotal}</b></div>
           </div>
         </div>

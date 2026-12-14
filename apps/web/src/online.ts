@@ -88,6 +88,8 @@ const EMPTY_VIEW: CombatView = {
   noHeal: { player: 0, enemy: 0 },
   power: { player: {}, enemy: {} },
   glacier: { player: 0, enemy: 0 },
+  familiars: { player: [], enemy: [] },
+  dust: { player: 0, enemy: 0 },
   storm: { player: false, enemy: false },
   ready: { player: null, enemy: null },
   fizzled: { player: 0, enemy: 0 },

@@ -115,6 +115,7 @@ class Particles {
     this.colAttr = new THREE.BufferAttribute(this.col, 3)
     this.sizeAttr = new THREE.BufferAttribute(this.size, 1)
     this.alphaAttr = new THREE.BufferAttribute(this.alpha, 1)
+    for (const b of [this.posAttr, this.colAttr, this.sizeAttr, this.alphaAttr]) b.setUsage(THREE.DynamicDrawUsage) // rewritten every frame
     this.geo.setAttribute('position', this.posAttr)
     this.geo.setAttribute('color', this.colAttr)
     this.geo.setAttribute('size', this.sizeAttr)
@@ -376,6 +377,12 @@ const WAKE_MAT: Record<'F' | 'I' | 'W' | 'E', THREE.MeshBasicMaterial> = {
   E: new THREE.MeshBasicMaterial({ color: 0xd4a866, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }),
 }
 const ROCK_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, flatShading: true, emissive: 0x3b2814, emissiveIntensity: 0.55 })
+/** Earth's rock with its cracks lit (shared: don't dispose). The Golem throws the same one. */
+export function litRock() {
+  const rock = new THREE.Mesh(ROCK_GEO, ROCK_MAT)
+  rock.add(new THREE.LineSegments(ROCK_CRACKS, ROCK_CRACK_MAT))
+  return rock
+}
 
 // Soft glow shell: bright where you look straight through it, fading to nothing at its edges.
 // Per element: the sparks' circle radius and how far forward of the spell's centre it sits.
@@ -402,6 +409,15 @@ const count = (perSec: number, dt: number) => {
   const n = perSec * dt
   return Math.floor(n) + (Math.random() < n % 1 ? 1 : 0)
 }
+
+/** A single particle in plain world space, for effects kept outside this file (familiarFx.ts). */
+export function mote(pool: 'glow' | 'dust', at: THREE.Vector3, v: THREE.Vector3, color: THREE.Color, size: number, life: number, now: number, grow = 0, grav = 0) {
+  FRAME = null
+  CLOCK = 0
+  ;(pool === 'glow' ? glow : dust).emit(at, v, color, size, life, now, grow, grav)
+}
+export const perFrame = count
+export { trailRate }
 
 /** Statuses on a body (Dec 12), in the spells' particle style. `at`: the wizard's feet (world). Each call emits
  *  this frame's share; Static also throws a short spark spray now and then (no flashing). */

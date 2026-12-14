@@ -45,6 +45,12 @@ export const SHAPE_PATHS: Record<string, string> = {
   plasma: 'M20 20 C15 14 15 8 20 6 C25 8 25 14 20 20 C14 22 8 26 7 31 C11 33 17 28 20 20 C23 28 29 33 33 31 C32 26 26 22 20 20 L20 2 A18 18 0 1 1 19.9 2',
   sun: 'M20 4 L22.3 14.7 L32.5 6.2 L26.5 17.3 L37.5 19.4 L26.3 22.6 L34 31.7 L22.7 26.6 L20 37 L17.4 26.4 L6 31.7 L13.7 22.6 L2.5 19.4 L13.5 17.3 L7.5 6.2 L17.7 14.7 L20 4',
   tomb: 'M8 36 L32 36 L32 16 A12 12 0 0 0 8 16 L8 36 L20 36 L20 12 L20 18 L14 18 L26 18',
+  // Summoner signature-tier drawings (ml/synth_summon_shapes.py)
+  fangs: 'M6 12 L13 32 L20 14 L27 32 L34 12',
+  wings: 'M5 30 L12 10 L20 22 L28 10 L35 30',
+  diamond: 'M20 5 L34 20 L20 35 L6 20 Z',
+  bowtie: 'M8 10 L32 30 L32 10 L8 30 Z',
+  zed: 'M7 7 L33 7 L7 33 L33 33',
 }
 
 export const SHAPE_STARTS: Record<string, [number, number]> = {
@@ -72,6 +78,11 @@ export const SHAPE_STARTS: Record<string, [number, number]> = {
   plasma: [20, 20],
   sun: [20, 4],
   tomb: [8, 36],
+  fangs: [6, 12],
+  wings: [5, 30],
+  diamond: [20, 5],
+  bowtie: [8, 10],
+  zed: [7, 7],
 }
 
 /** Points along a shape's guide path, in drawing order (browser only: uses an SVG element). */

@@ -41,6 +41,7 @@ export const ROW_ICONS = {
   blessed: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
   fog: 'M4 8c2-2 4 2 6 0s4 2 6 0 3 1 4 1 M4 13c2-2 4 2 6 0s4 2 6 0 3 1 4 1 M4 18c2-2 4 2 6 0s4 2 6 0 3 1 4 1',
   noHeal: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z M4 4l16 16',
+  dust: 'M8 4l1.2 3.8L13 9l-3.800 1.200L8 14l-1.200-3.800L3 9l3.800-1.200z M17 12l.9 2.600 2.600.9-2.600.9L17 19l-.9-2.600-2.600-.9 2.600-.9z',
   doom: 'M12 3a7 7 0 0 0-7 7c0 2.5 1.2 4 2.5 5v3.5h9V15c1.3-1 2.5-2.5 2.5-5a7 7 0 0 0-7-7z M8.7 10.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0 M12.7 10.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0 M10.5 18.5v2 M13.5 18.5v2',
   glacier: 'M3 19l6-10 3 4 3-6 6 12z',
 } as const
@@ -71,6 +72,7 @@ export const ICON_NAMES: Record<RowIcon, string> = {
   blessed: 'Blessed: your next hit does more',
   fog: 'Fogged: your attacks miss',
   noHeal: 'No healing',
+  dust: 'Fairy dust: their next hit sets it off. Parry to clear it',
   doom: 'Doom: before it ends, throw a spell at 70% power or higher',
   glacier: 'Glacier on its way',
 }
@@ -81,5 +83,5 @@ export const ICON_COLORS: Record<RowIcon, string> = {
   fizzled: '#ffe14d', staggered: '#ffe14d', interrupted: '#ffe14d', whiffed: '#ffe14d', silenced: '#ff6b6b', recover: '#e8f2ff',
   chill: '#9fdcff', static: '#ffe14d', storm: '#c9d2ff', burn: '#ff8a3d', regen: '#7dffa0', aegis: '#ffd24d', mirror: '#e8f2ff',
   shroud: '#b9b2d6', guard: '#d6b8ff', exposed: '#c58aff', soaked: '#5aa8ff', grounded: '#c89a62', blessed: '#ffe27a',
-  fog: '#e8ecf4', noHeal: '#ff8aa0', doom: '#c58aff', glacier: '#9fdcff',
+  fog: '#e8ecf4', noHeal: '#ff8aa0', dust: '#ff9ad5', doom: '#c58aff', glacier: '#9fdcff',
 }

@@ -2,6 +2,7 @@ import { Children, memo, useEffect, useId, useRef, type ReactElement, type React
 import { LADDER, type Bark, type Difficulty } from './battle'
 import { brawlerPortrait, GLOW, GLOW_COLOR } from './portraits'
 import { favColor } from './botColors'
+import { MAGIC_ON } from './spells'
 import { BotStage } from './BotStage'
 import { PaintPortrait } from './paintPortraits'
 
@@ -33,9 +34,9 @@ export const CHAT: Record<Difficulty, Record<Exclude<Bark, 'habit'>, string> & {
   cleric: {
     start: "I'll patch you up after. Probably.",
     habit: ["Hold still, this won't hurt much.", 'A little of everything today.'],
-    low: 'Pardon me. I need a moment. And a heal.',
+    low: MAGIC_ON ? 'Pardon me. I need a moment. And a heal.' : 'Pardon me. I need a moment.',
     win: "Come back anytime. I'll have bandages ready.",
-    lose: 'Right between my heals. Well done.',
+    lose: MAGIC_ON ? 'Right between my heals. Well done.' : 'Well done. Truly.',
   },
   hexer: {
     start: "Don't mind the mark. Mind what comes after it.",
