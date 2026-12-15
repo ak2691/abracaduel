@@ -18,7 +18,7 @@ import { PackView, familiarMini, warmPack } from './familiars'
 import { FamiliarBolt, GemBolt, type BoltFx } from './familiarFx'
 import { MarkFx, warmMarks } from './familiarMarks'
 import { needFamiliars } from './familiarKit'
-import { isFamiliar } from '../classes'
+import { isEnchanterCharge, isFamiliar } from '../classes'
 import { bodyStatus, setParticleScale, tipSparkle } from './spellFx'
 import { modelsReady, whenModels } from './spellModels'
 
@@ -998,6 +998,7 @@ export class Arena3D {
     const pw = b.power ?? 1
     const full = fullEffect(b.el, b.shape, pw)
     const el = b.el as El
+    if (isEnchanterCharge(b.el) && !(b.el === 'verdict' && b.shape === 'blade')) return null // placeholder: Enchanter spells are plain balls in their colour
     const kind = b.el in EL ? (b.shape === SIGNATURE[b.el] ? b.el : 'charge') : (COMBO_FX[b.el] ?? SHAPE_FX[b.shape] ?? null)
     if (!kind || !this.wiz[b.by] || !this.wiz[b.to]) return null
     if (kind === 'charge') {
@@ -1383,7 +1384,10 @@ export class Arena3D {
         if (snap.burning[id]) bodyStatus('burn', feet, now, dt)
         if (snap.static[id]) bodyStatus('static', feet, now, dt)
         if (snap.soaked[id] > 0) bodyStatus('soaked', feet, now, dt)
-        if (snap.exposed[id] > 0 || snap.doom[id] > 0 || snap.noHeal[id] > 0) bodyStatus('curse', feet, now, dt)
+        const hx = snap.hex?.[id]
+        if (snap.exposed[id] > 0 || snap.doom[id] > 0 || snap.noHeal[id] > 0 || (hx && (hx.blight > 0 || hx.jinxed))) bodyStatus('curse', feet, now, dt)
+        if (hx && hx.bomb > 0) bodyStatus('burn', feet, now, dt) // placeholder for the Hex Bomb
+        if (hx && (hx.siphon > 0 || hx.rage > 0)) bodyStatus('blessed', feet, now, dt)
         if (snap.regen[id]) bodyStatus('regen', feet, now, dt)
         if (snap.blessed[id] > 0) bodyStatus('blessed', feet, now, dt)
         if (snap.grounded[id] > 0) bodyStatus('grounded', feet, now, dt)

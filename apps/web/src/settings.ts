@@ -154,7 +154,8 @@ export function saveDummyTwo(on: boolean) {
 const DUMMY_CLASS_KEY = 'spells-dummy-class' // the class you play in Training
 export function loadDummyClass(): ClassId {
   try {
-    return localStorage.getItem(DUMMY_CLASS_KEY) === 'summoner' ? 'summoner' : 'elementalist'
+    const v = localStorage.getItem(DUMMY_CLASS_KEY)
+    return v === 'summoner' || v === 'enchanter' ? v : 'elementalist'
   } catch {
     return 'elementalist'
   }

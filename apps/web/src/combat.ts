@@ -3,8 +3,8 @@
 import { COMBO, COMBOS_ON, COMBO_CHARGES, COMBO_MIX, COUNTER, COUNTERS_ON, ELEMENTS, FORMS, MIXABLE, PUNCHES, QUICK, beats, chargeInfo, comboOf, elementOn, isMixCounter, isValidSpell, mixBeats, mixCounter, spellName } from './spells'
 
 import {
-  BITE, BLAST, BREATH_CURVE, BREATH_MS, CADENCE_MS, CALL_COST, DUST_DMG, DUST_HEAL, DUST_MAX, DUST_MS, FADE, GEM_DMG, HIT_LOSS, INTERCEPT_MS, LINK, INTERCEPT_MULT, LIFE_DOT, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, LIFE_RALLY, PACK, PACK_FIRST_MS, PACK_MAX, PECK, PECK_DRAIN, PECK_HEAL_MULT, PECK_TICKS,
-  STONE_BLOCK, STONE_THROW, STRIKE_FIRST_MS, STRIKE_MS, SUMMON_CHARGES, SUMMON_SHAPE, SWOOP_FLY_MS, SWOOP_LOCK_MS, isFamiliar, type ClassId, type FamiliarId, type FamiliarView,
+  BITE, BLAST, BREATH_CURVE, BREATH_MS, CADENCE_MS, CALL_COST, DUST_DMG, DUST_HEAL, DUST_MAX, DUST_MS, ENCH, ENCHANTER_CHARGES, FADE, GEM_DMG, HIT_LOSS, INTERCEPT_MS, LINK, INTERCEPT_MULT, LIFE_DOT, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, LIFE_RALLY, PACK, PACK_FIRST_MS, PACK_MAX, PECK, PECK_DRAIN, PECK_HEAL_MULT, PECK_TICKS,
+  STONE_BLOCK, STONE_THROW, STRIKE_FIRST_MS, STRIKE_MS, SUMMON_CHARGES, SUMMON_SHAPE, SWOOP_FLY_MS, SWOOP_LOCK_MS, isEnchanterCharge, isFamiliar, type ClassId, type FamiliarId, type FamiliarView,
 } from './classes'
 
 export { isValidSpell }
@@ -326,6 +326,9 @@ interface Static {
 export type CastResult = 'ok' | 'invalid' | 'silenced' | 'static' | 'fizzled'
 
 /** What a client needs to draw the fight, from one side's point of view. */
+/** An Enchanter's curses on a fighter, and its own buffs, in ms left. */
+export interface HexView { bomb: number; bombDmg: number; blight: number; jinxed: boolean; siphon: number; rage: number }
+
 export interface CombatView {
   fighters: FighterSpec[] // everyone in the fight, in order (1v1: player, enemy)
   aim: Record<Fid, Fid | null> // who each fighter is aiming at (null = their default target)
@@ -361,6 +364,7 @@ export interface CombatView {
   fog: Record<Fid, number> // ms of Steam left (0 once its misses are used up)
   fogShots: Record<Fid, number> // damage Steam's fog will still make miss
   noHeal: Record<Fid, number> // ms of Grave left (can't heal)
+  hex?: Record<Fid, HexView> // Enchanter curses and buffs (only in fights with an Enchanter)
   power: Record<Fid, Record<string, number>> // weakened elements only: their power now, in % (POWER_FLOOR..99)
   glacier: Record<Fid, number> // ms until an Advancing Glacier reaches them (0 = none)
   familiars: Record<Fid, FamiliarView[]> // a Summoner's pack
@@ -459,6 +463,11 @@ export class Combat {
   private doomScale: Record<Fid, number> = {} // a Doom's power when it landed
   private pack: Record<Fid, Familiar[]> = {}
   private interceptUntil: Record<Fid, number> = {}
+  private siphonUntil: Record<Fid, number> = {}
+  private rageUntil: Record<Fid, number> = {}
+  private jinxed: Record<Fid, boolean> = {}
+  private hexBomb: Record<Fid, { until: number; dmg: number; by: Fid } | null> = {}
+  private blightUntil: Record<Fid, number> = {} // Enchanter Blight: healing cut (ENCH.BLIGHT_HEAL)
   ageless = false // the Summoner lesson: familiars don't tire with time
   private packTick = 0 // when the packs were last advanced
   private dust: Record<Fid, { n: number; power: number; until: number; by: Fid } | null> = {} // power: each dust's strength, added up
@@ -513,6 +522,11 @@ export class Combat {
       this.loss[f.id] = {}
       this.pack[f.id] = []
       this.interceptUntil[f.id] = 0
+      this.siphonUntil[f.id] = 0
+      this.rageUntil[f.id] = 0
+      this.jinxed[f.id] = false
+      this.hexBomb[f.id] = null
+      this.blightUntil[f.id] = 0
       this.dust[f.id] = null
       this.pecked[f.id] = null
     }
@@ -529,7 +543,8 @@ export class Combat {
   }
   /** Everything `id` can charge (what a drain on all its power hits). */
   private chargesOf(id: Fid) {
-    return Object.keys(this.classOf(id) === 'summoner' ? SUMMON_CHARGES : ELEMENTS)
+    const c = this.classOf(id)
+    return Object.keys(c === 'summoner' ? SUMMON_CHARGES : c === 'enchanter' ? ENCHANTER_CHARGES : ELEMENTS)
   }
   private familiar(side: Fid, el: string) {
     return this.pack[side].find((f) => f.id === el)
@@ -641,6 +656,7 @@ export class Combat {
       this.float(side, 'No healing', COMBO_CHARGES.grave.color, now)
       return 0
     }
+    if (delta > 0 && this.blightUntil[side] > now) delta = Math.max(1, Math.round(delta * ENCH.BLIGHT_HEAL))
     if (delta > 0 && this.pecked[side]?.left) delta = Math.max(1, Math.round(delta * PECK_HEAL_MULT))
     this.float(side, delta < 0 ? `${delta}` : `+${delta}`, color, now)
     const by = this.by ?? this.foes(side)[0] ?? null
@@ -664,6 +680,11 @@ export class Combat {
   private knockOut(side: Fid, now: number) {
     this.pack[side] = []
     this.interceptUntil[side] = 0
+    this.siphonUntil[side] = 0
+    this.rageUntil[side] = 0
+    this.jinxed[side] = false
+    this.hexBomb[side] = null
+    this.blightUntil[side] = 0
     this.pecked[side] = null
     this.charge[side] = null
     this.ready[side] = null
@@ -699,6 +720,11 @@ export class Combat {
       amount = Math.round(amount * (1 + BLESS.bonus * this.fxp('bless', by)))
       this.blessedUntil[by] = 0
     }
+    if (amount > 0 && by && this.rageUntil[by] > now) amount = Math.round(amount * ENCH.RAGE_MULT)
+    if (amount > 0 && by && this.jinxed[by]) {
+      amount = Math.round(amount * ENCH.JINX_CUT)
+      this.jinxed[by] = false
+    }
     if (amount > 0 && this.exposedUntil[target] > now) amount = Math.round(amount * (1 + TWILIGHT_EXPOSE * this.fxp('expose', target)))
     if (amount > 0 && this.guardUntil[target] > now) amount = Math.round(amount * (1 - TWILIGHT_GUARD * this.fxp('guard', target)))
     // Fairy dust: gems, ordered familiar hits, and big familiar hits set it off (not passive auto-bites/pecks).
@@ -730,6 +756,8 @@ export class Combat {
     }
     amount = this.aegisTakes(target, amount, now)
     const dealt = Math.max(0, this.changeHp(target, -amount, color, now))
+    if (dealt > 0 && this.hexBomb[target] && this.hexBomb[target]!.until > now) this.hexBomb[target]!.dmg += ENCH.BOMB_PER_HIT
+    if (dealt > 0 && by && this.siphonUntil[by] > now) this.changeHp(by, Math.max(1, Math.round(dealt * ENCH.SIPHON_PCT)), ENCHANTER_CHARGES.blight.color, now)
     if (dealt > 0) for (const f of [...this.pack[target]]) this.spend(target, f, dealt * LIFE_HIT * (HIT_LOSS[f.id] ?? 1) * this.guarded(target, f), now)
     if (mend && by) this.changeHp(by, mend, SUMMON_CHARGES.fairy.color, now)
     return dealt
@@ -1009,7 +1037,8 @@ export class Combat {
 
   /** A held letter was recognized as an element. Returns true if it (newly) charged. */
   sign(side: Fid, el: string, now: number): boolean {
-    if (this.winner || this.isOut(side) || !(this.classOf(side) === 'summoner' ? el in SUMMON_CHARGES : elementOn(el) || (el === COMBO && COMBOS_ON)) || this.isSilenced(side, now) || this.isLocked(side, now) || this.ready[side]) return false
+    const cls = this.classOf(side)
+    if (this.winner || this.isOut(side) || !(cls === 'summoner' ? el in SUMMON_CHARGES : cls === 'enchanter' ? isEnchanterCharge(el) : elementOn(el) || (el === COMBO && COMBOS_ON)) || this.isSilenced(side, now) || this.isLocked(side, now) || this.ready[side]) return false
     const c = this.charge[side]
     // Mixing a combo: element letters go into the mix instead of replacing the charge.
     if (c?.el === COMBO && MIXABLE.includes(el)) {
@@ -1154,6 +1183,147 @@ export class Combat {
     return this.cast(side, PACK, shape, now)
   }
 
+  /** Enchanter: Push = Curse / Light Hex, Pull = Offensive Buff / Blood Rage, Drop (Verdict) = Detonate timers early. */
+  enchanterCommand(side: Fid, dir: 'push' | 'pull' | 'drop', now: number): CastResult | null {
+    if (this.winner || this.isOut(side)) return null
+    if (this.parryLockUntil[side] > now || this.isLocked(side, now) || this.isSilenced(side, now)) return null
+    const r = this.ready[side]
+    if (!r || !isEnchanterCharge(r.el)) return null
+    const el = r.el
+    const shape = r.shape
+    const target = this.targetOf(side, el, shape === 'veil' ? 'line' : shape) // the Veil rune is Shroud's self-aim shape elsewhere: Jinx goes at a foe
+    if (!target) return null
+    // Dec 14: a line is only Light Hex (Push) or, on Verdict, Detonate (Drop). A rune is a Curse (Push) or Buff (Pull).
+    // Anything else does nothing and keeps the spell readied.
+    if (shape === 'line' ? !(dir === 'push' || (dir === 'drop' && el === 'verdict')) : dir === 'drop') return null
+    const color = ENCHANTER_CHARGES[el].color
+    // Dec 14: every Light Hex shares one power ('hex'), so rotating charges doesn't dodge the drop. Detonate uses Verdict's.
+    const pk = shape === 'line' && dir === 'push' ? 'hex' : el
+    const castPower = this.powerOf(side, pk, now)
+    this.loss[side][pk] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(side, pk, now) + 1), at: now }
+    this.charge[side] = null
+    this.ready[side] = null
+    this.liftDoom(side, castPower, now)
+
+    // Drop on Verdict's line: Detonate active timers early!
+    if (dir === 'drop') {
+      let popped = false
+      const b = this.hexBomb[target]
+      if (b && b.until > now) {
+        this.hexBomb[target] = null
+        const bolt = this.bolt(side, target, 'Hex Bomb!', ENCHANTER_CHARGES.fury.color, 'hit', now, 'fury', 'bomb_pop')
+        bolt.fly = 200
+        bolt.parryable = true
+        bolt.parryMs = PARRY_WINDOW_MS
+        this.launch({ caster: side, target, el: 'fury', shape: 'bomb_pop', landAt: now + bolt.fly, bolt, burst: Math.round(b.dmg) })
+        popped = true
+      }
+      if (this.shield[side]?.stored) {
+        this.release(side, now)
+        popped = true
+      }
+      if (this.doomAt[target] > now) {
+        const d = Math.round(ENCH.DOOM_DMG * 0.7 * (this.doomScale[target] ?? 1))
+        this.doomAt[target] = 0
+        this.by = side
+        this.hurt(target, d, ENCHANTER_CHARGES.time.color, now)
+        this.by = null
+        this.float(target, 'Doom popped!', ENCHANTER_CHARGES.time.color, now)
+        popped = true
+      }
+      this.float(side, popped ? 'Detonate!' : 'No timers', color, now)
+      this.note(side, 'Detonate', popped ? 'Triggered active timers' : 'Nothing ticking', color, popped, now)
+      this.update(now)
+      return 'ok'
+    }
+
+    // Blood Rage: flame + Pull on Fury
+    if (dir === 'pull' && el === 'fury') {
+      this.changeHp(side, -ENCH.RAGE_COST, color, now)
+      this.rageUntil[side] = now + ENCH.RAGE_MS
+      this.float(side, 'Blood Rage!', color, now)
+      this.note(side, 'Blood Rage', `-${ENCH.RAGE_COST} HP → +35% dmg (5s)`, color, true, now)
+      this.update(now)
+      return 'ok'
+    }
+
+    // Light Hex: line + Push on any charge
+    if (shape === 'line') {
+      const bolt = this.bolt(side, target, 'Light Hex', color, 'hit', now, el, 'line')
+      bolt.tier = 'light'
+      bolt.fly = FLY_MS.light
+      bolt.parryable = true
+      bolt.power = castPower
+      bolt.parryMs = parryMs(bolt)
+      this.launch({ caster: side, target, el, shape: 'line', landAt: now + bolt.fly, bolt, castPower, burst: Math.max(1, Math.round(ENCH.LIGHT_DMG * castPower)) })
+      this.note(side, 'Light Hex', 'Fast poke', color, true, now)
+      this.update(now)
+      return 'ok'
+    }
+
+    // Pull (Offensive Buffs)
+    if (dir === 'pull') {
+      if (el === 'blight') {
+        this.siphonUntil[side] = now + ENCH.SIPHON_MS
+        this.float(side, 'Siphon!', color, now)
+        this.note(side, 'Siphon', 'Hits steal 35% HP (5s)', color, true, now)
+      } else if (el === 'ward') {
+        this.shield[side] = { cap: ENCH.AEGIS_MAX, brk: AEGIS_BREAK, took: 0, stored: 0, until: now + ENCH.AEGIS_MS }
+        this.float(side, 'Aegis!', color, now)
+        this.note(side, 'Aegis', 'Absorbs hits & charges counter-blast', color, true, now)
+      } else if (el === 'time') {
+        // Prolong (Dec 14, was Overclock): your curses on the foe last longer, so there's time to stack them for Execute.
+        const add = Math.round(ENCH.PROLONG_MS * castPower)
+        let n = 0
+        if (this.blightUntil[target] > now) { this.blightUntil[target] += add; n++ }
+        if (this.exposedUntil[target] > now) { this.exposedUntil[target] += add; n++ }
+        const hb = this.hexBomb[target]
+        if (hb && hb.until > now) { hb.until += add; n++ }
+        this.float(side, n ? 'Prolong!' : 'No curses', color, now)
+        this.note(side, 'Prolong', n ? `${n} curse${n > 1 ? 's' : ''} +${(add / 1000).toFixed(1)}s` : 'No curses to prolong', color, n > 0, now)
+      } else if (el === 'veil') {
+        if (!(this.shroudUntil[side] > now)) this.shroudHp[side] = this.hp[side]
+        this.shroudUntil[side] = now + ENCH.SHROUD_MS // Dec 14: stealth only (its +25% fed an Aegis/Shroud loop)
+        this.float(side, 'Shroud!', color, now)
+        this.note(side, 'Shroud', 'Hidden', color, true, now)
+      } else if (el === 'verdict') {
+        this.exposedUntil[side] = 0
+        this.noHealUntil[side] = 0
+        this.blightUntil[side] = 0
+        this.jinxed[side] = false
+        this.doomAt[side] = 0
+        this.changeHp(side, Math.round(ENCH.PURGE_HEAL * castPower), color, now)
+        this.float(side, 'Purge!', color, now)
+        this.note(side, 'Purge', 'Cleansed + healed', color, true, now)
+      }
+      this.update(now)
+      return 'ok'
+    }
+
+    // Push (Signature Curses)
+    if (el === 'time') {
+      this.doomAt[target] = now + ENCH.DOOM_MS
+      this.doomBy[target] = side
+      this.doomScale[target] = castPower
+      this.float(target, 'Doomed!', color, now)
+      this.note(side, 'Doom', '3s clock — cast strong or take dmg', color, true, now)
+      this.update(now)
+      return 'ok'
+    }
+    const name = el === 'blight' ? 'Blight' : el === 'ward' ? 'Expose' : el === 'fury' ? 'Hex Bomb' : el === 'veil' ? 'Jinx' : 'Execute'
+    const baseDmg = el === 'blight' ? ENCH.BLIGHT_HIT : el === 'ward' ? ENCH.EXPOSE_HIT : el === 'fury' ? ENCH.BOMB_HIT : el === 'veil' ? ENCH.JINX_HIT : ENCH.EXEC_BASE
+    const bolt = this.bolt(side, target, name, color, 'hit', now, el, shape)
+    bolt.tier = 'signature'
+    bolt.fly = FLY_MS.signature
+    bolt.parryable = true
+    bolt.power = castPower
+    bolt.parryMs = parryMs(bolt)
+    this.launch({ caster: side, target, el, shape, landAt: now + bolt.fly, bolt, castPower, burst: Math.max(1, Math.round(baseDmg * castPower)) })
+    this.note(side, name, '', color, true, now)
+    this.update(now)
+    return 'ok'
+  }
+
   /** A push toward the camera: throws the readied spell. Returns null if there was nothing to throw.
    *  (The quick interrupt, a push with no drawing, was removed Nov 30.) */
   push(side: Fid, now: number, heldMs = 0, snap = false, arc = false): CastResult | null {
@@ -1166,6 +1336,7 @@ export class Combat {
     const r = this.ready[side]
     let el: string, shape: string
     if (r?.el === PACK) return this.packCommand(side, 'rally', now)
+    if (r && isEnchanterCharge(r.el)) return this.enchanterCommand(side, 'push', now)
     if (r) [el, shape] = [r.el, r.shape]
     else return this.release(side, now) // nothing readied: releases an Aegis, if one holds anything
     const k = canLob(el, shape) ? lobK(heldMs) : 0
@@ -1378,6 +1549,7 @@ export class Combat {
       // A weak parry lets the rest through: at 70% parry power, 30% of the spell still hits you.
       if (parryPower < 1) this.leak(f, side, 1 - parryPower, now)
       if (this.winner) return null // what got through ended it
+      else if (isEnchanterCharge(f.el)) this.shakeCurse(side, now)
       const reflects = f.reflects ?? 0
       if (reflects >= REFLECT_POWER.length) {
         // The last parry of a chain: the spell is destroyed (nothing goes back).
@@ -1399,6 +1571,17 @@ export class Combat {
     }
     this.stats[side].parries++
     return result
+  }
+
+  /** A clean parry of an Enchanter spell clears one curse: Expose first, then Blight, then Jinx. Doom and the Hex
+   *  Bomb have their own answers (a strong cast, a parry when it goes off). */
+  private shakeCurse(side: Fid, now: number) {
+    const name = this.exposedUntil[side] > now ? 'Expose' : this.blightUntil[side] > now ? 'Blight' : this.jinxed[side] ? 'Jinx' : null
+    if (!name) return
+    if (name === 'Expose') this.exposedUntil[side] = 0
+    else if (name === 'Blight') this.blightUntil[side] = 0
+    else this.jinxed[side] = false
+    this.float(side, `${name} shaken off`, '#ffffff', now)
   }
 
   /** Part of a parried spell gets through a weak parry: only its direct damage, at `share` of its power, lands
@@ -1497,6 +1680,39 @@ export class Combat {
       bolt.to = next
     }
     const color = chargeInfo(el).color
+
+    if (isEnchanterCharge(el)) {
+      let dmg = this.landBurst ?? Math.round(ENCH.LIGHT_DMG * this.landScale)
+      if (el === 'verdict' && shape !== 'line') {
+        let curses = 0
+        if (this.blightUntil[target] > now) { curses++; this.blightUntil[target] = 0 }
+        if (this.exposedUntil[target] > now) { curses++; this.exposedUntil[target] = 0 }
+        if (this.doomAt[target] > now) { curses++; this.doomAt[target] = 0 }
+        if (this.hexBomb[target] && this.hexBomb[target]!.until > now) { curses++; this.hexBomb[target] = null }
+        if (this.jinxed[target]) { curses++; this.jinxed[target] = false }
+        dmg = Math.round((ENCH.EXEC_BASE + ENCH.EXEC_PER_CURSE * curses) * this.landScale)
+        if (curses > 0) this.float(target, `Executed ×${curses}!`, color, now)
+      }
+      this.hit(target, dmg, color, now)
+      if (shape === 'star' && el === 'blight') {
+        this.blightUntil[target] = now + ENCH.BLIGHT_MS
+        this.ticking.push({ side: target, by: caster, amount: -ENCH.BLIGHT_TICK * this.landScale, color, left: 6, next: now + TICK_MS })
+        this.float(target, 'Blighted!', color, now)
+      } else if (shape === 'aegis' && el === 'ward') {
+        this.exposedUntil[target] = now + ENCH.EXPOSE_MS
+        this.fxPower[`expose:${target}`] = this.landScale
+        this.float(target, 'Exposed!', color, now)
+      } else if (shape === 'flame' && el === 'fury') {
+        this.hexBomb[target] = { until: now + ENCH.BOMB_MS, dmg: Math.round(ENCH.BOMB_BASE * this.landScale), by: caster }
+        this.float(target, 'Hex Bomb!', color, now)
+      } else if (shape === 'veil' && el === 'veil') {
+        this.jinxed[target] = true
+        const tCharge = this.charge[target]?.el
+        if (tCharge) this.drain(target, [tCharge], ENCH.JINX_DRAIN, now)
+        this.float(target, 'Jinxed!', color, now)
+      }
+      return
+    }
 
 
     if (shape === COUNTER || shape === QUICK) {
@@ -1864,12 +2080,15 @@ export class Combat {
         f.nextAt += ms
       }
       if (this.interceptUntil[s]) this.interceptUntil[s] += ms
+      if (this.siphonUntil[s]) this.siphonUntil[s] += ms
+      if (this.rageUntil[s]) this.rageUntil[s] += ms
+      if (this.hexBomb[s]) this.hexBomb[s]!.until += ms
       const dust = this.dust[s]
       if (dust) dust.until += ms
       const pk = this.pecked[s]
       if (pk) pk.next += ms
       if (this.shroudUntil[s]) this.shroudUntil[s] += ms
-      for (const t of [this.guardUntil, this.exposedUntil, this.soakedUntil, this.groundedUntil, this.blessedUntil, this.fogUntil, this.noHealUntil]) if (t[s]) t[s] += ms
+      for (const t of [this.guardUntil, this.exposedUntil, this.soakedUntil, this.groundedUntil, this.blessedUntil, this.fogUntil, this.noHealUntil, this.blightUntil]) if (t[s]) t[s] += ms
     }
     if (this.packTick) this.packTick += ms
     for (const t of this.ticking) t.next += ms
@@ -1963,6 +2182,17 @@ export class Combat {
       }
     }
     if (this.ticking.length) this.ticking = this.ticking.filter((t) => t.left > 0 && !this.winner)
+    for (const s of this.ids) {
+      const b = this.hexBomb[s]
+      if (b && now >= b.until && !this.winner) {
+        this.hexBomb[s] = null
+        const bolt = this.bolt(b.by, s, 'Hex Bomb!', ENCHANTER_CHARGES.fury.color, 'hit', now, 'fury', 'bomb_pop')
+        bolt.fly = 200
+        bolt.parryable = true
+        bolt.parryMs = PARRY_WINDOW_MS
+        this.launch({ caster: b.by, target: s, el: 'fury', shape: 'bomb_pop', landAt: now + bolt.fly, bolt, burst: Math.round(b.dmg) })
+      }
+    }
     if (this.floats.length) this.floats = this.floats.filter((f) => now - f.t < 1200)
     if (this.marks.length) this.marks = this.marks.filter((m) => now - m.t < 600)
     if (this.notes.length) this.notes = this.notes.filter((n) => now - n.t < 2000)
@@ -2035,6 +2265,19 @@ export class Combat {
       fog: per((s) => (this.fogShots[s] > 0 ? Math.max(0, this.fogUntil[s] - now) : 0)),
       fogShots: per((s) => (this.fogUntil[s] > now ? this.fogShots[s] : 0)),
       noHeal: per((s) => Math.max(0, this.noHealUntil[s] - now)),
+      ...(this.ids.some((s) => this.classOf(s) === 'enchanter') && {
+        hex: per((s) => {
+          const b = this.hexBomb[s]
+          return {
+            bomb: b && b.until > now ? b.until - now : 0,
+            bombDmg: b && b.until > now ? Math.round(b.dmg) : 0,
+            blight: Math.max(0, this.blightUntil[s] - now),
+            jinxed: !!this.jinxed[s],
+            siphon: Math.max(0, this.siphonUntil[s] - now),
+            rage: Math.max(0, this.rageUntil[s] - now),
+          }
+        }),
+      }),
       power: skipPower
         ? {}
         : per((s) => {

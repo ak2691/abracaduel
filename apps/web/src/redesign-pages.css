@@ -658,6 +658,12 @@ html[data-theme] body :is(button, [role="button"]):not(.band):not(:disabled):act
 .dm.dz .dz-range::-moz-range-thumb { width: 12px; height: 16px; background: #fff; border: 0; border-radius: 0; }
 .dm.dz .dz-range:hover::-webkit-slider-thumb { background: #8fd8ff; }
 .dm.dz .dz-range:hover::-moz-range-thumb { background: #8fd8ff; }
+.dm.dz .dz-cls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.dm.dz .dz-cls button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 12px 4px 10px; border: 0; border-radius: 0; background: #16171e; box-shadow: none; font: inherit; font-family: var(--title, inherit); font-weight: 700; font-size: 16px; color: #8d8ba0; cursor: pointer; }
+.dm.dz .dz-cls button svg { width: 34px; height: 34px; fill: currentColor; }
+.dm.dz .dz-cls button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm.dz .dz-cls button:hover { background: #1d1f28; color: #e8e6f0; }
+.dm.dz .dz-cls button.on { background: #2a1a12; color: #ffc29a; }
 .dm.dz .dz-seg { margin-left: auto; display: flex; gap: 2px; }
 .dm.dz .dz-seg button { min-width: 52px; padding: 3px 12px; border: 0; border-radius: 0; background: #0b0c11; font: inherit; font-weight: 700; font-size: 16px; color: #55546a; cursor: pointer; box-shadow: none; }
 .dm.dz .dz-seg button:hover { color: #c9c7d6; background: #1d1f28; }

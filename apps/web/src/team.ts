@@ -71,6 +71,9 @@ export class TeamArena implements Arena {
   packCmd(cmd: 'rally' | 'intercept') {
     this.combat.packCommand('player', cmd, performance.now())
   }
+  enchCmd(dir: 'push' | 'pull' | 'drop') {
+    this.combat.enchanterCommand('player', dir, performance.now())
+  }
   push(heldMs = 0, snap = false, arc = false) {
     this.combat.push('player', performance.now(), heldMs, snap, arc)
   }

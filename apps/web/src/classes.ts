@@ -1,8 +1,9 @@
 // Wizard classes and the Summoner's kit (design: plans/classes.md). The rules that use these live in combat.ts.
 // Numbers were set from crude simulated duels (Dec 13, plans/balance.md), to tune in playtests.
 
-export type ClassId = 'elementalist' | 'summoner'
+export type ClassId = 'elementalist' | 'summoner' | 'enchanter'
 export type FamiliarId = 'wolf' | 'dragon' | 'golem' | 'fairy' | 'raven'
+export type EnchanterId = 'blight' | 'ward' | 'time' | 'fury' | 'veil' | 'verdict'
 
 export interface SummonCharge {
   name: string
@@ -30,8 +31,9 @@ export const SUMMON_SIGN_DESC: Record<string, { name: string; img: string; cue: 
   raven: { name: 'L', img: '/hands/sign-l.png', cue: 'Index finger up, thumb out to the side, the rest folded' },
   pack: { name: 'V', img: '/hands/sign-v.png', cue: 'Index and middle fingers up in a V, the other two folded' },
 }
-/** The picture of a sign: a Summoner charge's own hand, or an ASL letter. */
-export const signImg = (sign: string) => SUMMON_SIGN_DESC[sign]?.img ?? `/asl/${sign}.png`
+/** The picture of a sign: a Summoner charge's own hand, an Enchanter charge's ASL letter, or an ASL letter. */
+export const signImg = (sign: string) =>
+  SUMMON_SIGN_DESC[sign]?.img ?? `/asl/${isEnchanterCharge(sign) ? ENCHANTER_CHARGES[sign].letter : sign}.png`
 /** Which Summoner sign a hand is making: only these six compete, so nothing else can be read by mistake. */
 export function readSummonSign(prob: (letter: string) => number) {
   let best = { letter: '', confidence: 0 }
@@ -113,6 +115,75 @@ export const LINK = {
 }
 export const INTERCEPT_MS = 2400 // Intercept: next direct hit is absorbed by the pack instead of the wizard's HP
 export const INTERCEPT_MULT = 1.5 // pack takes 1.5x life damage when intercepting (saves HP, risks your board)
+
+// ---- Enchanter (V3 tuned prototype: Push = Curse, Pull = Buff, Drop = Detonate) -------------
+
+export const ENCHANTER_CHARGES: Record<EnchanterId, SummonCharge> = {
+  blight: { name: 'Blight', color: '#7be06b', letter: 'B', reads: ['B'] },
+  ward: { name: 'Ward', color: '#63d2ff', letter: 'A', reads: ['A'] },
+  time: { name: 'Time', color: '#ffd166', letter: 'O', reads: ['O'] },
+  fury: { name: 'Fury', color: '#ff5f6d', letter: 'F', reads: ['F'] },
+  veil: { name: 'Veil', color: '#b58cff', letter: 'V', reads: ['V'] },
+  verdict: { name: 'Verdict', color: '#ff8a3d', letter: 'U', reads: ['U'] },
+}
+
+export const ENCHANTER_SHAPE: Record<EnchanterId, string> = {
+  blight: 'star',
+  ward: 'aegis',
+  time: 'hourglass',
+  fury: 'flame',
+  veil: 'veil',
+  verdict: 'blade',
+}
+
+export const isEnchanterCharge = (el: string): el is EnchanterId => el in ENCHANTER_SHAPE
+
+/** What an Enchanter charge can cast: its signature rune, or a fast line (Light Hex / Blood Rage / Detonate). */
+export const enchanterShapes = (el: string): string[] =>
+  isEnchanterCharge(el) ? ['line', ENCHANTER_SHAPE[el]] : []
+
+const ENCH_CURSE_NAME: Record<EnchanterId, string> = {
+  blight: 'Blight',
+  ward: 'Expose',
+  time: 'Doom',
+  fury: 'Hex Bomb',
+  veil: 'Jinx',
+  verdict: 'Execute',
+}
+export const enchanterName = (el: string, shape: string) =>
+  isEnchanterCharge(el) ? (shape === 'line' ? (el === 'verdict' ? 'Detonate' : 'Light Hex') : ENCH_CURSE_NAME[el]) : el
+
+export const ENCH = {
+  LIGHT_DMG: 11,
+  BLIGHT_HIT: 22,
+  BLIGHT_TICK: 2.5,
+  BLIGHT_MS: 10000, // the curse (healing cut, counts for Execute); its poison still ticks over 6 s
+  BLIGHT_HEAL: 0.5, // healing on a Blighted foe is cut to this share
+  SIPHON_MS: 5000,
+  SIPHON_PCT: 0.35,
+  EXPOSE_HIT: 22,
+  EXPOSE_MS: 8000,
+  EXPOSE_MULT: 1.3,
+  AEGIS_MS: 5000,
+  AEGIS_MAX: 12,
+  DOOM_MS: 3000,
+  DOOM_DMG: 30,
+  PROLONG_MS: 4000, // Time Pull: the foe's Blight, Expose and Hex Bomb last this much longer
+  BOMB_HIT: 16,
+  BOMB_BASE: 8,
+  BOMB_PER_HIT: 8,
+  BOMB_MS: 5000,
+  RAGE_COST: 12,
+  RAGE_MS: 5000,
+  RAGE_MULT: 1.35,
+  JINX_HIT: 22,
+  JINX_CUT: 0.72,
+  JINX_DRAIN: 0.15, // share of the foe's held charge Jinx drains
+  SHROUD_MS: 5000,
+  EXEC_BASE: 12,
+  EXEC_PER_CURSE: 20,
+  PURGE_HEAL: 12,
+} as const
 
 /** A familiar as the screen sees it. */
 export interface FamiliarView {

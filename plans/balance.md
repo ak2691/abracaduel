@@ -1086,3 +1086,30 @@ small alone (~9% per element per heavy) but stacks with Plasma; watch Plasma -> 
   - **Orders 20%, Wolf link 25%: 55 / 40 / 44 / 48. Kept.** Each level is off by about 7 points.
 - Why those two: beginners lean on familiars acting by themselves (the Wolf link speeds that up), experts on orders.
 - Pairs afterwards, short run: 84 to 115% of the average pair (Wolf + Dragon lowest, Golem + Fairy highest).
+
+## Dec 14: Enchanter rework (no class sims yet)
+- Blight curse 6 s -> 10 s (healing halved instead of blocked), Expose 5 s -> 8 s, Jinx drain 50% -> 15%.
+- Overclock -> Prolong (+4 s on Blight, Expose, Hex Bomb). Purge no longer gives +25% next hit.
+- A clean parry of an Enchanter spell removes one curse.
+- Node check: Blight, Expose, Jinx, then Execute = 16 + 20 + 32 + 72 damage. Not yet checked against the other classes.
+
+## Dec 14: Enchanter class duels (rough: 1 round, 200 fights each)
+| Enchanter wins vs | Beginner | Expert |
+|---|---|---|
+| Elementalist | 17% | 71% |
+| Summoner | 6% | 98% |
+- Experts win by looping Aegis (Pull), Shroud (Pull) and Light Hex; curses are barely used (Hex Bomb 3-4%). Beginners play curses into Execute and lose.
+- Suspects: Light Hex is the same 11 on all six charges, so rotating charges dodges power loss; Aegis gives a free 12 counter-blast every cast; Shroud's +25% stacks on that.
+- Not tuned yet.
+
+## Dec 14: Enchanter fixes, class duels again (rough, 200 fights each)
+| Change | Beginner vs Elem / Summ | Expert vs Elem / Summ |
+|---|---|---|
+| Before | 17 / 6 | 71 / 98 |
+| Light Hex one shared power; Aegis no free +12 | 26 / 8 | 59 / 82 |
+| + Shroud no +25%; Aegis 25 -> 18; Execute +16 -> +20 per curse | 27 / 9 | 54 / 77 |
+| + Aegis 18 -> 12; Execute base 24 -> 12 (kept) | 14 / 6 | 37 / 54 |
+- Experts still cast mostly Aegis and Shroud. Shroud only hides you from a person, so in the sim it's a free pause (a sim artifact).
+- Beginners play curses into Execute and still lose badly. Not solved; may be the sim's slow beginner hands on long runes, worth a playtest before more cuts.
+| + curse hits 16 -> 22, Hex Bomb 12 -> 16 (kept) | 34 / 15 | 41 / 61 |
+- Beginners vs the Summoner stay low; Summoner beginners also beat Elementalist beginners (55%), and Summoner balance is frozen, so left for playtesting.

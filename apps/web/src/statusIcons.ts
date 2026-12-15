@@ -44,6 +44,11 @@ export const ROW_ICONS = {
   dust: 'M8 4l1.2 3.8L13 9l-3.800 1.200L8 14l-1.200-3.800L3 9l3.800-1.200z M17 12l.9 2.600 2.600.9-2.600.9L17 19l-.9-2.600-2.600-.9 2.600-.9z',
   doom: 'M12 3a7 7 0 0 0-7 7c0 2.5 1.2 4 2.5 5v3.5h9V15c1.3-1 2.5-2.5 2.5-5a7 7 0 0 0-7-7z M8.7 10.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0 M12.7 10.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0 M10.5 18.5v2 M13.5 18.5v2',
   glacier: 'M3 19l6-10 3 4 3-6 6 12z',
+  hexBomb: 'M11 8a6.5 6.5 0 1 0 2 0z M13 8l2-3 M15 5l2-1 M15 5l1 2',
+  blight: 'M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z',
+  jinx: 'M4 4l16 16 M20 4L4 20 M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10',
+  siphon: 'M12 3c3 4.5 6 8 6 11a6 6 0 0 1-12 0c0-3 3-6.5 6-11z M9 14l3 3 3-3',
+  rage: 'M5 20l4-8-3-1 7-9-2 7 4 1-8 10z',
 } as const
 export type RowIcon = keyof typeof ROW_ICONS | HandState
 
@@ -75,6 +80,11 @@ export const ICON_NAMES: Record<RowIcon, string> = {
   dust: 'Fairy dust: their next hit sets it off. Parry to clear it',
   doom: 'Doom: before it ends, throw a spell at 70% power or higher',
   glacier: 'Glacier on its way',
+  hexBomb: 'Hex Bomb: goes off when its time is up (the number: its damage). Each hit adds more',
+  blight: 'Blighted: healing cut in half. A clean parry shakes off a curse',
+  jinx: 'Jinxed: your next hit does less',
+  siphon: 'Siphon: your hits heal you',
+  rage: 'Blood Rage: your hits do more',
 }
 
 /** Each icon's glyph colour (Dec 12): the same colour as that status's look on the body in 3D (burn orange,
@@ -84,4 +94,5 @@ export const ICON_COLORS: Record<RowIcon, string> = {
   chill: '#9fdcff', static: '#ffe14d', storm: '#c9d2ff', burn: '#ff8a3d', regen: '#7dffa0', aegis: '#ffd24d', mirror: '#e8f2ff',
   shroud: '#b9b2d6', guard: '#d6b8ff', exposed: '#c58aff', soaked: '#5aa8ff', grounded: '#c89a62', blessed: '#ffe27a',
   fog: '#e8ecf4', noHeal: '#ff8aa0', dust: '#ff9ad5', doom: '#c58aff', glacier: '#9fdcff',
+  hexBomb: '#ff5f6d', blight: '#7be06b', jinx: '#b58cff', siphon: '#7be06b', rage: '#ff5f6d',
 }

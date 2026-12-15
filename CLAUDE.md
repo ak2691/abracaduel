@@ -1,5 +1,8 @@
 # Project notes
 
+**Every agent: also read [docs/agent-rules.md](docs/agent-rules.md).** It holds the owner's rules for each kind of task
+(new spells and abilities, signs and drawings, UI and text, 3D, git). Follow the section for your task.
+
 ## Before finishing anything: lint and typecheck
 
 CI runs `npm run lint --prefix apps/web` and fails on any ESLint error. Before calling a change done, run both and

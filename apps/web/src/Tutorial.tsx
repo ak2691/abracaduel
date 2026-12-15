@@ -86,7 +86,7 @@ const HINTS: Record<string, string> = {
 /** What the dummy does during a step (SpellPage sets it up). 'watch': passed; it stops while the last hit lands. */
 export type TryKind = 'parry' | 'two' | 'counter' | 'lob' | 'spell' | 'watch' | 'summon' | 'fresh' | 'cancel'
 type Step =
-  | { kind: 'spell'; el: string; shape: string; title?: string; tip?: string; move?: 'Drop' | 'Lift' } // move: thrown fast or slow
+  | { kind: 'spell'; el: string; shape: string; title?: string; tip?: string; move?: 'Drop' | 'Lift' | 'Pull'; expect?: string } // move: thrown fast, slow, or pulled
   | { kind: 'counter'; title: string } // the dummy holds Fire: counter it with Water
   | { kind: 'hands' | 'parry' | 'power' | 'lob' | 'two'; title: string }
 interface Chapter {
@@ -171,6 +171,29 @@ const SUMMONER: Chapter = {
     spell(PACK, 'aegis', 'Pack: Intercept'),
   ],
 }
+/** The Enchanter lesson, run inside Training (Polarity casting: Push = Curse, Pull = Offensive Buff, Drop = Detonate). */
+const ENCHANTER: Chapter = {
+  id: 'enchanter',
+  name: 'Enchanter',
+  color: '#b58cff',
+  steps: [
+    { ...spell('blight', 'line', 'Light Hex (Push): fast 11-dmg poke to chip or charge Hex Bomb'), expect: 'Light Hex' } as Step,
+    { ...spell('blight', 'star', 'Blight (Push): 22 damage, poison, and their healing halved for 10 s'), expect: 'Blight' } as Step,
+    { ...spell('blight', 'star', 'Siphon (Pull): 5s lifesteal — your direct hits steal 35% HP'), move: 'Pull', expect: 'Siphon' } as Step,
+    { ...spell('ward', 'aegis', 'Expose (Push): 22 damage, and they take more damage for 8 s'), expect: 'Expose' } as Step,
+    { ...spell('ward', 'aegis', 'Aegis (Pull): a 5 s shield that takes 12 damage, then sends it back'), move: 'Pull', expect: 'Aegis' } as Step,
+    { ...spell('time', 'hourglass', 'Doom (Push): 3s clock — foe must cast strong or take 30 dmg'), expect: 'Doom' } as Step,
+    { ...spell('time', 'hourglass', 'Prolong (Pull): your Blight, Expose and Hex Bomb on them last 4 s longer'), move: 'Pull', expect: 'Prolong' } as Step,
+    { ...spell('fury', 'flame', 'Hex Bomb (Push): sticks a 5s bomb; each hit charges +8 dmg before pop'), expect: 'Hex Bomb' } as Step,
+    { ...spell('verdict', 'line', 'Detonate (U, line, Drop): sets off the Hex Bomb now, before it runs out'), move: 'Drop', expect: 'Detonate' } as Step,
+    { ...spell('fury', 'flame', 'Blood Rage (Pull): pay 12 HP for +35% damage for 5 s'), move: 'Pull', expect: 'Blood Rage' } as Step,
+    { ...spell('veil', 'veil', 'Jinx (Push): 22 damage + cuts foe next hit by 28% & drains charge'), expect: 'Jinx' } as Step,
+    { ...spell('veil', 'veil', 'Shroud (Pull): hides you for 5 s'), move: 'Pull', expect: 'Shroud' } as Step,
+    { ...spell('verdict', 'blade', 'Execute (Push): 12 damage, +20 for each curse on them, and clears those curses'), expect: 'Execute' } as Step,
+    { ...spell('verdict', 'blade', 'Purge (Pull): clears curses on you and heals 12'), move: 'Pull', expect: 'Purge' } as Step,
+  ],
+}
+
 /** The Raven's order has to stop a cast, not just go out. */
 const mustCancel = (s: Step | undefined) => s?.kind === 'spell' && s.el === 'raven' && s.shape === 'line'
 const SUMMON_NAMES = new Set(Object.keys(SUMMON_CHARGES).flatMap((el) => summonShapes(el).map((shape) => summonName(el, shape))))
@@ -195,11 +218,11 @@ function signsIn(signs: string[], el: string, charge: string | null | undefined,
 type Pic = { sign: string } | { shape: string } | { hands: 'both' | 'open' | 'parry' | 'drop' } | { aim: 'left' | 'right' }
 type Now = { text: string; hint?: string; then?: string; pic: Pic; at?: 0 | 1 | 2; color?: string }
 
-export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, onClose }: { summoner?: boolean; lesson?: 'summoner' | 'elementalist'; onClose?: () => void; fight: Snapshot; drawHand: Hand; onTry: (kind: TryKind | null) => void; handsRef: React.RefObject<boolean> }) {
+export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, onClose }: { summoner?: boolean; lesson?: 'summoner' | 'elementalist' | 'enchanter'; onClose?: () => void; fight: Snapshot; drawHand: Hand; onTry: (kind: TryKind | null) => void; handsRef: React.RefObject<boolean> }) {
   const mode = lesson ?? (summoner ? 'summoner' : null)
   const [ch, setCh] = useState(mode ?? 'core')
   const [i, setI] = useState(0) // steps.length = the end card
-  const chapter = mode === 'summoner' ? SUMMONER : mode === 'elementalist' ? ELEMENTALIST_NEW : CHAPTERS.find((c) => c.id === ch)!
+  const chapter = mode === 'summoner' ? SUMMONER : mode === 'elementalist' ? ELEMENTALIST_NEW : mode === 'enchanter' ? ENCHANTER : CHAPTERS.find((c) => c.id === ch)!
   const step = chapter.steps[i] as Step | undefined
   const [done, setDone] = useState<Record<string, number[]>>({})
   const [passed, setPassed] = useState<string | null>(null) // the word shown while the last hit lands
@@ -266,6 +289,12 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
       const mine = n.side === 'player'
       const cast = mine && n.ok && (summoner ? SUMMON_NAMES.has(n.name) : SPELL_FORMS.has(n.detail))
       if (mine && !n.ok && n.detail) setMiss({ text: n.detail, t: n.t })
+      if (mode === 'enchanter' && step.kind === 'spell' && mine && n.ok) {
+        const want = step.expect ?? spellName(step.el, step.shape)
+        if (n.name === want) return pass('Nice!')
+        setMiss({ text: `That was ${n.name} — try ${step.move ? `${step.move}ing` : 'pushing'} your open hand`, t: n.t })
+        continue
+      }
       if (summoner && step.kind === 'spell') {
         if (mustCancel(step)) {
           if (n.side === 'enemy' && n.name === 'Cancelled!') return pass('Cancelled!')

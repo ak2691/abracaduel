@@ -56,6 +56,7 @@ export interface Arena {
   cleared(): void // a stroke too short to count
   push(heldMs?: number, snap?: boolean, arc?: boolean): void // a push toward the camera (heldMs: Lob; snap: hand dropped, fast; arc: hand lifted, slow)
   packCmd?(cmd: 'rally' | 'intercept'): void // Pack: the hand move after its line picks the command
+  enchCmd?(dir: 'push' | 'pull' | 'drop'): void // Enchanter: Push = Curse, Pull = Buff, Drop = Detonate
   pull?(): void // a Lob's pull back started (online: the server times it and shows the opponent)
   pullStart?(): number | null // online: when the server confirmed your pull (your hold ring starts then; null = not yet)
   parry(): void // both hands pushed at once
@@ -413,7 +414,7 @@ type EnemyCast = ReturnType<typeof spellOf> & {
 const isDirect = (el: string, shape: string) => el !== 'A' && shape !== 'scythe' && shape !== 'veil' && shape !== COUNTER && shape !== QUICK
 
 /** What a bot needs from the fight. The bot is always 'enemy', and you 'player'. */
-export type FightLike = Pick<Combat, 'chargeOf' | 'clearCast' | 'cursed' | 'drawing' | 'drew' | 'isLocked' | 'isSilenced' | 'packCommand' | 'parry' | 'powerOf' | 'push' | 'sign' | 'staticAt' | 'strokeCancelled' | 'strokeSince' | 'uncharge' | 'update' | 'view'> & {
+export type FightLike = Pick<Combat, 'chargeOf' | 'clearCast' | 'cursed' | 'drawing' | 'drew' | 'enchanterCommand' | 'isLocked' | 'isSilenced' | 'packCommand' | 'parry' | 'powerOf' | 'push' | 'sign' | 'staticAt' | 'strokeCancelled' | 'strokeSince' | 'uncharge' | 'update' | 'view'> & {
   readonly winner: Side | null
 }
 
@@ -922,6 +923,9 @@ export class PracticeArena implements Arena {
   }
   packCmd(cmd: 'rally' | 'intercept') {
     this.combat.packCommand('player', cmd, performance.now())
+  }
+  enchCmd(dir: 'push' | 'pull' | 'drop') {
+    this.combat.enchanterCommand('player', dir, performance.now())
   }
   push(heldMs = 0, snap = false, arc = false) {
     const now = performance.now()
@@ -1900,6 +1904,9 @@ export class DummyArena implements Arena {
   }
   packCmd(cmd: 'rally' | 'intercept') {
     this.combat.packCommand('player', cmd, performance.now())
+  }
+  enchCmd(dir: 'push' | 'pull' | 'drop') {
+    this.combat.enchanterCommand('player', dir, performance.now())
   }
   push(heldMs = 0, snap = false, arc = false) {
     this.combat.push('player', performance.now(), heldMs, snap, arc)

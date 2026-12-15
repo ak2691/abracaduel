@@ -23,7 +23,7 @@ import { HAND_ICONS, HAND_WORDS } from './statusIcons'
 import { StatusRow, canActState, useShake } from './effects'
 import { LOB_PULL_MS, lobDmg, LOB_MIN_MS, lobK, INTERRUPT_LOCK_MS, canLob, canSnap, PARRY_POWER, type Fid } from './combat'
 import { TeamArena, type TeamSnapshot } from './team'
-import { PACK, SUMMON_CHARGES, signImg, type ClassId, type FamiliarView } from './classes'
+import { ENCHANTER_CHARGES, PACK, SUMMON_CHARGES, isEnchanterCharge, signImg, type ClassId, type FamiliarView } from './classes'
 import { QUICK_CHAT } from './protocol'
 import { pencil, play, useFightSfx } from './sfx'
 import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, DUMMY_POOL2_KEY, loadDummyTwo, saveDummyTwo, loadDummyPace, saveDummyPace, loadDummyClass, saveDummyClass, CAST_PCT, SPELL_PCT, GAP_MS, type DummyPace, loadDummyAids, saveDummyAids, type DummyAids, loadChatter, saveChatter } from './settings'
@@ -795,7 +795,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           // Only while charged with nothing readied, and both hands in view.
           {
             const can = idle || (!!myCharge && !myReady && !silenced && !mixing)
-            const holdingType = summon ? summon.confidence >= CHARGE_PROB : pred !== null && pred.confidence >= CHARGE_PROB && (idle || !!ELEMENTS[pred.letter] || (pred.letter === COMBO && COMBOS_ON))
+            const holdingType = summon ? summon.confidence >= CHARGE_PROB : pred !== null && pred.confidence >= CHARGE_PROB && (idle || !!elementOfSign(pred.letter, clsRef.current))
             const signOpen = !!shapeLm && isOpen(shapeLm, false)
             const want = can && (penDown ? !signOpen : holdingType && !signOpen)
             if (!can) {
@@ -1118,9 +1118,22 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
               sizes = []
             }
           }
+          // Enchanter: Push = Curse / Light Hex, Pull = Offensive Buff / Blood Rage, Drop (Verdict) = Detonate.
+          if (!parried && myReady && isEnchanterCharge(myReady.el) && sizes.length > 1 && !committed) {
+            const sinking = myReady.el === 'verdict' && sizes[sizes.length - 1].y - sizes[0].y >= 0.25 * sizes[0].l
+            const dir = myReady.el === 'verdict' && isDropDown(sizes) ? 'drop' : sinking ? null : isPull(sizes) ? 'pull' : isPush(sizes) ? 'push' : null
+            if (dir) {
+              dropDot()
+              arena.current.enchCmd?.(dir)
+              release = { el: myReady.el, since: null, thrown: now }
+              predicted.current = null
+              holdLetter = null
+              sizes = []
+            }
+          }
           // A push with nothing readied releases a stored Aegis (combat.ts release).
           const canRelease = !myReady && (view.aegisStored?.player ?? 0) > 0
-          if (!parried && (myReady ? myReady.el !== PACK : canRelease) && sizes.length > 1 && !committed) {
+          if (!parried && (myReady ? myReady.el !== PACK && !isEnchanterCharge(myReady.el) : canRelease) && sizes.length > 1 && !committed) {
             const arcLift = !!myReady && pullAt === null && canLob(myReady.el, myReady.shape) && isLiftUp(sizes)
             // Lift: a slow throw. Drop: a fast one. Both go at once, with no push, and not once you've pulled back for a super.
             const drop = !!myReady && pullAt === null && canSnap(myReady.el, myReady.shape) && isDropDown(sizes)
@@ -1485,7 +1498,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           </button>
           {camInfo && <span>camera {camInfo.width}×{camInfo.height} @ {camInfo.fps} fps</span>}
           debug cast:
-          {(cls === 'summoner' ? Object.keys(SUMMON_CHARGES) : ['F', 'I', 'L', 'E', 'W', ...['A', 'U'].filter(elementOn), ...(COMBOS_ON ? Object.keys(COMBO_SHAPE) : [])]).map((el) =>
+          {(cls === 'summoner' ? Object.keys(SUMMON_CHARGES) : cls === 'enchanter' ? Object.keys(ENCHANTER_CHARGES) : ['F', 'I', 'L', 'E', 'W', ...['A', 'U'].filter(elementOn), ...(COMBOS_ON ? Object.keys(COMBO_SHAPE) : [])]).map((el) =>
             [...shapesFor(el), ...(COUNTERS_ON && el in BEATS ? [COUNTER] : [])].map((shape) => (
               <button key={el + shape} className="small" onClick={() => debugCast(el, shape)}>
                 {el} {shape}
@@ -1876,7 +1889,7 @@ function PowerChips({ cls, out, power, charging, shape }: { cls: ClassId; out: F
   if (!power) return null
   return (
     <div className="power-bar3d" aria-label="Element power">
-      {(cls === 'summoner' ? SUMMON_ORDER : POWER_ORDER).map((e) => {
+      {(cls === 'summoner' ? SUMMON_ORDER : cls === 'enchanter' ? [...Object.keys(ENCHANTER_CHARGES), PARRY_POWER] : POWER_ORDER).map((e) => {
         const v = Math.round(power[e] ?? 100)
         const cur = e === charging
         const cut = cur ? (shape ? effectCut(e, shape) : 0.7) * 100 : 100
@@ -2022,6 +2035,13 @@ function OnlineNotice({ lobby, clock }: { lobby: LobbyInfo; clock: number }) {
           : lobby.note
   return notice ? <div className="online-toast">{notice}</div> : null
 }
+
+const CLASS_TILES: { id: ClassId; name: string; icon: ReactNode }[] = [
+  { id: 'elementalist', name: 'Elementalist', icon: <path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z" /> },
+  { id: 'summoner', name: 'Summoner', icon: <g><circle cx="6" cy="9" r="2.2" /><circle cx="10" cy="5" r="2.2" /><circle cx="14" cy="5" r="2.2" /><circle cx="18" cy="9" r="2.2" /><path d="M12 10c3 0 6 4 6 7 0 2-2 3-3.5 3-1.2 0-1.6-.8-2.5-.8s-1.3.8-2.5.8C8 20 6 19 6 17c0-3 3-7 6-7z" /></g> },
+  { id: 'enchanter', name: 'Enchanter', icon: <path d="M12 2l2.6 6.6L21 9.5l-5 4.5 1.5 7L12 17.3 6.5 21 8 14 3 9.5l6.4-.9z" /> },
+]
+
 /** Forfeit, during an online fight (team fights vote: yours shows the count, and takes it back). */
 function ForfeitButton({ lobby, arena, onForfeit }: { lobby: LobbyInfo; arena: OnlineArena | null; onForfeit: () => void }) {
   const f = lobby.forfeit
@@ -2079,9 +2099,16 @@ const DummyMenu = memo(function DummyMenu(props: { onLearn: () => void; cls: Cla
       <div className="dm-body">
         <h3 className="dz-h">You</h3>
         <div className="dz-rows">
-          <SwitchRow label="Class" on={cls === 'summoner'} onChange={(on) => setCls(on ? 'summoner' : 'elementalist')} off="Elementalist" onLabel="Summoner" />
+          <div className="dz-cls">
+            {CLASS_TILES.map(t => (
+              <button key={t.id} className={cls === t.id ? 'on' : ''} onClick={() => setCls(t.id)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">{t.icon}</svg>
+                <span>{t.name}</span>
+              </button>
+            ))}
+          </div>
           <div className="dz-r">
-            <span className="dz-n">{cls === 'summoner' ? 'Learn the Summoner' : 'Learn Elementalist moves'}</span>
+            <span className="dz-n">{cls === 'summoner' ? 'Learn the Summoner' : cls === 'enchanter' ? 'Learn the Enchanter' : 'Learn Elementalist moves'}</span>
             <span className="dz-seg">
               <button className="on" onClick={onLearn}>Start</button>
             </span>

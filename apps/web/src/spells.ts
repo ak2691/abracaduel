@@ -1,7 +1,7 @@
 // Spell = element (an ASL letter, signed first) × shape (drawn with the index finger).
 // A circle with a diagonal line (a null sign) is the counterspell. Design notes: Overview.md.
 
-import { SUMMON_CHARGES, summonName, summonShapes, type ClassId } from './classes'
+import { ENCHANTER_CHARGES, SUMMON_CHARGES, enchanterName, enchanterShapes, summonName, summonShapes, type ClassId } from './classes'
 
 export const ELEMENTS: Record<string, { name: string; color: string }> = {
   F: { name: 'Fire', color: '#ff6a3d' },
@@ -21,7 +21,11 @@ export const elementOn = (el: string) => el in ELEMENTS && (MAGIC_ON || (el !== 
 
 /** The element (or C, or a Summoner's charge) a recognized letter charges, or null. */
 export const elementOfSign = (letter: string, cls: ClassId = 'elementalist'): string | null =>
-  cls === 'summoner' ? (Object.keys(SUMMON_CHARGES).find((k) => SUMMON_CHARGES[k].letter === letter) ?? null) : (elementOn(letter) || (letter === COMBO && COMBOS_ON) ? letter : null)
+  cls === 'summoner'
+    ? (Object.keys(SUMMON_CHARGES).find((k) => SUMMON_CHARGES[k].letter === letter) ?? null)
+    : cls === 'enchanter'
+    ? (Object.keys(ENCHANTER_CHARGES).find((k) => ENCHANTER_CHARGES[k as keyof typeof ENCHANTER_CHARGES].letter === letter) ?? null)
+    : (elementOn(letter) || (letter === COMBO && COMBOS_ON) ? letter : null)
 
 /** Counter cycle: each element beats the next. Used by counterspells. */
 export const BEATS: Record<string, string> = { W: 'F', F: 'I', I: 'E', E: 'L', L: 'W', A: 'U', U: 'A' }
@@ -133,10 +137,10 @@ export const mixBeats = (counter: string, mix: string[]) => {
 }
 /** Name and color of any charge: an element, the combo being mixed, or a locked combo. */
 export const chargeInfo = (el: string) =>
-  ELEMENTS[el] ?? COMBO_CHARGES[el] ?? SUMMON_CHARGES[el] ?? (isMixCounter(el) ? { name: `${ELEMENTS[el[1]].name} + ${ELEMENTS[el[2]].name}`, color: COMBO_INFO.color } : COMBO_INFO)
+  ELEMENTS[el] ?? COMBO_CHARGES[el] ?? SUMMON_CHARGES[el] ?? (el in ENCHANTER_CHARGES ? ENCHANTER_CHARGES[el as keyof typeof ENCHANTER_CHARGES] : undefined) ?? (isMixCounter(el) ? { name: `${ELEMENTS[el[1]].name} + ${ELEMENTS[el[2]].name}`, color: COMBO_INFO.color } : COMBO_INFO)
 
 export const shapesFor = (el: string) =>
-  el === 'A' ? ANGELIC_SHAPES : el === 'U' ? UNHOLY_SHAPES : el in COMBO_CHARGES ? [COMBO_SHAPE[el]] : el in ELEMENTS ? [...PUNCHES, SIGNATURE[el]] : summonShapes(el)
+  el === 'A' ? ANGELIC_SHAPES : el === 'U' ? UNHOLY_SHAPES : el in COMBO_CHARGES ? [COMBO_SHAPE[el]] : el in ELEMENTS ? [...PUNCHES, SIGNATURE[el]] : el in ENCHANTER_CHARGES ? enchanterShapes(el) : summonShapes(el)
 
 /** Shapes held to the stricter signature threshold when recognized. */
 export const STRICT_SHAPES = new Set([...Object.values(SIGNATURE), 'aegis', 'mirror', ...UNHOLY_SHAPES.filter((x) => x !== 'blade'), ...Object.values(COMBO_SHAPE).filter((x) => x !== 'plasma' && x !== 'sun')]) // Plasma, Sunfire, Execute: loose (70% instead of 90%)
@@ -191,6 +195,7 @@ export const isValidSpell = (el: unknown, shape: unknown): boolean => {
   if (el in COMBO_CHARGES) return COMBO_SHAPE[el] === shape
   if (isMixCounter(el)) return COUNTERS_ON && shape === COUNTER
   if (el in SUMMON_CHARGES) return summonShapes(el).includes(shape)
+  if (el in ENCHANTER_CHARGES) return enchanterShapes(el).includes(shape)
   if (!elementOn(el)) return false
   if (shape === COUNTER) return COUNTERS_ON && el in BEATS
   if (shape === QUICK) return false // the quick interrupt was removed (Nov 30)
@@ -210,6 +215,8 @@ const NAMES: Record<string, Record<string, string>> = {
 export const spellName = (el: string, shape: string) =>
   el in SUMMON_CHARGES
     ? summonName(el, shape)
+    : el in ENCHANTER_CHARGES
+    ? enchanterName(el, shape)
     : el in COMBO_CHARGES
     ? COMBO_CHARGES[el].name
     : isMixCounter(el) ? `${chargeInfo(el).name} Counterspell` : shape === COUNTER ? `${ELEMENTS[el].name} Counterspell` : shape === QUICK ? `${ELEMENTS[el].name} Interrupt` : NAMES[el]?.[shape] ?? `${ELEMENTS[el].name} ${FORMS[shape] ?? shape}`
