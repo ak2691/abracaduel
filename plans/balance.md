@@ -873,3 +873,216 @@ small alone (~9% per element per heavy) but stacks with Plasma; watch Plasma -> 
 - Pack commands now cost a line and an open hand before the move, about as long as ordering one familiar. Rally still orders both for one cast, so it stays worth it with two out. Numbers unchanged.
 - Surge and Intercept now show on the familiars before they pay off, so an opponent can read them: hold a big spell while the familiars stand in front, or spend a light on them.
 - Raven's Z has three lines, like the V and flick before it, and one fewer than the other four. Not simulated, since no damage or timing number moved. Watch: Pack may feel slow in a rush.
+
+## Dec 14: the fast throw is a drop of the hand
+- Was: tilt the wrist 30 degrees to arm it, then push. Now: drop the open hand and it goes at once, no push (user: wrist flicks strain with repetition, and an armed spell could still be turned into a super).
+- Same numbers: 0.7x flight for 15% extra power. Heavies, signatures and combos only, like the slow throw (lift).
+- It comes out a little sooner than before, since there's no arming step. Not simulated. Watch: if fast becomes the default throw, raise the power cost. Offline only: the server still throws these as normal pushes.
+
+## Dec 14: Advancing Glacier has ice to melt
+- User's rule: 45 HP of ice, only Fire melts it, and it hits for 100 x the ice left. It also works as a shield: whatever its target throws at its caster stops on the ice. In 2v2 only its target can hit it or be blocked by it; their teammate's spells pass.
+- No parry any more (was 100 ms). Two Glaciers pass each other. Spells already in the air when it's thrown aren't blocked.
+- Fire counts hit and burn together: light 11, heavy 26, Meteor 50, Steam 40, Thermal 60, Plasma 66, Magma 90. The Dragon counts too. So a light cuts the hit to 76, a heavy to 42, and two heavies or one Meteor break it. Low power makes thinner ice (40%: 18 HP, hits for 40).
+- Vs the rest: the only spell that both defends and threatens, for a slow drawing and 30% of Ice and Earth. An Elementalist always has an answer, unless Fire is worn down. Plasma or Fire-baiting first is the line to watch.
+- Summoner's answers: the Dragon, Intercept, the Golem's stone. Without them it's blocked for 6 s and takes 100. Watch this one.
+- Bots, floor vs floor below: no big shifts. Vell vs Nyx 57 -> 46% (160 games), now about even. Not retuned.
+
+## Dec 14: any attack breaks Glacier's ice
+- Fire only was too strong, and left the Summoner without an answer (user). Now every attack from its target takes its damage off the ice. Still 45 HP, still only its target, still no parry. Damage over time counts at once, so Fire stays the best at it.
+- One heavy leaves it hitting for: Fire 42, Earth 53, Water and Lightning 64, Ice 73. Earthquake 16. Two heavies about break it. Storm, Thermal, Plasma and Magma break it outright.
+- Summoner, familiar left alone, no orders: Wolf 100 -> 33, Raven 64, Dragon 100 (its breath came later), Fairy 100. The Golem's stone takes it to 75.
+- Fairy dust and the Raven's strike do no damage, so the ice just stops them.
+- Bots, 60 games a pair: every floor at or above the one below. Closest: Gideon vs Rook 52%, Vell vs Nyx 55%. This also includes the Rally and Raven healing changes made the same day.
+
+## Dec 14: can a Summoner with an empty board be locked out?
+- Script: opponents throw nothing but stoppers (Prison, Earthquake, Thunderbolt, Plasma in turn, real power loss), starting first. The Summoner only tries to call, with a 0.35 s pause after each stop. 60 runs a cell. Time until the first call goes out:
+
+| Opponents | A stopper every | Parry | Wolf (1.9 s cast) | Dragon (2.6 s cast) | Elementalist heavy (1.9 s) |
+|---|---|---|---|---|---|
+| 1 | 2.6 s | 0% | 6.7 s | 7.6 s | 6.7 s |
+| 1 | 1.9 s | 40% | 6.1 s | 7.0 s | 6.1 s |
+| 2 | 2.6 s each | 0% | 6.8 s | 7.6 s | 6.8 s |
+| 2 | 1.9 s each | 0% | 10 s | 28 s | 10 s |
+| 2 | 1.9 s each | 40% | 9.6 s | 21 s | 9.6 s |
+
+- 1v1 is fine: stoppers wear their own elements down, so gaps open. Two fast opponents can lock anyone, and some of those runs never got a spell out. It's the same for both classes at the same cast time, so it isn't a Summoner problem. A quick familiar is the way out.
+- Limits: scripts, and stoppers thrown this fast are near the best a person can do.
+
+## Dec 14: a tougher Dragon, a faster Wolf (all five compared, no Wand)
+- User: the Dragon takes so long to build up that it dies first, so a Wolf is always better. True: at 7 damage a second or more it never got its full blast off by itself.
+- Dragon: hits on the Summoner cost it half as much life (`HIT_LOSS`). Time, orders and Intercept cost it the same as the rest.
+- Tried first: also fading 20% slower. Dragon + Fairy then reached 145 at 7 damage a second, against 123 for the next best pair, so that part was dropped.
+- Wolf: bites every 3 s -> 2.5 s. With a working Dragon it was the weakest to leave out on its own. Bite damage stays: it was cut on Dec 13 because lights hurt too much.
+- Worth of one call or pair = damage dealt + HP healed + damage the opponent lost to it. They parry 30%. "Played well" is the best of 40 random plans (orders, Rally, Sacrifice, no Surge or Intercept) for each order of calling.
+
+| Damage the Summoner takes a second | 4 | 7 | 10 |
+|---|---|---|---|
+| Wolf | 39 | 38 | 32 |
+| Dragon | 58 | 58 | 38 |
+| Golem | 55 | 55 | 44 |
+| Fairy (Rally's gems set the dust off) | 85 | 77 | 58 |
+| Raven | 26 | 31 | 34 |
+| Dragon + Fairy | 143 | 126 | 126 |
+| Golem + Fairy | 134 | 123 | 110 |
+| Dragon + Golem | 134 | 111 | 111 |
+| Golem + Raven | 76 | 95 | 107 |
+| Fairy + Raven | 92 | 93 | 90 |
+| Dragon + Raven | 90 | 92 | 97 |
+| Wolf + Fairy | 110 | 90 | 78 |
+| Wolf + Golem | 87 | 87 | 85 |
+| Wolf + Dragon | 103 | 86 | 66 |
+| Wolf + Raven | 67 | 70 | 69 |
+
+- The Raven scores low here because a cancel only counts the damage it stopped, not the power, time and opening the opponent lost. Not changed.
+- Two familiars take two calls, so pairs aren't twice as good as one.
+- Watch: Dragon with a Fairy or Golem is still among the best pairs. Next lever is the blast (72). Surge speeding up the breath isn't in these numbers.
+- Limits: scripts, not duels against a real opponent.
+
+## Dec 14: Summoner vs Elementalist duels; Dragon and Fairy fade slower (Glacier's cost rise here was undone, see next entry)
+- New script: `npm run sim:classes` in apps/web. The real fight rules, both players with the same hands (cast speed, pauses, reactions, parries, misdraws, choices) at four skill levels. Each side searches for plans that beat the other's, then their best mixes fight 1000 duels. Two runs of the same numbers can differ by about 10 points.
+- In those duels familiars were out 5 to 9 s, and time took 45 to 80% of their life. The Dragon got about one blast per call, and the Fairy left before its third dust. Both now fade 25% slower (`FADE`): 16.7 s untouched, the others 12.5 s.
+- Advancing Glacier over and over beat the Summoner: the ice blocks the familiars and the Raven's cancel. It wins 0 to 3% between two good Elementalists. Now costs 45% of Ice and Earth instead of 30% (`GLACIER_WEAR`).
+
+| Summoner wins | Beginner | Average | Skilled | Expert |
+|---|---|---|---|---|
+| Before both changes | 50% | 40% | 44% | 36% |
+| After (average of 3 runs) | 48% | 47% | 43% | 39% |
+
+- One skill level apart, the better player wins 88 to 95% either way.
+- Against the ladder bots, which don't know how to fight familiars, the Summoner does better than the same hands as an Elementalist: 92 vs 81% (Vell), 85 vs 77% (Lady Glass), 90 vs 88% (Tamsin), each with its best plan. So it can feel strong until opponents learn the answers (Glacier, Plasma, stopping the calls). That's why it got no further buff.
+- Tried, not used: every familiar fading 6% slower (52 to 56% for beginners), Glacier at 60% power (50 / 47 / 47 / 49%, the next step if experts struggle), the Raven flying over the ice (no clear change).
+- Without the Raven the Summoner wins 14 to 27%, so it's the most important familiar. Without the Fairy, almost no change.
+- Bots, after the Glacier change: every floor still at or above the one below (Vell vs Nyx 54% over 200 games).
+- Wand removed from the code.
+- Limits: scripts, no bluffing. Familiar drawing times are estimates, not measured on real hands.
+
+## Dec 14: Glacier's ice 45 -> 30 HP, cost back to 30%
+- User's call: keep the 30% cost, nerf it as a shield. Damage (100) and travel (6 s) are unchanged. Ice and damage already scale with power: at 50% it's 15 HP and hits for 50.
+- One heavy now leaves it hitting for: Fire 13, Earth 30, Water and Lightning 47, Ice 60. The Golem's stone or a full Dragon blast breaks it outright; the Wolf needs two to four bites (ice does not make its next bite harder).
+- Short test, 2 runs each, 400 duels a run (runs differ by 10 points or more, so only big gaps count):
+
+| Summoner wins | Average | Expert |
+|---|---|---|
+| 45 HP | 32% | 42% |
+| 30 HP (used) | 52% | 59% |
+| 30 HP, 80 damage | 62% | 54% |
+| 30 HP, 8 s travel | 59% | 63% |
+| 20 HP | 49% | 68% |
+
+- Slower travel isn't a clean nerf: it also shields for longer.
+- `npm run sim:classes` now does a short search by default. For a careful one: `TRIES=30 npm run sim:classes -- all 8 1000`.
+- Watch: the Summoner may now be slightly ahead at the top. Next lever is the familiars' fade time.
+
+## Dec 14: Rally scales with Pack power
+- Gems always did 5, and familiars acted at full strength whatever the Pack's power. Now both are multiplied by it (a gem does 5, then 4 from about 89% down).
+- Still needs 70% Pack power and costs 15%, which takes 5 s to come back. Rallying as fast as possible fires 6 times in 20 s; two gems each time is about 50 damage if none are parried.
+- Each Rally still takes 14% life off every familiar, so spamming it also burns the board.
+
+## Dec 14: is Rally spam the best plan? (no change made)
+- One of each familiar, so never two Wolves. Still target, an action every 1.6 s for 30 s, nobody hitting the Summoner, no parries. Damage:
+
+| Pair | Leave them alone | Single orders | Only Rally | Orders and Rally mixed |
+|---|---|---|---|---|
+| Wolf + Dragon | 290 | 202 | 178 | 167 |
+| Wolf + Raven | 144 | 141 | 141 | 172 |
+| Wolf + Golem | 104 | 241 | 228 | 261 |
+| Wolf + Fairy | 104 | 188 | 213 | 232 |
+
+- Rally spam only beats single orders with the Fairy, by about 13%. At 30% cost it falls behind everywhere but Wolf + Dragon. Without the minimum, spam does the same or slightly less damage.
+- Watch: ordering the Golem over and over (stone up, throw, stone up) gives the biggest 5 s burst, 141.
+
+## Dec 14: orders trade life for speed (Rally, orders, Surge, Golem)
+- User's rule: left alone, a familiar should do the most over its life. Ordering or rallying only gets it sooner, worth it when hits are about to kill it.
+- Rally: no minimum, costs 30% Pack power (was 70% minimum, 15%). Order or Rally: 14 -> 18% life. Golem's throw 42 -> 36. Surge: fades 2x as fast (was 1.25x), since twice the actions for 1.25x the life was free damage.
+- One call's whole worth (damage + healing + blocked, they parry 30%), alone / one order just before it dies / orders nonstop:
+
+| | Nobody hits you | 7 damage a second | 14 a second |
+|---|---|---|---|
+| Wolf, 100% power | 45 / 45 / 34 | 20 / 25 / 28 | 14 / 18 / 21 |
+| Dragon, 100% | 101 / 83 / 17 | 66 / 67 / 13 | 23 / 37 / 11 |
+| Raven, 100% | 24 / 17 / 17 | 13 / 12 / 13 | 10 / 8 / 10 |
+| Golem, 100% | 0 / 25 / 50 | 32 / 33 / 38 | 29 / 29 / 34 |
+| Wolf, 70% | 24 / 24 / 17 | 10 / 14 / 15 | 7 / 10 / 11 |
+| Dragon, 70% | 35 / 36 / 10 | 7 / 22 / 7 | 0 / 12 / 7 |
+
+- The Golem is the exception on purpose: it does no damage by itself, so alone it's only worth what it blocks.
+- The Raven's numbers leave out what a cancel is worth. The Fairy does nothing alone; it needs something to set the dust off.
+- Classes, short runs (3 each, about 10 points of noise): Summoner wins 52% at average skill, 55% at expert. Beginner 58% and skilled 53% were measured just before the Surge change.
+
+## Dec 14: Rally costs 25% life each (order 18%)
+- Why (user): two attacks for one cast at the same life as two orders made single orders pointless.
+- Single orders: cheaper in life, full strength whatever the Pack's power, pick which familiar acts and leave a Dragon's breath alone, and keep Pack power for Intercept, Surge and Sacrifice.
+- Surge against Rally, per 30% Pack power: Surge uses about 58% life over 3.6 s for 7.2 s worth of actions (about three Wolf bites). Rally uses 25% for one action at once. Surge is the better deal; Rally is the one that can't be interrupted halfway.
+
+## Dec 14: Sacrifice is a real sacrifice
+- Hits: Wolf 45, Dragon 35 to 70 by breath, Golem 45 (and 22 off the next hit), Fairy 25 (and 25 HP), all times life left and Pack power. Raven: cancel and drain, as before; the cancel doesn't weaken with life. Was: Wolf 19, Dragon 18 to 63, Golem 36 or a 28 ward, Fairy 2 dust and 18 HP, whatever life was left, from the lowest-life one.
+- All but the Raven's fly like a heavy and can be parried.
+- One familiar at 100%, then one kind of action every 1.6 s, no parries. Damage by 3 s / 5 s / 12 s after the call:
+
+| | Left alone | Orders | Rally | Sacrifice |
+|---|---|---|---|---|
+| Wolf | 8 / 21 / 78 | 21 / 40 / 59 | 26 / 44 / 65 | 47 / 47 / 47 |
+| Dragon | 0 / 0 / 72 | 6 / 12 / 24 | 11 / 20 / 35 | 38 / 38 / 38 |
+| Golem | 0 / 0 / 0 | 36 / 36 / 72 | 41 / 45 / 75 | 39 / 39 / 39 |
+
+- Calling and sacrificing on repeat for 30 s: 197 damage. Orders with two out: 322. Leaving two alone: 242.
+- Classes, short runs: 51% at average skill. Expert 66% (62% with Sacrifice never used, so it isn't the cause). Short searches flatter the Summoner, but experts may be ahead. Next lever: familiars' fade time.
+
+## Dec 14: Sacrifice removed
+- User's call: it invites summon, sacrifice, repeat. Orders and Rally already cash in a dying familiar, and a third call already swaps one out. Pack has three moves; dropping the hand does nothing for now.
+
+## Dec 14: Full Pack replaces Surge
+- Lift: 30% Pack power, then your next call within 6 s joins as a third. Three out fade 2.5x as fast.
+- One use from a fresh pair, no parries, damage and healing 4.8 s later: lift, call, Rally against two Rallies: Wolf+Dragon+Golem 103 / 73, Wolf+Dragon+Fairy 118 / 73, Golem+Fairy+Wolf 115 / 106, Wolf+Raven+Golem 84 / 56, Dragon+Golem+Wolf 88 / 74. A bigger hit, but nothing for the first 3 s, so it can be stopped.
+- Going for three whenever possible, 30 s, 30% parried, random familiars. Worth when not hit / at 7 damage a second: pair with orders 236 / 167, three with orders 183 / 141, always refilling three 103 / 105. At normal fade (1x) three is 239 / 154, so even without the fast fade it isn't better over time.
+- Classes, 4 short runs each: Summoner wins 43% at average, 54% at expert (10 points of noise). The searched Summoners rarely use Full Pack (4% of casts at most).
+
+## Dec 14: class duels with Full Pack
+- The sim's Summoner now calls right after a lift and prefers Rally with three out. `BAN=full` takes the move away, `FULL=8` makes every plan use it a lot. Four short runs each, so single levels are off by 10 points or more.
+
+| Summoner wins | Beginner | Average | Skilled | Expert | All |
+|---|---|---|---|---|---|
+| Uses it when it wants | 65% | 45% | 49% | 54% | 53% |
+| Never | 59% | 42% | 48% | 63% | 53% |
+| As often as it can | 64% | 51% | 55% | 45% | 53% |
+
+- Full Pack doesn't change who wins overall. Left to choose, it's 5% of casts at most.
+- Beginners: the Summoner was ahead in all 12 runs (51 to 73%). Likely because familiars keep acting while slow hands draw.
+
+## Dec 14: Full Pack removed
+- User's call: too big a change for the class and too much to think about, most of all in 2v2. Pack is Rally and Intercept. No other numbers changed, so "Never" in the table above is the class as it stands (53% overall, beginners 59%).
+
+## Dec 14: pair links, tried in sims (off in the game: `LINK.on` in classes.ts)
+- Rules: Wolf makes its partner act 40% more often. Golem: its partner loses 60% of the usual life to hits on you. Fairy: its partner fades at 70%, and its partner's attacks set off dust without an order. Raven: each partner attack brings its cancel back 1.6 s sooner. Dragon gives nothing, since Dragon pairs were already ahead.
+- Pair test: one pair's whole life, 30% parried, the foe drawing half the time, a cancel worth 30. Score is the average of total worth and worth per second against the average pair, the better of left alone and orders. Not hit / 7 / 14 damage a second, then the mean:
+
+| Pair | No links | Links |
+|---|---|---|
+| Wolf + Dragon | 131 / 105 / 75: 104% | 101 / 83 / 112: 99% |
+| Wolf + Golem | 95 / 103 / 113: 104% | 90 / 122 / 121: 111% |
+| Wolf + Fairy | 60 / 72 / 73: 68% | 116 / 87 / 76: 93% |
+| Wolf + Raven | 89 / 96 / 97: 94% | 90 / 97 / 83: 90% |
+| Dragon + Golem | 108 / 118 / 142: 123% | 96 / 104 / 127: 109% |
+| Dragon + Fairy | 141 / 118 / 86: 115% | 115 / 101 / 90: 102% |
+| Dragon + Raven | 120 / 115 / 121: 118% | 107 / 103 / 99: 103% |
+| Golem + Fairy | 107 / 109 / 105: 107% | 97 / 109 / 101: 102% |
+| Golem + Raven | 102 / 113 / 133: 116% | 96 / 106 / 113: 105% |
+| Fairy + Raven | 47 / 51 / 54: 51% | 93 / 87 / 78: 86% |
+
+- Spread of the means: 51 to 123% without links, 86 to 111% with them. The Fairy dust link does most of it. The first try (Wolf 25%, Dragon breath, Golem 50%, Fairy 70% fade only) left Fairy + Raven at 49%.
+- Class duels, 3 short runs each: average 45% to 55%, expert 63% to 71% for the Summoner. Calls per familiar barely moved, so no familiar became the pick. Links are a buff overall, so they'd need a cut elsewhere (familiars fading a little faster, say) before going in.
+
+## Dec 14: links on, familiars fade faster
+- Links switched on with the numbers above. Familiars fade 10% a second (was 8%): 10 s from full, Dragon and Fairy 13.3 s.
+- Class duels, 3 short runs each, links on: at 9% a second the Summoner won 55% average, 61% expert; at 10%, 43% and 64%, about where it was before links (45%, 63%). Kept 10%.
+- Pair table at 10% fade, short run: 85 to 118% (Wolf + Golem highest, Fairy + Raven lowest). Ladder bots not rerun.
+
+## Dec 14: class duels with links, and two cuts
+- Five short runs a level with links on and 10% fade: Summoner wins 64% beginner, 45% average, 44% skilled, 61% expert. Too strong at both ends.
+- Tried, three runs a level (beginner / average / skilled / expert):
+  - Orders 22% life, Wolf bites every 2.8 s: 47 / 39 / 34 / 62
+  - Orders 22%, Wolf link 25%: 45 / 42 / 37 / 53
+  - Wolf link 25%: 44 / 37 / 47 / 64
+  - **Orders 20%, Wolf link 25%: 55 / 40 / 44 / 48. Kept.** Each level is off by about 7 points.
+- Why those two: beginners lean on familiars acting by themselves (the Wolf link speeds that up), experts on orders.
+- Pairs afterwards, short run: 84 to 115% of the average pair (Wolf + Dragon lowest, Golem + Fairy highest).

@@ -5,7 +5,7 @@ import { Chevron } from './HomeCorner'
 import { COMBO, COMBOS_ON, COMBO_SHAPE, COUNTER, COUNTERS_ON, MAGIC_ON, FORMS, SIGNATURE, chargeInfo, isMixCounter, signsFor, spellName } from './spells'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
 import type { Snapshot } from './battle'
-import { BITE, BLAST, BREATH_CURVE, BREATH_MS, DUST_DMG, DUST_HEAL, DUST_MAX, INTERCEPT_MS, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, PACK, PECK, PECK_DRAIN, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, SURGE_MS, isFamiliar, signImg, summonName, summonShapes } from './classes'
+import { BITE, BLAST, BREATH_CURVE, BREATH_MS, DUST_DMG, DUST_HEAL, DUST_MAX, INTERCEPT_MS, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, PACK, PECK, PECK_DRAIN, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, isFamiliar, signImg, summonName, summonShapes } from './classes'
 import { AEGIS_HP, AEGIS_BREAK, BLESS, COUNTER_SILENCE_MS, DOOM_DMG, DOOM_MS, GLACIER_MS, GRAVE, GROUNDED_MS, LOB_DMG, MAGMA, PLASMA, QUAKE_CUTOFF, REGEN, SHROUD_MS, SOAK, STEAM_SOAK, STORM, SUNFIRE, THERMAL, TIDAL_HEAL, TIDAL_WASH_CUTOFF, TWILIGHT_EXPOSE, TWILIGHT_GUARD, TWILIGHT_MS, canLob, lobDmg } from './combat'
 import type { Hand } from './recognition'
 
@@ -28,7 +28,7 @@ const TIPS: Record<string, string> = {
   'U blade': 'Double damage on a cursed target.',
   'magma volcano': `Burns ${MAGMA[1]} over 5 s.`,
   'storm cloud': `${STORM.count} pulses of ${STORM.pulse}. Throwing in one costs them ${STORM.zap}.`,
-  'glacier iceberg': COUNTERS_ON ? `Lands after ${secs(GLACIER_MS)} and can't be parried.` : `Lands after ${secs(GLACIER_MS)}.`,
+  'glacier iceberg': `Blocks what they throw at you, then lands after ${secs(GLACIER_MS)}. Hitting it breaks the ice.`,
   'twilight yinyang': `For ${secs(TWILIGHT_MS)}: you take ${pct(TWILIGHT_GUARD)} less, they take +${pct(TWILIGHT_EXPOSE)}.`,
   'steam puff': `Blocks their attacks until it takes ${STEAM_SOAK} damage.`,
   'thermal thermo': `Burns ${THERMAL.burn}. Their next hit taken +${pct(THERMAL.chill)}.`,
@@ -37,16 +37,14 @@ const TIPS: Record<string, string> = {
   'grave tomb': `No healing or armor for them for ${secs(GRAVE.ms)}.`,
   'wolf fangs': `Bites on its own: ${BITE.join(', then ')} damage as bites land. A parry starts it over.`,
   'wolf line': `A line is an order: act now instead of waiting its turn. Each order costs ${pct(LIFE_ORDER)} of its life.`,
-  'dragon wings': `Breathes in for ${secs(BREATH_MS)}, then blasts for up to ${BLAST}.`,
+  'dragon wings': `Breathes in for ${secs(BREATH_MS)}, then blasts for up to ${BLAST}. Hits on you hurt it half as much as the others.`,
   'dragon line': `Blasts right away, but early is weak: half a breath does ${pct(0.5 ** BREATH_CURVE)} of the damage.`,
   'golem diamond': `Its stone takes ${STONE_BLOCK} off the next hit on you. Two can be out, so the one with the least life leaves.`,
   'golem line': `Throws its stone for ${STONE_THROW}. With no stone up, it puts one up.`,
-  'fairy bowtie': `Dusts them, up to ${DUST_MAX}. Only your Wand, ordered attacks, Golem stone or Dragon blast set it off (+${DUST_DMG} dmg & +${DUST_HEAL} HP each).`,
+  'fairy bowtie': `Dusts them, up to ${DUST_MAX}. Only gems, ordered attacks, Golem stone or Dragon blast set it off (+${DUST_DMG} dmg & +${DUST_HEAL} HP each).`,
   'fairy line': 'Adds 1 dust right away.',
-  'pack line': `Drop your hand: Rally. Every familiar acts now.`,
-  'pack hourglass': `Lift your hand: Surge. Your familiars act 2× faster for ${secs(SURGE_MS)}.`,
+  'pack line': `Push forward: Rally. Every familiar acts now (empty slots send a Gem poke).`,
   'pack aegis': `Pull your hand back: Intercept. Your familiars stand in front of you and take the next direct hit, for up to ${secs(INTERCEPT_MS)}.`,
-  'pack blade': `Push: Sacrifice. Your lowest-life familiar leaves with a parting effect, and its power starts coming back now.`,
   'raven zed': `Pecks for ${PECK} and drains ${pct(PECK_DRAIN)} of all their power a second for ${PECK_TICKS} seconds.`,
   'raven line': `A ring around it means its order cancels the spell they're casting. It takes ${secs(STRIKE_MS)} to come back.`,
   'CIW circle': `Stops a combo, with the two elements that beat it. Stuns up to ${secs(COUNTER_SILENCE_MS)}.`,
@@ -88,7 +86,7 @@ const HINTS: Record<string, string> = {
 /** What the dummy does during a step (SpellPage sets it up). 'watch': passed; it stops while the last hit lands. */
 export type TryKind = 'parry' | 'two' | 'counter' | 'lob' | 'spell' | 'watch' | 'summon' | 'fresh' | 'cancel'
 type Step =
-  | { kind: 'spell'; el: string; shape: string; title?: string; tip?: string }
+  | { kind: 'spell'; el: string; shape: string; title?: string; tip?: string; move?: 'Drop' | 'Lift' } // move: thrown fast or slow
   | { kind: 'counter'; title: string } // the dummy holds Fire: counter it with Water
   | { kind: 'hands' | 'parry' | 'power' | 'lob' | 'two'; title: string }
 interface Chapter {
@@ -146,8 +144,8 @@ const ELEMENTALIST_NEW: Chapter = {
   name: 'Elementalist moves',
   color: '#ff9f1c',
   steps: [
-    spell('F', 'h', 'Arc: draw H, then lift your open hand straight UP (1.7× slower, no forward push)'),
-    spell('E', 'h', 'Snap: draw H, tilt your open hand ~30° sideways to arm, then push forward (0.7× faster, +15% wear)'),
+    { ...spell('F', 'h', 'Throw it slow'), move: 'Lift' } as Step,
+    { ...spell('E', 'h', 'Throw it fast'), move: 'Drop' } as Step,
     { kind: 'lob', title: 'Super: draw H, pull back & hold 0.5–2 s, then push (up to 1.5× dmg)' },
     spell('W', 'spiral', 'Tidal Wave: heals & washes away Fairy dust'),
   ],
@@ -170,9 +168,7 @@ const SUMMONER: Chapter = {
     spell('raven', SUMMON_SHAPE.raven, 'Call the Raven'),
     spell('raven', 'line', 'Cancel its spell'),
     spell(PACK, 'line', 'Pack: Rally'),
-    spell(PACK, 'hourglass', 'Pack: Surge'),
     spell(PACK, 'aegis', 'Pack: Intercept'),
-    spell(PACK, 'blade', 'Pack: Sacrifice'),
   ],
 }
 /** The Raven's order has to stop a cast, not just go out. */
@@ -283,7 +279,11 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
         continue
       }
       if (step.kind === 'spell' && cast) {
-        if (n.name === spellName(step.el, step.shape)) return pass('Nice!')
+        if (n.name === spellName(step.el, step.shape)) {
+          if (!step.move || fight.floats.some((f) => f.text === (step.move === 'Drop' ? 'Fast!' : 'Slow!'))) return pass('Nice!')
+          setMiss({ text: `That was a push. ${step.move} your hand instead`, t: n.t })
+          continue
+        }
         setMiss({ text: `That was ${n.name}`, t: n.t })
       }
       if (step.kind === 'parry' && mine && (n.name === 'Parried!' || n.name === 'Destroyed!')) return pass('Parried!')
@@ -319,7 +319,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
         <div className="gd-text">
           <b className="gd-title">That's the Summoner!</b>
           <p className="gd-hint">
-            In a fight, familiars last up to {Math.round(1 / LIFE_DRAIN)} seconds, and {Math.round(1 / LIFE_HIT)} damage to you takes them out
+            In a fight, most familiars last up to {Math.round(1 / LIFE_DRAIN)} seconds, and {Math.round(1 / LIFE_HIT)} damage to you takes most of them out
           </p>
         </div>
         <div className="gd-list">
@@ -344,10 +344,12 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
     const drawn = el === PACK ? 'line' : shape // every Pack command starts with a line; the hand move picks which
     const isIn = signsIn(signs, el, charge, fight.mix.player)
     if (el === PACK && ready?.el === PACK) {
-      const move = { line: 'Drop', hourglass: 'Lift', aegis: 'Pull', blade: 'Push' }[shape]
-      const way = { line: 'straight down', hourglass: 'straight up', aegis: 'back, away from the camera', blade: 'at the camera' }[shape]
-      return { text: `${move} your open ${signHand} hand ${way}`, pic: { hands: shape === 'blade' ? 'open' : 'drop' }, at: 2, color }
+      const move = { line: 'Push', aegis: 'Pull' }[shape]
+      const way = { line: 'at the camera', aegis: 'back, away from the camera' }[shape]
+      return { text: `${move} your open ${signHand} hand ${way}`, pic: { hands: shape === 'line' ? 'open' : 'drop' }, at: 2, color }
     }
+    const move = step.kind === 'spell' && step.move
+    if (move && ready?.shape === shape && isIn === signs.length) return { text: `${move} your open ${signHand} hand straight ${move === 'Drop' ? 'down' : 'up'}`, pic: { hands: 'drop' }, at: 2, color }
     if (ready && ready.shape === shape && isIn === signs.length) return { text: `Push your open ${signHand} hand at the camera`, pic: { hands: 'open' }, at: 2, color }
     // The wrong letters in a combo: signing again does nothing until it's dropped.
     if (!isIn && charge && !ready && (charge === COMBO || signsFor(charge).length > 1)) return { text: `Open your ${signHand} hand to start over`, hint: `Then sign ${signs.join(', then ')}`, pic: { hands: 'drop' }, at: 0, color }

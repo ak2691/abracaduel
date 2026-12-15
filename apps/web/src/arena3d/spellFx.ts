@@ -788,7 +788,7 @@ function electricCharge(parent: THREE.Object3D) {
 
 // ---------- signatures ----------
 // Each one telegraphs from the caster to the target over SIG_MS, so the target can read it and parry.
-export type Sig = { t0: number; update: (now: number, dt: number) => boolean; dispose: () => void }
+export type Sig = { t0: number; update: (now: number, dt: number) => boolean; dispose: () => void; melt?: (left: number, now: number) => void } // melt: Glacier, the share of its ice left (0: it falls apart)
 export const SIG_MS = 1400
 export const CASTER_G = new THREE.Vector3(-2.2, 0, 6.3)
 export const TARGET_G = new THREE.Vector3(0.8, 0, -11)
@@ -1711,11 +1711,22 @@ function glacier(t0: number, full: boolean): Sig {
   const side = new THREE.Vector3(-fwd.z, 0, fwd.x)
   const MOVE = 2600
   let hit = false
+  let left = 1 // its ice, and how big it's drawn (eases down to it)
+  let size = 1
   return {
     t0,
+    /** It was hit: snow and shards where the ice went. At 0 it falls apart. */
+    melt(l, now) {
+      if (l >= left) return
+      const n = l > 0 ? 24 : 60
+      for (let i = 0; i < n; i++) dust.emit(tmp2.copy(g.position).add(tmp.set(rnd(2), Math.random() * 3 * size, rnd(2))), tmp.set(rnd(1.5), 2 + Math.random() * 2, rnd(1.5)), COL.frost, 1.1, 900, now, 1.2)
+      for (let i = 0; i < n; i++) glow.emit(tmp2.copy(g.position).add(tmp.set(rnd(2), Math.random() * 3 * size, rnd(2))), tmp.randomDirection().multiplyScalar(2 + Math.random() * 3), COL.iceShard, 0.22, 700, now, 0, 9)
+      left = l
+    },
     update(now, dt) {
       const k = now - t0
-      g.scale.set(1, Math.max(0.01, easeOut(k / 350)), 1)
+      size += (0.45 + 0.55 * left - size) * Math.min(1, dt * 6)
+      g.scale.set(size, Math.max(0.01, easeOut(k / 350) * size), size)
       if (k < MOVE) {
         // Slow and heavy: it grinds forward with a slight rock.
         g.position.lerpVectors(from, to, Math.pow(k / MOVE, 1.15))

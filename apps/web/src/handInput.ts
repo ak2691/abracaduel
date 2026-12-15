@@ -32,11 +32,16 @@ export function isUpPush(buf: PalmSample[]) {
   if (buf.length < 2) return false
   return buf[0].y - buf[buf.length - 1].y >= 0.45 * buf[0].l
 }
-/** Pack hand moves: straight down (Rally) or straight up (Surge) by at least 55% of palm length. */
+const DROP_LEVEL = 0.6 // a drop changes the palm's size by less than this share of a push
+/** The hand dropped by at least 55% of its palm length (a fast throw), without also coming closer or
+ *  going back: a hand often sinks while it pulls back or pushes, and those are other moves. */
 export function isDropDown(buf: PalmSample[]) {
   if (buf.length < 2) return false
-  return buf[buf.length - 1].y - buf[0].y >= 0.55 * buf[0].l
+  const even = 1 + (getPushGrowth() - 1) * DROP_LEVEL
+  const k = buf[buf.length - 1].s / buf[0].s
+  return buf[buf.length - 1].y - buf[0].y >= 0.55 * buf[0].l && k < even && k > 1 / even
 }
+/** The hand rose by at least 55% of its palm length (a slow throw). */
 export function isLiftUp(buf: PalmSample[]) {
   if (buf.length < 2) return false
   return buf[0].y - buf[buf.length - 1].y >= 0.55 * buf[0].l
@@ -49,14 +54,6 @@ export function isPull(buf: PalmSample[]) {
   const shrink = (k: 's' | 'w' | 'l') => Math.max(...buf.map((x) => x[k])) / buf[buf.length - 1][k]
   return shrink('s') >= g && shrink('w') >= each && shrink('l') >= each && steady(buf)
 }
-/** Ergonomic wrist tilt (~30 deg from upright) to arm a Snap-Cast (faster flight) before pushing. */
-const TWIST_RAD = (30 * Math.PI) / 180
-export function isTwisted(h: NormalizedLandmark[], W: number, H: number) {
-  const dx = (h[9].x - h[0].x) * W
-  const dy = (h[0].y - h[9].y) * H // positive when pointing up
-  return Math.abs(Math.atan2(dx, dy)) >= TWIST_RAD
-}
-
 /** All four fingers out (each tip well past its knuckle, from the wrist). Push samples are only compared
  *  within one hand shape: opening a letter into a 5 spreads the knuckles and reads as the palm "growing". */
 export function handOpen(h: NormalizedLandmark[], W: number, H: number) {

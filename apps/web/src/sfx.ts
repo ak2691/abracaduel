@@ -14,7 +14,7 @@ const NAMES = [
 ] as const
 export type Sfx = (typeof NAMES)[number]
 /** Spells with no sounds of their own borrow an element's, pitched (Unholy: low and eerie). */
-const SOUND_OF: Record<string, [string, number]> = { U: ['I', 0.6], magma: ['F', 0.8], storm: ['L', 0.85], glacier: ['I', 0.6], twilight: ['W', 0.7], steam: ['W', 0.9], thermal: ['I', 0.9], plasma: ['L', 0.7], sunfire: ['F', 1.1], grave: ['I', 0.5], wolf: ['E', 1.3], dragon: ['F', 0.75], golem: ['E', 0.8], fairy: ['A', 1.3], raven: ['L', 1.2], wand: ['I', 1.2] }
+const SOUND_OF: Record<string, [string, number]> = { U: ['I', 0.6], magma: ['F', 0.8], storm: ['L', 0.85], glacier: ['I', 0.6], twilight: ['W', 0.7], steam: ['W', 0.9], thermal: ['I', 0.9], plasma: ['L', 0.7], sunfire: ['F', 1.1], grave: ['I', 0.5], wolf: ['E', 1.3], dragon: ['F', 0.75], golem: ['E', 0.8], fairy: ['A', 1.3], raven: ['L', 1.2] }
 
 const VOL_KEY = 'sfx-volume'
 let ctx: AudioContext | null = null
@@ -286,7 +286,7 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
         if (el === 'F') play('F_impact2', { vol: 0.8 })
         if (heavy || big) play('heavy_layer', { vol: big ? 0.9 : 0.6 })
         if (big && el !== 'F') play(`sig_${el}` as Sfx, { vol: 0.9 })
-        if (b.from !== me) play('hurt', { vol: 0.5 })
+        if (b.from !== me && !b.iceAt) play('hurt', { vol: 0.5 })
       }
       // A counter arrives: hit or miss.
       if ((b.kind === 'counter' || b.kind === 'missed') && b.landed && !landed.current.has(b.id)) {

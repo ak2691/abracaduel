@@ -64,15 +64,11 @@ export const AMBIENT: Record<FamiliarId, (at: THREE.Vector3, size: number, ahead
   },
 }
 
-const GALE = C(0xb4c8de)
-/** Surge: pale streaks rush up round it and off behind it. */
-export function surgeMotes(at: THREE.Vector3, s: number, ahead: number, now: number, dt: number) {
-  for (let i = perFrame(26, dt); i--; ) {
-    const a = Math.random() * Math.PI * 2
-    mote('glow', P.set(at.x + Math.cos(a) * 0.8 * s, at.y + 0.1, at.z + Math.sin(a) * 0.8 * s), M.set(0, 3.5 + Math.random() * 2, 0), Math.random() < 0.3 ? WHITE : GALE, 0.2, 480, now, -0.2)
-  }
-  for (let i = perFrame(30, dt); i--; ) mote('glow', P.set(at.x + r(0.6) * s, at.y + (0.3 + Math.random() * 1.4) * s, at.z + ahead * 0.3), M.set(0, 0.2, -ahead * (4 + Math.random() * 3)), GALE, 0.3, 320, now, -0.5)
-}
+const PEARL = C(0xdfe8f6)
+const STEEL = C(0x9fb2cc)
+/** The gem that floats where a Summoner has no familiar, and that a Rally throws (shared: never disposed). */
+export const GEM_GEO = new THREE.OctahedronGeometry(0.28, 0).scale(0.85, 1.4, 0.85)
+export const GEM_MAT = new THREE.MeshStandardMaterial({ color: 0xe8edf5, emissive: 0x9aa6b8, emissiveIntensity: 0.45, flatShading: true, roughness: 0.3 })
 
 /** How long after the attack starts its bolt appears: the leap, the throw and the breath come first. */
 const RELEASE: Record<FamiliarId, number> = { wolf: 200, dragon: 170, golem: 190, fairy: 170, raven: 130 }
@@ -254,5 +250,42 @@ export class FamiliarBolt implements BoltFx {
   dispose() {
     this.obj.removeFromParent()
     if (this.fire) dropSpell(this.fire)
+  }
+}
+
+/** A Rally's gem: it tips its point at the target, pulls back a touch, then darts in spinning and shatters. */
+export class GemBolt implements BoltFx {
+  obj = new THREE.Group()
+  light = { color: PEARL, i: 1.5, d: 3.5 }
+  private gem = new THREE.Mesh(GEM_GEO, GEM_MAT)
+  private side: number
+  /** side: -1 or 1, which way its path bows, so two gems close in from both sides. */
+  constructor(side: number) {
+    this.side = side
+    this.gem.rotation.x = Math.PI / 2 // its long point leads
+    this.obj.add(this.gem)
+  }
+  update(from: THREE.Vector3, to: THREE.Vector3, ms: number, fly: number, now: number, dt: number) {
+    const k = Math.max(0, Math.min(1, ms / fly))
+    const back = k < 0.22 ? Math.sin((k / 0.22) * Math.PI) * 0.04 : 0
+    const go = k < 0.22 ? 0 : ((k - 0.22) / 0.78) ** 1.5
+    DIR.copy(to).sub(from).normalize()
+    SIDE.set(-DIR.z, 0, DIR.x)
+    const p = this.obj.position.lerpVectors(from, to, go - back)
+    const bow = Math.sin(go * Math.PI) * 0.9 * this.side
+    p.addScaledVector(SIDE, bow)
+    p.y += Math.sin(go * Math.PI) * 0.35
+    this.obj.lookAt(P.copy(to).addScaledVector(SIDE, bow * 0.6))
+    this.gem.rotation.y = k * k * 22
+    this.gem.scale.setScalar(1 + 0.25 * Math.min(1, go * 3))
+    if (go > 0) for (let i = trailRate(95, dt); i--; ) puff('glow', p, 0.1, M.set(r(0.25), r(0.25), r(0.25)), Math.random() < 0.4 ? WHITE : STEEL, 0.36, 360, now, -0.5)
+  }
+  land(now: number) {
+    const p = this.obj.position
+    for (let i = 26; i--; ) mote('glow', p, M.randomDirection().multiplyScalar(2 + Math.random() * 3.5), i % 3 ? PEARL : WHITE, 0.24, 520, now, 0, 7)
+    for (let i = 10; i--; ) mote('glow', p, M.randomDirection().multiplyScalar(0.8), STEEL, 0.8, 260, now, -1)
+  }
+  dispose() {
+    this.obj.removeFromParent()
   }
 }

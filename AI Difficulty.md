@@ -83,7 +83,7 @@ Which ones each opponent throws is in the tables above. How it uses them:
 - **Magus and up** pick the combo that fits the moment: Grave right after you heal, Plasma or Advancing Glacier while you're drawing, Storm when you spam light attacks, Thermal Shock when you're burning or chilled, Steam after a run of your hits, Magma when you're silenced, Twilight or Sunfire when it's hurt.
 - It never throws the same combo twice in a row, and it signs C and both letters like you do, so you can see it coming and counter it.
 - **Countering your combos:** a combo you're still mixing isn't a target. Once you start drawing, it may answer with C + the two elements that beat yours + a circle.
-- **Your Advancing Glacier:** once per Glacier it may answer with C, Fire, Ice and a circle.
+- **Your Advancing Glacier:** they break its ice (20% of casts at the bottom, 90% at the top pick a light, heavy or signature to fit the ice left, Fire first). Their other attacks wear it down too.
 
 ## How the smarter ones think (Magus and up)
 

@@ -4,13 +4,13 @@
 import { BeatWheel } from './BeatWheel'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  HEAL, REGEN, AEGIS_HP, AEGIS_BREAK, AEGIS_MS, GROUNDED_MS, COUNTER_DRAIN, TIDAL_WASH_CUTOFF, STATIC_CUTOFF, GLACIER_DMG, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SOAK, STORM, SUNFIRE, THERMAL,
+  HEAL, REGEN, AEGIS_HP, AEGIS_BREAK, AEGIS_MS, GROUNDED_MS, COUNTER_DRAIN, TIDAL_WASH_CUTOFF, STATIC_CUTOFF, GLACIER_DMG, GLACIER_HP, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SOAK, STORM, SUNFIRE, THERMAL,
   TWILIGHT_MS, DOOM_DMG, DOOM_MS, DOOM_LIFT, SHROUD_MS, EXECUTE, BURN, CHILL, CHILL_MS, CHILL_HEAVY_MS, COUNTER_SILENCE_MS, FIZZLE_LOCK_MS, PRISON_CHILL,
   PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, COUNTER_CUTOFF, QUAKE_CUTOFF, COUNTER_CHIP, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, POWER_FLOOR, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, LOB_PULL_MS, LOB_DMG, LOB_MIN_MS, LOB_FLY, LOB_PARRY_MS, SOAK, BLESS,
-  SIG_HIT,
+  SIG_HIT, SCORCH_BONUS,
 } from './combat'
 import { COMBO, COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, COMBOS_ON, COUNTER, COUNTERS_ON, MAGIC_ON, ELEMENTS, SIGNATURE } from './spells'
-import { BITE, BLAST, BREATH_CURVE, BREATH_MS, DUST_DMG, DUST_HEAL, DUST_MAX, INTERCEPT_MS, LIFE_DOT, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, PACK_MAX, PECK_DRAIN, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, SURGE_MS, SWOOP_LOCK_MS, signImg, type FamiliarId } from './classes'
+import { BITE, BLAST, BREATH_CURVE, BREATH_MS, CADENCE_MS, DUST_DMG, DUST_HEAL, DUST_MAX, FADE, GEM_DMG, HIT_LOSS, INTERCEPT_MS, LINK, LIFE_DOT, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, LIFE_RALLY, PACK_MAX, PECK_DRAIN, PECK_HEAL_MULT, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, SWOOP_LOCK_MS, signImg, type FamiliarId } from './classes'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
 import { loadDrawHand } from './settings'
 import { Chevron, PageTop } from './HomeCorner'
@@ -55,7 +55,7 @@ const ATTACK_DOES: Record<string, (p: 0 | 1) => string> = {
   F: (p) => `Burns them for ${BURN[p]} over 1.5 s.`,
   I: (p) => `Chills them: the next hit they take does +${CHILL[p] * 100}%, for ${s(p ? CHILL_HEAVY_MS : CHILL_MS)}.`,
   W: () => `Heals you half the damage it deals. Soaks them: the next Lightning hit they take within ${s(SOAK.ms)} does +${SOAK.bonus * 100}%.`,
-  E: (p) => `Grounds them: their power stops coming back for ${s(p ? GROUNDED_MS.heavy : GROUNDED_MS.light)}.`,
+  E: (p) => `Grounds them: their power stops coming back for ${s(p ? GROUNDED_MS.heavy : GROUNDED_MS.light)}. Deals +${SCORCH_BONUS * 100}% to Burning targets.`,
   L: (p) => `Static on them: ${STATIC_PULSES[p]} pulse${STATIC_PULSES[p] > 1 ? 's' : ''}, on 0.5 s, off 1 s. Their throws fizzle while it's on. Below ${STATIC_CUTOFF * 100}% power it still hits, with no static.`,
 }
 
@@ -70,7 +70,7 @@ const SIGS: Record<string, { name: string; dmg: number; does: string }> = {
 const COMBO_DOES: Record<string, { dmg: number; does: string }> = {
   magma: { dmg: MAGMA[0], does: `Burns them for ${MAGMA[1]} over 5 s.` },
   storm: { dmg: STORM.hit, does: `Storm on them: ${STORM.count} pulses of ${STORM.pulse}, on 0.35 s, off 0.6 s. A throw while it's on fizzles and costs them ${STORM.zap}. Below ${STATIC_CUTOFF * 100}% power the pulses still hurt, but throws don't fizzle.` },
-  glacier: { dmg: GLACIER_DMG, does: COUNTERS_ON ? `Arrives after ${s(GLACIER_MS)} and can't be parried. A Fire counterspell or a Fire + Ice combo counterspell stops it.` : `Arrives after ${s(GLACIER_MS)}. Parrying it shatters it instead of reflecting it.` },
+  glacier: { dmg: GLACIER_DMG, does: `Arrives after ${s(GLACIER_MS)} and can't be parried. Until then it blocks everything your target throws at you. The ice has ${GLACIER_HP} HP, and only your target's attacks wear it down. The less ice left, the less it hits for.${COUNTERS_ON ? ' A Fire counterspell shatters it.' : ''}` },
   twilight: { dmg: 0, does: `For ${s(TWILIGHT_MS)}, you take ${TWILIGHT_GUARD * 100}% less damage and they take +${TWILIGHT_EXPOSE * 100}%.` },
   steam: { dmg: STEAM_HIT, does: `A cloud of steam blocks their attacks until it takes ${STEAM_SOAK} damage, for up to ${s(STEAM_MS)}.` },
   thermal: { dmg: THERMAL.hit, does: `Burns them for ${THERMAL.burn} and chills them: their next hit taken does +${THERMAL.chill * 100}%, for ${s(THERMAL.chillMs)}. The strongest chill.` },
@@ -302,11 +302,11 @@ function StatusSpread({ ch }: { ch: { name: string; color: string } }) {
 }
 
 const FAMILIAR_DOES: Record<FamiliarId, string> = {
-  wolf: `Bites. Each bite that lands makes the next one harder; a parry starts it over. Order: bites now.`,
-  dragon: `Breathes in for ${s(BREATH_MS)}, then blasts. Order: blasts now, but early is weak: half a breath does ${Math.round(0.5 ** BREATH_CURVE * 100)}% of the damage.`,
-  golem: `Puts up a stone that takes ${STONE_BLOCK} off the next hit on you. Order: throws the stone, or puts one up.`,
-  fairy: `Dusts them, up to ${DUST_MAX} times. Your Wand, ordered attacks, Golem stone or Dragon blast set it off: more damage, and it heals you. Their parry clears it. Order: adds 1 dust now.`,
-  raven: `Pecks, draining ${PECK_DRAIN * 100}% of all their power each second for ${PECK_TICKS} s. Order: cancels the spell they're drawing or holding, but only once its ring shows. Before that, it just pecks.`,
+  wolf: `Bites every ${s(CADENCE_MS.wolf)}. Each bite that lands makes the next one harder; a parry starts it over. Order: bites now. Linked: the other familiar out acts ${LINK.wolf * 100}% more often.`,
+  dragon: `Breathes in for ${s(BREATH_MS)}, then blasts. Order: blasts now, but early is weak: half a breath does ${Math.round(0.5 ** BREATH_CURVE * 100)}% of the damage. Tougher than the others: damage you take costs it ${HIT_LOSS.dragon! * 100}% as much life, and it fades ${Math.round((1 - FADE.dragon!) * 100)}% slower. Linked: gives nothing, it's strong enough alone.`,
+  golem: `Puts up a stone that takes ${STONE_BLOCK} off the next hit on you. Order: throws the stone, or puts one up. Linked: hits on you cost the other familiar out ${Math.round((1 - LINK.golem) * 100)}% less life.`,
+  fairy: `Dusts them, up to ${DUST_MAX} times. Gems, ordered attacks, Golem stone or Dragon blast set it off: more damage, and it heals you. Their parry clears it. Order: adds 1 dust now. Fades ${Math.round((1 - FADE.fairy!) * 100)}% slower than the others. Linked: the other familiar out fades ${Math.round((1 - LINK.fairy) * 100)}% slower, and its attacks set off dust without an order.`,
+  raven: `Pecks, draining ${PECK_DRAIN * 100}% of all their power each second and cutting their healing by ${(1 - PECK_HEAL_MULT) * 100}% for ${PECK_TICKS} s. Order: cancels the spell they're drawing or holding, but only once its ring shows. Before that, it just pecks. Linked: each attack from the other familiar out brings its ring back ${s(LINK.raven)} sooner.`,
 }
 const FAMILIAR_CHIPS: Record<FamiliarId, string[]> = {
   wolf: [`${BITE.join(' / ')} dmg`],
@@ -325,9 +325,9 @@ const PAGES: Page[] = [
     { ch: 'elements', title: `${ELEMENTS[el].name} light`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="line" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw one line.`, does: ATTACK_DOES[el](0), chips: [`${PUNCH[el][0]} dmg`, 'Fast', ...cutChip(`${el}:line`)] },
     { ch: 'elements', title: `${ELEMENTS[el].name} heavy`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="h" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw an H.`, does: ATTACK_DOES[el](1), chips: [`${PUNCH[el][1]} dmg`, 'Slower', ...cutChip(`${el}:h`)] },
   ]),
-  { ch: 'summoner', title: 'Familiars', art: <div className="book-signs wrap">{Object.entries(SUMMON_CHARGES).map(([id, c]) => <span key={id} className="book-sign-cap" style={{ color: c.color }}><Sign l={id} size={68} /><small>{c.name}</small></span>)}</div>, how: 'Training only for now: pick Summoner in the dummy settings. Sign a familiar and draw its shape to call it. Sign it again and draw a line to give it an order.', does: `Familiars fight beside you on their own timers. Strength is set by their power when called; life is their health and time left. They lose ${Math.round(LIFE_DRAIN * 100)}% a second, ${LIFE_HIT * 100}% per direct damage you take (${LIFE_DOT * 100}% per burn or Storm tick) and ${LIFE_ORDER * 100}% for each order. Their power comes back once they're gone. Calling a third replaces the one with the least life.`, chips: [`${PACK_MAX} out at most`, 'Own timers'] },
+  { ch: 'summoner', title: 'Familiars', art: <div className="book-signs wrap">{Object.entries(SUMMON_CHARGES).map(([id, c]) => <span key={id} className="book-sign-cap" style={{ color: c.color }}><Sign l={id} size={68} /><small>{c.name}</small></span>)}</div>, how: 'Training only for now: pick Summoner in the dummy settings. Sign a familiar and draw its shape to call it. Sign it again and draw a line to give it an order.', does: `Familiars fight beside you on their own timers. Against two opponents, each attacks whoever you aimed at when you called it, until you aim an order at the other. Strength is set by their power when called; life is their health and time left. They lose ${Math.round(LIFE_DRAIN * 100)}% a second, ${LIFE_HIT * 100}% per direct damage you take (${LIFE_DOT * 100}% per burn or Storm tick) and ${LIFE_ORDER * 100}% for each order. An order also restarts its timer. Their power comes back once they're gone. Calling a third replaces the one with the least life. With two out they're linked: each gives the other something, shown by a thread between them.`, chips: [`${PACK_MAX} out at most`, 'Own timers', 'Linked in pairs'] },
   ...(Object.keys(SUMMON_SHAPE) as FamiliarId[]).map((id): Page => ({ ch: 'summoner', title: SUMMON_CHARGES[id].name, color: SUMMON_CHARGES[id].color, art: <SignShape signs={[id]} shape={SUMMON_SHAPE[id]} color={SUMMON_CHARGES[id].color} />, how: `Make the ${SUMMON_SIGN_DESC[id].name} sign (${SUMMON_SIGN_DESC[id].cue}), then draw this shape.`, does: FAMILIAR_DOES[id], chips: FAMILIAR_CHIPS[id] })),
-  { ch: 'summoner', title: 'Pack', color: SUMMON_CHARGES.pack.color, art: <SignShape signs={['pack']} shape="line" color={SUMMON_CHARGES.pack.color} />, how: `Make the ${SUMMON_SIGN_DESC.pack.name} sign (${SUMMON_SIGN_DESC.pack.cue}), draw a line and open your hand. Then drop, lift, pull back or push that hand.`, does: `Commands every familiar at once. Rally: they all act now. Surge: they act 2× faster. Intercept: they stand in front of you and take the next direct hit. Sacrifice: your lowest-life familiar leaves with a parting effect, and its power starts coming back now.`, chips: ['Drop: Rally', `Lift: Surge ${s(SURGE_MS)}`, `Pull back: Intercept ${s(INTERCEPT_MS)}`, 'Push: Sacrifice'] },
+  { ch: 'summoner', title: 'Pack', color: SUMMON_CHARGES.pack.color, art: <SignShape signs={['pack']} shape="line" color={SUMMON_CHARGES.pack.color} />, how: `Make the ${SUMMON_SIGN_DESC.pack.name} sign (${SUMMON_SIGN_DESC.pack.cue}), draw a line and open your hand. Then push or pull back that hand.`, does: `Commands every familiar at once. Each costs ${POWER_STEP * 100}% Pack power. Rally: active familiars act now for ${LIFE_RALLY * 100}% of their life each, and empty slots send a ${GEM_DMG}-dmg Gem poke, all weaker at lower Pack power. Intercept: they stand in front of you and take the next direct hit. That lasts less at lower Pack power.`, chips: ['Push: Rally', `Pull back: Intercept ${s(INTERCEPT_MS)}`] },
   ...ATTACK_ELS.map((el): Page => ({ ch: 'signatures', title: SIGS[el].name, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape={SIGNATURE[el]} color={ELEMENTS[el].color} />, how: `Sign ${el}, draw the ${SIGS[el].name}.`, does: SIGS[el].does, chips: [`${SIGS[el].dmg} dmg`, ...cutChip(`${el}:${SIGNATURE[el]}`)] })),
   ...(MAGIC_ON ? MAGIC : []).map((m): Page => ({ ch: 'magic', title: m.name, color: ELEMENTS[m.el].color, art: <SignShape signs={[m.el]} shape={m.shape} color={ELEMENTS[m.el].color} />, how: `Sign ${m.el}, draw the ${m.name}.`, does: m.does, chips: [...m.chips, ...cutChip(`${m.el}:${m.shape}`)] })),
   ...(COMBOS_ON

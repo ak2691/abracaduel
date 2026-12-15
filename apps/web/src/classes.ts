@@ -11,7 +11,6 @@ export interface SummonCharge {
   reads: string[] // letters the model may call this sign (no other Summoner sign looks like them)
 }
 /** Removed for now to keep Summoner's resource count even with Elementalist (6 charges). */
-export const WAND = 'wand'
 /** Pack commands: sign, draw a line, open the hand, then one hand move commands every familiar at once. */
 export const PACK = 'pack'
 export const SUMMON_CHARGES: Record<string, SummonCharge> = {
@@ -52,55 +51,68 @@ export const SUMMON_SHAPE: Record<FamiliarId, string> = {
 }
 export const isFamiliar = (el: string): el is FamiliarId => el in SUMMON_SHAPE
 
-export const PACK_SHAPES = ['line', 'hourglass', 'aegis', 'blade'] as const // Rally, Surge, Intercept, Sacrifice
-const PACK_NAMES: Record<string, string> = { line: 'Rally', hourglass: 'Surge', aegis: 'Intercept', blade: 'Sacrifice' }
+export const PACK_SHAPES = ['line', 'aegis'] as const // Rally, Intercept
+const PACK_NAMES: Record<string, string> = { line: 'Rally', aegis: 'Intercept' }
 
-/** What a Summoner charge can cast: a familiar's call and an order (line), the wand's two attacks, or pack commands. */
+/** What a Summoner charge can cast: a familiar's call and an order (line), or pack commands. */
 export const summonShapes = (el: string): string[] =>
-  el === WAND ? ['line', 'h'] : el === PACK ? [...PACK_SHAPES] : isFamiliar(el) ? ['line', SUMMON_SHAPE[el]] : []
+  el === PACK ? [...PACK_SHAPES] : isFamiliar(el) ? ['line', SUMMON_SHAPE[el]] : []
 
 const ORDERS: Record<FamiliarId, string> = { wolf: 'Wolf bite', dragon: 'Dragon blast', golem: 'Golem stone', fairy: 'Fairy dust', raven: 'Raven strike' }
 export const summonName = (el: string, shape: string) =>
-  el === WAND ? (shape === 'h' ? 'Heavy Wand' : 'Wand') : el === PACK ? (PACK_NAMES[shape] ?? 'Pack') : isFamiliar(el) ? (shape === 'line' ? ORDERS[el] : SUMMON_CHARGES[el].name) : el
+  el === PACK ? (PACK_NAMES[shape] ?? 'Pack') : isFamiliar(el) ? (shape === 'line' ? ORDERS[el] : SUMMON_CHARGES[el].name) : el
 
 // ---- Numbers --------------------------------------------------------------------------------
 
 export const PACK_MAX = 2 // familiars out at once (a third replaces the one with the least life)
 export const PACK_FIRST_MS = 800 // first action after calling a familiar
 /** Each familiar acts on its own cadence (ms) instead of sharing one turn. */
-export const CADENCE_MS: Record<FamiliarId, number> = { wolf: 3000, dragon: 8000, golem: 3200, fairy: 3600, raven: 3400 }
+export const CADENCE_MS: Record<FamiliarId, number> = { wolf: 2500, dragon: 8000, golem: 3200, fairy: 3600, raven: 3400 }
 // Life is a familiar's HP and time left; strength is locked to its letter's power when called.
 export const CALL_COST = 1.5 // power a call takes, in 30% steps; it starts coming back only once the familiar is gone
-export const LIFE_DRAIN = 0.07 // per second
+export const LIFE_DRAIN = 0.1 // per second (Dec 14: was 0.08, to pay for links)
 export const LIFE_HIT = 0.01 // per point of direct damage its wizard takes
 export const LIFE_DOT = 0.006 // per point of burn / Storm pulse damage its wizard takes
-export const LIFE_ORDER = 0.1 // an order (acts right now)
-export const BITE = [9, 15, 22] // each bite that lands makes the next harder
+/** How fast each one fades with time (1 if not listed). The two that build something up get longer to finish it: the
+ *  Dragon's breath takes 8 s, the Fairy's third dust about the same. */
+export const FADE: Partial<Record<FamiliarId, number>> = { dragon: 0.75, fairy: 0.75 }
+/** How much of the life a hit on the wizard costs each one (1 if not listed). The Dragon is the tough one: it needs its
+ *  whole breath before it does anything. Time, orders and Intercept cost it the same as the rest (plans/balance.md, Dec 14). */
+export const HIT_LOSS: Partial<Record<FamiliarId, number>> = { dragon: 0.5 }
+export const LIFE_ORDER = 0.2 // an order (acts right now)
+export const LIFE_RALLY = 0.25 // ...and a Rally, from each familiar: two attacks for one cast has to cost more than two orders
+export const BITE = [8, 13, 19] // each bite that lands makes the next harder
 export const BREATH_MS = 8000 // the Dragon's full breath
 export const BREATH_CURVE = 1.5 // blast = breath to this power: early blasts are weaker, but usable as a timing mix-up
-export const BLAST = 80 // at a full breath and full summon power
-export const STONE_BLOCK = 25 // taken off the next hit
-export const STONE_THROW = 46
+export const BLAST = 72 // at a full breath and full summon power
+export const STONE_BLOCK = 22 // taken off the next hit
+export const STONE_THROW = 36
 export const DUST_MAX = 3
 export const DUST_MS = 8000
-export const DUST_DMG = 12 // extra damage per dust when a Wand, ordered, or big hit sets it off
+export const DUST_DMG = 12 // extra damage per dust when a gem, ordered, or big hit sets it off
 export const DUST_HEAL = 12 // ...and this much healing for the Summoner
 export const PECK = 8
 export const PECK_DRAIN = 0.05 // off every power the target has, each second...
 export const PECK_TICKS = 3 // ...this many times (a new peck restarts it, never stacks)
+export const PECK_HEAL_MULT = 0.5 // healing is halved while Raven's drain is active (breaks Golem+Fairy mirrors)
 export const SWOOP_LOCK_MS = 750 // the Raven's strike: their cast is gone and they can't start another for this long
 export const SWOOP_FLY_MS = 200 // faster than a light so reactions can catch heavies and signatures
 export const STRIKE_FIRST_MS = 1500 // how soon after calling the Raven its strike is ready
 export const STRIKE_MS = 4000 // ...and how long it takes to recharge after each strike (an order before that is a peck)
-export const WAND_HASTE_MS = 450 // Wand light on hit: advances active familiars' next action / Dragon breath by this much
-export const WAND_HEAL_LIFE = 0.08 // Heavy Wand on hit: restores this much life to active familiars (up to their summon power)
 // Pack commands
-export const SURGE_MS = 4500 // Surge: familiars act 2x faster, drain 1.25x faster
-export const SURGE_SPEED = 2
-export const SURGE_DRAIN = 1.25
-export const INTERCEPT_MS = 3000 // Intercept: next direct hit is absorbed by the pack instead of the wizard's HP
+export const GEM_DMG = 5 // empty-slot placeholder gem damage on Rally (at most 10 with 2 empty slots)
+/** Links (Dec 14): with two out, each familiar gives the other something (plans/classes.md). */
+export const LINK = {
+  on: true,
+  wolf: 0.25, // the partner's timers run this much faster
+  dragon: 0, // ms of breath the Dragon gets each time the partner acts (0: Dragon pairs were already ahead)
+  golem: 0.6, // the partner loses this share of the usual life to hits on you
+  fairy: 0.7, // the partner fades this share as fast...
+  pops: true, // ...and its attacks set off dust even when not ordered
+  raven: 1600, // ms sooner the Raven's cancel comes back each time the partner acts
+}
+export const INTERCEPT_MS = 2400 // Intercept: next direct hit is absorbed by the pack instead of the wizard's HP
 export const INTERCEPT_MULT = 1.5 // pack takes 1.5x life damage when intercepting (saves HP, risks your board)
-export const SACRIFICE_DMG = 44 // Sacrifice: dismisses lowest-life familiar in a burst and starts its cooldown now
 
 /** A familiar as the screen sees it. */
 export interface FamiliarView {
@@ -110,4 +122,5 @@ export interface FamiliarView {
   stone: boolean
   step: number // Wolf: how hard the next bite is (0..2)
   breath: number // Dragon: 0..1
+  to?: string // who it attacks, when there is more than one foe
 }

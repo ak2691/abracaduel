@@ -1,18 +1,16 @@
 // What the Summoner's side effects look like: the Golem's stone breaking, Fairy dust clinging and going off, the
-// Raven's drain and its cut cast, and the Wand's two spells with what they do for the familiars.
+// Raven's drain and its cut cast, and familiars taking a hit for their wizard.
 // The fight reports each moment once as a Mark (combat.ts). Shapes and materials here are shared: never dispose them.
 import * as THREE from 'three'
 import { DUST_MAX, PECK_TICKS } from '../classes'
 import type { Snapshot } from '../battle'
 import type { Fid, Mark } from '../combat'
 import { PIECE } from './familiarKit'
-import type { BoltFx } from './familiarFx'
 import type { PackView } from './familiars'
-import { burst, litRock, mote, perFrame, setFrame, trailRate } from './spellFx'
+import { burst, litRock, mote, perFrame, setFrame } from './spellFx'
 
 const C = (h: number) => new THREE.Color(h)
 const WHITE = C(0xffffff)
-const TEAL = C(0x5ff0d4)
 const HEAL = C(0x8dffb0)
 const PINK = C(0xff7ac8)
 const MINT = C(0xbfffe6)
@@ -22,8 +20,8 @@ const AMBER = C(0xffb545)
 const DIRT = C(0x8a7a62)
 const DUSTS = [PINK, MINT, C(0xffc04a)]
 
-/** The Wand's shape: a faceted four-pointed star, flat side to z. */
-export const WAND_GEO = (() => {
+/** Fairy dust's pieces: a faceted four-pointed star, flat side to z. */
+const STAR_GEO = (() => {
   const ring = Array.from({ length: 8 }, (_, i) => {
     const r = i % 2 ? 0.15 : 0.5
     return [Math.sin((i * Math.PI) / 4) * r, Math.cos((i * Math.PI) / 4) * r, 0]
@@ -38,13 +36,9 @@ export const WAND_GEO = (() => {
   g.computeVertexNormals()
   return g
 })()
-const STAR_MAT = new THREE.MeshStandardMaterial({ color: 0x7fe0cf, emissive: 0x1fae86, emissiveIntensity: 0.6, flatShading: true, roughness: 0.5 })
 const light = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
-const HALO_MAT = light(0x3fd8a8, 0.28)
 /** Same, but keeps its colour on a bright background. */
 const tint = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide })
-const HOOP_MAT = tint(0x58e0b8, 0.6)
-const FLASH_MAT = tint(0x7dffd8, 0.8)
 const HEAL_MAT = tint(0x6dff9a, 0.7)
 const PINK_MAT = tint(0xff7ac8, 0.75)
 const SLASH_MAT = light(0xc9b0ff, 0.95)
@@ -54,7 +48,6 @@ const PETAL_MAT = new THREE.MeshBasicMaterial({ color: 0xffa8dc })
 /** A thin blade of light, 1 long each way. */
 const SLASH_GEO = new THREE.OctahedronGeometry(1).scale(1, 0.07, 0.02)
 const HOOP_GEO = new THREE.TorusGeometry(0.62, 0.025, 6, 32)
-const TAIL_GEO = new THREE.ConeGeometry(0.2, 1.3, 8, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.7)
 const ORB_GEO = new THREE.IcosahedronGeometry(0.14, 1)
 const ORB_MATS = [0xff9ad8, 0xc8ffe9, 0xffd98a].map((color) => new THREE.MeshBasicMaterial({ color }))
 const QUILL_MAT = new THREE.MeshBasicMaterial({ color: 0x9a78ff, side: THREE.DoubleSide })
@@ -65,9 +58,9 @@ const SHARD_MAT = new THREE.MeshStandardMaterial({ color: 0xa98cff, emissive: 0x
 export function warmMarks() {
   const g = new THREE.Group()
   g.add(
-    new THREE.Mesh(WAND_GEO, STAR_MAT), new THREE.Mesh(TAIL_GEO, HALO_MAT), new THREE.Mesh(HOOP_GEO, HOOP_MAT), new THREE.Mesh(HOOP_GEO, GUARD_MAT), new THREE.Mesh(ORB_GEO, ORB_MATS[0]),
+    new THREE.Mesh(HOOP_GEO, GUARD_MAT), new THREE.Mesh(ORB_GEO, ORB_MATS[0]),
     new THREE.Mesh(PIECE.quill, QUILL_MAT), new THREE.Mesh(SHARD_GEO, SHARD_MAT),
-    new THREE.Mesh(SLASH_GEO, SLASH_MAT), new THREE.Mesh(WAND_GEO, PETAL_MAT), // (the other glows share one program)
+    new THREE.Mesh(SLASH_GEO, SLASH_MAT), new THREE.Mesh(STAR_GEO, PETAL_MAT), // (the other glows share one program)
   )
   return g
 }
@@ -79,68 +72,6 @@ const r = (s: number) => (Math.random() - 0.5) * 2 * s
 const ease = (k: number) => k * k * (3 - 2 * k)
 const spray = (pool: 'glow' | 'dust', at: THREE.Vector3, n: number, color: THREE.Color, speed: number, size: number, life: number, now: number, grow = 0, grav = 0) => {
   for (let i = n; i--; ) mote(pool, at, M.randomDirection().multiplyScalar(speed * (0.4 + Math.random() * 0.6)), color, size, life, now, grow, grav)
-}
-
-/** The Wand's bolts. Light: one spinning star. Heavy: a big one inside two turning hoops, with small stars around it. */
-export class WandBolt implements BoltFx {
-  obj = new THREE.Group()
-  light: { color: THREE.Color; i: number; d: number }
-  private star = new THREE.Mesh(WAND_GEO, STAR_MAT)
-  private hoops: THREE.Mesh[] = []
-  private moons: THREE.Mesh[] = []
-  private heavy: boolean
-  private size: number
-  private dir = new THREE.Vector3()
-  constructor(heavy: boolean, power: number) {
-    this.heavy = heavy
-    this.size = (heavy ? 1.35 : 0.8) * (0.75 + 0.25 * power)
-    this.light = { color: TEAL, i: heavy ? 4 : 2, d: heavy ? 6 : 4 }
-    const halo = new THREE.Mesh(WAND_GEO, HALO_MAT)
-    halo.scale.setScalar(1.45)
-    this.star.add(halo)
-    this.obj.add(this.star, new THREE.Mesh(TAIL_GEO, HALO_MAT))
-    if (heavy) {
-      for (let i = 0; i < 2; i++) this.hoops.push(new THREE.Mesh(HOOP_GEO, HOOP_MAT))
-      for (let i = 0; i < 3; i++) {
-        const m = new THREE.Mesh(WAND_GEO, STAR_MAT)
-        m.scale.setScalar(0.3)
-        this.moons.push(m)
-      }
-      this.obj.add(...this.hoops, ...this.moons)
-    }
-  }
-  update(from: THREE.Vector3, to: THREE.Vector3, ms: number, fly: number, now: number, dt: number) {
-    const k = Math.max(0, Math.min(1, ms / fly))
-    const p = this.obj.position.lerpVectors(from, to, k)
-    p.y += Math.sin(k * Math.PI) * 0.3
-    this.dir.copy(to).sub(from).normalize()
-    this.obj.lookAt(P.copy(p).add(this.dir))
-    this.obj.scale.setScalar(this.size * Math.min(1, 0.4 + k * 5))
-    const t = now / 1000
-    this.star.rotation.z = t * (this.heavy ? 4 : 9)
-    this.hoops.forEach((h, i) => h.rotation.set(Math.PI / 2 + t * 3 * (i ? -1 : 1), i ? 0.9 + t * 2 : t * 2, 0))
-    this.moons.forEach((m, i) => {
-      const a = t * 6 + (i * Math.PI * 2) / 3
-      m.position.set(Math.cos(a) * 0.8, Math.sin(a) * 0.8, -0.25)
-      m.rotation.z = -t * 8
-    })
-    for (let i = trailRate(this.heavy ? 80 : 45, dt); i--; )
-      mote('glow', P.copy(p).addScaledVector(this.dir, -0.3 - Math.random() * 0.4).add(M.set(r(0.2), r(0.2), r(0.2))), M.set(r(0.3), r(0.3), r(0.3)), Math.random() < 0.3 ? WHITE : TEAL, this.heavy ? 0.44 : 0.33, 420, now, -0.4)
-  }
-  /** The star's four points flash out from where it hit. */
-  land(now: number) {
-    const p = this.obj.position
-    const s = this.heavy ? 1.5 : 1
-    for (let a = 0; a < 4; a++)
-      for (let i = 0; i < 10; i++) {
-        const v = (1 + i * 0.5) * s
-        mote('glow', p, M.set(Math.sin((a * Math.PI) / 2) * v, Math.cos((a * Math.PI) / 2) * v, 0), i < 4 ? WHITE : TEAL, 0.5 * s, 320, now, -0.8)
-      }
-    spray('glow', p, this.heavy ? 50 : 22, TEAL, 3 * s, 0.4, 480, now, -0.4)
-  }
-  dispose() {
-    this.obj.removeFromParent()
-  }
 }
 
 /** Where things are this frame. */
@@ -259,7 +190,7 @@ export class MarkFx {
         const front = new THREE.Vector3().copy(from).sub(feet).setY(0).normalize().multiplyScalar(0.8).add(chest)
         for (const c of DUSTS) spray('glow', front, 26, c, 5, 0.95, 560, now, -0.8)
         this.flash(new THREE.Mesh(HOOP_GEO, PINK_MAT), front, 3, now, 420)
-        this.shatter(front, 7, now, 750, () => new THREE.Mesh(WAND_GEO, PETAL_MAT), 0.45, 3.4)
+        this.shatter(front, 7, now, 750, () => new THREE.Mesh(STAR_GEO, PETAL_MAT), 0.45, 3.4)
         this.stream(chest, () => P.set(from.x, 1.6, from.z), 600, now, PINK, MINT, (at) => {
           for (let i = 26; i--; ) {
             const a = (i / 26) * Math.PI * 2
@@ -281,37 +212,7 @@ export class MarkFx {
         }
         break
       }
-      case 'haste':
-      case 'mend': {
-        // What the Wand hit for goes back to every familiar: quick streaks round it, or slow healing light.
-        const mend = m.kind === 'mend'
-        const src = new THREE.Vector3(from.x, 1.8, from.z) // whoever it hit
-        for (const f of this.at.pack(m.on)?.spots() ?? []) {
-          const mid = new THREE.Vector3(f.at.x, f.at.y + f.mid, f.at.z)
-          this.stream(src, () => mid, mend ? 420 : 260, now, mend ? HEAL : TEAL, WHITE, (at) => {
-            this.rise(f.at, f.mid * 2 + 0.2, mend ? HEAL_MAT : FLASH_MAT, at, mend ? 650 : 300)
-            if (!mend) this.rise(f.at, f.mid * 2 + 0.2, FLASH_MAT, at + 130, 300)
-            this.plays.push({
-              t: at, ms: mend ? 650 : 420,
-              step: (k, t, dt) => {
-                for (let i = perFrame(mend ? 50 : 85, dt); i--; ) {
-                  const a = mend ? Math.random() * Math.PI * 2 : k * 15 + (i % 2) * Math.PI + r(0.2)
-                  const y = mend ? f.at.y + Math.random() * 0.6 : f.at.y + 0.2 + k * (f.mid + 0.6)
-                  mote('glow', P.set(f.at.x + Math.cos(a) * 0.9, y, f.at.z + Math.sin(a) * 0.9), mend ? M.set(0, 1.3 + Math.random() * 0.6, 0) : M.set(-Math.sin(a) * 2, 0.3, Math.cos(a) * 2), Math.random() < 0.2 ? WHITE : mend ? HEAL : TEAL, mend ? 0.75 : 0.8, mend ? 750 : 300, t, -0.4)
-                }
-              },
-            })
-          })
-        }
-      }
     }
-  }
-
-  /** The Wand hit: its star flashes wide over them. */
-  wandHit(at: THREE.Vector3, from: THREE.Vector3, heavy: boolean, now: number) {
-    const p = new THREE.Vector3().copy(from).sub(at).setY(0).normalize().multiplyScalar(0.8).add(at)
-    this.flash(new THREE.Mesh(WAND_GEO, FLASH_MAT), p, heavy ? 5 : 3, now, heavy ? 380 : 260)
-    if (heavy) this.flash(new THREE.Mesh(HOOP_GEO, FLASH_MAT), p, 3, now, 420)
   }
 
   /** A shape that snaps open and thins away. */
@@ -326,7 +227,6 @@ export class MarkFx {
         const open = size * (1 - (1 - k) ** 4)
         const thin = 1 - k ** 2
         m.scale.set(open, open * (m.geometry === HOOP_GEO ? 1 : thin), thin) // a hoop only grows
-        if (m.geometry === WAND_GEO) m.scale.setScalar(size * Math.min(1, k * 6) * thin)
       },
       end: () => m.removeFromParent(),
     })

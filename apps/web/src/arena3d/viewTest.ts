@@ -78,9 +78,13 @@ w.__step = (n = 60) => {
 }
 // Familiars: __pack('player', { id: 'wolf', life: 1, step: 2 }, { id: 'dragon', breath: 1 }) puts them out; __order('wolf') attacks
 // (name 'Swoop' for the Raven's strike); __look([x, y, z], [x, y, z]) moves the camera up close (no arguments: back to normal).
-if (new URLSearchParams(location.search).has('summoner')) Object.assign(snap, { summoner: true })
+if (new URLSearchParams(location.search).has('summoner')) Object.assign(snap, { summoner: true, fighters: [{ id: 'player', cls: 'summoner' }, { id: 'enemy', cls: 'summoner' }] })
 w.__pack = (fid: Fid, ...list: Partial<FamiliarView>[]) => (w.__set as (a: string, b: string, c: unknown) => void)('familiars', fid, list.map((f) => ({ life: 1, strike: false, stone: false, step: 0, breath: 0, ...f })))
+// __rally(2): that many gems leave their empty slots.
+w.__rally = (n = 2, o: Partial<Bolt> = {}) => {
+  for (let i = 0; i < n; i++) (w.__cast as (a: string, b: string, c: object) => void)('pack', 'gem', { color: SUMMON_CHARGES.pack.color, tier: 'light', fly: 320 + i * 70, ...o })
+}
 w.__order = (el: string, o: Partial<Bolt> = {}) => (w.__cast as (a: string, b: string, c: object) => void)(el, 'line', { color: SUMMON_CHARGES[el].color, fly: 900, ...o })
-// __mark('drain', 'enemy') plays a side effect on someone: stone, cancel, drain, dust, haste, mend.
+// __mark('drain', 'enemy') plays a side effect on someone: stone, cancel, drain, dust, guard.
 w.__mark = (kind: Mark['kind'], on: Fid, by: Fid = on === 'player' ? 'enemy' : 'player') => Object.assign(snap, { marks: [{ id: id++, kind, on, by, t: Math.max(fake, performance.now()) }] })
 w.__look = (eye?: [number, number, number], at?: [number, number, number]) => (view.devLook = eye && at ? { eye, at } : null)

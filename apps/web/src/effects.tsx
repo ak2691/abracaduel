@@ -13,8 +13,9 @@ export function useShake(bolts: Bolt[], refs: Record<Side, RefObject<HTMLDivElem
   useEffect(() => {
     for (const b of bolts) {
       if (done.current.has(b.id)) continue
-      if (b.kind === 'counter' && !b.landed) continue // wait to see if it hits
+      if ((b.kind === 'counter' || b.hpMax) && !b.landed) continue // wait to see if it hits (a Glacier can break on the way)
       done.current.add(b.id)
+      if (b.iceAt) continue // it ends on a Glacier's ice
       if (b.kind !== 'hit' && b.kind !== 'counter') continue
       const target = b.from === 'player' ? 'enemy' : 'player'
       const { px, ms } = SHAKE[b.tier]
@@ -56,7 +57,7 @@ export function StatusRow({ view, side, hand = false, max = 5 }: { view: CombatV
     view.fog[side] > 0 && { k: 'fog', ms: view.fog[side], n: view.fogShots?.[side] },
     view.noHeal[side] > 0 && { k: 'noHeal', ms: view.noHeal[side] },
     (view.dust?.[side] ?? 0) > 0 && { k: 'dust', n: view.dust[side] },
-    view.glacier[side] > 0 && { k: 'glacier', ms: view.glacier[side] },
+    view.glacier[side] > 0 && { k: 'glacier', ms: view.glacier[side], n: view.bolts.find((b) => b.hp && !b.landed && b.to === side)?.hp },
     view.regen[side] && { k: 'regen', good: true },
     view.mirror[side] > 0 && { k: 'mirror', ms: view.mirror[side], good: true },
     (view.aegisMs?.[side] ?? 0) > 0 && { k: 'aegis', ms: view.aegisMs[side], n: view.aegisStored?.[side], good: true },

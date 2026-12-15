@@ -108,7 +108,7 @@ export const SPELL_TAGS: Record<string, SpellTag[]> = {
   // Combos
   magma: ['burst'],
   storm: ['antiLight'],
-  glacier: COUNTERS_ON ? ['unparryable'] : [],
+  glacier: ['unparryable'],
   twilight: ['lastStand', 'selfHeal'],
   steam: ['pressure'],
   thermal: ['payoff', 'setup'],

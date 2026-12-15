@@ -3,8 +3,8 @@
 import { COMBO, COMBOS_ON, COMBO_CHARGES, COMBO_MIX, COUNTER, COUNTERS_ON, ELEMENTS, FORMS, MIXABLE, PUNCHES, QUICK, beats, chargeInfo, comboOf, elementOn, isMixCounter, isValidSpell, mixBeats, mixCounter, spellName } from './spells'
 
 import {
-  BITE, BLAST, BREATH_CURVE, BREATH_MS, CADENCE_MS, CALL_COST, DUST_DMG, DUST_HEAL, DUST_MAX, DUST_MS, INTERCEPT_MS, INTERCEPT_MULT, LIFE_DOT, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, PACK, PACK_FIRST_MS, PACK_MAX, PECK, PECK_DRAIN, PECK_TICKS,
-  STONE_BLOCK, STONE_THROW, STRIKE_FIRST_MS, STRIKE_MS, SUMMON_CHARGES, SUMMON_SHAPE, SURGE_DRAIN, SURGE_MS, SURGE_SPEED, SWOOP_FLY_MS, SWOOP_LOCK_MS, WAND, WAND_HASTE_MS, WAND_HEAL_LIFE, isFamiliar, type ClassId, type FamiliarId, type FamiliarView,
+  BITE, BLAST, BREATH_CURVE, BREATH_MS, CADENCE_MS, CALL_COST, DUST_DMG, DUST_HEAL, DUST_MAX, DUST_MS, FADE, GEM_DMG, HIT_LOSS, INTERCEPT_MS, LINK, INTERCEPT_MULT, LIFE_DOT, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, LIFE_RALLY, PACK, PACK_FIRST_MS, PACK_MAX, PECK, PECK_DRAIN, PECK_HEAL_MULT, PECK_TICKS,
+  STONE_BLOCK, STONE_THROW, STRIKE_FIRST_MS, STRIKE_MS, SUMMON_CHARGES, SUMMON_SHAPE, SWOOP_FLY_MS, SWOOP_LOCK_MS, isFamiliar, type ClassId, type FamiliarId, type FamiliarView,
 } from './classes'
 
 export { isValidSpell }
@@ -52,7 +52,17 @@ export const EXECUTE = { base: 30, cursed: 60 }
 export const MAGMA: [number, number] = [45, 45] // hit, then burn over 5 s
 export const STORM = { hit: 25, pulse: 10, zap: 15, count: 5 } // 0.35 s on / 0.6 s off; a throw in a pulse fizzles and takes `zap`
 export const GLACIER_MS = 6000 // Advancing Glacier: creeps this long, then crushes...
-export const GLACIER_DMG = 100 // ...for this. A Fire counterspell (plain, Nov 30) or a Fire + Ice combo counterspell stops it.
+export const GLACIER_DMG = 100 // ...for this, times the share of its ice that's left. It can't be parried.
+// Its ice (Dec 14): it stands between its caster and the one it's coming for, and stops everything they throw at its
+// caster. Their attacks wear it down by the damage they'd have done. Nobody else's spells touch it.
+export const GLACIER_HP = 30
+const ICE_FROM = 0.12 // how far across it starts and ends (kept in step with glacier() in arena3d/spellFx.ts)
+const ICE_TO = 0.93
+const ICE_CURVE = 1.15
+const ICE_MIN_FLY = 200 // a spell thrown right at the ice still takes this long to reach it
+/** A spell's damage over time, on top of its hit: ice takes it all at once. */
+const iceBurn = (el: string, shape: string) =>
+  el === 'storm' ? STORM.count * STORM.pulse : el === 'magma' ? MAGMA[1] : el === 'thermal' ? THERMAL.burn : el === 'plasma' ? PLASMA.burn : el === 'sunfire' ? SUNFIRE[1] : el !== 'F' ? 0 : shape === 'line' ? BURN[0] : shape === 'h' ? BURN[1] : METEOR_BURN
 export const TWILIGHT_MS = 6000 // Dec 3: was 8 s (its % now scales with power, its time doesn't). you take 50% less, they take 100% more (stacks with chill)
 export const TWILIGHT_GUARD = 0.5 // you take this much less
 export const TWILIGHT_EXPOSE = 1 // they take this much more (Nov 23 buff: was 0.5)
@@ -71,6 +81,8 @@ export const GRAVE = { hit: 34, ms: 10000 } // no healing or armor from anything
 // Nov 30 (plans/sequences.md gaps): Water and Angelic get payoffs.
 // Soaked: a Water hit leaves it; the next Lightning hit within SOAK.ms conducts for +bonus and uses it up.
 export const SOAK = { ms: 4000, bonus: 0.5 }
+// Scorched: Earth hits deal +20% bonus damage to a Burning target (gives Fire a payoff without Unholy Execute).
+export const SCORCH_BONUS = 0.2
 // Blessed: a Heal leaves it on whoever it heals; their next direct hit within BLESS.ms does +bonus.
 export const BLESS = { ms: 4000, bonus: 0.3 }
 export const TIDAL_HEAL = 28 // Tidal Wave heals its caster this much
@@ -139,8 +151,8 @@ export const PUNCH: Record<string, [number, number]> = {
   W: [6, 16], // + mend
   L: [5, 16], // + static
   I: [5, 12], // + chill
-  wand: [5, 14], // the Summoner's own spell: weaker raw damage, drives/mends the pack on hit
 }
+export const METEOR_BURN = 18 // Meteor's, over 2.5 s
 export const BURN: [number, number] = [4, 8] // Fire: extra damage over ~1.5 s
 export const CHILL: [number, number] = [0.25, 0.5] // Ice (light, heavy): the next hit they take does this much more
 export const STATIC_PULSES: [number, number] = [1, 3] // Lightning: pulses of 0.5 s, 1 s gaps
@@ -202,7 +214,7 @@ export const LOB_PARRY_MS = 200 // the parry window's extra at a full hold (scal
 /** Attacks only, heavy and up: no lights, counterspells, Angelic (heals, Regen, Aegis), Shroud, Twilight (no damage) or Glacier. */
 export const canLob = (el: string, shape: string) =>
   !!shape && shape !== 'line' && shape !== QUICK && shape !== COUNTER && shape !== 'veil' && el !== 'glacier' && el !== 'A' && el !== 'twilight' && !(el in SUMMON_CHARGES)
-/** Snap-Cast (wrist twist to arm, then push): 0.7x flight time on Elementalist heavies/signatures/combos, for +15% extra wear. */
+/** Fast throw (drop the open hand, no push): 0.7x flight time on Elementalist heavies/signatures/combos, for +15% extra wear. */
 export const SNAP_FLY = 0.7
 export const SNAP_WEAR = 0.5 // +15% power cost (in POWER_STEP units)
 export const canSnap = canLob
@@ -248,6 +260,10 @@ export interface Bolt {
   lobK?: number // how much of a Lob (see lobK)
   arc?: boolean // an Up-Push (Arc): slower flight, +ARC_PARRY_MS window
   parryMs?: number // its parry window (ms before impact)
+  hp?: number // Advancing Glacier: the ice left...
+  hpMax?: number // ...of this much
+  broken?: boolean // its ice ran out on the way
+  iceAt?: number // it ends on the ice of a Glacier in its way: this share of the way to its target
   t: number
 }
 
@@ -263,11 +279,11 @@ interface Ticking {
 
 /** A Summoner moment for the arena to draw, reported once (familiarMarks.ts). Looks only: no rule reads these.
  *  stone: the Golem's stone broke. cancel: the Raven cut their cast. drain: its quills are in them. dust: Fairy dust
- *  went off. haste / mend: the Wand sped up or healed `on`'s familiars. guard: `on`'s familiars took a hit
+ *  went off. guard: `on`'s familiars took a hit
  *  for it. */
 export interface Mark {
   id: number
-  kind: 'stone' | 'cancel' | 'drain' | 'dust' | 'haste' | 'mend' | 'guard'
+  kind: 'stone' | 'cancel' | 'drain' | 'dust' | 'guard'
   on: Fid
   by: Fid
   t: number
@@ -283,6 +299,7 @@ interface Familiar {
   step: number // Wolf
   stone: number // Golem: damage its stone takes (0 = none up)
   breath: number // Dragon: when it began breathing in
+  target: Fid | null // who it attacks: whoever you aimed at when you called it, or last ordered it at
 }
 /** What a familiar's attack carries besides damage (gone once a parry sends it back). */
 interface FamiliarHit {
@@ -347,7 +364,6 @@ export interface CombatView {
   power: Record<Fid, Record<string, number>> // weakened elements only: their power now, in % (POWER_FLOOR..99)
   glacier: Record<Fid, number> // ms until an Advancing Glacier reaches them (0 = none)
   familiars: Record<Fid, FamiliarView[]> // a Summoner's pack
-  surge?: Record<Fid, number> // ms left of their pack's Surge (left out with no Summoner here)
   intercept?: Record<Fid, number> // ms left of their pack standing guard
   summoner?: boolean // someone here is a Summoner (the arena fetches the familiars' models)
   dust: Record<Fid, number> // Fairy dust on them (the next hit from that Summoner sets it off)
@@ -431,7 +447,7 @@ export class Combat {
   private aimAt: Record<Fid, Fid | null> = {} // who each fighter aims at (null = default target)
   private lastHitBy: Record<Fid, Fid | null> = {} // the last enemy that hit them (default target)
   private ticking: Ticking[] = []
-  private flying: { caster: Fid; target: Fid; el: string; shape: string; landAt: number; bolt: Bolt; power?: number; castPower?: number; reflects?: number; miss?: boolean; weak?: boolean; burst?: number; fam?: FamiliarHit }[] = []
+  private flying: { caster: Fid; target: Fid; el: string; shape: string; landAt: number; bolt: Bolt; power?: number; castPower?: number; reflects?: number; miss?: boolean; weak?: boolean; burst?: number; fam?: FamiliarHit; ice?: { id: number; fly: number; parryable?: boolean } }[] = [] // ice: the Glacier it will hit, and its flight without it
   private staggeredUntil: Record<Fid, number> = {} // a missed parry: no parrying again until then
   private lag: Record<Fid, number> = {} // online: each player's round trip, capped (see LAG_CAP_MS)
   private lastParryable: Record<Fid, { at: number }> = {} // the last parryable spell that landed on each side (a late parry)
@@ -442,9 +458,7 @@ export class Combat {
   private landCastPower = 1 // just the cast-power part of landScale (Lightning's static cutoff)
   private doomScale: Record<Fid, number> = {} // a Doom's power when it landed
   private pack: Record<Fid, Familiar[]> = {}
-  private surgeUntil: Record<Fid, number> = {}
   private interceptUntil: Record<Fid, number> = {}
-  private sacShield: Record<Fid, number> = {} // Golem Sacrifice ward when no stone was up
   ageless = false // the Summoner lesson: familiars don't tire with time
   private packTick = 0 // when the packs were last advanced
   private dust: Record<Fid, { n: number; power: number; until: number; by: Fid } | null> = {} // power: each dust's strength, added up
@@ -498,9 +512,7 @@ export class Combat {
       this.staggeredUntil[f.id] = 0
       this.loss[f.id] = {}
       this.pack[f.id] = []
-      this.surgeUntil[f.id] = 0
       this.interceptUntil[f.id] = 0
-      this.sacShield[f.id] = 0
       this.dust[f.id] = null
       this.pecked[f.id] = null
     }
@@ -629,6 +641,7 @@ export class Combat {
       this.float(side, 'No healing', COMBO_CHARGES.grave.color, now)
       return 0
     }
+    if (delta > 0 && this.pecked[side]?.left) delta = Math.max(1, Math.round(delta * PECK_HEAL_MULT))
     this.float(side, delta < 0 ? `${delta}` : `+${delta}`, color, now)
     const by = this.by ?? this.foes(side)[0] ?? null
     if (delta < 0 && by) {
@@ -650,9 +663,7 @@ export class Combat {
   /** `side` is out: everything they had going stops. A team with nobody left loses. */
   private knockOut(side: Fid, now: number) {
     this.pack[side] = []
-    this.surgeUntil[side] = 0
     this.interceptUntil[side] = 0
-    this.sacShield[side] = 0
     this.pecked[side] = null
     this.charge[side] = null
     this.ready[side] = null
@@ -679,6 +690,10 @@ export class Combat {
       this.soakedUntil[target] = 0
       this.float(target, 'Conducted!', ELEMENTS.L.color, now)
     }
+    if (amount > 0 && this.landEl === 'E' && this.ticking.some((t) => t.side === target && t.left > 0 && t.amount < 0)) {
+      amount = Math.round(amount * (1 + SCORCH_BONUS))
+      this.float(target, 'Scorched!', ELEMENTS.F.color, now)
+    }
     const by = this.landEl ? this.by : null
     if (amount > 0 && by && this.blessedUntil[by] > now) {
       amount = Math.round(amount * (1 + BLESS.bonus * this.fxp('bless', by)))
@@ -686,7 +701,7 @@ export class Combat {
     }
     if (amount > 0 && this.exposedUntil[target] > now) amount = Math.round(amount * (1 + TWILIGHT_EXPOSE * this.fxp('expose', target)))
     if (amount > 0 && this.guardUntil[target] > now) amount = Math.round(amount * (1 - TWILIGHT_GUARD * this.fxp('guard', target)))
-    // Fairy dust: Wand, ordered familiar hits, and big familiar hits set it off (not passive auto-bites/pecks).
+    // Fairy dust: gems, ordered familiar hits, and big familiar hits set it off (not passive auto-bites/pecks).
     const dust = this.dust[target]
     let mend = 0
     if (amount > 0 && by && dust && dust.by === by && dust.until > now && (!this.landFam || this.landFam.popsDust)) {
@@ -704,12 +719,6 @@ export class Combat {
       this.float(target, 'Intercepted!', SUMMON_CHARGES.pack.color, now)
       return 0
     }
-    // Golem Sacrifice ward (when sacrificed with no stone up).
-    if (amount > 0 && this.sacShield[target] > 0) {
-      amount = Math.max(0, amount - this.sacShield[target])
-      this.sacShield[target] = 0
-      this.float(target, 'Ward broke', SUMMON_CHARGES.golem.color, now)
-    }
     // The Golem's stone takes part of it, once.
     const golem = this.familiar(target, 'golem')
     if (amount > 0 && golem?.stone) {
@@ -721,7 +730,7 @@ export class Combat {
     }
     amount = this.aegisTakes(target, amount, now)
     const dealt = Math.max(0, this.changeHp(target, -amount, color, now))
-    if (dealt > 0) for (const f of [...this.pack[target]]) this.spend(target, f, dealt * LIFE_HIT, now)
+    if (dealt > 0) for (const f of [...this.pack[target]]) this.spend(target, f, dealt * LIFE_HIT * (HIT_LOSS[f.id] ?? 1) * this.guarded(target, f), now)
     if (mend && by) this.changeHp(by, mend, SUMMON_CHARGES.fairy.color, now)
     return dealt
   }
@@ -729,6 +738,14 @@ export class Combat {
   // ---- The Summoner's pack (plans/classes.md) ------------------------------------------------
 
   /** Takes life off a familiar; at 0 it leaves, and its letter's power starts coming back. */
+  /** The other familiar out, when links are on. */
+  private mate(side: Fid, f: Familiar) {
+    return LINK.on ? this.pack[side].find((o) => o !== f) : undefined
+  }
+  /** Links: how much of the usual life loss to hits on you, and to time, this familiar takes. */
+  private guarded(side: Fid, f: Familiar) {
+    return this.mate(side, f)?.id === 'golem' ? LINK.golem : 1
+  }
   private spend(side: Fid, f: Familiar, life: number, now: number) {
     f.life -= life
     if (f.life > 0 || !this.pack[side].includes(f)) return
@@ -742,7 +759,7 @@ export class Combat {
 
   /** Why `side` can't cast this right now (an order with nobody out, a call for one already out), or null. */
   private summonBlock(side: Fid, el: string, shape: string) {
-    if (el === PACK) return this.pack[side].length ? null : 'Call a familiar first'
+    if (el === PACK) return shape === 'line' || this.pack[side].length ? null : 'Call a familiar first'
     if (!isFamiliar(el)) return null
     const out = !!this.familiar(side, el)
     const name = SUMMON_CHARGES[el].name
@@ -760,7 +777,7 @@ export class Combat {
       const pack = this.pack[side]
       if (pack.length >= PACK_MAX) this.dismiss(side, [...pack].sort((a, b) => a.life - b.life)[0], now)
       this.loss[side][el] = { n: spent, at: now }
-      this.pack[side].push({ id: el, life: power, power, nextAt: now + PACK_FIRST_MS, strikeAt: now + STRIKE_FIRST_MS, step: 0, stone: 0, breath: now })
+      this.pack[side].push({ id: el, life: power, power, nextAt: now + PACK_FIRST_MS, strikeAt: now + STRIKE_FIRST_MS, step: 0, stone: 0, breath: now, target: this.targetOf(side, el, 'line') })
       this.bolt(side, side, SUMMON_CHARGES[el].name, color, 'heal', now, el).power = power
       return power
     }
@@ -771,28 +788,35 @@ export class Combat {
   }
 
   /** A familiar does its job: on its own cadence, or because it was ordered to. */
-  private act(side: Fid, f: Familiar, ordered: boolean, now: number) {
+  private act(side: Fid, f: Familiar, ordered: boolean, now: number, scale = 1) {
+    const power = f.power * scale // scale: Pack's power, for a Rally
     f.nextAt = now + CADENCE_MS[f.id]
+    const mate = this.mate(side, f)
+    if (mate?.id === 'dragon') mate.breath = Math.max(now - BREATH_MS, mate.breath - LINK.dragon)
+    if (mate?.id === 'raven') mate.strikeAt -= LINK.raven
+    // An order (or a Rally) sends it at whoever you aim at, and it stays on them. If they're out, it picks another.
+    if (ordered || !f.target || this.isOut(f.target)) f.target = this.targetOf(side, f.id, 'line')
     if (f.id === 'golem' && !(ordered && f.stone)) {
-      f.stone = Math.max(1, Math.round(STONE_BLOCK * f.power))
+      f.stone = Math.max(1, Math.round(STONE_BLOCK * power))
       this.float(side, 'Stone up', SUMMON_CHARGES.golem.color, now)
       return
     }
-    const target = this.targetOf(side, f.id, 'line')
+    const target = f.target
     if (!target) return
     const fly = (name: string, dmg: number, tier: Bolt['tier'], extra: Partial<FamiliarHit> = {}, flyOverride?: number) => {
       const b = this.bolt(side, target, name, SUMMON_CHARGES[f.id].color, 'hit', now, f.id)
       b.tier = tier
       b.fly = flyOverride ?? FLY_MS[tier]
-      b.power = f.power
+      b.power = power
       b.parryable = !extra.dust && !extra.swoop
       if (b.parryable) b.parryMs = parryMs(b)
-      const burst = dmg ? Math.max(1, Math.round(dmg * f.power)) : 0
+      const burst = dmg ? Math.max(1, Math.round(dmg * power)) : 0
       const miss = burst > 0 && this.fogUntil[side] > now && this.fogShots[side] > 0
       if (miss) this.fogShots[side] = Math.max(0, this.fogShots[side] - burst)
-      this.flying.push({ caster: side, target, el: f.id, shape: 'familiar', landAt: now + b.fly, bolt: b, burst, miss, fam: { f, power: f.power, ...extra } })
+      this.launch({ caster: side, target, el: f.id, shape: 'familiar', landAt: now + b.fly, bolt: b, burst, miss, fam: { f, power, ...extra } })
     }
-    if (f.id === 'wolf') fly('Bite', BITE[f.step], 'light', { popsDust: ordered })
+    const pops = ordered || (LINK.pops && mate?.id === 'fairy')
+    if (f.id === 'wolf') fly('Bite', BITE[f.step], 'light', { popsDust: pops })
     else if (f.id === 'dragon') {
       fly('Dragon blast', BLAST * Math.min(1, (now - f.breath) / BREATH_MS) ** BREATH_CURVE, 'signature', { popsDust: true })
       f.breath = now
@@ -803,7 +827,7 @@ export class Combat {
     else if (ordered && now >= f.strikeAt) {
       f.strikeAt = now + STRIKE_MS // hit or miss
       fly('Swoop', 0, 'light', { swoop: true }, SWOOP_FLY_MS)
-    } else fly('Peck', PECK, 'light', { popsDust: ordered })
+    } else fly('Peck', PECK, 'light', { popsDust: pops })
   }
 
   /** A familiar's attack lands (no `landFam` once a parry has sent it back: just the damage). */
@@ -853,19 +877,16 @@ export class Combat {
       if (p && !p.left) this.pecked[s] = null
       if (!this.pack[s].length || this.winner) continue
       const stunned = this.isSilenced(s, now)
-      const surging = !stunned && this.surgeUntil[s] > now
-      const extra = surging ? dt * (SURGE_SPEED - 1) : 0
       for (const f of [...this.pack[s]]) {
         if (stunned) {
           f.breath += dt
           f.strikeAt += dt
           f.nextAt += dt
-        } else if (surging) {
-          f.breath -= extra
-          f.strikeAt -= extra
-          f.nextAt -= extra
+        } else if (this.mate(s, f)?.id === 'wolf') {
+          f.breath -= dt * LINK.wolf
+          f.nextAt -= dt * LINK.wolf
         }
-        if (!this.ageless) this.spend(s, f, (dt / 1000) * LIFE_DRAIN * (surging ? SURGE_DRAIN : 1), now)
+        if (!this.ageless) this.spend(s, f, (dt / 1000) * LIFE_DRAIN * (FADE[f.id] ?? 1) * (this.mate(s, f)?.id === 'fairy' ? LINK.fairy : 1), now)
       }
       if (stunned) continue
       for (const f of this.pack[s]) {
@@ -899,7 +920,7 @@ export class Combat {
   /** Damage that isn't a hit (burn and curse ticks, Storm pulses and zaps): through the Aegis, then off HP. */
   private hurt(side: Fid, amount: number, color: string, now: number) {
     const dealt = Math.max(0, this.changeHp(side, -this.aegisTakes(side, amount, now), color, now))
-    if (dealt > 0) for (const f of [...this.pack[side]]) this.spend(side, f, dealt * LIFE_DOT, now)
+    if (dealt > 0) for (const f of [...this.pack[side]]) this.spend(side, f, dealt * LIFE_DOT * (HIT_LOSS[f.id] ?? 1) * this.guarded(side, f), now)
     return dealt
   }
 
@@ -1111,7 +1132,7 @@ export class Combat {
     this.note(side, 'Aegis released', `${burst} back`, color, true, now)
     const bolt = this.bolt(side, target, 'Aegis burst', color, 'hit', now, 'A', AEGIS_BURST)
     bolt.parryable = true
-    this.flying.push({ caster: side, target, el: 'A', shape: AEGIS_BURST, landAt: now + bolt.fly, bolt, burst })
+    this.launch({ caster: side, target, el: 'A', shape: AEGIS_BURST, landAt: now + bolt.fly, bolt, burst })
     return 'ok'
   }
 
@@ -1127,9 +1148,9 @@ export class Combat {
 
   /** Pack: sign, draw a line, open the hand, then one hand move picks the command. It uses the readied line up, so
    *  bringing the hand back afterwards does nothing. */
-  packCommand(side: Fid, cmd: 'rally' | 'surge' | 'intercept' | 'sacrifice', now: number): CastResult | null {
+  packCommand(side: Fid, cmd: 'rally' | 'intercept', now: number): CastResult | null {
     if (this.winner || this.isOut(side) || this.ready[side]?.el !== PACK) return null
-    const shape = cmd === 'rally' ? 'line' : cmd === 'surge' ? 'hourglass' : cmd === 'intercept' ? 'aegis' : 'blade'
+    const shape = cmd === 'rally' ? 'line' : 'aegis'
     return this.cast(side, PACK, shape, now)
   }
 
@@ -1144,7 +1165,7 @@ export class Combat {
     }
     const r = this.ready[side]
     let el: string, shape: string
-    if (r?.el === PACK) return this.packCommand(side, 'sacrifice', now)
+    if (r?.el === PACK) return this.packCommand(side, 'rally', now)
     if (r) [el, shape] = [r.el, r.shape]
     else return this.release(side, now) // nothing readied: releases an Aegis, if one holds anything
     const k = canLob(el, shape) ? lobK(heldMs) : 0
@@ -1203,53 +1224,31 @@ export class Combat {
     }
     if (el === PACK) {
       const castPower = this.powerOf(caster, PACK, now)
-      this.loss[caster][PACK] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(caster, PACK, now) + 1), at: now }
       if (shape === 'line') {
+        this.loss[caster][PACK] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(caster, PACK, now) + 1), at: now }
         for (const f of [...this.pack[caster]]) {
-          this.act(caster, f, true, now)
-          this.spend(caster, f, LIFE_ORDER, now)
+          this.act(caster, f, true, now, castPower)
+          this.spend(caster, f, LIFE_RALLY, now)
+        }
+        // Empty-slot placeholder gems fly in for a light poke (5 dmg each, at most 10 on an empty board).
+        const empty = Math.max(0, PACK_MAX - this.pack[caster].length)
+        for (let i = 0; i < empty; i++) {
+          const b = this.bolt(caster, target, 'Gem', color, 'hit', now, PACK, 'gem')
+          b.tier = 'light'
+          b.fly = FLY_MS.light + i * 70
+          b.parryable = true
+          b.power = castPower
+          b.parryMs = parryMs(b)
+          this.launch({ caster, target, el: PACK, shape: 'gem', landAt: now + b.fly, bolt: b, burst: Math.max(1, Math.round(GEM_DMG * castPower)) })
         }
         this.float(caster, 'Rally!', color, now)
-      } else if (shape === 'hourglass') {
-        this.surgeUntil[caster] = now + Math.round(SURGE_MS * castPower)
-        this.float(caster, 'Surge!', color, now)
-      } else if (shape === 'aegis') {
-        this.interceptUntil[caster] = now + Math.round(INTERCEPT_MS * castPower)
-        this.float(caster, 'Intercept!', color, now)
-      } else if (shape === 'blade') {
-        const low = [...this.pack[caster]].sort((a, b) => a.life - b.life)[0]
-        if (low) {
-          const scale = low.power * castPower
-          const fColor = SUMMON_CHARGES[low.id].color
-          this.dismiss(caster, low, now)
-          const sendSac = (name: string, dmg: number, tier: Bolt['tier'], extra: Partial<FamiliarHit> = {}, flyOverride?: number) => {
-            const b = this.bolt(caster, target, name, fColor, 'hit', now, low.id)
-            b.tier = tier
-            b.fly = flyOverride ?? FLY_MS[tier]
-            b.power = scale
-            b.parryable = !extra.dust && !extra.swoop
-            if (b.parryable) b.parryMs = parryMs(b)
-            const burst = dmg ? Math.max(1, Math.round(dmg * scale)) : 0
-            this.flying.push({ caster, target, el: low.id, shape: 'familiar', landAt: now + b.fly, bolt: b, burst, fam: { f: low, power: scale, ...extra } })
-          }
-          if (low.id === 'wolf') sendSac('Wolf sacrifice', BITE[BITE.length - 1], 'light', { popsDust: true })
-          else if (low.id === 'dragon') sendSac('Dragon sacrifice', 18 + 45 * Math.min(1, (now - low.breath) / BREATH_MS), 'heavy', { popsDust: true })
-          else if (low.id === 'golem') {
-            if (low.stone) sendSac('Golem sacrifice', STONE_THROW, 'heavy', { popsDust: true })
-            else {
-              this.sacShield[caster] = Math.max(this.sacShield[caster], Math.round(28 * scale))
-              this.float(caster, 'Stone ward', fColor, now)
-            }
-          } else if (low.id === 'fairy') {
-            sendSac('Fairy sacrifice', 0, 'light', { dust: 2 })
-            this.changeHp(caster, Math.round(18 * scale), fColor, now)
-          } else if (low.id === 'raven') {
-            sendSac('Raven sacrifice', 0, 'light', { swoop: true }, SWOOP_FLY_MS)
-            if (!this.isOut(target)) this.pecked[target] = { left: PECK_TICKS, next: now + PECK_TICK_MS, power: scale }
-          }
-          this.float(caster, `${SUMMON_CHARGES[low.id].name} sacrificed!`, color, now)
-        }
+        this.liftDoom(caster, castPower, now)
+        this.update(now)
+        return 'ok'
       }
+      this.loss[caster][PACK] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(caster, PACK, now) + 1), at: now }
+      this.interceptUntil[caster] = now + Math.round(INTERCEPT_MS * castPower)
+      this.float(caster, 'Intercept!', color, now)
       this.liftDoom(caster, castPower, now)
       this.update(now)
       return 'ok'
@@ -1265,20 +1264,20 @@ export class Combat {
       bolt.fly = Math.round(bolt.fly * (1 + (LOB_FLY - 1) * k))
     } else if (snap) {
       bolt.fly = Math.round(bolt.fly * SNAP_FLY)
-      this.float(caster, 'Snap!', color, now)
+      this.float(caster, 'Fast!', color, now)
     } else if (arc) {
       bolt.arc = true
       bolt.fly = Math.round(bolt.fly * ARC_FLY)
       this.float(caster, 'Slow!', color, now)
     }
     const landAt = self ? now : now + bolt.fly
-    if (kind === 'hit' && (el !== 'glacier' || !COUNTERS_ON)) bolt.parryable = true // Glacier: only a counterspell stops it, if there are any
+    if (kind === 'hit' && el !== 'glacier') bolt.parryable = true // Glacier: you break its ice instead
     // Steam: an attack thrown from the fog misses, and uses up what it would have hit for.
     const miss = kind === 'hit' && this.fogUntil[caster] > now && this.fogShots[caster] > 0
     // Power: the spell is weakened by its element's power (a combo: the average of its two), then lowers it.
     let castPower = 1
     if (kind !== 'counter') {
-      const els = el in COMBO_MIX ? COMBO_MIX[el] : el in ELEMENTS || el === WAND ? [el] : []
+      const els = el in COMBO_MIX ? COMBO_MIX[el] : el in ELEMENTS ? [el] : []
       if (els.length) castPower = els.reduce((t, e) => t + this.powerOf(caster, e, now), 0) / els.length
       // Capped at the floor: 30% is the bottom, and recovery starts right away (no hidden loss under it).
       // Lights and Angelic (heal, regen, Aegis: one element, nothing to rotate to; Nov 25) take 15%.
@@ -1286,6 +1285,7 @@ export class Combat {
       for (const e of els) this.loss[caster][e] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(caster, e, now) + step), at: now }
       if (castPower < 1) bolt.power = castPower
     }
+    if (el === 'glacier') bolt.hp = bolt.hpMax = Math.max(1, Math.round(GLACIER_HP * castPower)) // weaker: thinner ice
     if (miss) {
       this.fogShots[caster] = Math.max(0, this.fogShots[caster] - Math.round(this.directDamage(el, shape, target, now) * castPower * lobDmg(k)))
     }
@@ -1306,7 +1306,7 @@ export class Combat {
     const liftPower = kind === 'counter' ? counterPower : castPower
     this.liftDoom(caster, liftPower, now)
     if (bolt.parryable) bolt.parryMs = parryMs(bolt)
-    this.flying.push({ caster, target, el, shape, landAt, bolt, miss, castPower, weak })
+    this.launch({ caster, target, el, shape, landAt, bolt, miss, castPower, weak })
     this.update(now)
     return 'ok'
   }
@@ -1379,10 +1379,10 @@ export class Combat {
       if (parryPower < 1) this.leak(f, side, 1 - parryPower, now)
       if (this.winner) return null // what got through ended it
       const reflects = f.reflects ?? 0
-      if (reflects >= REFLECT_POWER.length || f.el === 'glacier') {
-        // The last parry of a chain, or a parried Advancing Glacier: the spell is destroyed (nothing goes back).
-        this.float(side, f.el === 'glacier' ? 'Shattered!' : 'Destroyed!', '#ffffff', now)
-        this.note(side, f.el === 'glacier' ? 'Shattered!' : 'Destroyed!', `${f.bolt.name} broke apart`, '#ffffff', true, now)
+      if (reflects >= REFLECT_POWER.length) {
+        // The last parry of a chain: the spell is destroyed (nothing goes back).
+        this.float(side, 'Destroyed!', '#ffffff', now)
+        this.note(side, 'Destroyed!', `${f.bolt.name} broke apart`, '#ffffff', true, now)
         continue
       }
       const power = REFLECT_POWER[reflects] * parryPower
@@ -1392,7 +1392,7 @@ export class Combat {
       back.power = power
       back.fly = Math.round(back.fly / REFLECT_SPEED)
       back.parryMs = PARRY_WINDOW_MS
-      this.flying.push({ caster: side, target: f.caster, el: f.el, shape: f.shape, landAt: now + back.fly, bolt: back, power, castPower: f.castPower, reflects: reflects + 1, burst: f.burst })
+      this.launch({ caster: side, target: f.caster, el: f.el, shape: f.shape, landAt: now + back.fly, bolt: back, power, castPower: f.castPower, reflects: reflects + 1, burst: f.burst })
       if (!multi) this.float(side, 'Parried!', '#ffffff', now)
       this.note(side, 'Parried!', `${f.bolt.name} sent back at ${Math.round(power * 100)}%${parryPower < 1 ? `, ${Math.round((1 - parryPower) * 100)}% got through` : ''}`, '#ffffff', true, now)
       result = 'reflected'
@@ -1424,6 +1424,62 @@ export class Combat {
     const p = PUNCHES.indexOf(shape)
     if (p === 0 || p === 1) return PUNCH[el]?.[p] ?? 0
     return SIG_HIT[shape] ?? 0
+  }
+
+  /** A spell is on its way. If the one it's aimed at has a Glacier coming at its thrower, it ends on the ice instead. */
+  private launch(f: (typeof this.flying)[number]) {
+    this.flying.push(f)
+    if (f.bolt.kind !== 'hit' || f.el === 'glacier' || f.miss) return // two Glaciers grind past each other
+    const ice = this.flying.filter((x) => x.bolt.hp && x.caster === f.target && x.target === f.caster).sort((a, b) => a.landAt - b.landAt)[0]
+    if (!ice) return
+    const { t, fly } = f.bolt
+    // How far from the thrower the ice is once the spell has flown `ms`; they meet where both are as far.
+    const gap = (ms: number) => 1 - ICE_FROM - (ICE_TO - ICE_FROM) * Math.min(1, (t + ms - ice.bolt.t) / ice.bolt.fly) ** ICE_CURVE
+    let lo = 0
+    let hi = fly
+    for (let i = 0; i < 20; i++) {
+      const mid = (lo + hi) / 2
+      if (mid / fly < gap(mid)) lo = mid
+      else hi = mid
+    }
+    const ms = Math.round(Math.max(Math.min(ICE_MIN_FLY, fly), hi))
+    if (t + ms >= ice.landAt) return // the ice is on them first
+    f.ice = { id: ice.bolt.id, fly, parryable: f.bolt.parryable }
+    f.bolt.fly = ms
+    f.bolt.iceAt = Math.round(gap(ms) * 1000) / 1000
+    f.bolt.parryable = false // it won't reach them
+    f.landAt = t + ms
+  }
+
+  /** That Glacier is gone: spells that were going to hit it fly on. */
+  private freeIce(id: number) {
+    for (const f of this.flying) {
+      if (f.ice?.id !== id) continue
+      f.bolt.fly = f.ice.fly
+      f.bolt.parryable = f.ice.parryable
+      f.bolt.iceAt = undefined
+      f.landAt = f.bolt.t + f.ice.fly
+      f.ice = undefined
+    }
+  }
+
+  /** A spell ends on a Glacier's ice: it takes the damage they would have. The rest of the spell is lost. */
+  private hitIce(f: (typeof this.flying)[number]) {
+    f.bolt.landed = true
+    const g = this.flying.find((x) => x.bolt.id === f.ice!.id)
+    if (!g) return
+    const now = f.landAt
+    const dmg = (f.burst ?? this.directDamage(f.el, f.shape, f.target, now) + iceBurn(f.el, f.shape)) * (f.power ?? 1) * (f.castPower ?? 1) * lobDmg(f.bolt.lobK)
+    if (dmg <= 0) return this.float(f.caster, 'Blocked by ice', chargeInfo(g.el).color, now) // Fairy dust, the Raven's strike
+    const color = chargeInfo(f.el).color
+    g.bolt.hp = Math.max(0, g.bolt.hp! - Math.max(1, Math.round(dmg)))
+    if (g.bolt.hp > 0) return
+    this.flying = this.flying.filter((x) => x !== g)
+    g.bolt.kind = 'missed'
+    g.bolt.broken = true
+    this.freeIce(g.bolt.id)
+    this.float(f.caster, 'Glacier broken!', color, now)
+    this.note(f.caster, 'Glacier broken!', '', color, true, now)
   }
 
   /** A thrown spell arrives: damage and effects happen now, in time with its impact animation. */
@@ -1472,6 +1528,7 @@ export class Combat {
         if (gs.length) {
           shattered = true
           this.flying = this.flying.filter((f) => !gs.includes(f))
+          for (const g of gs) this.freeIce(g.bolt.id)
           this.float(target, 'Glacier shattered!', color, now)
           this.note(target, 'Glacier shattered!', mixed ? 'Fire + Ice' : 'Fire', color, false, now)
         }
@@ -1532,7 +1589,7 @@ export class Combat {
       this.landFamiliar(caster, target, color, now, bolt)
       return
     }
-    if (shape === AEGIS_BURST) {
+    if (shape === AEGIS_BURST || shape === 'gem') {
       this.hit(target, this.landBurst ?? 0, color, now)
       return
     }
@@ -1599,7 +1656,7 @@ export class Combat {
       this.float(target, 'Reflected!', ELEMENTS.A.color, now)
       this.note(target, 'Reflected!', `${spellName(el, shape)} sent back`, ELEMENTS.A.color, true, now)
       const back = this.bolt(target, caster, spellName(el, shape), color, 'hit', now, el, shape)
-      this.flying.push({ caster: target, target: caster, el, shape, landAt: now + back.fly, bolt: back })
+      this.launch({ caster: target, target: caster, el, shape, landAt: now + back.fly, bolt: back })
       bolt.kind = 'missed'
       return
     }
@@ -1636,29 +1693,6 @@ export class Combat {
       if (el === 'E') this.ground(target, this.dur(p ? GROUNDED_MS.heavy : GROUNDED_MS.light), color, now)
       // Static doesn't chain: a hit while it's still running does damage but doesn't restart it.
       if (el === 'L' && this.landCastPower >= STATIC_CUTOFF && !this.staticAt(target, now)) this.static[target] = { start: now, ...PUNCH_STATIC, count: STATIC_PULSES[p] }
-      // Wand synergy: Light advances active familiars' next action / Dragon breath; Heavy mends active familiars' life.
-      if (el === WAND && dealt > 0 && this.pack[caster].length) {
-        if (p === 0) {
-          this.mark('haste', caster, target, now)
-          for (const f of this.pack[caster]) {
-            if (f.id === 'dragon') f.breath -= WAND_HASTE_MS
-            else f.nextAt = Math.max(now, f.nextAt - WAND_HASTE_MS)
-          }
-        } else {
-          let mended = false
-          for (const f of this.pack[caster]) {
-            const next = Math.min(f.power, f.life + WAND_HEAL_LIFE)
-            if (next > f.life) {
-              f.life = next
-              mended = true
-            }
-          }
-          if (mended) {
-            this.float(caster, 'Pack mended', color, now)
-            this.mark('mend', caster, target, now)
-          }
-        }
-      }
       return
     }
 
@@ -1666,7 +1700,7 @@ export class Combat {
     switch (shape) {
       case 'flame': // Meteor: the biggest total damage
         this.hit(target, SIG_HIT.flame, color, now)
-        this.burn(target, 18, 5, color, now)
+        this.burn(target, METEOR_BURN, 5, color, now)
         break
       case 'cage': // Frozen Prison: a short silence on any element
         this.hit(target, SIG_HIT.cage, color, now)
@@ -1829,7 +1863,6 @@ export class Combat {
         f.strikeAt += ms
         f.nextAt += ms
       }
-      if (this.surgeUntil[s]) this.surgeUntil[s] += ms
       if (this.interceptUntil[s]) this.interceptUntil[s] += ms
       const dust = this.dust[s]
       if (dust) dust.until += ms
@@ -1887,8 +1920,17 @@ export class Combat {
       const i = this.flying.findIndex(due)
       if (i < 0) break
       const f = this.flying.splice(i, 1)[0]
+      if (f.ice) {
+        this.hitIce(f)
+        this.flying.sort((x, y) => x.landAt - y.landAt)
+        continue
+      }
       if (f.bolt.parryable) this.lastParryable[f.target] = { at: f.landAt }
       this.landScale = (f.power ?? 1) * (f.castPower ?? 1)
+      if (f.bolt.hpMax) {
+        this.landScale *= f.bolt.hp! / f.bolt.hpMax // less ice, less of a hit
+        this.freeIce(f.bolt.id)
+      }
       this.landBoost = lobDmg(f.bolt.lobK)
       this.landCastPower = f.castPower ?? 1
       this.by = f.caster
@@ -2006,10 +2048,9 @@ export class Combat {
           }),
       ...(this.ids.some((s) => this.classOf(s) === 'summoner') && {
         summoner: true,
-        surge: per((s) => Math.max(0, this.surgeUntil[s] - now)),
         intercept: per((s) => Math.max(0, this.interceptUntil[s] - now)),
       }),
-      familiars: per((s) => this.pack[s].map((f) => ({ id: f.id, life: f.life, strike: f.id === 'raven' && now >= f.strikeAt, stone: f.stone > 0, step: f.step, breath: f.id === 'dragon' ? Math.min(1, (now - f.breath) / BREATH_MS) : 0 }))),
+      familiars: per((s) => this.pack[s].map((f) => ({ id: f.id, life: f.life, strike: f.id === 'raven' && now >= f.strikeAt, stone: f.stone > 0, step: f.step, breath: f.id === 'dragon' ? Math.min(1, (now - f.breath) / BREATH_MS) : 0, ...(f.target && this.foes(s).length > 1 && { to: f.target }) }))),
       dust: per((s) => (this.dust[s] && this.dust[s]!.until > now ? this.dust[s]!.n : 0)),
       storm: per((s) => !!this.static[s]?.dmg && this.staticAt(s, now) !== null),
       glacier: per((s) => {

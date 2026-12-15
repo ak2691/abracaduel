@@ -68,7 +68,7 @@ export class TeamArena implements Arena {
   uncharge() {
     this.combat.uncharge('player')
   }
-  packCmd(cmd: 'rally' | 'surge' | 'intercept' | 'sacrifice') {
+  packCmd(cmd: 'rally' | 'intercept') {
     this.combat.packCommand('player', cmd, performance.now())
   }
   push(heldMs = 0, snap = false, arc = false) {

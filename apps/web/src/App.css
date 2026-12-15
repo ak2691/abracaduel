@@ -1373,8 +1373,7 @@ html[data-theme] .duel.three .online-toast { padding: 6px 12px !important; borde
    the health bars, so your drawing and the dummy's stay clear. */
 .coach { position: absolute; z-index: 4; right: var(--cam-r); bottom: calc(var(--cam-b) + var(--cam-w) * .75 + 10px); width: max(var(--cam-w), 240px); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: rgba(18, 19, 28, .97); border-top: 3px solid var(--el, #ff9f1c); color: #f3f1ea; }
 .gd-pic { display: flex; align-items: center; justify-content: center; gap: 14px; height: 104px; color: var(--el); }
-.gd-pic img { height: 92px; max-width: 48%; }
-html[data-theme] .gd-pic img[src^='/asl'] { filter: invert(1) !important; }
+.gd-pic img { height: 92px; max-width: 48%; object-fit: contain; background: #fff; border-radius: 6px; padding: 6px; box-sizing: border-box; }
 .gd-pic svg { height: 100%; overflow: visible; }
 html[data-theme] .gd-pic .tut-ghost { stroke: #fff; stroke-width: 2; opacity: .4; }
 html[data-theme] .gd-pic .tut-draw { stroke: var(--el); stroke-width: 2.6; }
@@ -1384,7 +1383,7 @@ html[data-theme] .gd-pic .tut-draw { stroke: var(--el); stroke-width: 2.6; }
 .gd-cam i { min-width: 0; display: flex; align-items: center; justify-content: center; }
 .gd-cam i:first-child { border-right: 2px dashed #6a6c80; }
 .gd-cam i.on { background: color-mix(in srgb, var(--el) 45%, transparent); }
-html[data-theme] .gd-cam img { height: 48%; max-width: 90%; }
+html[data-theme] .gd-cam img { height: 48%; max-width: 90%; padding: 2px; border-radius: 4px; }
 .gd-pic .push { animation: gd-push 1.6s ease-in-out infinite; }
 .gd-pic .push.flip { animation-name: gd-push-flip; }
 .gd-check path { fill: none; stroke: #6be38a; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }

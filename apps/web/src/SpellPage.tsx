@@ -36,7 +36,7 @@ import { PRESETS, loadMyLook, unpackLook } from './arena3d/wizardLooks'
 import { ELEMS, type Look } from './arena3d/wizardModel'
 import { effectCut } from './arena3d/view'
 import type { MyInk } from './arena3d/view'
-import { growth, handOpen, isDropDown, isLiftUp, isOpen, isPull, isPush, isTwisted, isUpPush, palmSample, splitHands, type PalmSample, type Wrist } from './handInput'
+import { growth, handOpen, isDropDown, isLiftUp, isOpen, isPull, isPush, isUpPush, palmSample, splitHands, type PalmSample, type Wrist } from './handInput'
 import { BOOK, GEAR, HomeButton, Icon } from './HomeCorner'
 
 const RESET = 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5'
@@ -610,7 +610,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         let parryAt = -1e9
         // Lob: when the hand pulled back with a heavy or bigger ready.
         let pullAt: number | null = null
-        let snapArmed = false
         // Two enemies: the aim zone (the highlight while you hold a spell).
         let zone: Zone = 'left'
         let lastAimZone: Zone | null = null
@@ -1103,8 +1102,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             pullAt = now
             arena.current.pull?.() // online: the server times it and shows your opponent
           }
-          if (!myReady || !canSnap(myReady.el, myReady.shape) || pullAt !== null) snapArmed = false
-          else if (!snapArmed && !committed && lm && isTwisted(lm, W, H)) snapArmed = true
           const held = pullAt !== null ? now - pullAt : 0
           // Online (Dec 2): the hold shown starts when the server confirmed the pull, so it never shows more than the
           // server will count. Offline: from your own pull.
@@ -1112,7 +1109,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           const ringHeld = ringAt !== null ? now - ringAt : 0
           // Pack (Summoner): its line is drawn and the hand is open, so one hand move now picks the command.
           if (!parried && myReady?.el === PACK && sizes.length > 1 && !committed) {
-            const cmd = isDropDown(sizes) ? 'rally' : isLiftUp(sizes) ? 'surge' : isPull(sizes) ? 'intercept' : isPush(sizes) ? 'sacrifice' : null
+            const cmd = isPull(sizes) ? 'intercept' : isPush(sizes) ? 'rally' : null
             if (cmd) {
               arena.current.packCmd?.(cmd)
               release = { el: PACK, since: null, thrown: now }
@@ -1125,7 +1122,9 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           const canRelease = !myReady && (view.aegisStored?.player ?? 0) > 0
           if (!parried && (myReady ? myReady.el !== PACK : canRelease) && sizes.length > 1 && !committed) {
             const arcLift = !!myReady && pullAt === null && canLob(myReady.el, myReady.shape) && isLiftUp(sizes)
-            if (isPush(sizes) || arcLift) {
+            // Lift: a slow throw. Drop: a fast one. Both go at once, with no push, and not once you've pulled back for a super.
+            const drop = !!myReady && pullAt === null && canSnap(myReady.el, myReady.shape) && isDropDown(sizes)
+            if (isPush(sizes) || arcLift || drop) {
               dropDot()
               if (aimOnRef.current) {
                 // The target is wherever the hand is the moment the throw goes: simple majority, no lag.
@@ -1133,9 +1132,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
                 zone = z0
                 arena.current.aim?.(zoneTarget(z0, myReady?.el ?? myCharge, myReady?.shape ?? QUICK))
               }
-              arena.current.push(held, snapArmed, arcLift || isUpPush(sizes))
+              arena.current.push(held, drop, arcLift || isUpPush(sizes))
               pullAt = null
-              snapArmed = false
               if (myCharge) release = { el: myCharge, since: null, thrown: now }
               predicted.current = null
               holdLetter = null
@@ -1147,8 +1145,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           const camPx = Math.max(W, H) * boxK
           // The part of the frame your camera box shows (frame pixels): the 3D frame shows exactly this, at this size.
           const box = { w: boxW, h: boxH, vw: boxVw, vh: boxVh }
-          if (stroke.length || !fade) ink3d.current = { camPx, box, pts: stroke, W, H, color: myCharge ? chargeInfo(myCharge).color : '#ffffff', power: myCharge ? (view.power.player?.[myCharge] ?? 100) / 100 : 1, pen, down: pointing, pull: Math.min(1, ringHeld / LOB_PULL_MS), snap: snapArmed }
-          else ink3d.current = { camPx, box, pts: fade.pts, W, H, color: fade.color, power: 1, pen, down: false, pull: Math.min(1, ringHeld / LOB_PULL_MS), snap: snapArmed }
+          if (stroke.length || !fade) ink3d.current = { camPx, box, pts: stroke, W, H, color: myCharge ? chargeInfo(myCharge).color : '#ffffff', power: myCharge ? (view.power.player?.[myCharge] ?? 100) / 100 : 1, pen, down: pointing, pull: Math.min(1, ringHeld / LOB_PULL_MS) }
+          else ink3d.current = { camPx, box, pts: fade.pts, W, H, color: fade.color, power: 1, pen, down: false, pull: Math.min(1, ringHeld / LOB_PULL_MS) }
           kick3d.current?.() // straight to the 3D worker
           if (PERF_ON) addPerf('lag', performance.now() - now)
           if (fade && now - fade.t >= 1200) fade = null

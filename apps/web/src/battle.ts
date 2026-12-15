@@ -54,8 +54,8 @@ export interface Arena {
   stroke(points: Pt01[], aspect: number): void // points added since the last call: fractions of your visible (mirrored) view, which is `aspect` wide / tall
   drew(shape: string | null): void // a finished stroke, as recognized (null = not a spell shape)
   cleared(): void // a stroke too short to count
-  push(heldMs?: number, snap?: boolean, arc?: boolean): void // a push toward the camera (heldMs: Lob; snap: wrist-twist fast; arc: up-push slow)
-  packCmd?(cmd: 'rally' | 'surge' | 'intercept' | 'sacrifice'): void // Pack: the hand move after its line picks the command
+  push(heldMs?: number, snap?: boolean, arc?: boolean): void // a push toward the camera (heldMs: Lob; snap: hand dropped, fast; arc: hand lifted, slow)
+  packCmd?(cmd: 'rally' | 'intercept'): void // Pack: the hand move after its line picks the command
   pull?(): void // a Lob's pull back started (online: the server times it and shows the opponent)
   pullStart?(): number | null // online: when the server confirmed your pull (your hold ring starts then; null = not yet)
   parry(): void // both hands pushed at once
@@ -696,7 +696,7 @@ export class PracticeArena implements Arena {
     // Hits it lands on you: Rook pauses to enjoy it; Alden heals himself right after hurting you.
     if (this.who === 'adept' || this.who === 'cleric')
       for (const b of v.bolts)
-        if (b.to === 'player' && b.landed && !this.seenHits.has(b.id)) {
+        if (b.to === 'player' && b.landed && !b.iceAt && !this.seenHits.has(b.id)) {
           this.seenHits.add(b.id)
           if (this.who === 'adept') this.nextEnemyAt = Math.max(this.nextEnemyAt, now + 350 * lerp(1, 0.45, this.p))
           else if (v.hp.enemy / v.maxHp.enemy < 0.9 && Math.random() < 0.25) this.healNext = MAGIC_ON
@@ -920,7 +920,7 @@ export class PracticeArena implements Arena {
     pc.pulled = true
     pc.rollAt = performance.now()
   }
-  packCmd(cmd: 'rally' | 'surge' | 'intercept' | 'sacrifice') {
+  packCmd(cmd: 'rally' | 'intercept') {
     this.combat.packCommand('player', cmd, performance.now())
   }
   push(heldMs = 0, snap = false, arc = false) {
@@ -985,6 +985,8 @@ export class PracticeArena implements Arena {
     if ((v.blessed?.enemy ?? 0) > 0 && Math.random() < sense) return this.cast(this.freshestEl(), 'h', sp)
     if (!((v.soaked?.player ?? 0) > 0) && this.els.includes('W') && this.els.includes('L') && fresh('L') && Math.random() < 0.35 * (s.smart ?? 0))
       return this.cast('W', 'line', sp)
+    const chip = this.iceSpell(now, v, sp)
+    if (chip) return chip
     const pay = this.payoffSpell(now, sp)
     if (pay) return pay
     if (COUNTERS_ON && s.feint && Math.random() < s.feint * (this.who === 'hexer' ? 1.4 : 1)) { // Morwen loves a fake
@@ -1049,6 +1051,18 @@ export class PracticeArena implements Arena {
     if (s.capitalize && (v.silenced.player > 1200 || (v.staggered?.player ?? 0) > 600)) shape = 'signature' // you can't counter (or parry) it now
     else if (s.capitalize && seenHp(v) / v.maxHp.player < 0.2) shape = 'line' // finish fast
     return this.cast(el, shape === 'signature' ? SIGNATURE[el] : shape, sp)
+  }
+
+  /** Your Glacier is coming: it breaks the ice. Smarter ones more often, with a spell big enough. */
+  private iceSpell(now: number, v: CombatView, sp: number) {
+    const ice = v.bolts.find((b) => b.hp && !b.landed && b.to === 'enemy')
+    if (!ice || Math.random() >= lerp(0.2, 0.9, this.style.smart)) return null
+    if (ice.t + ice.fly - now < 1200) return null // too late to stop it
+    const el = this.els.includes('F') && this.combat.powerOf('enemy', 'F', now) >= 0.7 ? 'F' : this.freshestEl() // Fire's burn counts too
+    const need = ice.hp! / Math.max(0.25, this.combat.powerOf('enemy', el, now))
+    const s = this.style
+    const can = (m: string) => !s.moves || !!(s.moves as Record<string, number>)[m]
+    return this.cast(el, need > 22 && can('signature') ? SIGNATURE[el] : need > 8 && can('h') ? 'h' : 'line', sp)
   }
 
   /** You're turtling: parrying (your parry is below full power) and you haven't attacked for 4 s. */
@@ -1884,7 +1898,7 @@ export class DummyArena implements Arena {
   uncharge() {
     this.combat.uncharge('player')
   }
-  packCmd(cmd: 'rally' | 'surge' | 'intercept' | 'sacrifice') {
+  packCmd(cmd: 'rally' | 'intercept') {
     this.combat.packCommand('player', cmd, performance.now())
   }
   push(heldMs = 0, snap = false, arc = false) {

@@ -48,16 +48,24 @@ another class. Reason: with no counterspells, nothing punished a heal and bot fi
 ## Elementalist without counterspells (Dec 13)
 - **Stops a cast:** Frozen Prison (stun), Earthquake (knocks the charge off, now from 70% Earth power instead of 100%),
   Thunderbolt and Storm (static fizzles throws), Plasma. Nothing new was added: too much CC isn't wanted on this class.
-- **Defends with:** the parry, which also deals the damage back. Advancing Glacier can be parried now, since only a
-  counterspell used to stop it.
+- **Defends with:** the parry, which also deals the damage back. Advancing Glacier can't be parried: its target breaks its
+  30 HP of ice with any attack (Dec 14), and until then it blocks what they throw at its caster.
 - Signatures could change later if combos turn out too safe.
 
 ## Summoner
 
 **Decided**
+- **Gems (Dec 14, user):** a gem floats in each slot with no familiar, so an empty board can still do something. A Rally
+  throws each one at the target for 5, and a new one grows in its place.
+- **No extra defence on an empty board, for now (Dec 14).** Tested against opponents who do nothing but stop casts
+  (balance.md): the Summoner gets out as often as an Elementalist throwing a heavy. If playtests show players locked
+  down, fix it for every class, e.g. a short time after a stop in which you can't be stopped again.
+- **Who a familiar attacks (Dec 14):** whoever you aimed at when you called it. An order or a Rally aimed at someone else
+  moves it to them, and it stays there. If its target goes out, it picks another. With two foes it faces its target while
+  it waits.
 - Familiars stand beside the wizard and act on their own. The player also commands them.
 - More than one can be out. A hit on the wizard also hits them, and damage is never split.
-- The Summoner has a spell of its own, weaker than other classes' attacks.
+- No Wand (user, Dec 14): the Summoner's only attacks are its familiars and the gems.
 - The Raven can cancel a cast, and it can be baited. It must never be spammable (Dec 13).
 - No minimum power to summon. Low power means a short life, low HP and weak damage.
 
@@ -67,11 +75,11 @@ another class. Reason: with no counterspells, nothing punished a heal and bot fi
 |---|---|
 | Sign + its own drawing | Call it |
 | Sign + light (line) | Order it to act now, at normal strength (Decided Dec 13: acting early is the whole benefit) |
-| V sign, draw a line, open the hand, then move it | Pack: drop = Rally, lift = Surge, pull back = Intercept, push = Sacrifice |
+| V sign, draw a line, open the hand, then move it | Pack: push = Rally, pull back = Intercept. Lift and drop do nothing |
 
-**Pack (changed Dec 14, user).** It used to fire while the V was held, so bringing the hand back down after a Surge also
+**Pack (changed Dec 14, user).** It used to fire while the V was held, so bringing the hand back down after a lift also
 set off a Rally. Now the line readies it and one hand move uses it up. Intercept moves the familiars in front of the
-wizard; Surge puts a pale column of wind around them.
+wizard. Rally costs 30% Pack power, like the others, with no minimum; everything it sends out is weaker at lower Pack power.
 
 **Signs and drawings (Dec 14)**
 
@@ -86,22 +94,41 @@ wizard; Surge puts a pale column of wind around them.
 
 Raven was a shaka, which is tiring to hold, with a V and flick that was hard to draw.
 
+**What Pack power does.** Full is 100%. Every move costs 30% (about 10 s to come back) and can't go below 25%.
+
+| Move | Pack power sets | Use it for |
+|---|---|---|
+| Rally | How hard every attack it sends hits | Both attacks right now: an opening, or cashing in a dying pair |
+| Intercept | How long they stand guard (2.4 s at 100%) | Taking one big hit for you |
+
+**No Sacrifice (removed Dec 14, user).** It invited calling a familiar and throwing it away over and over, which isn't what
+the class is about, and it let the Raven skip its recharge.
+
+**Only two moves (Dec 14, user).** Surge went first: it did the same job as Rally and orders. Full Pack (a short-lived
+third familiar) went next: by the time the third came the first two were nearly dead, yet everyone would chase it, and the
+class should revolve around two. The Summoner is already harder to think through than the Elementalist, so lift and drop
+stay empty. Also rejected for them: Sacrifice, Lie Low, Recall, Ambush, fast orders, Pass On, slowing down.
+
+**Orders are a trade (user, Dec 14).** Left alone, a familiar does the most over its life. An order or a Rally gets
+damage sooner and uses its life up faster, which pays off when it's about to die anyway. An order restarts its timer.
+
 **Life**
 
 Life is a familiar's HP, time left and strength in one number. It starts at its letter's power.
 
 | Event | Life |
 |---|---|
-| Being out | -6% per second |
-| Direct hit on the wizard | -1% per damage |
-| Order | -10% |
+| Being out | -10% per second (Dragon and Fairy -7.5%) |
+| Direct hit on the wizard | -1% per damage (Dragon -0.5%) |
+| Order | -20% |
+| Rally | -25% each |
 | Reaches 0 | It leaves |
 
 | Power when called | Time if left alone | Direct damage to kill it | Strength |
 |---|---|---|---|
-| 100% | about 17 s | 100 | Full |
-| 50% | about 8 s | 50 | Half |
-| 25% | about 4 s | 25 | A quarter |
+| 100% | 10 s (Dragon and Fairy 13.3 s) | 100 | Full |
+| 50% | about 6 s | 50 | Half |
+| 25% | about 3 s | 25 | A quarter |
 
 - A call costs 45% power, which recovers only once the familiar is gone. (Dropping to the floor was too harsh: a
   second call was nearly worthless.)
@@ -111,6 +138,12 @@ Life is a familiar's HP, time left and strength in one number. It starts at its 
 - **Lesson:** Dummy settings, Learn the familiars. 11 steps over the dummy; familiars don't tire in it.
 - While the wizard is stunned, familiars stop too, so a landed stun stays a real opening.
 
+**Links (Dec 14, user).** With two out, each gives the other something, just by being there, shown by a thread of light
+in both colours. Wolf: its partner acts 25% more often. Golem: hits on you cost its partner 40% less life. Fairy: its partner
+fades 30% slower, and its attacks set off dust without an order. Raven: each partner attack brings its cancel back 1.6 s
+sooner. Dragon: nothing. They were tuned so no pair is favoured (all within 86 to 111% of the average pair, see balance.md),
+and paid for by fading faster (10% a second, was 8%).
+
 **Familiars (accepted Dec 13, numbers to tune)**
 
 Identity (Decided): a lasting ally that keeps acting and keeps demanding the opponent's attention. Test for each one:
@@ -118,17 +151,17 @@ what problem does the opponent have while it's out?
 
 | Familiar | Keeps doing | When ordered | Their answer |
 |---|---|---|---|
-| **Wolf** | Bites for 10, then 16, then 24 as they land | Bites now | Parry one bite: back to the first. Or hit the Summoner |
-| **Dragon** | Breathes in for 8 s, then blasts for up to 135 | Blasts now, but early is weak: half a breath does a quarter | Parry the blast, or kill it. Hitting it doesn't stop the breath |
-| **Golem** | Puts up a stone: 30 off the next hit | Throws the stone for up to 52 | Break it with a light, then go heavy |
+| **Wolf** | Bites every 2.5 s for 8, then 13, then 19 as they land | Bites now | Parry one bite: back to the first. Or hit the Summoner |
+| **Dragon** | Breathes in for 8 s, then blasts for up to 72. Tougher than the rest: loses half as much life when you're hit | Blasts now, but early is weak: half a breath does about a third | Parry the blast, or kill it. Hitting it doesn't stop the breath |
+| **Golem** | Puts up a stone: 22 off the next hit | Throws the stone for up to 36 | Break it with a light, then go heavy |
 | **Fairy** | Dusts them, up to 3 | 1 dust now | Parry any of the Summoner's attacks: all dust gone |
 | **Raven** | Pecks for 10 and drains 5% of ALL their power a second, for 3 s | Once its ring shows (4 s after its call or last strike): cancels the spell they're drawing or holding, locked 0.75 s. Before that: a peck | Parry the peck. Charge without drawing to bait the strike |
 
 All of these scale with the familiar's life.
 
-- **Dust:** a mark that does nothing alone. The Summoner's next hit uses all of it: +14 damage and +20 HP per dust.
+- **Dust:** a mark that does nothing alone. A gem, an order, the Golem's stone or the Dragon's blast uses all of it: +12 damage and +12 HP per dust.
   It fades after 8 s.
-- The Dragon doesn't use the shared turns. Its breath grows while its life falls, so a full blast lands at about half life (about 70 damage).
+- The Dragon doesn't use the shared turns. Its breath grows while its life falls, and since Dec 14 it's tough enough to get one full blast off under normal pressure.
 - Healing only comes from landing hits, so hiding behind parries and a healer doesn't work.
 - No pair has a special recipe: combos come from the jobs fitting together.
 
@@ -136,7 +169,7 @@ All of these scale with the familiar's life.
 - Orders may be too strong (user, Dec 13). Simulated: see `plans/balance.md`.
 - A full-power familiar is strong in every way at once: the opening summon could decide fights.
 - Parrying passively behind familiars should lose to steady attacks.
-- Early rushes: before the first summon there's only parry and the weak spell.
+- Early rushes: before the first summon there's only parry and the gems.
 - Wolf + Fairy as the default pair; Golem + Fairy stalling; small attacks draining the opponent's parry power.
 
 **Open**
