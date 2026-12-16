@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Hand } from './recognition'
 import { SpellPage, type Mode } from './SpellPage'
@@ -12,7 +12,6 @@ import { GEAR, Icon } from './HomeCorner'
 import { Avatar } from './Avatar'
 import { BackdropDots } from './HomeBackdrop'
 import { rankOf } from './ranks'
-import { loadGuideDone } from './settings'
 import { HomeBackdrop } from './HomeBackdrop'
 import { AccountPage } from './AccountPage'
 import { loadMe, useMe } from './account'
@@ -85,13 +84,12 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
   const me = useMe()
   const name = me?.account?.username
   const rating = me?.ranked?.rating
-  const guideDone = useMemo(loadGuideDone, [])
   return (
     <main className="home home2">
       <header className="h2-top">
         {/* Clickable like on every other page; already home, so it does nothing. */}
         <button className="rd-home h2-home" onClick={() => {}} aria-label="Home">
-          <img className="h2-logo" src="/logo-mark.svg" alt="" />
+          <img className="h2-logo" src="/logo-mark.svg?v=3" alt="" />
           <h1>ABRACADUEL</h1>
         </button>
         <div className="h2-right">
@@ -122,7 +120,7 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
       <BackdropDots />
       <nav className="h2-bands" aria-label="Game modes">
         {BANDS.map((b) => (
-          <button key={b.page} className={`band band-${b.cls}${b.page === 'tutorial' && !guideDone ? ' band-new' : ''}${b.soon ? ' band-soon' : ''}`} disabled={b.soon} onClick={() => !b.soon && slideTo(b.page)}>
+          <button key={b.page} className={`band band-${b.cls}${b.soon ? ' band-soon' : ''}`} disabled={b.soon} onClick={() => !b.soon && slideTo(b.page)}>
             <span className="txt">
               <b>{b.name}</b>
               <small>{b.line}</small>

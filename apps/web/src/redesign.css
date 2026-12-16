@@ -174,7 +174,6 @@ html[data-theme] .home2 .band:hover .art-wisp { transform: translateY(-60%) scal
 html[data-theme] .home2 .art-wisp > span { position: absolute; }
 html[data-theme] .home2 .art-book { align-items: center; color: var(--fg); }
 html[data-theme] .home2 .art-book svg { width: 54px; height: 46px; }
-html[data-theme] .home2 .band-new { box-shadow: 0 4px 0 rgba(0,0,0,.45), 0 0 0 2px var(--fg), 0 0 22px color-mix(in srgb, var(--fg) 60%, transparent); }
 @media (max-width: 640px) {
   html[data-theme] .home2 .art-bots img { height: 46px; width: 46px; } html[data-theme] .home2 .art-bots img:nth-child(2) { height: 54px; width: 54px; }
   html[data-theme] .home2 .art-wisp { right: 22px; } html[data-theme] .home2 .art-book svg { width: 40px; height: 34px; }
@@ -222,7 +221,6 @@ html[data-theme] .home2 .art-book { display: flex !important; align-items: cente
 html[data-theme] .home2 .art-book svg { width: auto; height: 150%; margin-right: 6px; color: var(--fg); }
 html[data-theme] .home2 .band-play { --hue: -20deg; } html[data-theme] .home2 .band-tower { --hue: 0deg; }
 html[data-theme] .home2 .band-dummy { --hue: 180deg; } html[data-theme] .home2 .band-tut { --hue: 20deg; } html[data-theme] .home2 .band-book { --hue: 160deg; }
-html[data-theme] .home2 .band-new { outline: 2px solid var(--fg); outline-offset: -2px; }
 @media (max-width: 640px) {
   html[data-theme] .home2 .band { clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
   html[data-theme] .home2 .band .art { right: 16px; width: 50%; }
