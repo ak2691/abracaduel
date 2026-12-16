@@ -463,7 +463,7 @@ html[data-theme] .fo .rd-btn.go.is-ready { background: #1d1f28; border-color: #3
 }
 @media (prefers-reduced-motion: reduce) { .fo-wiz img { animation: none; } }
 /* Camera gate and loading filler: the L hand sign, on the arena's dark colour */
-.cam-sign { display: block; width: 72px; height: 72px; background: #ffe14d; -webkit-mask: url(/asl/L.svg) center / contain no-repeat; mask: url(/asl/L.svg) center / contain no-repeat; }
+.cam-sign { display: block; width: 72px; height: 72px; background: #ffe14d; -webkit-mask: url(/asl/L.png) center / contain no-repeat; mask: url(/asl/L.png) center / contain no-repeat; }
 .cam-gate .cam-sign { margin: 0 auto 6px; }
 .cam-loading { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 60%, #1d1e25, #0b0c11 70%); }
 .cam-loading .cam-sign { width: 96px; height: 96px; opacity: .55; animation: cam-pulse 1.4s ease-in-out infinite; }

@@ -30,19 +30,17 @@ export const SUMMON_SIGN_DESC: Record<string, { name: string; img: string; cue: 
   fairy: { name: 'Tips-to-Thumb', img: '/hands/sign-tips.png', cue: 'Palm upright, all 4 fingertips touching your thumb' },
   raven: { name: 'L', img: '/hands/sign-l.png', cue: 'Index finger up, thumb out to the side, the rest folded' },
   pack: { name: 'V', img: '/hands/sign-v.png', cue: 'Index and middle fingers up in a V, the other two folded' },
+  // Dec 15: the Enchanter's own signs (ml/synth_enchanter_signs.py). Their ENCHANTER_CHARGES letters are only internal codes.
+  blight: { name: 'Twin Hook', img: '/hands/sign-hook.png', cue: 'Index and middle fingers hooked forward like fangs, ring and pinky curled' },
+  ward: { name: 'Pinch', img: '/hands/sign-pinch.png', cue: 'Thumb, index and middle tips pinched to a point, ring and pinky curled' },
+  time: { name: 'F', img: '/asl/F.png', cue: 'Thumb and index in a circle, the other three fingers up' },
+  fury: { name: 'W', img: '/asl/W.png', cue: 'Index, middle and ring fingers straight up' },
+  veil: { name: 'U Thumb', img: '/hands/sign-uthumb.png', cue: 'Index and middle up and pressed together, thumb straight out to the side' },
+  verdict: { name: 'One', img: '/hands/asl-one.png', cue: 'Index finger straight up, thumb held against the curled fingers' },
 }
 /** The picture of a sign: a Summoner charge's own hand, an Enchanter charge's ASL letter, or an ASL letter. */
 export const signImg = (sign: string) =>
   SUMMON_SIGN_DESC[sign]?.img ?? `/asl/${isEnchanterCharge(sign) ? ENCHANTER_CHARGES[sign].letter : sign}.png`
-/** Which Summoner sign a hand is making: only these six compete, so nothing else can be read by mistake. */
-export function readSummonSign(prob: (letter: string) => number) {
-  let best = { letter: '', confidence: 0 }
-  for (const c of Object.values(SUMMON_CHARGES)) {
-    const confidence = c.reads.reduce((t, l) => t + prob(l), 0)
-    if (confidence > best.confidence) best = { letter: c.letter, confidence }
-  }
-  return best
-}
 /** The drawing that calls each familiar (Summoner shape model: ml/synth_summon_shapes.py). */
 export const SUMMON_SHAPE: Record<FamiliarId, string> = {
   wolf: 'fangs', // twin fangs (W)
@@ -58,11 +56,13 @@ const PACK_NAMES: Record<string, string> = { line: 'Rally', aegis: 'Intercept' }
 
 /** What a Summoner charge can cast: a familiar's call and an order (line), or pack commands. */
 export const summonShapes = (el: string): string[] =>
-  el === PACK ? [...PACK_SHAPES] : isFamiliar(el) ? ['line', SUMMON_SHAPE[el]] : []
+  el === PACK ? [...PACK_SHAPES] : isFamiliar(el) ? ['line', SUMMON_SHAPE[el], ...(STANCE.on ? [STANCE_SHAPE] : [])] : []
+/** Dec 15: the stance flip is the familiar's sign + an H (already in the Summoner shape model: it was the Wand's heavy). */
+export const STANCE_SHAPE = 'h'
 
 const ORDERS: Record<FamiliarId, string> = { wolf: 'Wolf bite', dragon: 'Dragon blast', golem: 'Golem stone', fairy: 'Fairy dust', raven: 'Raven strike' }
 export const summonName = (el: string, shape: string) =>
-  el === PACK ? (PACK_NAMES[shape] ?? 'Pack') : isFamiliar(el) ? (shape === 'line' ? ORDERS[el] : SUMMON_CHARGES[el].name) : el
+  el === PACK ? (PACK_NAMES[shape] ?? 'Pack') : isFamiliar(el) ? (shape === 'line' ? ORDERS[el] : shape === STANCE_SHAPE ? `${SUMMON_CHARGES[el].name} stance` : SUMMON_CHARGES[el].name) : el
 
 // ---- Numbers --------------------------------------------------------------------------------
 
@@ -113,7 +113,27 @@ export const LINK = {
   pops: true, // ...and its attacks set off dust even when not ordered
   raven: 1600, // ms sooner the Raven's cancel comes back each time the partner acts
 }
+/** Stances (Dec 15, plans/classes.md): each familiar has a second way to behave. The flip drawing isn't chosen yet. */
+export const STANCE = {
+  on: true,
+  flipCost: 0.15, // life a flip takes
+  guardBite: 13, // Wolf Guard: bites whoever hits you, at this, never stacking (on its cadence)
+  sprayDmg: 9, // Dragon Spray: a small breath on each cadence, no big blast
+  sprayMs: 2200,
+  rampartCost: 0.02, // Golem Rampart: life per point it blocks (22 a hit at most; what it can't pay for hits you)
+  mend: 5, // Fairy Mend: HP you get back on each of its turns (a full dust pop heals 36: Mend must stay the smaller)
+  drainMult: 1.8, // Raven Drain: no cancel, its drain this much stronger
+}
+export type Stance = 'a' | 'b'
+export const STANCE_NAME: Record<FamiliarId, [string, string]> = {
+  wolf: ['Hunt', 'Guard'],
+  golem: ['Wall', 'Rampart'],
+  fairy: ['Dust', 'Mend'],
+  raven: ['Cancel', 'Drain'],
+  dragon: ['Blast', 'Spray'],
+}
 export const INTERCEPT_MS = 2400 // Intercept: next direct hit is absorbed by the pack instead of the wizard's HP
+export const INTERCEPT_CAP = { v: 20, share: 0.5 } // Dec 15: takes half of one hit, at most 20 (it wiped Enchanter hits whole) // Dec 15: the most of one hit the pack can take for you; the rest still hits (Execute was wiped whole)
 export const INTERCEPT_MULT = 1.5 // pack takes 1.5x life damage when intercepting (saves HP, risks your board)
 
 // ---- Enchanter (V3 tuned prototype: Push = Curse, Pull = Buff, Drop = Detonate) -------------
@@ -128,12 +148,12 @@ export const ENCHANTER_CHARGES: Record<EnchanterId, SummonCharge> = {
 }
 
 export const ENCHANTER_SHAPE: Record<EnchanterId, string> = {
-  blight: 'star',
-  ward: 'aegis',
-  time: 'hourglass',
-  fury: 'flame',
-  veil: 'veil',
-  verdict: 'blade',
+  blight: 'pierced_tri',
+  ward: 'arch',
+  time: 'fig8',
+  fury: 'spike_bolt',
+  veil: 'closed_moon',
+  verdict: 'pierced_diamond',
 }
 
 export const isEnchanterCharge = (el: string): el is EnchanterId => el in ENCHANTER_SHAPE
@@ -154,35 +174,44 @@ export const enchanterName = (el: string, shape: string) =>
   isEnchanterCharge(el) ? (shape === 'line' ? (el === 'verdict' ? 'Detonate' : 'Light Hex') : ENCH_CURSE_NAME[el]) : el
 
 export const ENCH = {
-  LIGHT_DMG: 11,
-  BLIGHT_HIT: 22,
-  BLIGHT_TICK: 2.5,
-  BLIGHT_MS: 10000, // the curse (healing cut, counts for Execute); its poison still ticks over 6 s
+  LIGHT_DMG: 14, // Dec 15 buff (was 11; main hits about +25%)
+  BLIGHT_HIT: 17,
+  BLIGHT_TICK: 1,
+  BLIGHT_TICKS: 20, // Dec 15: 20 poison over 10 s, and the curse lasts exactly as long (6 s was too short to stack for Execute)
+  BLIGHT_MS: 10000, // the curse (healing cut, counts for Execute)
   BLIGHT_HEAL: 0.5, // healing on a Blighted foe is cut to this share
   SIPHON_MS: 5000,
   SIPHON_PCT: 0.35,
-  EXPOSE_HIT: 22,
+  EXPOSE_HIT: 32,
   EXPOSE_MS: 8000,
   EXPOSE_MULT: 1.3,
   AEGIS_MS: 5000,
-  AEGIS_MAX: 12,
+  AEGIS_MAX: 10,
+  AEGIS_CD: 5000, // Dec 15: another Aegis only AEGIS_MS + this after the last cast (it was up all fight vs Summoners)
+  AEGIS_BREAK: 43, // taking this much breaks it (the Elementalist's Aegis uses the same 45)
   DOOM_MS: 3000,
   DOOM_DMG: 30,
-  PROLONG_MS: 4000, // Time Pull: the foe's Blight, Expose and Hex Bomb last this much longer
-  BOMB_HIT: 16,
+  HASTEN_MS: 2000, // Time Pull: advances all active timers and DoTs on the foe by 2 s
+  BOMB_HIT: 24,
   BOMB_BASE: 8,
   BOMB_PER_HIT: 8,
   BOMB_MS: 5000,
   RAGE_COST: 12,
   RAGE_MS: 5000,
   RAGE_MULT: 1.35,
-  JINX_HIT: 22,
+  JINX_HIT: 32,
   JINX_CUT: 0.72,
+  JINX_MS: 3000, // Dec 15: Jinx lasts this long (was one hit, which a pack shrugged off)
   JINX_DRAIN: 0.15, // share of the foe's held charge Jinx drains
-  SHROUD_MS: 5000,
+  SHROUD_MS: 5000, // Veil Pull: 5 s stealth (hides HP, charges, drawings)
+  CURSE_PACK_FADE: 1.9, // Universal rule: while cursed by an Enchanter, the foe's familiars fade 1.9x faster
   EXEC_BASE: 12,
-  EXEC_PER_CURSE: 20,
-  PURGE_HEAL: 12,
+  EXEC_PER_CURSE: 24,
+  EXEC_PACK: 0.6, // Execute also splashes this share of its damage onto active familiars
+  EXEC_TIMERS: 1, // Execute also counts a ticking Hex Bomb and Doom as curses (without using them up)
+  PURGE_BASE: 8, // Verdict Pull: cleanses debuffs on you and empowers your next direct hit
+  PURGE_PER_DEBUFF: 8,
+  PURGE_MS: 5000,
 } as const
 
 /** A familiar as the screen sees it. */
@@ -194,4 +223,12 @@ export interface FamiliarView {
   step: number // Wolf: how hard the next bite is (0..2)
   breath: number // Dragon: 0..1
   to?: string // who it attacks, when there is more than one foe
+  b?: boolean // Dec 15: in its second stance (STANCE_NAME)
+}
+
+/** Per-class metadata so UI and menus don't switch on class id strings. */
+export const CLASS_META: Record<ClassId, { name: string; lessonLabel: string }> = {
+  elementalist: { name: 'Elementalist', lessonLabel: 'Learn Elementalist moves' },
+  summoner: { name: 'Summoner', lessonLabel: 'Learn the Summoner' },
+  enchanter: { name: 'Enchanter', lessonLabel: 'Learn the Enchanter' },
 }

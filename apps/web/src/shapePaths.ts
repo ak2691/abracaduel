@@ -30,7 +30,6 @@ export const SHAPE_PATHS: Record<string, string> = {
   spiral: 'M20 20 A2 2 0 0 1 24 20 A4 4 0 0 1 16 20 A6 6 0 0 1 28 20 A8 8 0 0 1 12 20 A10 10 0 0 1 32 20 A12 12 0 0 1 8 20 A14 14 0 0 1 36 20',
   // Angelic
   aegis: 'M20 36 L20 5 L34 5 C34 20 29 29 20 36 C11 29 6 20 6 5 L20 5',
-  mirror: 'M20 20 C25 11 37 11 37 20 C37 29 25 29 20 20 C15 11 3 11 3 20 C3 29 15 29 20 20',
   // Unholy
   scythe: 'M12 39 L18 4 C28 0 39 8 35 21 C33 14 26 10 20 13 L7 25 L25 26.5',
   veil: VEIL[0],
@@ -51,6 +50,13 @@ export const SHAPE_PATHS: Record<string, string> = {
   diamond: 'M20 5 L34 20 L20 35 L6 20 Z',
   bowtie: 'M8 10 L32 30 L32 10 L8 30 Z',
   zed: 'M7 7 L33 7 L7 33 L33 33',
+  // Enchanter signature-tier drawings (ml/synth_enchanter_shapes.py)
+  pierced_tri: 'M6 9 L34 9 L20 34 Z M20 4 L20 37',
+  arch: 'M7 34 L7 18 A13 13 0 0 1 33 18 L33 34 Z',
+  fig8: 'M20 20 C10 17 10 6 20 6 C30 6 30 17 20 20 C10 23 10 34 20 34 C30 34 30 23 20 20 Z',
+  spike_bolt: 'M26 5 L12 20 L28 20 L14 35',
+  closed_moon: 'M27 7 A14 14 0 1 0 27 33 A10 10 0 1 1 27 7 Z',
+  pierced_diamond: 'M20 6 L33 20 L20 34 L7 20 Z M20 3 L20 37',
 }
 
 export const SHAPE_STARTS: Record<string, [number, number]> = {
@@ -65,7 +71,6 @@ export const SHAPE_STARTS: Record<string, [number, number]> = {
   spiral: [20, 20],
   circle: [29.9, 10.1],
   aegis: [20, 36],
-  mirror: [20, 20],
   scythe: [12, 39],
   veil: VEIL[1],
   blade: [6, 24],
@@ -83,6 +88,12 @@ export const SHAPE_STARTS: Record<string, [number, number]> = {
   diamond: [20, 5],
   bowtie: [8, 10],
   zed: [7, 7],
+  pierced_tri: [6, 9],
+  arch: [7, 34],
+  fig8: [20, 6],
+  spike_bolt: [26, 5],
+  closed_moon: [27, 7],
+  pierced_diamond: [20, 6],
 }
 
 /** Points along a shape's guide path, in drawing order (browser only: uses an SVG element). */

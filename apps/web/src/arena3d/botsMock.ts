@@ -7,7 +7,6 @@ import { WizardModel } from './wizardModel'
 import { makeBot, type BotModel } from './botModels'
 import { LADDER } from '../battle'
 import { favColor } from '../botColors'
-import { oilSvg } from '../oilPortraits'
 
 const q = new URLSearchParams(location.search)
 let view = q.get('view') ?? 'close' // close | fight
@@ -64,7 +63,7 @@ function build() {
   me.root.rotation.y = -0.177
   faces.style.display = fight ? 'none' : 'grid'
   faces.style.gridTemplateColumns = `repeat(${n},1fr)`
-  faces.innerHTML = list.map((l) => `<div><img width="84" height="84" alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(oilSvg(l.id))}"><div>${l.name}</div></div>`).join('')
+  faces.innerHTML = list.map((l) => `<div><img width="84" height="84" alt="" src="/bots/${l.id}.webp"><div>${l.name}</div></div>`).join('')
   const btn = (k: string, v: string | number, label: string, on = false) => `<button data-k="${k}" data-v="${v}" class="${on ? 'on' : ''}">${label}</button>`
   bar.innerHTML =
     btn('view', 'close', 'Up close', !fight) +

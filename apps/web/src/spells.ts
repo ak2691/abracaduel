@@ -143,24 +143,7 @@ export const shapesFor = (el: string) =>
   el === 'A' ? ANGELIC_SHAPES : el === 'U' ? UNHOLY_SHAPES : el in COMBO_CHARGES ? [COMBO_SHAPE[el]] : el in ELEMENTS ? [...PUNCHES, SIGNATURE[el]] : el in ENCHANTER_CHARGES ? enchanterShapes(el) : summonShapes(el)
 
 /** Shapes held to the stricter signature threshold when recognized. */
-export const STRICT_SHAPES = new Set([...Object.values(SIGNATURE), 'aegis', 'mirror', ...UNHOLY_SHAPES.filter((x) => x !== 'blade'), ...Object.values(COMBO_SHAPE).filter((x) => x !== 'plasma' && x !== 'sun')]) // Plasma, Sunfire, Execute: loose (70% instead of 90%)
-
-/** Short labels for the guide. */
-/** The shortest way to say a charge (Nov 28, the phone teammate card): an element's letter ("F"), a combo's first
- *  three letters and its elements ("Mag F+E"), a mixed counter's elements ("F+E"). */
-export function shortCharge(el: string) {
-  if (el in ELEMENTS) return el
-  if (el in COMBO_CHARGES) return `${COMBO_CHARGES[el].name.slice(0, 3)} ${COMBO_MIX[el].join('+')}`
-  if (isMixCounter(el)) return `${el[1]}+${el[2]}`
-  return el === COMBO ? 'Combo' : el
-}
-/** A spell's shape in a word or two (combos' own shapes say nothing extra: the charge already names them). */
-export function shortShape(shape: string) {
-  const SHORT: Record<string, string> = { line: 'Light', h: 'Heavy', circle: 'Counter', jab: 'Int', cage: 'Prison', zigzag7: 'Bolt', battlements: 'Quake', spiral: 'Wave' }
-  if (SHORT[shape]) return SHORT[shape]
-  if (Object.values(COMBO_SHAPE).includes(shape)) return ''
-  return FORMS[shape] ?? ''
-}
+export const STRICT_SHAPES = new Set([...Object.values(SIGNATURE), 'aegis', ...UNHOLY_SHAPES.filter((x) => x !== 'blade'), ...Object.values(COMBO_SHAPE).filter((x) => x !== 'plasma' && x !== 'sun')]) // Plasma, Sunfire, Execute: loose (70% instead of 90%)
 
 export const FORMS: Record<string, string> = {
   line: 'Light attack',
@@ -173,9 +156,7 @@ export const FORMS: Record<string, string> = {
   battlements: 'Earthquake',
   spiral: 'Tidal Wave',
   circle: 'Counterspell',
-  jab: 'Interrupt',
   aegis: 'Aegis',
-  mirror: 'Mirror',
   scythe: 'Doom',
   veil: 'Shroud',
   blade: 'Execute',
@@ -208,7 +189,7 @@ const NAMES: Record<string, Record<string, string>> = {
   W: { line: 'Water', h: 'Heavy Water', spiral: 'Tidal Wave' },
   E: { line: 'Earth', h: 'Heavy Earth', battlements: 'Earthquake' },
   L: { line: 'Lightning', h: 'Heavy Lightning', zigzag7: 'Thunderbolt' },
-  A: { star: 'Heal', hourglass: 'Regenerate', aegis: 'Aegis', mirror: 'Mirror' },
+  A: { star: 'Heal', hourglass: 'Regenerate', aegis: 'Aegis' },
   U: { scythe: 'Doom', veil: 'Shroud', blade: 'Execute' },
 }
 

@@ -73,7 +73,6 @@ const EMPTY_VIEW: CombatView = {
   shield: { player: 0, enemy: 0 },
   aegisStored: { player: 0, enemy: 0 },
   aegisMs: { player: 0, enemy: 0 },
-  mirror: { player: 0, enemy: 0 },
   doom: { player: 0, enemy: 0 },
   shroud: { player: 0, enemy: 0 },
   shroudHp: { player: 0, enemy: 0 },
@@ -205,6 +204,11 @@ export class OnlineArena implements Arena {
 
   close() {
     this.closed = true
+    if (this.sendTimer) {
+      clearTimeout(this.sendTimer)
+      this.sendTimer = 0
+    }
+    this.outbox.length = 0
     this.ws.close()
   }
 
@@ -274,6 +278,11 @@ export class OnlineArena implements Arena {
   leave() {
     this.send({ t: 'leave' })
     setOnlineFlag(false)
+    if (this.sendTimer) {
+      clearTimeout(this.sendTimer)
+      this.sendTimer = 0
+    }
+    this.outbox.length = 0
     this.casts = {}
     this.resetView()
     this.info = { ...this.info, phase: 'menu', code: null, seats: [], paused: false, awayUntil: null, note: null }

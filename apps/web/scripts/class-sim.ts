@@ -10,7 +10,7 @@
 // Limits: plans are weights, not a person: no bluffing, no reading habits. Win rates are about the numbers and timings.
 // Tuning aids: set TWEAK='{"hit":{"dragon":0.6}}' etc. (see tweak()) to try numbers without editing the game.
 import { Combat } from '../src/combat'
-import { BITE, CADENCE_MS, ENCHANTER_SHAPE, FADE, HIT_LOSS, LINK, SUMMON_SHAPE, type FamiliarId } from '../src/classes'
+import { BITE, INTERCEPT_CAP, CADENCE_MS, ENCH, ENCHANTER_SHAPE, STANCE, FADE, HIT_LOSS, LINK, SUMMON_SHAPE, type FamiliarId } from '../src/classes'
 import { COMBO_MIX, COMBO_SHAPE, SIGNATURE, signsFor } from '../src/spells'
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- reads the fight's private state: a view per step would be far slower */
@@ -34,7 +34,7 @@ const BAN = (process.env.BAN ?? '').split(',') // leave these spells out, e.g. B
 const FAMS = (['wolf', 'dragon', 'golem', 'fairy', 'raven'] as FamiliarId[]).filter((f) => !BAN.includes(f))
 const COMBOS = Object.keys(COMBO_SHAPE).filter((c) => !BAN.includes(c))
 
-interface Act { el: string; shape: string; hold?: number; snap?: boolean; cmd?: 'rally' | 'intercept'; dir?: 'push' | 'pull' | 'drop'; name?: string; w: number }
+interface Act { el: string; shape: string; hold?: number; snap?: boolean; flip?: boolean; cmd?: 'rally' | 'intercept'; dir?: 'push' | 'pull' | 'drop'; name?: string; w: number }
 const castMs = (a: Act, k: Skill) => {
   const n = signsFor(a.el).length
   return (n > 1 ? n * MIX_SIGN * (0.5 + k.speed / 2) : SIGN * k.speed) + DRAW[a.shape] * k.speed * (n > 1 ? k.combo : 1) + PUSH * k.speed * (a.snap ? 0.6 : 1) + (a.hold ?? 0)
@@ -42,17 +42,17 @@ const castMs = (a: Act, k: Skill) => {
 
 // ---- What each class weighs up ------------------------------------------------------------------
 export const ELEM: W = { light: 1, heavy: 1.6, snap: 0.4, super: 1, ...Object.fromEntries(ELS.map((e) => [`sig${e}`, 2])), ...Object.fromEntries(COMBOS.map((c) => [`c_${c}`, 2])), setup: 0.4, stop: 0.6, heal: 0.8, time: 0.8, rush: 0.3, wait: 0.2 }
-export const SUMM: W = { ...Object.fromEntries(FAMS.flatMap((f) => [[`call_${f}`, 3], [`ord_${f}`, 1.5]])), minCall: 0.6, replace: 0.15, breath: 0.6, dust: 0.5, rally: 1.5, intercept: 0.5, time: 0.5, orderLife: 0.25, wait: 0.2 }
+export const SUMM: W = { ...Object.fromEntries(FAMS.flatMap((f) => [[`call_${f}`, 3], [`ord_${f}`, 1.5], [`flipB_${f}`, 0.5], [`flipA_${f}`, 0.3]])), minCall: 0.6, replace: 0.15, breath: 0.6, dust: 0.5, rally: 1.5, intercept: 0.5, time: 0.5, orderLife: 0.25, wait: 0.2 }
 
 const ECH = ['blight', 'ward', 'time', 'fury', 'veil', 'verdict']
-export const ENCHW: W = { light: 1, stack: 1, cu_blight: 2, cu_ward: 2, cu_time: 1.2, cu_fury: 2, cu_veil: 1.5, exec: 1.2, det: 1.5, siphon: 0.8, aegis: 0.8, prolong: 0.8, rage: 0.8, shroud: 0.6, purge: 0.8, time: 0.8, wait: 0.2 }
+export const ENCHW: W = { light: 1, stack: 1, cu_blight: 2, cu_ward: 2, cu_time: 1.2, cu_fury: 2, cu_veil: 1.5, exec: 1.2, det: 1.5, siphon: 0.8, aegis: 0.8, prolong: 0.8, rage: 0.8, mark: 0.8, ret: 0.8, time: 0.8, wait: 0.2 }
 function enchActs(c: C, me: string, foe: string, now: number, w: W): Act[] {
   const p = (e: string) => c.powerOf(me, e, now)
   const bomb = c.hexBomb[foe]?.until > now ? c.hexBomb[foe] : null
   const has: Record<string, boolean> = { blight: c.blightUntil[foe] > now, ward: c.exposedUntil[foe] > now, time: c.doomAt[foe] > now, fury: !!bomb, veil: !!c.jinxed[foe] }
   const curses = Object.values(has).filter(Boolean).length
   const hurt = 1 - c.hp[me] / 350
-  const mine = (c.blightUntil[me] > now ? 1 : 0) + (c.exposedUntil[me] > now ? 1 : 0) + (c.jinxed[me] ? 1 : 0) + (c.doomAt[me] > now ? 1 : 0)
+  const mine = (c.blightUntil[me] > now ? 1 : 0) + (c.exposedUntil[me] > now ? 1 : 0) + (c.jinxed[me] ? 1 : 0) + (c.chill[me]?.until > now ? 1 : 0) + (c.soakedUntil[me] > now ? 1 : 0) + (c.ticking.some((t: any) => t.side === me && t.left > 0 && t.amount < 0) ? 1 : 0)
   const busy = c.strokeStart[foe] !== null || !!c.ready[foe]
   const out: Act[] = []
   for (const e of ECH) {
@@ -60,12 +60,12 @@ function enchActs(c: C, me: string, foe: string, now: number, w: W): Act[] {
     out.push({ el: e, shape: 'line', dir: 'push', name: 'light hex', w: w.light * p(e) * (1 + w.stack * (bomb ? 1 : 0)) })
     if (e === 'verdict') {
       out.push({ el: e, shape: sh, dir: 'push', name: 'execute', w: w.exec * p(e) * (0.4 + curses) })
-      out.push({ el: e, shape: sh, dir: 'pull', name: 'purge', w: w.purge * p(e) * mine })
+      out.push({ el: e, shape: sh, dir: 'pull', name: 'return', w: w.ret * p(e) * mine })
       if (bomb) out.push({ el: e, shape: 'line', dir: 'drop', name: 'detonate', w: w.det * p(e) * (bomb.dmg / 16) })
       continue
     }
     out.push({ el: e, shape: sh, dir: 'push', name: `curse ${e}`, w: w[`cu_${e}`] * p(e) * (has[e] ? 0.15 : 1) })
-    const buff = e === 'blight' ? w.siphon : e === 'ward' ? w.aegis * (busy ? 1.5 : 0.6) : e === 'time' ? w.prolong * curses * 0.6 : e === 'fury' ? w.rage * (c.hp[me] > 60 ? 1 : 0) : w.shroud
+    const buff = e === 'blight' ? w.siphon : e === 'ward' ? w.aegis * (busy ? 1.5 : 0.6) : e === 'time' ? w.prolong * curses * 0.6 : e === 'fury' ? w.rage * (c.hp[me] > 60 ? 1 : 0) : w.mark * (busy ? 1.5 : 0.5)
     out.push({ el: e, shape: sh, dir: 'pull', name: `buff ${e}`, w: buff * p(e) * (e === 'blight' ? 0.5 + hurt : 1) })
   }
   return out
@@ -113,7 +113,11 @@ function summActs(c: C, me: string, foe: string, now: number, w: W): Act[] {
       : f === 'golem' ? (it.stone ? 1.6 * pop : 0.5)
       : f === 'fairy' ? (dust < 3 ? 0.7 : 0)
       : now + 600 >= it.strikeAt ? 1.2 : 0.3 * pop
-    if (s) out.push({ el: f, shape: 'line', w: w[`ord_${f}`] * s * it.power * tired })
+    if (s && !(f === 'raven' && it.stance === 'b' && s >= 1.2)) out.push({ el: f, shape: 'line', w: w[`ord_${f}`] * s * it.power * tired })
+    // Stances: the search learns when each flip pays (busy foe for Guard, under fire for Rampart, chip for Mend...)
+    const busy = c.strokeStart[foe] !== null || !!c.ready[foe]
+    const ctx = f === 'wolf' ? (busy ? 1.4 : 0.7) : f === 'golem' || f === 'fairy' ? (pack.length > 1 ? 1 : 0.1) : 1
+    if (it.life > 0.25) out.push({ el: f, shape: 'h', flip: true, name: `flip ${f} ${it.stance === 'a' ? 'B' : 'A'}`, w: w[`flip${it.stance === 'a' ? 'B' : 'A'}_${f}`] * ctx })
   }
   const v = c.powerOf(me, 'pack', now)
   const drake = pack.find((x) => x.id === 'dragon')
@@ -235,7 +239,7 @@ export function step(c: C, p: Pl, now: number, count: boolean) {
   }
   if (a.cmd === 'intercept' && wait < 1800 && !c.bolts.some((b: any) => b.to === id && b.by === foe && !b.landed && !b.parried && now - b.t > k.react * 0.6 && b.tier !== 'light')) return
   if (c.staticAt(id, now) === 'on' && R() < k.wit) return
-  const r = a.dir ? c.enchanterCommand(id, a.dir, now) : a.cmd ? c.packCommand(id, a.cmd, now) : c.push(id, now, a.hold ?? 0, a.snap ?? false)
+  const r = a.flip ? c.stanceCommand(id, now) : a.dir ? c.enchanterCommand(id, a.dir, now) : a.cmd ? c.packCommand(id, a.cmd, now) : c.push(id, now, a.hold ?? 0, a.snap ?? false)
   void r
   p.cast = null
   p.next = now + k.gap * (0.8 + R() * 0.4)
@@ -300,8 +304,8 @@ function solve(m: number[][]): [number[], number[], number] {
 const focus = (w: W, keys: string[]): W => Object.fromEntries(Object.entries(w).map(([n, v]) => [n, keys.some((q) => n.startsWith(q)) ? v * 5 : v]))
 const STARTS: Record<string, W[]> = {
   elementalist: [ELEM, focus(ELEM, ['sigI', 'sigE', 'sigL']), focus(ELEM, ['c_']), focus(ELEM, ['light', 'heavy']), focus(ELEM, ['c_glacier', 'sigL']), focus(ELEM, ['sigF', 'sigW', 'super'])],
-  enchanter: [ENCHW, focus(ENCHW, ['cu_', 'exec']), focus(ENCHW, ['cu_fury', 'light', 'stack', 'det']), focus(ENCHW, ['rage', 'siphon', 'light']), focus(ENCHW, ['cu_time', 'cu_blight', 'prolong']), focus(ENCHW, ['shroud', 'aegis', 'exec'])],
-  summoner: [SUMM, focus(SUMM, ['call_dragon', 'call_golem', 'ord_golem']), focus(SUMM, ['call_wolf', 'ord_wolf', 'call_raven']), focus(SUMM, ['call_fairy', 'call_dragon', 'rally']), focus(SUMM, ['call_raven', 'ord_raven', 'call_golem']), focus(SUMM, ['call_wolf', 'call_golem', 'intercept'])],
+  enchanter: [ENCHW, focus(ENCHW, ['cu_', 'exec']), focus(ENCHW, ['cu_fury', 'light', 'stack', 'det']), focus(ENCHW, ['rage', 'siphon', 'light']), focus(ENCHW, ['cu_time', 'cu_blight', 'prolong']), focus(ENCHW, ['mark', 'aegis', 'exec'])],
+  summoner: [SUMM, focus(SUMM, ['flipB_']), focus(SUMM, ['call_dragon', 'call_golem', 'ord_golem']), focus(SUMM, ['call_wolf', 'ord_wolf', 'call_raven']), focus(SUMM, ['call_fairy', 'call_dragon', 'rally']), focus(SUMM, ['call_raven', 'ord_raven', 'call_golem']), focus(SUMM, ['call_wolf', 'call_golem', 'intercept'])],
 }
 export function matchup(k: Skill, rounds: number, finals: number, tries = Number(process.env.TRIES ?? 12), a = 'summoner', b = 'elementalist') {
   const S = STARTS[a].map((w) => ({ cls: a, w, k })), E = STARTS[b].map((w) => ({ cls: b, w, k }))
@@ -336,6 +340,10 @@ export function tweak(t: any) {
   if (t.cadence) Object.assign(CADENCE_MS, t.cadence)
   if (t.bite) BITE.splice(0, 3, ...t.bite)
   if (t.link) Object.assign(LINK, t.link)
+  if (t.ench) Object.assign(ENCH, t.ench)
+  if (t.stance) Object.assign(STANCE, t.stance)
+  if (t.icap) INTERCEPT_CAP.v = t.icap
+  if (t.ishare) INTERCEPT_CAP.share = t.ishare
 }
 if (process.env.TWEAK) tweak(JSON.parse(process.env.TWEAK))
 
@@ -354,6 +362,16 @@ if (!process.env.CLASS_SIM_LIB) {
     for (const [cls, t] of Object.entries(tally)) {
       const sum = Object.values(t).reduce((x, y) => x + y, 0)
       console.log(`   ${cls}: ${Object.entries(t).sort((x, y) => y[1] - x[1]).slice(0, 12).map(([m, x]) => `${m} ${Math.round((x / sum) * 100)}%`).join(', ')}`)
+      const flips = Object.entries(t).filter(([m]) => m.startsWith('flip '))
+      if (flips.length) console.log(`   ${cls} flips: ${flips.sort((x, y) => y[1] - x[1]).map(([m, x]) => `${m.slice(5)} ${((x / sum) * 100).toFixed(1)}%`).join(', ')}`)
+      if (cls === 'enchanter' && sum > 0) {
+        const pct = (x: number) => Math.round((x / sum) * 100)
+        const spam = Object.entries(t).filter(([, x]) => pct(x) > 30).map(([m, x]) => `${m} (${pct(x)}%)`)
+        const dead = Object.entries(t).filter(([, x]) => pct(x) < 3).map(([m, x]) => `${m} (${pct(x)}%)`)
+        const curses = (t['curse blight'] ?? 0) + (t['curse ward'] ?? 0) + (t['curse veil'] ?? 0) + (t['curse fury'] ?? 0) + (t['curse time'] ?? 0)
+        const execConv = curses > 0 ? Math.round(((t.execute ?? 0) / curses) * 100) : 0
+        console.log(`   enchanter audit: exec/curse ${execConv}%${spam.length ? ` | >30% spam: ${spam.join(', ')}` : ''}${dead.length ? ` | <3% dead: ${dead.join(', ')}` : ''}`)
+      }
     }
   }
 }

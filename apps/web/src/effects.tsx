@@ -64,7 +64,6 @@ export function StatusRow({ view, side, hand = false, max = 5 }: { view: CombatV
     (view.dust?.[side] ?? 0) > 0 && { k: 'dust', n: view.dust[side] },
     view.glacier[side] > 0 && { k: 'glacier', ms: view.glacier[side], n: view.bolts.find((b) => b.hp && !b.landed && b.to === side)?.hp },
     view.regen[side] && { k: 'regen', good: true },
-    view.mirror[side] > 0 && { k: 'mirror', ms: view.mirror[side], good: true },
     (view.aegisMs?.[side] ?? 0) > 0 && { k: 'aegis', ms: view.aegisMs[side], n: view.aegisStored?.[side], good: true },
     view.shroud[side] > 0 && { k: 'shroud', ms: view.shroud[side], good: true },
     view.guard[side] > 0 && { k: 'guard', ms: view.guard[side], good: true, n: view.boost?.[side]?.guard },

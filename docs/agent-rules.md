@@ -29,8 +29,8 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 ### Classes
 - There are three classes: Elementalist (direct hits, combos, fast), Summoner (familiars, slowest, most planning), and Enchanter (setups and curses; `plans/enchanter.md`). Design docs: `plans/classes.md`.
 - Parry is shared. Each class otherwise defends its own way. Supers are Elementalist only.
-- Angelic and Unholy are leaving the Elementalist for the Enchanter. Shroud, Aegis and Expose count as Enchanter-unique. Don't add new A/U content to the Elementalist.
-- **Summoner:** it manages a temporary pack. Pack is Rally and Intercept only. Add no more control over single familiars. Any new idea must beat "just call a fresh one". No Summoner balance changes until it has been playtested (watch the Raven link). There is no Wand: never count on it or mention it.
+- Angelic and Unholy are leaving the Elementalist for the Enchanter. Aegis and Expose count as Enchanter-unique (Shroud replaced by Hex Mark Dec 15). Don't add new A/U content to the Elementalist.
+- **Summoner:** it manages a temporary pack. Pack is Rally and Intercept only. Each familiar can get choices of its own (the stance plan in `plans/classes.md`, Dec 15), but no more attacks. Any new idea must beat "just call a fresh one". Summoner stances were built Dec 15 at the owner's request; otherwise no Summoner balance changes until it has been playtested (watch the Raven link). There is no Wand: never count on it or mention it.
 - Don't re-tune the current ladder bots. They will be replaced by per-class difficulty.
 - Never list or plan the Mirror spell or the Duo Tower. 2v2 means online players only.
 
@@ -46,6 +46,7 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 
 ## UI, text and pages
 
+- **Never build a UI change first.** Show 2 or 3 named options (with mocks), recommend one, and wait for the user to pick. Only an exactly spelled-out small fix skips this.
 - Read `UI Design.md` ("Game look", "Mobile check", "UI text rules") before styling.
 - Design for phones first, then make the same change on desktop. Mobile wins when the two conflict.
 - Game look: no pills, no small uppercase letter-spaced labels. Use the title font (`var(--title)`) or the body font.
@@ -63,7 +64,7 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 - 3D replaces the 2D fight view (`plans/3d-arena.md`). Power shows on the spell visuals, never as meters. Never show other players' pools.
 - Performance comes first: cheap effects, reused geometry, a cost note on every proposal. Layouts must not assume exactly 2 per team.
 - Pages outside fights show 3D models as still images (`arena3d/wizardStill.ts`), not live three.js.
-- Solid things (bodies, props) are Blender models built by scripts in `blender/`. Lightning, fire, clouds, shields and particles stay code.
+- Solid things (bodies, props) are Blender models built by scripts in `blender/`. Lightning, fire, clouds, shields and particles stay code. Dec 16: performance comes first and the look only needs to be reasonable, not AAA. Do not move effects into Blender for quality alone.
 - Model style matches the phoenix: big simple shapes, vertex colours, glow only on the magic. No textures or fine detail.
 - Bot portraits are faces of their 3D models. No painted or oil portraits.
 - For perf reports, first check which GPU `chrome://gpu` shows. Hybrid laptops often run Chrome on the Intel iGPU.

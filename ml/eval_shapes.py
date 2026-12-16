@@ -10,7 +10,7 @@ def run(f):
         x = x @ np.array(l["w"]).reshape(l["inputs"], l["outputs"]) + np.array(l["b"])
         if l["activation"] == "relu": x = np.maximum(x, 0)
     e = np.exp(x - x.max()); return e / e.sum()
-SIG = {"flame", "cage", "zigzag7", "battlements", "spiral", "aegis", "mirror", "scythe", "veil", "blade", "volcano", "cloud", "trefoil", "yinyang"}
+SIG = {"flame", "cage", "zigzag7", "battlements", "spiral", "aegis", "scythe", "veil", "blade", "volcano", "cloud", "plasma", "yinyang"}
 def accepted(p):
     i = int(p.argmax()); n = CLASSES[i]
     return n if n != "none" and p[i] >= (0.9 if n in SIG else 0.7) else "none"

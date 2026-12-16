@@ -1,5 +1,6 @@
 // Our own letter classifier (trained by ml/train_letters.py). Hand tracking lives in trackers.ts.
 import type { NormalizedLandmark } from '@mediapipe/tasks-vision'
+import { cachedModelLoader } from './modelLoader'
 
 const LETTER_MODEL_URL = '/models/letters.json'
 
@@ -30,46 +31,23 @@ interface ModelJson {
   layers: { inputs: number; outputs: number; activation: Dense['activation']; w: number[]; b: number[] }[]
 }
 
-// The model is a tiny 77 → 256 → 64 → 25 network (24 letters + "none"), so we run it in plain TypeScript.
-let recognizerPromise: Promise<Recognizer> | null = null
-export function loadRecognizer(): Promise<Recognizer> {
-  if (!recognizerPromise) {
-    recognizerPromise = fetch(LETTER_MODEL_URL)
-      .then((r) => r.json() as Promise<ModelJson>)
-      .then((model) => {
-        const layers = model.layers.map((l) => ({ ...l, w: Float32Array.from(l.w), b: Float32Array.from(l.b) }))
-        return { layers, labels: model.labels, pairs: model.pairs, dims: model.dims ?? 3, noneMin: model.noneMin ?? 0.5 }
-      })
-      .catch((err) => {
-        recognizerPromise = null
-        throw err
-      })
-  }
-  return recognizerPromise
-}
-
 const DEFAULT_PAIRS: [number, number][] = [
   [4, 8], [4, 12], [4, 16], [4, 20], [8, 12], [8, 16], [8, 20], [12, 16], [12, 20], [16, 20],
   [4, 5], [4, 9], [4, 13], [4, 17],
 ]
-let summonRecPromise: Promise<Recognizer> | null = null
-/** Lazy-loaded Summoner hand-sign network (ml/train_summon_signs.py). */
-export function loadSummonRecognizer(): Promise<Recognizer> {
-  if (!summonRecPromise) {
-    summonRecPromise = fetch('/models/summon_signs.json')
-      .then((r) => r.json() as Promise<ModelJson>)
-      .then((model) => {
-        const layers = model.layers.map((l) => ({ ...l, w: Float32Array.from(l.w), b: Float32Array.from(l.b) }))
-        const dims = model.dims ?? (layers[0]?.inputs === 56 ? 2 : 3)
-        return { layers, labels: model.labels, pairs: model.pairs ?? DEFAULT_PAIRS, dims, noneMin: model.noneMin ?? 0.65 }
-      })
-      .catch((err) => {
-        summonRecPromise = null
-        throw err
-      })
-  }
-  return summonRecPromise
+
+function parseRecognizer(model: ModelJson, defaultNoneMin: number, inferDims = false): Recognizer {
+  const layers = model.layers.map((l) => ({ ...l, w: Float32Array.from(l.w), b: Float32Array.from(l.b) }))
+  const dims = model.dims ?? (inferDims && layers[0]?.inputs === 56 ? 2 : 3)
+  return { layers, labels: model.labels, pairs: model.pairs ?? DEFAULT_PAIRS, dims, noneMin: model.noneMin ?? defaultNoneMin }
 }
+
+// The model is a tiny 77 → 256 → 64 → 25 network (24 letters + "none"), so we run it in plain TypeScript.
+export const loadRecognizer = cachedModelLoader<ModelJson, Recognizer>(LETTER_MODEL_URL, (m) => parseRecognizer(m, 0.5))
+/** Lazy-loaded Summoner hand-sign network (ml/train_signs.py --cls summoner). */
+export const loadSummonRecognizer = cachedModelLoader<ModelJson, Recognizer>('/models/summon_signs.json', (m) => parseRecognizer(m, 0.65, true))
+/** Lazy-loaded Enchanter hand-sign network (ml/train_signs.py --cls enchanter). */
+export const loadEnchanterRecognizer = cachedModelLoader<ModelJson, Recognizer>('/models/enchanter_signs.json', (m) => parseRecognizer(m, 0.8, true))
 
 export function runLayer(layer: Dense, input: Float32Array): Float32Array {
   const inputs = layer.inputs

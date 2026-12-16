@@ -1113,3 +1113,149 @@ small alone (~9% per element per heavy) but stacks with Plasma; watch Plasma -> 
 - Beginners play curses into Execute and still lose badly. Not solved; may be the sim's slow beginner hands on long runes, worth a playtest before more cuts.
 | + curse hits 16 -> 22, Hex Bomb 12 -> 16 (kept) | 34 / 15 | 41 / 61 |
 - Beginners vs the Summoner stay low; Summoner beginners also beat Elementalist beginners (55%), and Summoner balance is frozen, so left for playtesting.
+
+## Dec 15: Enchanter second audit (Hex Mark, Return, bomb reflect, Hasten grows bomb, Blight 6 s), rough: 1 round, 200 fights each
+| Enchanter wins vs | Beginner | Expert |
+|---|---|---|
+| Elementalist | 23% (was 34) | 49% (was 41) |
+| Summoner | 2% (was 15) | 24% (was 61) |
+- Includes Gemini's Dec 15 changes too (Execute keeps timers, Blight 12 + poison), so not all of the drop is from this pass. Noise about +/-6.
+- Not overtuned: the Enchanter got weaker, mostly against the Summoner. Hex Mark and Return are barely cast (0-3%); experts still lean on Aegis and Siphon.
+- Suspect: Blight's curse 10 s -> 6 s (to match the poison at the 500 ms tick) makes curse stacks for Execute harder.
+- Sim limits: bots never avoid a marked charge (flatters Mark) and the bot weights for Mark and Return are first guesses (may undersell them).
+- **Is it Blight? (same settings)** Only Blight changed:
+
+| Blight | Beginner vs Elem | Beginner vs Summ | Expert vs Summ |
+|---|---|---|---|
+| Curse 6 s, poison 24 over 6 s (now) | 23% | 2% | 24% |
+| Curse 10 s, poison 24 over 6 s | 24% | 10% | 50% |
+| Curse 10 s, poison 24 over 3 s (before) | 26% | 8% | 47% |
+- Poison speed doesn't matter; the curse's length does, and only vs the Summoner: Execute needs curses that last long enough to stack, and Summoner fights are long and spread out. It's the Execute stacking window, not Blight's own power.
+- Blight doesn't explain the beginner Elementalist drop (34 -> 23); that comes from another Dec 15 change (not yet isolated).
+
+## Dec 15: Blight 10 s (20 poison over 10 s), one change at a time (rough, 1 round, 200 fights)
+| Version | Beginner vs Elem | Beginner vs Summ | Expert vs Summ |
+|---|---|---|---|
+| Now (Blight 10 s, 20 over 10 s) | 16% | 8% | 21% |
+| + Execute also counts Hex Bomb and Doom | 21% | | |
+| Hex Mark off | 16% | | |
+| Return off | 16% | | |
+- Hex Mark and Return change nothing here: the bots barely cast them. They are not behind the drop.
+- Run-to-run noise is much bigger than the +/-6 shown (that's only the final fights; the plan search itself swings). Expert vs Summoner has read 24, 50, 47 and 21 across near-identical setups, and its fights run 160-185 s with Aegis at 33-40% of casts: the search finds a stall, a sim artifact. Don't tune from the expert Summoner number.
+- What holds across every run: beginner Enchanters lose (16-26% vs Elem, 2-10% vs Summ), as on Dec 14 before any of today's changes. Execute counting timers again may help beginners a little (+5, inside the noise).
+- Left for playtesting rather than more sims.
+
+## Dec 15: Enchanter tuning, 5 iterations (rough, 1 round, 200 fights each)
+| # | Change (each on top of Blight 10 s) | Beg vs Elem | Exp vs Elem | Beg vs Summ | Exp vs Summ |
+|---|---|---|---|---|---|
+| 0 | none | 16 | (49) | 8 | 21 |
+| 1 | Execute counts Hex Bomb and Doom, +20 -> +24 per curse | 31 | 57 | 13 | 49 |
+| 2 | + curse hits: Expose and Jinx 22 -> 26, Blight 12 -> 14, Hex Bomb 16 -> 19; Mark 70% -> 75% | 37 | 55 | 16 | 48 |
+| 3 | + Execute base 12 -> 16, Doom 30 -> 36, Light Hex 11 -> 12 | 34 | 73 | 20 | 23 |
+| 4 | 2 + Execute base 16 only | 52 | 64 | 16 | 31 |
+| 5 | 2 with Mark 80% (**kept**) | 32 | 55 | 16 | 48 |
+- Kept #5: experts near even against both. Beginner vs Elementalist about a third.
+- Not solved: beginner vs Summoner stays near 16%. Beginner Summoners also beat beginner Elementalists (55%), and Summoner balance is frozen, so part of it is the Summoner. Playtest before more.
+- #3 and #4 show the noise: +4 Execute base moved beginner vs Elem 15 points. Expert Enchanters still lean on Aegis (30-38%) and Hex Mark (14-23%); bots never avoid a marked charge, so Mark may be weaker against people.
+
+## Dec 15: Summoner stances built + Enchanter curse-end floor, 9 sim rounds (rough, 1 round, 200 fights each)
+Stances on (flip with the familiar's sign + a line in the sim; real drawing not chosen). Enchanter: a Blight, Expose or Hex curse that runs out on its own hits once.
+
+| # | Change | Ench v Elem beg/exp | Ench v Summ beg/exp | Summ v Elem beg/exp |
+|---|---|---|---|---|
+| 1 | stances on, curse end 8 | 37 / 55 | 18 / 64 | 57 / 70 |
+| 2 | stances off (to compare) | 37 / 55 | 24 / 72 | 58 / 61 |
+| 3 | Spray 12 -> 9, flip cost 0.10 -> 0.15, curse end 14 | 47 / 54 | 43 / 58 | 52 / 62 |
+| 4 | 3 on another seed | 53 / 75 | 36 / 78 | 42 / 57 |
+| 5 | + Aegis holds 9 (2 seeds avg) | 50 / 65 | 42 / 61 | |
+| 6 | + Aegis breaks at 25 (was 45), holds 10 | 50 / 41 | 31 / 48 | |
+| 7 | Aegis breaks at 35 | 50 / 43 | 41 / 40 | |
+| 8 | Aegis breaks at 40 | 50 / 39 | 43 / 50 | |
+| 9 | Aegis breaks at 43 (**kept**) | 50 / 51 | 41 / 57 | (47 / 60 from 3-4) |
+- Rounds 5-9 average two seeds. Seeds disagree by up to 20 points at expert, so expert numbers are the shakiest.
+- Stances add about 6-9 points to the Summoner, mostly experts. Expert Summoners vs Elementalists were already ~61% without them.
+- The expert Enchanter stall was Aegis soaking up to 45 per cast (the cap only limits what it returns). The win rate flips sharply between 40 and 45, likely where big Elementalist spells land.
+- Bots barely flip stances (1-7% of Summoner casts: Dragon Spray most, then Raven Drain, Golem Shelter). Whether stances are fun needs a playtest.
+
+## Dec 15: do stances get used? (Summoner sims, stances on vs off, 3 rounds, 300 finals, seed 1)
+
+Summoner win rate (stances on / off):
+
+| vs | Beginner | Average | Skilled | Expert |
+|---|---|---|---|---|
+| Elementalist | 41 / 41 | 37 / 38 | 61 / 43 | 57 / 57 |
+| Enchanter | 78 / 79 | 86 / 75 | 42 / 44 | 7 / 16 |
+
+Flips as a share of all Summoner moves: under 4% at every level, nearly all Dragon Spray (0.8-3.5%). Raven Drain, Wolf Guard: 0-1.8%. Golem Shelter and Fairy Tend: 0-0.6%. The search never found a use for the support stances.
+Read: stances change nothing measurable; Shelter and Tend are dead as built (the partner's life drains on a timer anyway, so saving some of it buys little).
+Also seen: Expert Enchanter beats Expert Summoner 84-93% with Aegis spam (buff ward 43-49% of casts, 108-158 s fights). The Aegis stall is back in this matchup; earlier tuning (Enchanter as side A) didn't show it. Not tuned here.
+
+## Dec 15: Rampart and Mend (replaced Shelter and Tend), same sim setup
+
+Summoner win rate with the new stances (previous run in brackets): vs Elementalist 38 (41), 44 (37), 59 (61), 57 (57); vs Enchanter 80 (78), 94 (86), 46 (42), 7 (7). Within noise.
+Flips are still under 3% of moves at every level; Rampart 0-0.4%, Mend 0.1-0.5%.
+Smoke test: Rampart blocked 22 of a 30 hit, then only 16 (all the life it had left) with 14 going through, then it was gone. Mend healed 10 over 8 s (a full dust pop heals 36).
+Read: the problem isn't which effect a stance has but the flip itself. A familiar is out about 5-7 s; a flip costs a full cast (~2.4 s) and 15% life, so the second stance runs for only a few seconds. Proposed fix: choose the stance as part of calling, or let a flip carry to that familiar's next call.
+
+## Dec 15: stances carry over to the next call (same setup)
+
+Summoner win rate (previous run in brackets): vs Elementalist 43 (38), 35 (44), 49 (59), 45 (57); vs Enchanter 83 (80), 86 (94), 92 (46), 10 (7).
+Flips now get used where the bots are strong: Expert vs Elementalist about 12% of moves (all four B stances, about 3% each); Skilled vs Enchanter about 17% (Raven Drain 6%, Dragon Spray 5%, Golem Rampart 5%). Since one flip now lasts the fight, a few % of moves is a lot.
+Skilled Summoner vs Enchanter jumped 46 to 92 using Drain + Spray + Rampart (Rampart also stops the Enchanter's curse hits from landing whole). Expert vs Elementalist fell 57 to 45 (the search's last round swung 76 to 46; likely noise, recheck).
+Still unused: Fairy Mend (under 0.5%). Expert vs Enchanter is still the Aegis stall (10%).
+
+## Dec 15: Enchanter Aegis stall fix
+
+Two changes, Enchanter Aegis only (the Elementalist's is unchanged): the hit that breaks it lets its overflow through, and another can't be cast until 5 s after the last one ends (AEGIS_CD; up at most half the time).
+Overflow alone did nothing vs Summoners (Expert: Aegis 71% of casts, 197 s fights; their hits are too small to break it). With the cooldown, Aegis falls to about 1% of casts and fights run 40-74 s.
+Enchanter win rate (Enchanter as side A, 3 rounds, 300 finals): vs Elementalist 53 / 46 / 44 / 45 (beginner to expert), fair. vs Summoner 39 / 15 / 6 / 8: the stall was hiding that Summoner (with carried-over stances) beats Enchanter badly from Average up. Next: tune that matchup.
+
+## Dec 15: Summoner vs Enchanter, Intercept cap
+
+Skilled/Expert Summoners leaned on Intercept (31-41% of casts): it wiped one whole hit, and the Enchanter's damage comes in a few big hits (Execute 60-84, bomb pops).
+Built: Intercept takes at most INTERCEPT_CAP (30) of a hit; the rest hits you. Enchanter win rate vs Summoner (beginner to expert): cap 30: 33 / 16 / 18 / 18; cap 20: 31 / 22 / 7 / 18 (was 39 / 15 / 6 / 8). Intercept use fell to 2-3% (one Skilled run at cap 20 still 30%). Kept at 30.
+Still far off. Read: the Enchanter's answers are built for single casts. Jinx weakens one next hit (one 8-point bite vs a pack), Hex Mark and Doom target casts while a pack keeps attacking without casting. The fix is likely in how Jinx and Mark meet familiars, not more numbers.
+
+## Dec 15: Jinx lasts 3 s (JINX_MS), and a stances-off check
+
+Jinx now weakens every hit from the target for 3 s (was the next hit only). Enchanter win rate (beginner to expert): vs Summoner 33 / 13 / 19 / 9; vs Elementalist 48 / 40 / 39 / 40. No gain: the bots cast Jinx only 4-12% of the time.
+Stances off (same build): Enchanter vs Summoner 39 / 13 / 14 / 14. So carried-over stances aren't the cause: the base Summoner beats the Enchanter.
+Overall picture: Summoner vs Elementalist about even, Enchanter vs Elementalist 40-53, Summoner vs Enchanter 61-91 for the Summoner. The Enchanter is the weakest class, worst vs Summoner.
+
+## Dec 15: Enchanter buff
+
+Tried (Enchanter win rate vs Summoner / vs Elementalist, beginner to expert):
+- Main hits +15% (Light 13, Blight 16, Bomb 22, Jinx 30, Expose 30): 32 28 16 12 / 57 50 45 46. Built.
+- Execute 16 + 28 a curse: 21 31 15 8 / 46 34 44 46.
+- Hex Bomb 10 + 10 a hit: 41 11 20 11 / 49 39 45 43.
+Enchanter vs Elementalist is now fair. Vs Summoner it stays 12-32: damage isn't the gap there; the Summoner's pack outlasts single-target curses. Needs a design answer (Hex Mark on a familiar, or a curse that hits the pack), not numbers. Summoner balance freeze still holds.
+
+## Dec 15: Hex Mark on familiars
+
+Vs a Summoner, Mark lands on their strongest familiar for MARK_MS: it hits for MARK_CUT (0.8), fades 2x (MARK_FADE), and each of its turns curses the Summoner. Enchanter vs Summoner: 37 / 11 / 16 / 11 (was 32 / 28 / 16 / 12). No gain; bots cast Mark 5-11%.
+Five changes in a row (Jinx 3 s, hits +15%, Execute, Bomb, familiar Mark) all leave this at 10-30%. The sim's Enchanter may just play this matchup badly; best checked by playtest before more changes.
+
+## Dec 15: Summoner vs Enchanter, round 2 (Summoner nerfs allowed)
+
+Tried (win rate of first class, beginner to expert):
+- Familiars fade 20% faster: Ench vs Summ 47 38 25 20, but Summ vs Elem 31 24 36 47. Dropped (breaks the Elementalist matchup).
+- Bites 7/11/16: Ench vs Summ 32 35 14 9. No help.
+- Enchanter hits +30%: Ench vs Summ 32 25 16 18, Ench vs Elem 63 54 50 56.
+- Intercept takes half a hit (share 0.5): Expert Intercept use fell from 32% to 1%, and with cap 20 Summ vs Elem stayed 48 59 41 45.
+Built: Intercept takes half of one hit, at most 20 (INTERCEPT_CAP); Enchanter hits Light 14, Blight 17, Bomb 24, Jinx 32, Expose 32.
+Check (seed 2): Ench vs Summ 37 31 32 26 (was 11-37); Ench vs Elem 54 43 51 57; Summ vs Elem 35 31 53 57.
+Still Summoner-favoured from Skilled up, and the Summoner is now weak at Beginner/Average vs the Elementalist.
+
+## Dec 15: why Summoner beats Enchanter (experiments, not built)
+
+Seed 2, Ench vs Summ / Summ vs Elem, beginner to expert. Baseline: 37 31 32 26 / 35 31 53 57.
+- Golem Wall halved (block 11): 41 27 22 23 / 53 29 46 58. Not the cause.
+- Raven strike off: 38 22 22 20 / 53 33 44 47. Not the cause.
+Earlier: Intercept fixed, Jinx, Mark-on-familiar, +25% hits, Execute and Bomb buffs each moved it a few points at most.
+Read: it's the shape of the two kits. The pack deals damage on its own while the Summoner keeps casting (two damage sources), and every Enchanter tool hits one wizard. The Elementalist wins its fights fast with burst (about 37 s); the Enchanter has neither burst nor anything that reaches the pack.
+
+## Dec 15: curses reach the pack (built)
+
+Blight: while it lasts, the target's familiars fade 2x (BLIGHT_FADE). Hex Bomb pop: each familiar also loses its damage as life, like a hit on its wizard (BOMB_PACK 1).
+Ench vs Summ (seed 2, beginner to expert): 72 30 44 52 (was 37 31 32 26). Stronger (fade 3x, pop 2x): 95 65 40 33, too much low down. Kept the base numbers.
+Ench vs Elem unaffected (no pack). Beginner 72 and Average 30 are swingy; recheck after a playtest.

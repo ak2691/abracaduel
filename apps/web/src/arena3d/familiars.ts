@@ -7,10 +7,14 @@ import { LINK, SUMMON_CHARGES, isFamiliar, type FamiliarId, type FamiliarView } 
 import { FAMILIARS, familiarSkin, kitOf, needFamiliars, type FamiliarSkin } from './familiarKit'
 import { AMBIENT, GEM_GEO, GEM_MAT, summonMotes } from './familiarFx'
 import { litRock } from './spellFx'
+import { numberTex } from './familiarIcons'
 
 const RING = new THREE.TorusGeometry(0.8, 0.018, 6, 40)
 const RAVEN_RING_MAT = new THREE.MeshBasicMaterial({ color: 0xb9a2ff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending })
 const FLAT = new THREE.PlaneGeometry(1, 1)
+// Stances (Dec 15): nothing in the first stance; in the second, a faint "2" on the ground at the near edge of its
+// circle, and the circle turns the other way. Links: the two circles pulse together while a pair is out.
+const STANCE_POP_MS = 320
 // Placeholder gems for empty Summoner familiar slots (shared geometry & material, no sigil circle underneath).
 // On a Rally the gem itself flies at the target (GemBolt), and a new one grows in its place.
 const GEM_GROW_MS = 450
@@ -29,10 +33,6 @@ const smooth = (a: number, b: number, x: number) => {
   return k * k * (3 - 2 * k)
 }
 
-const THREAD_GEO = new THREE.CylinderGeometry(0.07, 0.07, 1, 8, 1, true)
-const THREAD_A = new THREE.Vector3()
-const THREAD_B = new THREE.Vector3()
-const UP = new THREE.Vector3(0, 1, 0)
 
 /** One familiar's body: its own skin and skeleton, posed by exact times so attacks always line up with their bolts. */
 class Body {
@@ -49,6 +49,12 @@ class Body {
   private circle: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
   private stone: THREE.Mesh | null = null
   private ring: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial> | null = null
+  private stanceMark: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
+  linked = false // a pair is out: the circles pulse together
+  outer = 1 // which way is away from its wizard (+x or -x): where its stance number sits
+  private stanceB = false
+  private stanceAt = -1e9 // when it last flipped
+  private spin = 0 // the summon circle's turn (it reverses in the second stance)
   bornAt: number
   private stoneAt = -1e9
   private attackAt = -1e9
@@ -85,6 +91,9 @@ class Body {
     const light = (color: THREE.ColorRepresentation, map: THREE.Texture | null = null) => new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending })
     this.circle = new THREE.Mesh(FLAT, light(SUMMON_CHARGES[id].color, circleTex))
     this.circle.rotation.x = -Math.PI / 2
+    this.stanceMark = new THREE.Mesh(FLAT, new THREE.MeshBasicMaterial({ map: numberTex('2'), color: SUMMON_CHARGES[id].color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))
+    this.stanceMark.rotation.x = -Math.PI / 2
+    this.stanceMark.visible = false
     if (id === 'golem') {
       this.stone = litRock()
       this.stone.scale.setScalar(0.8)
@@ -98,7 +107,7 @@ class Body {
     }
   }
   addTo(scene: THREE.Object3D) {
-    scene.add(this.g, this.circle)
+    scene.add(this.g, this.circle, this.stanceMark)
   }
   attack(target: THREE.Vector3, now: number, swoopMs: number) {
     this.attackAt = now
@@ -169,9 +178,22 @@ class Body {
     const open = smooth(0, 0.35, shown)
     const flare = this.leftAt ? 0 : 1 - Math.min(1, shown)
     this.circle.position.set(x, 0.035, z)
-    this.circle.rotation.z = t * 0.4
+    const b = !!f?.b
+    if (b !== this.stanceB) {
+      this.stanceB = b
+      this.stanceAt = now
+    }
+    this.spin += dt * 0.4 * (b ? -1.6 : 1)
+    this.circle.rotation.z = this.spin
+    // The "2": fades in on a flip, at the circle's edge nearest the camera.
+    const pop = Math.min(1, (now - this.stanceAt) / STANCE_POP_MS)
+    const markOn = (b ? pop : 1 - pop) * open
+    this.stanceMark.visible = markOn > 0
+    this.stanceMark.material.opacity = markOn * 0.8
+    this.stanceMark.position.set(x + this.outer * 1.05, 0.04, z - ahead * 0.55)
+    this.stanceMark.scale.setScalar(0.55)
     this.circle.scale.setScalar((air ? 1.7 : 2.1) * open * (1 + 0.35 * flare))
-    this.circle.material.opacity = open * (0.4 + 0.6 * flare)
+    this.circle.material.opacity = open * (0.4 + 0.6 * flare + (this.linked ? 0.25 + 0.25 * Math.sin(now / 420) : 0))
     if (shown < 1) summonMotes(id, this.home, now, dt)
     else if (f) AMBIENT[id](at, size, ahead, f, now, dt)
 
@@ -197,6 +219,8 @@ class Body {
     for (const s of this.skeletons) s.dispose()
     this.skin.mat.dispose()
     this.circle.material.dispose()
+    this.stanceMark.material.dispose()
+    this.stanceMark.removeFromParent()
   }
 }
 
@@ -223,13 +247,18 @@ export function familiarMini(id: FamiliarId) {
  *  (not disposed) until the arena goes, so their compiled skins stay. */
 export function warmPack(circleTex: THREE.Texture | null) {
   const g = new THREE.Group()
+  const bodies: Body[] = []
   for (const id of FAMILIARS) {
     if (!kitOf(id)) continue
     const b = new Body(id, 0, true, 0, circleTex)
     b.addTo(g)
     b.update({ id, life: 1, strike: true, stone: true, step: 0, breath: 0 }, 0, 0, true, 5000, 0.25, true)
+    bodies.push(b)
   }
   g.traverse((o) => (o.frustumCulled = false))
+  g.userData.dispose = () => {
+    for (const b of bodies) b.dispose()
+  }
   return g
 }
 
@@ -238,8 +267,6 @@ export class PackView {
   private bodies = new Map<FamiliarId, Body>()
   private leaving: Body[] = []
   private gems: THREE.Mesh[]
-  // Links: a thread of light between the two out, half in each one's colour.
-  private thread = [0, 1].map(() => new THREE.Mesh(THREAD_GEO, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
   private gemBack = [0, 0] // when each starts growing again (0: it's been there all along)
   private scene: THREE.Scene
   private at: THREE.Vector3
@@ -252,7 +279,7 @@ export class PackView {
     this.foe = foe
     this.circleTex = circleTex
     this.gems = this.gemBack.map(() => new THREE.Mesh(GEM_GEO, GEM_MAT))
-    for (const g of [...this.gems, ...this.thread]) {
+    for (const g of this.gems) {
       g.visible = false
       scene.add(g)
     }
@@ -260,11 +287,13 @@ export class PackView {
 
   /** `tall`: a portrait phone, where the wizard's left is off the screen, so both stand on its right. guard: Intercept
    *  is on. `showGems`: true for a Summoner so empty familiar slots display floating placeholder gems. */
-  update(pack: FamiliarView[], now: number, tall: boolean, guard = false, spot?: (id: string) => THREE.Vector3 | undefined, showGems = false) {
+  update(pack: FamiliarView[], now: number, _tall: boolean, guard = false, spot?: (id: string) => THREE.Vector3 | undefined, showGems = false) {
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000))
     this.last = now
-    const z = this.at.z + (this.foe ? 0.5 : -0.5)
-    const slotX = (slot: number) => this.at.x + (!slot ? 2 : tall && !this.foe ? 3.9 : -2)
+    // Dec 15: the same for everyone, phone or not: a little in front of the wizard, one either side.
+    const fwd = this.foe ? 1 : -1
+    const z = this.at.z + fwd * 1.2
+    const slotX = (slot: number) => this.at.x + (!slot ? 1.6 : -1.6)
     const gems = () => this.gems.forEach((_, s) => this.poseGem(s, showGems && !this.taken(s), slotX(s), z, now))
     if (!pack.length && !this.bodies.size && !this.leaving.length) return gems()
     for (const [id, b] of this.bodies) {
@@ -273,10 +302,9 @@ export class PackView {
       this.leaving.push(b)
       this.bodies.delete(id)
     }
-    const fz = this.at.z + (this.foe ? 2.1 : -2.1)
-    // Each keeps its own side: on a phone both of yours wait on the right, and the second is the outer one.
-    // Yours stand toward the middle, on the way to your foe: straight in front, you'd hide them from the camera.
-    const fx = (b: Body) => this.at.x + (this.foe ? 0 : 1.5) + (this.bodies.size < 2 ? 0 : (!b.slot === (tall && !this.foe) ? -1 : 1) * (this.foe ? 1.1 : 0.85))
+    // Intercept: both step in close, side by side, right in front of the wizard.
+    const fz = this.at.z + fwd * 2.1
+    const fx = (b: Body) => this.at.x + (this.bodies.size < 2 ? 0 : !b.slot ? 1.15 : -1.15)
     for (const f of pack) {
       let b = this.bodies.get(f.id)
       if (!b) {
@@ -288,6 +316,7 @@ export class PackView {
         b.addTo(this.scene)
         this.bodies.set(f.id, b)
       }
+      b.outer = slotX(b.slot) >= this.at.x ? 1 : -1
       b.update(f, slotX(b.slot), z, this.foe, now, dt, guard, [fx(b), fz], f.to ? spot?.(f.to) : undefined)
     }
     if (this.leaving.length) {
@@ -298,24 +327,12 @@ export class PackView {
       })
     }
     gems()
-    this.poseThread(now)
+    this.poseLinks()
   }
-  private poseThread(now: number) {
-    const two = [...this.bodies.values()]
-    const on = LINK.on && two.length === 2
-    const k = on ? Math.min(...two.map((b) => (now - b.bornAt) / APPEAR_MS)) : 0
-    for (const m of this.thread) m.visible = on && k > 0.6
-    if (!this.thread[0].visible) return
-    const mid = (b: Body) => THREAD_A.copy(b.g.position).setY(b.g.position.y + (b.id === 'fairy' || b.id === 'raven' ? 1.55 : 0.8) * b.g.scale.x)
-    const a = mid(two[0]).clone(), c = mid(two[1]).clone(), half = THREAD_B.copy(a).add(c).multiplyScalar(0.5)
-    two.forEach((b, i) => {
-      const m = this.thread[i], from = i ? c : a
-      m.position.copy(from).add(half).multiplyScalar(0.5)
-      m.scale.set(1, from.distanceTo(half), 1)
-      m.quaternion.setFromUnitVectors(UP, THREAD_A.copy(half).sub(from).normalize())
-      m.material.color.set(SUMMON_CHARGES[b.id].color)
-      m.material.opacity = (0.75 + 0.25 * Math.sin(now / 260 + i * Math.PI)) * Math.min(1, (k - 0.6) / 0.4)
-    })
+  /** A pair out together: their circles pulse in time (what each link does is in the lesson and the Spellbook). */
+  private poseLinks() {
+    const two = this.bodies.size === 2 && LINK.on
+    for (const b of this.bodies.values()) b.linked = two
   }
   /** A familiar stands there (or is just leaving). */
   private taken(slot: number) {
@@ -374,10 +391,6 @@ export class PackView {
   dispose() {
     for (const b of [...this.bodies.values(), ...this.leaving]) b.dispose()
     for (const g of this.gems) g.removeFromParent()
-    for (const m of this.thread) {
-      m.removeFromParent()
-      m.material.dispose()
-    }
     this.bodies.clear()
     this.leaving = []
   }

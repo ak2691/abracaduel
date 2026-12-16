@@ -174,20 +174,3 @@ function DeleteAccount({ name, open, onDone }: { name: string | null; open: bool
     </div>
   )
 }
-
-/** Home's top-left corner: Sign in, or your name (opens your profile). Nothing when accounts are off. */
-export function AccountChip({ onOpen }: { onOpen: () => void }) {
-  const me = useMe()
-  if (!me?.on) return null
-  const a = me.account
-  return (
-    <button className="account-chip" onClick={onOpen} aria-label={a?.username ? `Your account: ${a.username}` : 'Sign in'}>
-      {/* Your letter picture once you have a name (same as Play and Friends); the person icon before. */}
-      {a?.username ? <Avatar name={a.username} /> : <svg className="chip-person" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 21c1-4.5 4.2-7 8-7s7 2.5 8 7" />
-      </svg>}
-      <span>{a?.username ?? (a ? 'Make your wizard' : 'Sign in')}</span>
-    </button>
-  )
-}

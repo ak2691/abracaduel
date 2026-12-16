@@ -12,10 +12,6 @@ export function idsFor(fighters: readonly FighterSpec[], me: Fid): Record<Fid, F
   return map
 }
 
-export function viewFor(v: CombatView, me: Fid): CombatView {
-  return viewMapped(v, idsFor(v.fighters, me), (v.fighters.find((f) => f.id === me)?.team ?? 'player') !== 'player')
-}
-
 const ORDER: Record<string, number> = { player: 0, ally: 1, ally2: 2, enemy: 3, enemy2: 4, enemy3: 5 }
 
 /** The fight with its fighter ids renamed by `map` (and the teams swapped if `flip`). */

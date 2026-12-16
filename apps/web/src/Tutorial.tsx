@@ -1,11 +1,11 @@
 // Tutorial (reworked Dec 12): you're in the arena from the start, casting for real. A small card above your camera says
-// the one thing to do right now (sign F, draw this, push) and moves on by itself when you've done it. Skip passes a step.
+// the one thing to do right now (sign F, draw this, push) and moves on by itself when you've done it. The right chevron passes a step.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chevron } from './HomeCorner'
 import { COMBO, COMBOS_ON, COMBO_SHAPE, COUNTER, COUNTERS_ON, MAGIC_ON, FORMS, SIGNATURE, chargeInfo, isMixCounter, signsFor, spellName } from './spells'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
 import type { Snapshot } from './battle'
-import { BITE, BLAST, BREATH_CURVE, BREATH_MS, DUST_DMG, DUST_HEAL, DUST_MAX, INTERCEPT_MS, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, PACK, PECK, PECK_DRAIN, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, isFamiliar, signImg, summonName, summonShapes } from './classes'
+import { ENCH, STANCE, STANCE_NAME, BITE, BLAST, BREATH_CURVE, BREATH_MS, DUST_DMG, DUST_HEAL, DUST_MAX, INTERCEPT_MS, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, PACK, PECK, PECK_DRAIN, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, STANCE_SHAPE, isEnchanterCharge, isFamiliar, signImg, summonName, summonShapes, type ClassId } from './classes'
 import { AEGIS_HP, AEGIS_BREAK, BLESS, COUNTER_SILENCE_MS, DOOM_DMG, DOOM_MS, GLACIER_MS, GRAVE, GROUNDED_MS, LOB_DMG, MAGMA, PLASMA, QUAKE_CUTOFF, REGEN, SHROUD_MS, SOAK, STEAM_SOAK, STORM, SUNFIRE, THERMAL, TIDAL_HEAL, TIDAL_WASH_CUTOFF, TWILIGHT_EXPOSE, TWILIGHT_GUARD, TWILIGHT_MS, canLob, lobDmg } from './combat'
 import type { Hand } from './recognition'
 
@@ -47,6 +47,11 @@ const TIPS: Record<string, string> = {
   'pack aegis': `Pull your hand back: Intercept. Your familiars stand in front of you and take the next direct hit, for up to ${secs(INTERCEPT_MS)}.`,
   'raven zed': `Pecks for ${PECK} and drains ${pct(PECK_DRAIN)} of all their power a second for ${PECK_TICKS} seconds.`,
   'raven line': `A ring around it means its order cancels the spell they're casting. It takes ${secs(STRIKE_MS)} to come back.`,
+  'wolf h': `${STANCE_NAME.wolf[1]}: stops biting on its own and bites whoever hits you, for ${STANCE.guardBite}. Each flip costs ${pct(STANCE.flipCost)} of its life.`,
+  'golem h': `${STANCE_NAME.golem[1]}: blocks up to ${STONE_BLOCK} off every hit on you, paying life for it. What it can't pay for still hits you.`,
+  'fairy h': `${STANCE_NAME.fairy[1]}: stops dusting and heals you ${STANCE.mend} each turn. Less than dust, but steady.`,
+  'raven h': `${STANCE_NAME.raven[1]}: no cancel, but its peck drains ${STANCE.drainMult}× as much power.`,
+  'dragon h': `${STANCE_NAME.dragon[1]}: no big blast, a small ${STANCE.sprayDmg}-damage breath every ${STANCE.sprayMs / 1000} s instead.`,
   'CIW circle': `Stops a combo, with the two elements that beat it. Stuns up to ${secs(COUNTER_SILENCE_MS)}.`,
 }
 
@@ -68,11 +73,16 @@ const HINTS: Record<string, string> = {
   hourglass: 'Top, diagonal, bottom, diagonal back',
   circle: 'A circle, then a diagonal line through it',
   aegis: 'Shield outline, then a line up the middle',
-  mirror: 'Sideways 8',
   scythe: 'Up, a big blade out and back, then cross the handle twice',
   veil: 'Three loops in a row',
   blade: 'A box, a blade under it, a post on top',
   volcano: 'Slopes, a loop on top, then the base',
+  pierced_tri: 'A triangle point down, then a line straight down through it',
+  arch: 'A round-topped arch with a flat base',
+  fig8: 'An 8 in one stroke, two closed loops',
+  spike_bolt: 'A lightning bolt: 3 sharp lines, either way round',
+  closed_moon: 'A crescent moon, two curves meeting at sharp tips',
+  pierced_diamond: 'A diamond, then a line straight down through it',
   cloud: 'Exactly 4 bumps, then a bolt of three lines out the bottom',
   iceberg: 'Waterline, the peaks, then the big part below',
   yinyang: 'A circle, an S through it, then both dots',
@@ -97,9 +107,10 @@ interface Chapter {
 }
 
 const spell = (el: string, shape: string, title?: string, tip?: string): Step => ({ kind: 'spell', el, shape, title, tip: tip ?? TIPS[`${el} ${shape}`] })
-const CORE: Chapter = {
-  id: 'core',
-  name: 'Basics',
+const ELS = ['F', 'I', 'W', 'E', 'L']
+const ELEMENTALIST_BASICS: Chapter = {
+  id: 'elementalist-basics',
+  name: 'Elementalist basics',
   color: '#ff9f1c',
   steps: [
     { kind: 'hands', title: 'Show your hands' },
@@ -108,35 +119,34 @@ const CORE: Chapter = {
     spell('F', 'flame', 'Cast a signature', 'Signatures hit hardest.'),
     ...(COMBOS_ON ? [spell('magma', 'volcano', 'Cast a combo')] : []),
     { kind: 'parry', title: 'Parry a spell' },
-    ...(COUNTERS_ON ? [{ kind: 'counter' as const, title: 'Counter its Fire' }] : []),
     { kind: 'power', title: 'Watch your power' },
   ],
 }
-const ELS = ['F', 'I', 'W', 'E', 'L']
-/** Optional chapters, picked from the end card. */
-const CHAPTERS: Chapter[] = [
-  CORE,
-  {
-    id: 'elements',
-    name: 'Elements',
-    color: '#ff5470',
-    steps: ELS.flatMap((el) => ['line', 'h'].map((shape) => ({ el, shape })))
-      .filter((s) => !(s.el === 'F' && s.shape === 'line') && !(s.el === 'E' && s.shape === 'h'))
-      .map((s) => spell(s.el, s.shape)),
-  },
-  { id: 'signatures', name: 'Signatures', color: '#8f88ff', steps: ELS.filter((el) => el !== 'F').map((el) => spell(el, SIGNATURE[el])) },
-  ...(MAGIC_ON ? [{ id: 'magic', name: 'Angelic & Unholy', color: '#ffd23f', steps: [spell('A', 'star'), spell('A', 'hourglass'), spell('A', 'aegis'), spell('U', 'scythe'), spell('U', 'veil'), spell('U', 'blade')] }] : []),
-  ...(COMBOS_ON ? [{ id: 'combos', name: 'Combos', color: '#2ec4b6', steps: [...Object.entries(COMBO_SHAPE).filter(([el]) => el !== 'magma').map(([el, shape]) => spell(el, shape)), ...(COUNTERS_ON ? [spell('CIW', COUNTER)] : [])] }] : []),
-  {
-    id: 'slow',
-    name: 'Supers and aiming',
-    color: '#b197fc',
-    steps: [
-      { kind: 'lob', title: 'Throw a super' },
-      { kind: 'two', title: 'Pick your target' },
-    ],
-  },
-]
+const SUMMONER_BASICS: Chapter = {
+  id: 'summoner-basics',
+  name: 'Summoner basics',
+  color: '#9a86ff',
+  steps: [
+    spell('wolf', SUMMON_SHAPE.wolf, 'Summon a familiar', 'Summoners call temporary familiars that fight on their own while you cast.'),
+    spell('wolf', 'line', 'Order your familiar', 'Draw a line to order a familiar to act right now (costs some of its life).'),
+    ...(STANCE.on ? [spell('wolf', STANCE_SHAPE, 'Switch its stance', `${TIPS['wolf h']} The same sign and H flips it back.`)] : []),
+    spell('golem', SUMMON_SHAPE.golem, 'Summon a second familiar', 'Two familiars can be out at once, linking together for a bonus.'),
+    spell(PACK, 'line', 'Pack: Rally', 'Push Pack to make every familiar act together right now.'),
+    spell(PACK, 'aegis', 'Pack: Intercept', 'Pull Pack so your familiars step in front and soak the next big hit.'),
+  ],
+}
+const ENCHANTER_BASICS: Chapter = {
+  id: 'enchanter-basics',
+  name: 'Enchanter basics',
+  color: '#b58cff',
+  steps: [
+    { ...spell('blight', 'pierced_tri', 'Apply a curse to them', `Enchanters Push runes to curse the foe (${ENCH.BLIGHT_HIT} dmg + poison + half healing).`), expect: 'Blight' } as Step,
+    { ...spell('blight', 'pierced_tri', 'Apply a buff to yourself', `Pull the same rune for a self-buff (your hits steal ${pct(ENCH.SIPHON_PCT)} HP for ${secs(ENCH.SIPHON_MS)}).`), move: 'Pull', expect: 'Siphon' } as Step,
+    { ...spell('fury', 'spike_bolt', 'Plant a timer: Hex Bomb', `Sticks a ${secs(ENCH.BOMB_MS)} bomb; each hit you land adds ${ENCH.BOMB_PER_HIT} dmg before it pops.`), expect: 'Hex Bomb' } as Step,
+    { ...spell('verdict', 'line', 'Detonate early', 'Drop Verdict\'s line to pop your Hex Bomb early and beat their parry.'), move: 'Drop', expect: 'Detonate' } as Step,
+    { ...spell('verdict', 'pierced_diamond', 'Cash in: Execute', `Execute deals ${ENCH.EXEC_BASE} + ${ENCH.EXEC_PER_CURSE} per active curse on the foe.`), expect: 'Execute' } as Step,
+  ],
+}
 
 /** The new Elementalist moves lesson, run inside Training. */
 const ELEMENTALIST_NEW: Chapter = {
@@ -159,14 +169,22 @@ const SUMMONER: Chapter = {
   steps: [
     spell('wolf', SUMMON_SHAPE.wolf, 'Call the Wolf'),
     spell('wolf', 'line', 'Order the Wolf'),
-    spell('dragon', SUMMON_SHAPE.dragon, 'Call the Dragon'),
+    ...(STANCE.on ? [
+      spell('wolf', STANCE_SHAPE, `Flip the Wolf to ${STANCE_NAME.wolf[1]}`, `${TIPS['wolf h']} A small 2 beside it means it's in its second stance. The next Wolf you call comes out the same way.`),
+      spell('wolf', STANCE_SHAPE, `Flip it back to ${STANCE_NAME.wolf[0]}`, 'The same sign and H flips it back, and the 2 goes away.'),
+    ] : []),
+    spell('dragon', SUMMON_SHAPE.dragon, 'Call the Dragon', `${TIPS['dragon wings']} With two out, each helps the other: their circles pulse together while they're paired. The Wolf speeds up its partner, the Golem shields its partner's life, the Fairy slows its partner's fading, and the Raven's cancel comes back sooner.`),
     spell('dragon', 'line', 'Order the Dragon'),
+    ...(STANCE.on ? [spell('dragon', STANCE_SHAPE, `Flip the Dragon to ${STANCE_NAME.dragon[1]}`)] : []),
     spell('golem', SUMMON_SHAPE.golem, 'Call the Golem'),
     spell('golem', 'line', 'Order the Golem'),
+    ...(STANCE.on ? [spell('golem', STANCE_SHAPE, `Flip the Golem to ${STANCE_NAME.golem[1]}`)] : []),
     spell('fairy', SUMMON_SHAPE.fairy, 'Call the Fairy'),
     spell('fairy', 'line', 'Order the Fairy'),
+    ...(STANCE.on ? [spell('fairy', STANCE_SHAPE, `Flip the Fairy to ${STANCE_NAME.fairy[1]}`)] : []),
     spell('raven', SUMMON_SHAPE.raven, 'Call the Raven'),
     spell('raven', 'line', 'Cancel its spell'),
+    ...(STANCE.on ? [spell('raven', STANCE_SHAPE, `Flip the Raven to ${STANCE_NAME.raven[1]}`)] : []),
     spell(PACK, 'line', 'Pack: Rally'),
     spell(PACK, 'aegis', 'Pack: Intercept'),
   ],
@@ -177,31 +195,60 @@ const ENCHANTER: Chapter = {
   name: 'Enchanter',
   color: '#b58cff',
   steps: [
-    { ...spell('blight', 'line', 'Light Hex (Push): fast 11-dmg poke to chip or charge Hex Bomb'), expect: 'Light Hex' } as Step,
-    { ...spell('blight', 'star', 'Blight (Push): 22 damage, poison, and their healing halved for 10 s'), expect: 'Blight' } as Step,
-    { ...spell('blight', 'star', 'Siphon (Pull): 5s lifesteal — your direct hits steal 35% HP'), move: 'Pull', expect: 'Siphon' } as Step,
-    { ...spell('ward', 'aegis', 'Expose (Push): 22 damage, and they take more damage for 8 s'), expect: 'Expose' } as Step,
-    { ...spell('ward', 'aegis', 'Aegis (Pull): a 5 s shield that takes 12 damage, then sends it back'), move: 'Pull', expect: 'Aegis' } as Step,
-    { ...spell('time', 'hourglass', 'Doom (Push): 3s clock — foe must cast strong or take 30 dmg'), expect: 'Doom' } as Step,
-    { ...spell('time', 'hourglass', 'Prolong (Pull): your Blight, Expose and Hex Bomb on them last 4 s longer'), move: 'Pull', expect: 'Prolong' } as Step,
-    { ...spell('fury', 'flame', 'Hex Bomb (Push): sticks a 5s bomb; each hit charges +8 dmg before pop'), expect: 'Hex Bomb' } as Step,
-    { ...spell('verdict', 'line', 'Detonate (U, line, Drop): sets off the Hex Bomb now, before it runs out'), move: 'Drop', expect: 'Detonate' } as Step,
-    { ...spell('fury', 'flame', 'Blood Rage (Pull): pay 12 HP for +35% damage for 5 s'), move: 'Pull', expect: 'Blood Rage' } as Step,
-    { ...spell('veil', 'veil', 'Jinx (Push): 22 damage + cuts foe next hit by 28% & drains charge'), expect: 'Jinx' } as Step,
-    { ...spell('veil', 'veil', 'Shroud (Pull): hides you for 5 s'), move: 'Pull', expect: 'Shroud' } as Step,
-    { ...spell('verdict', 'blade', 'Execute (Push): 12 damage, +20 for each curse on them, and clears those curses'), expect: 'Execute' } as Step,
-    { ...spell('verdict', 'blade', 'Purge (Pull): clears curses on you and heals 12'), move: 'Pull', expect: 'Purge' } as Step,
+    { ...spell('blight', 'line', 'Light Hex', `Push: a fast ${ENCH.LIGHT_DMG}-damage poke. Each hit also grows a Hex Bomb.`), expect: 'Light Hex' } as Step,
+    { ...spell('blight', 'pierced_tri', 'Blight', `Push: ${ENCH.BLIGHT_HIT} damage and ${ENCH.BLIGHT_TICK * ENCH.BLIGHT_TICKS} poison over ${secs(ENCH.BLIGHT_MS)}. Their healing is halved while it lasts.`), expect: 'Blight' } as Step,
+    { ...spell('blight', 'pierced_tri', 'Siphon', `Pull: for ${secs(ENCH.SIPHON_MS)} your hits heal you ${pct(ENCH.SIPHON_PCT)} of their damage.`), move: 'Pull', expect: 'Siphon' } as Step,
+    { ...spell('ward', 'arch', 'Expose', `Push: ${ENCH.EXPOSE_HIT} damage, and they take ${pct(ENCH.EXPOSE_MULT - 1)} more for ${secs(ENCH.EXPOSE_MS)}.`), expect: 'Expose' } as Step,
+    { ...spell('ward', 'arch', 'Aegis', `Pull: a ${secs(ENCH.AEGIS_MS)} shield that soaks hits and fires them back. Breaks at ${ENCH.AEGIS_BREAK}.`), move: 'Pull', expect: 'Aegis' } as Step,
+    { ...spell('time', 'fig8', 'Doom', 'Push: a clock over them. They must cast a strong spell before it runs out, or take the hit.'), expect: 'Doom' } as Step,
+    { ...spell('fury', 'spike_bolt', 'Hex Bomb', `Push: sticks a bomb for ${secs(ENCH.BOMB_MS)}. Each of your hits adds ${ENCH.BOMB_PER_HIT} to it before it pops. If they parry the pop, it hits you.`), expect: 'Hex Bomb' } as Step,
+    { ...spell('time', 'fig8', 'Hasten', `Pull: advances all active timers and DoTs on the foe by ${secs(ENCH.HASTEN_MS)}.`), move: 'Pull', expect: 'Hasten' } as Step,
+    { ...spell('verdict', 'line', 'Detonate', 'Drop: set off your Hex Bomb now, when it suits you.'), move: 'Drop', expect: 'Detonate' } as Step,
+    { ...spell('fury', 'spike_bolt', 'Blood Rage', `Pull: pay ${ENCH.RAGE_COST} HP to hit ${pct(ENCH.RAGE_MULT - 1)} harder for ${secs(ENCH.RAGE_MS)}.`), move: 'Pull', expect: 'Blood Rage' } as Step,
+    { ...spell('veil', 'closed_moon', 'Jinx', `Push: ${ENCH.JINX_HIT} damage. For ${secs(ENCH.JINX_MS)} all their hits are ${pct(1 - ENCH.JINX_CUT)} weaker, and it drains the charge they hold.`), expect: 'Jinx' } as Step,
+    { ...spell('veil', 'closed_moon', 'Shroud', `Pull: hides your HP, charges and drawings for ${secs(ENCH.SHROUD_MS)}.`), move: 'Pull', expect: 'Shroud' } as Step,
+    { ...spell('verdict', 'pierced_diamond', 'Execute', `Push: ${ENCH.EXEC_BASE} damage, plus ${ENCH.EXEC_PER_CURSE} for each curse on them. Blight, Expose, Jinx, a ticking bomb and Doom all count.`), expect: 'Execute' } as Step,
+    { ...spell('verdict', 'pierced_diamond', 'Purge', `Pull: strips debuffs on you and adds ${ENCH.PURGE_BASE} (+${ENCH.PURGE_PER_DEBUFF} per debuff) to your next hit for ${secs(ENCH.PURGE_MS)}.`), move: 'Pull', expect: 'Purge' } as Step,
   ],
 }
+
+/** Main tutorial chapters: class-by-class basics, then per-class full spell lists. */
+const ELEMENTALIST_ALL: Chapter = {
+  id: 'elementalist-all',
+  name: 'Elementalist: All spells',
+  color: '#ff5470',
+  steps: [
+    ...ELS.flatMap((el) => [spell(el, 'line'), spell(el, 'h'), spell(el, SIGNATURE[el])]),
+    ...(MAGIC_ON ? [spell('A', 'star'), spell('A', 'hourglass'), spell('A', 'aegis'), spell('U', 'scythe'), spell('U', 'veil'), spell('U', 'blade')] : []),
+    ...(COMBOS_ON ? [...Object.entries(COMBO_SHAPE).map(([el, shape]) => spell(el, shape)), ...(COUNTERS_ON ? [spell('CIW', COUNTER)] : [])] : []),
+    { ...spell('F', 'h', 'Throw it slow', 'Lift your hand to throw a slow heavy.'), move: 'Lift' } as Step,
+    { ...spell('E', 'h', 'Throw it fast', 'Drop your hand to snap a fast heavy.'), move: 'Drop' } as Step,
+    { kind: 'lob', title: 'Throw a super' },
+    { kind: 'two', title: 'Pick your target' },
+  ],
+}
+const SUMMONER_ALL: Chapter = {
+  id: 'summoner-all',
+  name: 'Summoner: All spells',
+  color: '#7c6aff',
+  steps: SUMMONER.steps,
+}
+const ENCHANTER_ALL: Chapter = {
+  id: 'enchanter-all',
+  name: 'Enchanter: All spells',
+  color: '#a370ff',
+  steps: ENCHANTER.steps,
+}
+const CHAPTERS: Chapter[] = [ELEMENTALIST_BASICS, SUMMONER_BASICS, ENCHANTER_BASICS, ELEMENTALIST_ALL, SUMMONER_ALL, ENCHANTER_ALL]
 
 /** The Raven's order has to stop a cast, not just go out. */
 const mustCancel = (s: Step | undefined) => s?.kind === 'spell' && s.el === 'raven' && s.shape === 'line'
 const SUMMON_NAMES = new Set(Object.keys(SUMMON_CHARGES).flatMap((el) => summonShapes(el).map((shape) => summonName(el, shape))))
 
-const READ_MS = 4500 // the Summoner lesson: time to watch what it did and read why
-const HANDS_MS = 700 // both hands in view this long = set up
-const PASS_MS = 1500 // after a pass: at least this long before the next step...
-const LAND_MS = 1200 // ...and this long after your spell lands (the next step clears the arena)
+const READ_MS = 2200 // the Summoner lesson: time to watch what it did and read why
+const HANDS_MS = 500 // both hands in view this long = set up
+const PASS_MS = 750 // after a pass: at least this long before the next step...
+const LAND_MS = 600 // ...and this long after your spell lands (the next step clears the arena)
 const MISS_MS = 4000
 const POWER_CASTS = 3
 const SPELL_FORMS = new Set(Object.values(FORMS))
@@ -218,27 +265,47 @@ function signsIn(signs: string[], el: string, charge: string | null | undefined,
 type Pic = { sign: string } | { shape: string } | { hands: 'both' | 'open' | 'parry' | 'drop' } | { aim: 'left' | 'right' }
 type Now = { text: string; hint?: string; then?: string; pic: Pic; at?: 0 | 1 | 2; color?: string }
 
-export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, onClose }: { summoner?: boolean; lesson?: 'summoner' | 'elementalist' | 'enchanter'; onClose?: () => void; fight: Snapshot; drawHand: Hand; onTry: (kind: TryKind | null) => void; handsRef: React.RefObject<boolean> }) {
+export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, onClose, onClass }: { summoner?: boolean; lesson?: 'summoner' | 'elementalist' | 'enchanter'; onClose?: () => void; onClass?: (cls: ClassId) => void; fight: Snapshot; drawHand: Hand; onTry: (kind: TryKind | null) => void; handsRef: React.RefObject<boolean> }) {
   const mode = lesson ?? (summoner ? 'summoner' : null)
-  const [ch, setCh] = useState(mode ?? 'core')
+  const [ch, setCh] = useState(mode ?? 'elementalist-basics')
   const [i, setI] = useState(0) // steps.length = the end card
   const chapter = mode === 'summoner' ? SUMMONER : mode === 'elementalist' ? ELEMENTALIST_NEW : mode === 'enchanter' ? ENCHANTER : CHAPTERS.find((c) => c.id === ch)!
   const step = chapter.steps[i] as Step | undefined
+  const stepClass: ClassId =
+    step?.kind === 'spell'
+      ? isFamiliar(step.el) || step.el === PACK
+        ? 'summoner'
+        : isEnchanterCharge(step.el)
+          ? 'enchanter'
+          : 'elementalist'
+      : ch === 'summoner-basics'
+        ? 'summoner'
+        : ch === 'enchanter-basics'
+          ? 'enchanter'
+          : 'elementalist'
+  const isSummonerChapter = summoner || stepClass === 'summoner'
   const [done, setDone] = useState<Record<string, number[]>>({})
   const [passed, setPassed] = useState<string | null>(null) // the word shown while the last hit lands
   const [miss, setMiss] = useState<{ text: string; t: number } | null>(null) // what went wrong just now
+  const [picking, setPicking] = useState(false) // the All lessons window (Dec 16)
+  const [tucked, setTucked] = useState(false) // phones: the card slid off to the right edge (Dec 16)
   const [count, setCount] = useState(0) // casts so far (Power), or 1 once the left dummy is hit (Pick your target)
   const seen = useRef(new Set<string>())
   const handsAt = useRef<number | null>(null)
 
   const tryRef = useRef(onTry)
   tryRef.current = onTry
+  const classRef = useRef(onClass)
+  classRef.current = onClass
+  useEffect(() => {
+    if (!mode) classRef.current?.(stepClass)
+  }, [stepClass, mode])
   useEffect(() => {
     setPassed(null)
     setMiss(null)
     setCount(0)
     handsAt.current = null
-    if (summoner && step?.kind === 'spell') {
+    if (isSummonerChapter && step?.kind === 'spell') {
       const calls = isFamiliar(step.el) && step.shape === SUMMON_SHAPE[step.el]
       const out = fight.familiars.player.some((f) => f.id === step.el)
       tryRef.current(mustCancel(step) ? 'cancel' : i === 0 || (calls && out) ? 'fresh' : 'summon')
@@ -287,15 +354,15 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
       seen.current.add(id)
       if (!step || passed) continue
       const mine = n.side === 'player'
-      const cast = mine && n.ok && (summoner ? SUMMON_NAMES.has(n.name) : SPELL_FORMS.has(n.detail))
+      const cast = mine && n.ok && (isSummonerChapter ? SUMMON_NAMES.has(n.name) : SPELL_FORMS.has(n.detail))
       if (mine && !n.ok && n.detail) setMiss({ text: n.detail, t: n.t })
-      if (mode === 'enchanter' && step.kind === 'spell' && mine && n.ok) {
+      if ((mode === 'enchanter' || stepClass === 'enchanter') && step.kind === 'spell' && mine && n.ok) {
         const want = step.expect ?? spellName(step.el, step.shape)
         if (n.name === want) return pass('Nice!')
         setMiss({ text: `That was ${n.name} — try ${step.move ? `${step.move}ing` : 'pushing'} your open hand`, t: n.t })
         continue
       }
-      if (summoner && step.kind === 'spell') {
+      if (isSummonerChapter && step.kind === 'spell') {
         if (mustCancel(step)) {
           if (n.side === 'enemy' && n.name === 'Cancelled!') return pass('Cancelled!')
           continue
@@ -340,7 +407,9 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
   const openChapter = useCallback((id: string) => {
     setCh(id)
     setI(0)
+    setPicking(false)
   }, [])
+  const closePick = useCallback(() => setPicking(false), [])
   const list = useMemo(() => CHAPTERS.map((c) => ({ id: c.id, name: c.name, color: c.color, got: done[c.id]?.length ?? 0, n: c.steps.length })), [done])
   if (!step && summoner)
     return (
@@ -378,11 +447,11 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
       return { text: `${move} your open ${signHand} hand ${way}`, pic: { hands: shape === 'line' ? 'open' : 'drop' }, at: 2, color }
     }
     const move = step.kind === 'spell' && step.move
-    if (move && ready?.shape === shape && isIn === signs.length) return { text: `${move} your open ${signHand} hand straight ${move === 'Drop' ? 'down' : 'up'}`, pic: { hands: 'drop' }, at: 2, color }
-    if (ready && ready.shape === shape && isIn === signs.length) return { text: `Push your open ${signHand} hand at the camera`, pic: { hands: 'open' }, at: 2, color }
+    if (move && ready?.shape === shape && isIn === signs.length) return { text: move === 'Pull' ? `Pull your open ${signHand} hand back, away from the camera` : `${move} your open ${signHand} hand straight ${move === 'Drop' ? 'down' : 'up'}`, pic: { hands: 'drop' }, at: 2, color }
+    if (ready && ready.shape === shape && isIn === signs.length) return { text: `Open your ${signHand} hand, all 5 fingers, and push it at the camera`, pic: { hands: 'open' }, at: 2, color }
     // The wrong letters in a combo: signing again does nothing until it's dropped.
     if (!isIn && charge && !ready && (charge === COMBO || signsFor(charge).length > 1)) return { text: `Open your ${signHand} hand to start over`, hint: `Then sign ${signs.join(', then ')}`, pic: { hands: 'drop' }, at: 0, color }
-    if (isIn >= signs.length) return { text: `Draw this with your ${drawHand} hand`, then: `Then open your ${signHand} hand`, hint: HINTS[drawn], pic: { shape: drawn }, at: 1, color }
+    if (isIn >= signs.length) return { text: `Draw this with your ${drawHand} hand`, then: `Then open your ${signHand} hand, all 5 fingers`, hint: HINTS[drawn], pic: { shape: drawn }, at: 1, color }
     if (SUMMON_SIGN_DESC[el]) {
       const sd = SUMMON_SIGN_DESC[el]
       return { text: `Make the ${sd.name} sign with your ${signHand} hand`, hint: sd.cue, pic: { sign: el }, at: 0, color }
@@ -393,7 +462,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
     switch (step.kind) {
       case 'spell': {
         if (step.el === PACK && !fight.familiars.player.length) return { ...casting('wolf', SUMMON_SHAPE.wolf), hint: 'Call a familiar first' }
-        if (!summoner || !isFamiliar(step.el) || step.shape === SUMMON_SHAPE[step.el]) return casting(step.el, step.shape)
+        if (!isSummonerChapter || !isFamiliar(step.el) || step.shape === SUMMON_SHAPE[step.el]) return casting(step.el, step.shape)
         // An order: the familiar has to be out, and the cancel needs the Raven's ring.
         const f = fight.familiars.player.find((x) => x.id === step.el)
         const name = SUMMON_CHARGES[step.el].name
@@ -428,11 +497,35 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
     }
   })()
   const title = step.title ?? spellName((step as { el: string }).el, (step as { shape: string }).shape)
-  const tip = step.kind === 'spell' && (summoner || (now.at === 0 && !now.hint)) ? step.tip : undefined
+  const tip = step.kind === 'spell' && (summoner || mode === 'enchanter' || (now.at === 0 && !now.hint)) ? step.tip : undefined
   const mirror = signHand === 'right'
+  /** Dec 16: the phone drawer's short line (what to do) and its smaller second line (which hand, or when). */
+  const short = ((): [string, string] => {
+    if (passed) return ['Done', '']
+    const p = now.pic
+    const sub = miss ? 'Try again' : ''
+    if ('sign' in p) return [step.kind === 'power' ? `Cast ${POWER_CASTS - count}` : p.sign.length === 1 ? `Sign ${p.sign}` : 'Sign', sub || `${signHand} hand`]
+    if ('shape' in p) return ['Draw', sub || `${drawHand} hand, then open your ${signHand} hand, all 5 fingers`]
+    if ('aim' in p) return [`Aim ${p.aim}`, 'then push']
+    if (p.hands === 'both') return ['Hands up', 'both hands']
+    if (p.hands === 'parry') return ['Push both', 'when it turns white']
+    if (p.hands === 'open') return [`Open ${signHand} hand`, 'all 5 fingers, then push it at the camera']
+    return [now.at === 0 ? 'Open hand' : now.text.split(' ')[0], `${signHand} hand`]
+  })()
 
   return (
-    <div className={`coach ${passed ? 'passed' : ''} ${step.kind === 'two' ? 'two' : ''}`} style={{ '--el': now.color ?? chapter.color } as React.CSSProperties} role="status">
+    <>
+    {picking && <LessonsModal chapters={list} current={ch} onOpen={openChapter} onClose={closePick} />}
+    <div className={`coach ${passed ? 'passed' : ''} ${step.kind === 'two' ? 'two' : ''} ${tucked ? 'tucked' : ''}`} style={{ '--el': now.color ?? chapter.color } as React.CSSProperties} role="status">
+      {/* Phones: × hides the drawer; the "?" tab left on the edge brings it back. */}
+      <button className={tucked ? 'gd-tab' : 'gd-hide'} onClick={() => setTucked((t) => !t)} aria-label={tucked ? 'Show the tutorial' : 'Hide the tutorial'}>
+        {tucked ? '?' : '×'}
+      </button>
+      <div className="gd-chap">{chapter.name}</div>
+      <div className="gd-short">
+        <b>{short[0]}</b>
+        {short[1] && <small>{short[1]}</small>}
+      </div>
       <div className="gd-pic" aria-hidden="true">
         {passed ? (
           <svg viewBox="0 0 40 40" className="gd-check">
@@ -477,8 +570,8 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
       </div>
       {now.at !== undefined && (
         <div className="gd-moves" aria-hidden="true">
-          {['Sign', 'Draw', 'Push'].map((m, k) => (
-            <span key={m} className={passed || k < now.at! ? 'ok' : k === now.at ? 'on' : ''}>
+          {['Sign', 'Draw', 'Open', 'Push'].map((m, k) => (
+            <span key={m} className={passed || k < now.at! ? 'ok' : k === now.at || (k === 3 && now.at === 2) ? 'on' : ''}>
               {m}
             </span>
           ))}
@@ -488,12 +581,38 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
         <button className="gd-back" onClick={() => setI(Math.max(0, i - 1))} disabled={i === 0} aria-label="Previous step">
           <Chevron dir="left" />
         </button>
-        {onClose ? <button onClick={onClose}>Close</button> : <span>{chapter.steps.length} steps</span>}
-        <button onClick={next}>{passed ? 'Next' : 'Skip'}</button>
+        {onClose ? <button className="gd-mid" onClick={onClose}>Close</button> : <button className="gd-mid" onClick={() => setPicking(true)}>All lessons</button>}
+        <button className="gd-next" onClick={next} aria-label={passed ? 'Next step' : 'Skip this step'}>
+          <Chevron dir="right" />
+        </button>
+      </div>
+    </div>
+    </>
+  )
+}
+
+/** Dec 16: every lesson in a window over the fight, from the step card's All lessons button. Memoized with stable
+ *  callbacks, so the page's tick doesn't redraw it. */
+const LessonsModal = memo(function LessonsModal({ chapters, current, onOpen, onClose }: { chapters: { id: string; name: string; color: string; got: number; n: number }[]; current: string; onOpen: (id: string) => void; onClose: () => void }) {
+  return (
+    <div className="gd-modal" onClick={onClose}>
+      <div className="gd-modal-box" role="dialog" aria-label="All lessons" onClick={(e) => e.stopPropagation()}>
+        <div className="gd-modal-head">
+          <b>All lessons</b>
+          <button onClick={onClose} aria-label="Close">×</button>
+        </div>
+        <div className="gd-modal-list">
+          {chapters.map((c) => (
+            <button key={c.id} className={c.id === current ? 'on' : ''} style={{ '--el': c.color } as React.CSSProperties} onClick={() => onOpen(c.id)}>
+              <b>{c.name}</b>
+              <small>{c.got >= c.n ? 'Done' : `${c.n} steps`}</small>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   )
-}
+})
 
 /** A chapter is finished: the others to pick from. Memoized, since the fight keeps redrawing the page behind it. */
 const EndCard = memo(function EndCard({ chapters, onOpen }: { chapters: { id: string; name: string; color: string; got: number; n: number }[]; onOpen: (id: string) => void }) {

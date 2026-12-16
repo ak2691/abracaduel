@@ -1,6 +1,5 @@
-import { Children, memo, useEffect, useId, useRef, type ReactElement, type ReactNode } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { LADDER, type Bark, type Difficulty } from './battle'
-import { brawlerPortrait, GLOW, GLOW_COLOR } from './portraits'
 import { favColor } from './botColors'
 import { MAGIC_ON } from './spells'
 import { BotStage } from './BotStage'
@@ -110,42 +109,6 @@ export const chatLine = (d: Difficulty, key: Bark) => (key === 'habit' ? CHAT[d]
 /** Three tiers (Nov 24): Apprentice teaches one mechanic per floor, Adept adds one system per floor, Master
  *  is the full kit, sharper each floor, with one headline trait shown on its floor. */
 const TRAIT: Partial<Record<Difficulty, string>> = { magus: 'Punisher', archmage: 'Shapeshifter', lich: 'Mirror', ascendant: 'Final exam' }
-
-
-/** Glow look: the badge stays put, everything drawn on it glows in the rung's color. */
-function GlowParts({ id }: { id: Difficulty }) {
-  const parts = Children.toArray((brawlerPortrait(id) as ReactElement<{ children: ReactNode }>).props.children)
-  const c = GLOW_COLOR[id]
-  const f = useId()
-  return (
-    <>
-      <defs>
-        <filter id={f} x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur in="SourceAlpha" stdDeviation="2.4" result="b" />
-          <feFlood floodColor={c} />
-          <feComposite in2="b" operator="in" result="g" />
-          <feMerge>
-            <feMergeNode in="g" />
-            <feMergeNode in="g" />
-            <feMergeNode in="g" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-      {parts[0]}
-      <g filter={`url(#${f})`}>{parts.slice(1)}</g>
-    </>
-  )
-}
-
-/** A portrait for each rung (see portraits.tsx for the style). */
-export const Portrait = memo(function Portrait({ id }: { id: string }) {
-  return (
-    <svg className="portrait" viewBox="0 0 48 48" aria-hidden="true">
-      {GLOW && id in GLOW_COLOR ? <GlowParts id={id as Difficulty} /> : brawlerPortrait(id)}
-    </svg>
-  )
-})
 
 /** The practice ladder as a cut-away wizard tower: each floor a room with the bot in its window, tier bands
  *  between the tiers, Pebble at the door, Ascendant in the crowned top room. */

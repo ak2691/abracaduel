@@ -11,6 +11,7 @@ sys.path.insert(0, HERE)
 import bpy  # noqa: E402
 
 from creatures import phoenix, reaper, skull  # noqa: E402
+from enchant import enchanter  # noqa: E402
 from glb import shrink  # noqa: E402
 from lib import V, reset  # noqa: E402
 from rocks import gravestone, greatsword, meteor, slabs, volcano, wave  # noqa: E402
@@ -49,7 +50,7 @@ def look(folder, things):
 
 
 reset()
-made = [meteor(), *slabs(), volcano(), gravestone(), greatsword(), wave(), *skull(), reaper(), phoenix()]
+made = [meteor(), *slabs(), volcano(), gravestone(), greatsword(), wave(), *skull(), reaper(), phoenix(), *enchanter()]
 CLIPS = {"reaper": ("lift", "swing"), "phoenix": ("flap", "spit")}
 for rig, clips in CLIPS.items():  # the exporter only takes clips that sit on a track
     data = bpy.data.objects[rig].animation_data
@@ -95,5 +96,11 @@ if "--look" in sys.argv:
         ("phoenix1", ["phoenix"], "flap", 6, (2.5, -8, 2.6), (0, .3, .3), 42),
         ("phoenix2", ["phoenix"], "flap", 12, (2.5, -8, 2.6), (0, .3, .3), 42),
         ("phoenix_back", ["phoenix"], "flap", 2, (-2, 7, 2.6), (0, .3, .3), 42),
+        ("hexbomb", ["hexbomb"], None, 0, (1, -1.6, .8), (0, 0, .1), 60),
+        ("crystal", ["crystal"], None, 0, (1.6, -.8, .9), (0, -.1, 0), 50),
+        ("glob", ["glob"], None, 0, (1.2, -1.2, .7), (0, .1, 0), 60),
+        ("crescent", ["crescent"], None, 0, (0, -2.4, .2), (.1, 0, 0), 50),
+        ("clock", ["clock", "clockhand"], None, 0, (0, -3, .4), (0, 0, .1), 50),
+        ("shackle", ["shackle"], None, 0, (0, -2.4, 1.6), (0, 0, 0), 50),
         ("phoenix_head", ["phoenix"], "spit", 23, (1.8, -3, 1), (0, -.7, .5), 60),
     ])

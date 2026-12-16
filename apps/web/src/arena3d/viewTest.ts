@@ -12,7 +12,7 @@ const canvas = document.getElementById('c') as HTMLCanvasElement
 const view = new Arena3D(canvas, location.search.includes('team'), devicePixelRatio, { ally: location.search.includes('ally'), looks: { player: PRESETS[(new URLSearchParams(location.search).get('me') ?? 'F') as 'F'] }, bot: (new URLSearchParams(location.search).get('bot') ?? undefined) as Difficulty | undefined, map: (new URLSearchParams(location.search).get('map') ?? undefined) as MapId | undefined })
 const fields: Record<string, Record<string, unknown>> = {}
 const bolts: Bolt[] = []
-const snap = new Proxy({ running: true, over: false, bolts, marks: [], enemyCast: null, aim: { player: 'enemy' } } as Record<string, unknown>, {
+const snap = new Proxy({ running: true, over: false, bolts, marks: [], enemyCast: null, aim: { player: 'enemy' }, summoner: true, fighters: [{ id: 'player', team: 'player', maxHp: 350, cls: 'summoner' }, { id: 'enemy', team: 'enemy', maxHp: 350 }] } as Record<string, unknown>, {
   get(t, k: string) {
     if (k in t) return t[k]
     return (fields[k] ??= {})

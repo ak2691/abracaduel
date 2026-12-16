@@ -10,8 +10,6 @@
 import './env.ts' // first: loads server/.env before anything reads process.env
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { WebSocketServer, type WebSocket } from 'ws'
@@ -25,6 +23,8 @@ import { NEW_PLAYER, rate, type Glicko } from './glicko.ts'
 import { PLACEMENTS, RANKED_UNLOCK } from '../apps/web/src/ranks.ts'
 import { DELETED_NAME, accountOf, handleAuth, sameOrigin, type Account } from './auth.ts'
 import { createSocial } from './social.ts'
+import { limiter } from './rateLimit.ts'
+import { serveStatic } from './httpStatic.ts'
 
 const PORT = Number(process.env.PORT ?? 8787)
 const SETUP_MS = 20_000 // every online match (Nov 28: Custom too): time to turn the camera on...
@@ -47,30 +47,6 @@ const MAX_PER_IP = 50 // open sockets from one address (Nov 30: was 12; dorms, a
 const RANKED_ON = false // Ranked queues (Nov 30: off while the rules change)
 const MAX_SOCKETS = 3000 // open sockets in total, from everyone: a flood from many addresses can't sink the server
 
-/** A sliding-window counter: at most `max` hits per `ms` for each key (a socket, an address, an account). */
-function limiter(max: number, ms: number) {
-  const objHits = new WeakMap<object, number[]>()
-  const strHits = new Map<string, number[]>()
-  return (key: object | string) => {
-    const now = Date.now()
-    const isObj = typeof key === 'object' && key !== null
-    const prev = isObj ? objHits.get(key) : strHits.get(key as string)
-    const h = prev ? prev.filter((t) => now - t < ms) : []
-    if (h.length >= max) {
-      if (isObj) objHits.set(key, h)
-      else strHits.set(key as string, h)
-      return false
-    }
-    h.push(now)
-    if (isObj) {
-      objHits.set(key, h)
-    } else {
-      if (strHits.size > 50_000) strHits.clear()
-      strHits.set(key as string, h)
-    }
-    return true
-  }
-}
 // Nov 30 rate limits for actions that cost more than a plain message.
 const joinTries = limiter(5, 30_000) // room codes tried, per socket: guessing codes is slow
 const joinTriesIp = limiter(40, 60_000) // ...and per address (loose: a whole building shares one)
@@ -1361,23 +1337,6 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
 }
 
 // ---- HTTP: serve the built web app ---------------------------------------------------------
-const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.map': 'application/json',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-  '.ico': 'image/x-icon',
-  '.wasm': 'application/wasm',
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
-  '.ogg': 'audio/ogg',
-  '.mp3': 'audio/mpeg',
-  '.txt': 'text/plain; charset=utf-8',
-}
 const accountsOn = await setupDatabase()
 if (accountsOn) {
   startCleanup()
@@ -1399,27 +1358,7 @@ const http = createServer(async (req, res) => {
     if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' }).end('{"error":"Server error."}')
     return
   }
-  let path: string
-  try {
-    path = normalize(decodeURIComponent((req.url ?? '/').split('?')[0])).replace(/^([/\\])+/, '')
-  } catch {
-    return res.writeHead(400).end()
-  }
-  if (path.includes('..')) return res.writeHead(400).end()
-  for (const file of [join(DIST, path || 'index.html'), join(DIST, 'index.html')]) {
-    try {
-      const body = await readFile(file)
-      // Caching (Nov 30): the page itself is always checked (so a deploy shows at once); built code has hashed names
-      // and never changes; everything else (sign pictures, sounds, models) is kept a day, then refreshed in the background.
-      const page = extname(file) === '.html'
-      const cache = page ? 'no-cache' : path.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=86400, stale-while-revalidate=604800'
-      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': cache })
-      return res.end(body)
-    } catch {
-      /* try the next one (SPA fallback) */
-    }
-  }
-  res.writeHead(404).end('Not built yet: run `npm run build` in apps/web')
+  await serveStatic(DIST, req, res)
 })
 
 // Compression: state updates are near-identical JSON 40 times a second, so with the shared window

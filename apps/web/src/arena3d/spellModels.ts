@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import url from './spellModels.glb?url'
 
-const SOLIDS = ['meteor', 'slab0', 'slab1', 'slab2', 'volcano', 'gravestone', 'greatsword', 'wave', 'skull', 'jaw'] as const
+const SOLIDS = ['meteor', 'slab0', 'slab1', 'slab2', 'volcano', 'gravestone', 'greatsword', 'wave', 'skull', 'jaw', 'hexbomb', 'crystal', 'glob', 'crescent', 'clock', 'clockhand', 'shackle'] as const
 export type SolidName = (typeof SOLIDS)[number]
 export type RigName = 'reaper' | 'phoenix'
 /** The bones each clip moves. Blender writes every bone into every clip; kept apart, two clips can play at once. */
@@ -118,6 +118,9 @@ export const PAINTED = {
   bone: painted({ glow: 0, lift: 0.18 }),
   steel: painted({ glow: 1.4, lift: 0.35, rough: 0.4 }),
   cloth: painted({ glow: 0.8, lift: 0.5, double: true, rough: 1 }),
+  gem: painted({ glow: 1.3, lift: 0.45, flat: true, rough: 0.25 }), // Dec 16: the Enchanter's pieces
+  ooze: painted({ glow: 1.1, lift: 0.3, rough: 0.3 }),
+  iron: painted({ glow: 1.8, lift: 0.3, rough: 0.5 }),
 }
 
 /** The phoenix: feathers that glow from inside, with heat running out along them and their tips burning away. */

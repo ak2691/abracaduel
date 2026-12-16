@@ -11,9 +11,7 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { PAINTED, Rig, SOLID, phoenixMat } from './spellModels'
-
-/** Works on the page and in the render worker. */
-const mkCanvas = () => (typeof document === 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas')) as HTMLCanvasElement
+import { mkCanvas } from './threeShared'
 
 // Where effects are added (the current frame), the camera (things that face you) and the frame's mapping.
 let layer: THREE.Object3D = new THREE.Group()
@@ -2754,3 +2752,23 @@ export const ARRIVE: Record<string, number> = {
   heal: 0, regen: 0, aegis: 0, doom: 1000, execute: 1650, shroud: 0,
 }
 
+
+/** Dec 15: what the Enchanter's effects (enchanterFx.ts) draw with: the same particles, layer and helpers. */
+export const kit = {
+  glow: (p: THREE.Vector3, v: THREE.Vector3, c: THREE.Color, size: number, life: number, now: number, grow = 0, grav = 0) => glow.emit(p, v, c, size, life, now, grow, grav),
+  dust: (p: THREE.Vector3, v: THREE.Vector3, c: THREE.Color, size: number, life: number, now: number, grow = 0, grav = 0) => dust.emit(p, v, c, size, life, now, grow, grav),
+  layer: () => layer,
+  camera: () => camera,
+  fade,
+  faceTo,
+  freeGroup,
+  trailRate,
+  trailSize,
+  trailLife,
+  count,
+  rnd,
+  coverMesh,
+  noise: NOISE,
+  uTime,
+  glowSprite,
+}

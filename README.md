@@ -9,14 +9,15 @@ air to cast, and fight bots or other players online. Uses your webcam; video nev
 
 ## How to play
 
-1. **Charge:** sign a letter with one hand: F Fire, I Ice, L Lightning, E Earth, W Water, A Angelic, U Unholy.
-2. **Draw:** trace a shape with the other hand's index finger: a line, an H, a circle, or the element's signature.
-3. **Throw:** push your hand toward the camera.
+Pick one of three classes (**Elementalist**, **Summoner**, or **Enchanter**):
 
-Elements counter each other (Water > Fire > Ice > Earth > Lightning > Water; Angelic and Unholy counter each other).
-Parry by pushing both hands just before a hit. Sign C and two elements for combos.
+1. **Charge:** sign with one hand (e.g. ASL letters F Fire, I Ice, L Lightning, E Earth, W Water for Elementalist; custom signs for Summoner; polarity charges for Enchanter).
+2. **Draw:** trace a shape with the other hand's index finger (line, H, signature, or combo).
+3. **Cast:** open your signing hand and push (or pull/drop for class moves).
 
-**Modes:** a tower of 13 bots, a training dummy, a tutorial, and online play (Casual 1v1 and 2v2, custom rooms).
+Parry incoming spells by pushing both hands just before a hit. Elementalist can sign C + two elements for combos, or pull back and hold for a Super.
+
+**Modes:** a tower of 13 bots, a training dummy, an interactive 3D tutorial, and online play (Casual 1v1 and 2v2, custom rooms).
 
 ## Privacy
 
@@ -33,7 +34,7 @@ npm run dev --prefix apps/web      # the game, http://localhost:5173
 npm run dev --prefix server        # online play
 ```
 
-Useful: `npm run lint --prefix apps/web`, `npm run sim --prefix apps/web` (bot ladder sim), `npm run build --prefix apps/web`.
+Useful: `npm run lint --prefix apps/web`, `npm run sim --prefix apps/web` (bot ladder), `npm run sim:classes --prefix apps/web` (class balance), `npm run build --prefix apps/web`.
 
 ## Tech
 

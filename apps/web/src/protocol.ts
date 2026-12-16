@@ -98,7 +98,7 @@ export interface SeatInfo {
 
 export type ServerMsg =
   | { t: 'welcome'; resumed: boolean; name: string; guest: boolean } // resumed = you were put back into your room; name = what others see you as (guests: "Guest48213")
-  | { t: 'lobby'; code: string; seats: SeatInfo[]; you: number; host: number; quick?: boolean; ranked?: boolean; counting?: boolean; map: MapId | null; field: MapId } // map = the host's pick (null = random), field = where this match is played; counting = the setup countdown is on (who's Ready changes during it); host = the seat that sets HP; duo = a Duo Tower room; quick = made by the queue; ranked = a Ranked match (no rematch)
+  | { t: 'lobby'; code: string; seats: SeatInfo[]; you: number; host: number; quick?: boolean; ranked?: boolean; counting?: boolean; map: MapId | null; field: MapId } // map = the host's pick (null = random), field = where this match is played; counting = the setup countdown is on (who's Ready changes during it); host = the seat that sets HP; quick = made by the queue; ranked = a Ranked match (no rematch)
   | { t: 'rated'; before: number; after: number; games: number; won: boolean } // your Ranked rating after a match (games = Ranked matches played, placements included)
   | { t: 'queue'; queue: QueueInfo } // your place in quick match (sent on every change)
   | { t: 'party'; party: PartyInfo | null }
@@ -129,4 +129,4 @@ export interface StateFields extends CombatView {
 /** Fields that count down (ms left). On the wire they're end times on the server's clock (0 = none), so they
  *  stay the same between events and aren't resent; the browser counts them down itself. */
 // `power` is sent the same way: for each weakened element, the time it's back to full power (POWER_DECAY_MS per 30%).
-export const COUNTDOWNS = ['silenced', 'chillMs', 'fizzled', 'staggered', 'locked', 'recover', 'mirror', 'doom', 'shroud', 'guard', 'exposed', 'soaked', 'grounded', 'aegisMs', 'blessed', 'fog', 'noHeal', 'glacier'] as const satisfies readonly (keyof CombatView)[]
+export const COUNTDOWNS = ['silenced', 'chillMs', 'fizzled', 'staggered', 'locked', 'recover', 'doom', 'shroud', 'guard', 'exposed', 'soaked', 'grounded', 'aegisMs', 'blessed', 'fog', 'noHeal', 'glacier'] as const satisfies readonly (keyof CombatView)[]

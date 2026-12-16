@@ -112,6 +112,7 @@ export const DUMMY_COMBOS = COMBOS_ON ? Object.keys(COMBO_SHAPE) : []
 export const ALL_DUMMY_SPELLS = [...DUMMY_ELEMENTS, ...DUMMY_COMBOS].flatMap((el) => shapesFor(el).map((sh) => `${el}:${sh}`))
 export const DUMMY_POOL2_KEY = 'spells-dummy-pool-2' // the second enemy's spells
 export const DUMMY_TWO_KEY = 'spells-dummy-two' // '1' = a second enemy
+export const DUMMY_ALLY_KEY = 'spells-dummy-ally' // '1' = a teammate dummy too (Dec 16)
 export function loadDummyPool(key = DUMMY_POOL_KEY): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(key) ?? 'null')
@@ -230,3 +231,18 @@ export function saveChatter(on: boolean) {
   }
 }
 
+
+export function loadDummyAlly() {
+  try {
+    return localStorage.getItem(DUMMY_ALLY_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+export function saveDummyAlly(on: boolean) {
+  try {
+    localStorage.setItem(DUMMY_ALLY_KEY, on ? '1' : '0')
+  } catch {
+    /* not saved */
+  }
+}

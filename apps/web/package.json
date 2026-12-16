@@ -13,11 +13,6 @@
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",
-    "@fontsource/kavoon": "^5.3.0",
-    "@fontsource/lilita-one": "^5.3.0",
-    "@fontsource/nunito": "^5.3.0",
-    "@fontsource/pixelify-sans": "^5.3.0",
-    "@fontsource/press-start-2p": "^5.3.0",
     "@fontsource/rubik": "^5.3.0",
     "@mediapipe/tasks-vision": "^0.10.14",
     "react": "^19.1.0",

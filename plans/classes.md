@@ -1,16 +1,15 @@
-# Classes (Dec 13, 2026)
+# Classes (updated Dec 16, 2026)
 
-A first **Summoner** is playable in Training (Dummy settings, Class), on the `classes` branch. Bots, online and real art aren't built. Hexer is parked: nothing moves to it yet.
+All three classes — **Elementalist**, **Summoner**, and **Enchanter** (`plans/enchanter.md`) — are playable in Training and the Tutorial. Bots and online support for Summoner/Enchanter are next.
 
 ## Why
-More content and different ways to play, without more charges on one wizard. Each class has a small set of charges
-and its own feel. Aim for three classes; more would mean more balancing for little that's distinct.
+More content and different ways to play, without more charges on one wizard. Each class has a small set of charges and its own feel. Aim for three classes; more would mean more balancing for little that's distinct.
 
 | Class | How it wins |
 |---|---|
-| **Elementalist** | Direct hits. Today's game, unchanged for now |
-| **Summoner** | Managing familiars that fight beside it |
-| **Hexer** (parked) | Effects over time, setups and payoffs |
+| **Elementalist** | Direct hits, combos, and Super timing mix-ups |
+| **Enchanter** | Polarity casting: curses/timers + offensive buffs (`plans/enchanter.md`) |
+| **Summoner** | Managing temporary familiars, stances, and Pack commands |
 
 ## Rules for every class (Decided)
 - Everyone can parry. Beyond that, each class defends in its own way.
@@ -144,6 +143,42 @@ fades 30% slower, and its attacks set off dust without an order. Raven: each par
 sooner. Dragon: nothing. They were tuned so no pair is favoured (all within 86 to 111% of the average pair, see balance.md),
 and paid for by fading faster (10% a second, was 8%).
 
+**Stances (built Dec 15 for sims and Training; flip: the familiar's sign + an H)**
+
+Stances carry over (Dec 15): a familiar remembers its last stance for the rest of the fight, so the next one you call comes out in it. A flip is a choice for the fight, not for a few seconds.
+
+Flip drawing (Dec 15): an H. It's already in the Summoner shape model (it was the Wand's heavy, now unused), so nothing needs retraining, and players already know it from the Elementalist's heavies. Not checked with real strokes on the Summoner model yet.
+
+Stance visual (Dec 15, final for now): low clutter. Second stance: a small faint "2" on the ground beside the familiar's circle, in its colour; first stance shows nothing; the circle also turns the other way. Links: no thread and no icons; the pair's summon circles pulse together. What each link does is taught in the Summoner lesson.
+
+Built numbers: flip costs 15% life; Guard bites back for 13 on the Wolf's cadence; Rampart (Golem B, Dec 15, replaced Shelter) blocks up to 22 off every hit on you at 0.02 life a point, and what it can't pay for hits you (no endless blocking); an order still throws; Mend (Fairy B, replaced Tend) heals you 5 a turn, about 10 over a Fairy's life vs 36 from a full dust pop (dust stays the bigger reward). Shelter and Tend were cut because they saved familiar life that drains on a timer anyway (sims: picked under 1%); Drain is 1.8x stronger with no cancel; Spray hits for 9 every 2.2 s. See balance.md Dec 15.
+
+Why: most Summoner choices are about the pair (which two, when to Rally or Intercept). Once a familiar is out, its
+only choice of its own is the order, the same "act now" trade for all five. The user wants management to be about
+each familiar too, without adding more attacks (that's the Elementalist's identity). This replaces the Dec 14 rule
+of no more control over single familiars.
+
+Each familiar has two stances. One cast (sign + a short new drawing, e.g. a small circle) flips the one you sign.
+Flipping costs some life (number to tune), so switching back and forth has a price. Familiars arrive in stance A.
+The stance shows on the model (pose and glow colour), so the opponent can always read it.
+
+| Familiar | A (today) | B | Decision |
+|---|---|---|---|
+| Wolf | Hunt: bites stack 8, 13, 19 | Guard: bites whoever hits you, no stacking | Pressure, or punish their attacks? |
+| Golem | Stone for you | Stone for its partner | Protect yourself, or your setup? |
+| Fairy | Dusts the foe | Tends its partner: fades slower, heals a little when a hit lands | Raise the payoff, or make it last? |
+| Raven | Ring, then cancel | Drain: no cancel, stronger power drain | Threaten one cast, or starve them? |
+| Dragon | Charges one big blast | Spray: small breaths often, no blast | One parryable spike, or steady chip? |
+
+- **Rule:** each B is weaker overall than A but strong against one play style, so neither stance is the default.
+  Check with a short class sim per stance.
+- **Counterplay:** each stance has its own answer, the opponent sees which one is on, and you're open while you flip.
+- **Load:** two states per familiar, two familiars at most. Everything is on screen.
+- **Links:** they stay as they are. Check that no stance plus link pair becomes the default.
+- **Open:** the flip drawing, the life cost, whether a flip restarts the timer like an order does, and how Guard picks
+  a target in 2v2. Answer the `plans/ai-new-spells.md` questions and do a meta-fit check per stance before building.
+  The Summoner balance freeze still holds, so set numbers only once this is built and played.
+
 **Familiars (accepted Dec 13, numbers to tune)**
 
 Identity (Decided): a lasting ally that keeps acting and keeps demanding the opponent's attention. Test for each one:
@@ -185,15 +220,7 @@ All of these scale with the familiar's life.
 - Don't call custom signs ASL. Have a fluent signer check them.
 - The first version uses shapes the model already knows.
 
-**Next**
-1. Playtest in Training with a real hand.
-2. Bots: answer the questions in `plans/ai-new-spells.md` first.
-3. Online: the server only accepts element signs today, and familiar life must be sent in a form that holds still
-   between casts, like `powerEnds`.
-4. Familiar models and all Summoner effects: first version built (Dec 13), from `blender/build_familiars.py` and `arena3d/familiarFx.ts`, `familiarMarks.ts`. Polish after playtesting.
-
-## Parked: Hexer
-Ideas only, not thought through. Don't build or move anything.
-- Doom, Execute, poison, traps: effects on timers that set up a payoff.
-- Unholy, and maybe Angelic, could move here from the Elementalist. Undecided; both are switched off for now.
-- Element combos stay with the Elementalist.
+## Next
+1. Playtest all three classes in Training with a real hand.
+2. Per-class bots: answer the questions in `plans/ai-new-spells.md` first.
+3. Online: wire Summoner and Enchanter sign/shape models, `cls` seats, and `packCmd`/`enchCmd` into `server/index.ts` and `protocol.ts`.

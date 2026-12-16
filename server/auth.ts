@@ -262,11 +262,11 @@ export async function handleAuth(req: IncomingMessage, res: ServerResponse, enab
   if (path === '/api/search' && method === 'GET') {
     const q = String(url.searchParams.get('q') ?? '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 16)
     if (q.length < 2) return json(res, 200, { results: [] }), true
-    const limit = Math.min(SEARCH_MAX, Math.max(1, Number(url.searchParams.get('limit')) || SUGGEST_MAX))
+    const limit = Math.min(SEARCH_MAX, Math.max(1, Math.floor(Number(url.searchParams.get('limit'))) || SUGGEST_MAX))
     const r = await db.query(
       `SELECT u.username, u.portrait, r.rating, r.games FROM users u LEFT JOIN ratings r ON r.user_id = u.id AND r.queue = 'ranked1v1'
-       WHERE u.username_lower LIKE $1 ORDER BY u.username_lower LIMIT ${limit}`,
-      [q.replace(/_/g, '\\_') + '%'],
+       WHERE u.username_lower LIKE $1 ORDER BY u.username_lower LIMIT $2`,
+      [q.replace(/_/g, '\\_') + '%', limit],
     )
     const results = r.rows.map((x) => ({ name: x.username, portrait: x.portrait, rating: x.games >= PLACEMENTS ? Math.round(x.rating) : null }))
     json(res, 200, { results }, renewCookie)

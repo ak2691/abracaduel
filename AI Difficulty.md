@@ -1,6 +1,8 @@
 # Practice AI: how each opponent plays
 
-The practice ladder has 13 opponents. The first 8 are intro bots that each teach one thing; the last 5 are full wizards that get faster and smarter as you climb. Numbers come from the `AI` table in `apps/web/src/battle.ts` (keep this file in sync when it changes).
+> **Note:** The current 13-bot Elementalist ladder is frozen and will be replaced by per-class difficulty (`docs/agent-rules.md`). Do not re-tune these bots.
+
+The practice ladder has 13 opponents. The first 8 are intro bots that each teach one thing; the last 5 are full wizards that get faster and smarter as you climb. Numbers come from the `AI` table in `apps/web/src/battle.ts`.
 
 ## The ladder
 
