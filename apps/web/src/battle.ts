@@ -1742,6 +1742,11 @@ export function dummyPick(pool: string[], shrouded: boolean): [string, string] {
 export class DummyArena implements Arena {
   cls: ClassId = 'elementalist' // your class (takes effect on reset)
   lesson = false // the Summoner lesson: familiars don't tire (takes effect on reset)
+  /** Lessons and the tutorial: familiars don't tire or die, starting now. */
+  setLesson(on: boolean) {
+    this.lesson = on
+    this.combat.ageless = on
+  }
   private combat = new Combat({ dummy: true, trainee: true })
   attacking = false
   castPct = 100 // cast time, as a share of the default (charge + draw + ready); 50 = twice as fast

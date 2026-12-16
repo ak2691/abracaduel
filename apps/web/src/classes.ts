@@ -73,6 +73,9 @@ export const CADENCE_MS: Record<FamiliarId, number> = { wolf: 2500, dragon: 8000
 // Life is a familiar's HP and time left; strength is locked to its letter's power when called.
 export const CALL_COST = 1.5 // power a call takes, in 30% steps; it starts coming back only once the familiar is gone
 export const LIFE_DRAIN = 0.1 // per second (Dec 14: was 0.08, to pay for links)
+/** Dec 16: a familiar out on its own fades this much slower (0.6 made the Summoner too strong in sims), so the first one isn't half gone by the time its partner
+ *  arrives. With two out, the drain is unchanged. */
+export const ALONE_FADE = 0.75
 export const LIFE_HIT = 0.01 // per point of direct damage its wizard takes
 export const LIFE_DOT = 0.006 // per point of burn / Storm pulse damage its wizard takes
 /** How fast each one fades with time (1 if not listed). The two that build something up get longer to finish it: the

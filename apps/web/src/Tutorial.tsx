@@ -287,6 +287,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
   const [done, setDone] = useState<Record<string, number[]>>({})
   const [passed, setPassed] = useState<string | null>(null) // the word shown while the last hit lands
   const [miss, setMiss] = useState<{ text: string; t: number } | null>(null) // what went wrong just now
+  const [howTo, setHowTo] = useState(false) // the step's full how-to window (Dec 16)
   const [picking, setPicking] = useState(false) // the All lessons window (Dec 16)
   const [tucked, setTucked] = useState(false) // phones: the card slid off to the right edge (Dec 16)
   const [count, setCount] = useState(0) // casts so far (Power), or 1 once the left dummy is hit (Pick your target)
@@ -410,6 +411,12 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
     setPicking(false)
   }, [])
   const closePick = useCallback(() => setPicking(false), [])
+  const openPick = useCallback(() => setPicking(true), [])
+  const closeHowTo = useCallback(() => setHowTo(false), [])
+  const howToLessons = useCallback(() => {
+    setHowTo(false)
+    setPicking(true)
+  }, [])
   const list = useMemo(() => CHAPTERS.map((c) => ({ id: c.id, name: c.name, color: c.color, got: done[c.id]?.length ?? 0, n: c.steps.length })), [done])
   if (!step && summoner)
     return (
@@ -430,7 +437,13 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
         </div>
       </div>
     )
-  if (!step) return <EndCard chapters={list} onOpen={openChapter} />
+  if (!step)
+    return (
+      <>
+        {picking && <LessonsModal chapters={list} current={ch} onOpen={openChapter} onClose={closePick} />}
+        <EndCard onPick={openPick} />
+      </>
+    )
 
   const signHand = drawHand === 'right' ? 'left' : 'right'
   const charge = fight.charge.player
@@ -480,7 +493,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
       case 'hands':
         return { text: 'Sit back and hold both hands up', hint: `Your ${signHand} hand signs, your ${drawHand} hand draws`, pic: { hands: 'both' } }
       case 'parry':
-        return { text: 'Push both hands at the camera when the ring turns white', hint: 'The spell flies back at them', pic: { hands: 'parry' } }
+        return { text: 'When the Earth rock is about to hit you and its ring turns white, push both open hands at the camera', hint: 'Too early or too late and it hits you. A parry sends it back at them', pic: { hands: 'parry' } }
       case 'power':
         return { text: `Cast any ${POWER_CASTS} spells`, hint: 'Each cast drains that element at the bottom of the screen. Low power hits softer', pic: { sign: 'F' }, color: chargeInfo('F').color }
       case 'lob':
@@ -508,7 +521,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
     if ('shape' in p) return ['Draw', sub || `${drawHand} hand, then open your ${signHand} hand, all 5 fingers`]
     if ('aim' in p) return [`Aim ${p.aim}`, 'then push']
     if (p.hands === 'both') return ['Hands up', 'both hands']
-    if (p.hands === 'parry') return ['Push both', 'when it turns white']
+    if (p.hands === 'parry') return ['Push both', 'as the rock\'s ring turns white']
     if (p.hands === 'open') return [`Open ${signHand} hand`, 'all 5 fingers, then push it at the camera']
     return [now.at === 0 ? 'Open hand' : now.text.split(' ')[0], `${signHand} hand`]
   })()
@@ -516,10 +529,12 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
   return (
     <>
     {picking && <LessonsModal chapters={list} current={ch} onOpen={openChapter} onClose={closePick} />}
+    {howTo && <HowToModal step={step} drawHand={drawHand} onClose={closeHowTo} onLessons={onClose ? undefined : howToLessons} onLeave={onClose} />}
     <div className={`coach ${passed ? 'passed' : ''} ${step.kind === 'two' ? 'two' : ''} ${tucked ? 'tucked' : ''}`} style={{ '--el': now.color ?? chapter.color } as React.CSSProperties} role="status">
       {/* Phones: × hides the drawer; the "?" tab left on the edge brings it back. */}
-      <button className={tucked ? 'gd-tab' : 'gd-hide'} onClick={() => setTucked((t) => !t)} aria-label={tucked ? 'Show the tutorial' : 'Hide the tutorial'}>
-        {tucked ? '?' : '×'}
+      {/* Phones: the dash folds the card into a tab on the edge that names the current move; the tab opens it again. */}
+      <button className={tucked ? 'gd-tab' : 'gd-hide'} onClick={() => setTucked((t) => !t)} aria-label={tucked ? 'Show the tutorial' : 'Fold the tutorial away'}>
+        {tucked ? short[0] : '–'}
       </button>
       <div className="gd-chap">{chapter.name}</div>
       <div className="gd-short">
@@ -581,7 +596,9 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, summoner, lesson, o
         <button className="gd-back" onClick={() => setI(Math.max(0, i - 1))} disabled={i === 0} aria-label="Previous step">
           <Chevron dir="left" />
         </button>
-        {onClose ? <button className="gd-mid" onClick={onClose}>Close</button> : <button className="gd-mid" onClick={() => setPicking(true)}>All lessons</button>}
+        <button className="gd-how" onClick={() => setHowTo(true)} aria-label="How to do this step">
+          ?
+        </button>
         <button className="gd-next" onClick={next} aria-label={passed ? 'Next step' : 'Skip this step'}>
           <Chevron dir="right" />
         </button>
@@ -614,23 +631,122 @@ const LessonsModal = memo(function LessonsModal({ chapters, current, onOpen, onC
   )
 })
 
-/** A chapter is finished: the others to pick from. Memoized, since the fight keeps redrawing the page behind it. */
-const EndCard = memo(function EndCard({ chapters, onOpen }: { chapters: { id: string; name: string; color: string; got: number; n: number }[]; onOpen: (id: string) => void }) {
+/** A chapter is finished: one button opens every lesson in a window. */
+const EndCard = memo(function EndCard({ onPick }: { onPick: () => void }) {
   return (
     <div className="coach end">
       <div className="gd-text">
-        <b className="gd-title">You're ready!</b>
-        <p className="gd-hint">Go fight a wizard, or learn more</p>
+        <b className="gd-title">Lesson done!</b>
       </div>
       <div className="gd-list">
-        {chapters.map((c) => (
-          <button key={c.id} style={{ '--el': c.color } as React.CSSProperties} onClick={() => onOpen(c.id)}>
-            <b>{c.name}</b>
-            <small>
-              {c.got >= c.n ? 'Done' : `${c.n} steps`}
-            </small>
+        <button onClick={onPick}>
+          <b>All lessons</b>
+        </button>
+      </div>
+    </div>
+  )
+})
+
+type HandPic = { img: string; push?: boolean } | { shape: string } | { rest: true }
+type Stage = { label: string; sign: HandPic; draw: HandPic; note: string }
+const ONE = '/hands/asl-one.png'
+const FIVE = '/hands/asl-five.png'
+
+/** Dec 16: what both hands do at every stage of a step, shown all at once. */
+function stagesFor(step: Step, drawHand: Hand): Stage[] {
+  const sh = drawHand === 'right' ? 'left' : 'right'
+  if (step.kind === 'hands')
+    return [{ label: 'Hands up', sign: { img: '/asl/F.png' }, draw: { img: ONE }, note: `Sit back so both hands fit in the camera. Your ${sh} hand signs, your ${drawHand} hand draws` }]
+  if (step.kind === 'parry')
+    return [
+      { label: 'Watch', sign: { rest: true }, draw: { rest: true }, note: 'The dummy throws an Earth rock at you. Watch the ring around it' },
+      { label: 'Push both', sign: { img: FIVE, push: true }, draw: { img: FIVE, push: true }, note: 'Just before it hits, when its ring turns white, push both open hands at the camera. It flies back at them' },
+    ]
+  const [el, shape] = step.kind === 'spell' ? [step.el, step.shape] : step.kind === 'counter' ? ['W', COUNTER] : step.kind === 'lob' ? ['E', 'h'] : ['F', 'line']
+  const sd = SUMMON_SIGN_DESC[el]
+  const signs = SUMMON_CHARGES[el] ? [SUMMON_CHARGES[el].letter] : signsFor(el)
+  const signPic: HandPic = { img: signImg(sd ? el : signs[0]) }
+  const what = sd ? `the ${sd.name} sign` : signs.join(', then ')
+  const drawn = el === PACK ? 'line' : shape
+  const packMove: Record<string, string> = { line: 'Push', aegis: 'Pull' }
+  const move = step.kind === 'spell' ? (el === PACK ? packMove[shape] ?? 'Push' : step.move ?? 'Push') : 'Push'
+  const moveNote: Record<string, string> = {
+    Push: `Push your open ${sh} hand toward the camera`,
+    Pull: `Pull your open ${sh} hand back, away from the camera`,
+    Drop: `Move your open ${sh} hand straight down`,
+    Lift: `Move your open ${sh} hand straight up`,
+  }
+  let last = moveNote[move] ?? moveNote.Push
+  if (step.kind === 'counter') last = 'Wait until the dummy charges Fire, then push your open hand at the camera'
+  if (step.kind === 'lob') last = `Pull your open ${sh} hand back, hold it up to 2 seconds, then push. A longer hold hits harder`
+  if (step.kind === 'two') last = `Move your open ${sh} hand into the left or right part of your camera, then push. That side's dummy gets hit`
+  return [
+    { label: 'Sign', sign: signPic, draw: { img: ONE }, note: `Make ${what} with your ${sh} hand. Hold your ${drawHand} index finger up, ready to draw` },
+    { label: 'Draw', sign: signPic, draw: { shape: drawn }, note: `Keep the sign up. Draw this in the air with your ${drawHand} index finger` },
+    { label: 'Open', sign: { img: FIVE }, draw: { rest: true }, note: `Open your ${sh} hand, all 5 fingers spread. Your ${drawHand} hand can rest` },
+    { label: move, sign: { img: FIVE, push: true }, draw: { rest: true }, note: last },
+  ]
+}
+
+function HandBox({ pic, side }: { pic: HandPic; side: string }) {
+  return (
+    <figure className="gh-hand">
+      {'img' in pic ? (
+        <img src={pic.img} alt="" className={pic.push ? 'push' : ''} />
+      ) : 'shape' in pic ? (
+        <svg viewBox="-2 -2 44 44">
+          <path d={SHAPE_PATHS[pic.shape]} className="tut-ghost" />
+          <path d={SHAPE_PATHS[pic.shape]} pathLength={1} className="tut-draw" />
+          <circle cx={SHAPE_STARTS[pic.shape][0]} cy={SHAPE_STARTS[pic.shape][1]} r="2" fill="#fff" />
+        </svg>
+      ) : (
+        <img src={ONE} alt="" className="rest" />
+      )}
+      <figcaption>{side}</figcaption>
+    </figure>
+  )
+}
+
+/** The "?" window: every stage of the step with both hands, top to bottom. Memoized (the fight redraws behind it). */
+const HowToModal = memo(function HowToModal({ step, drawHand, onClose, onLessons, onLeave }: { step: Step; drawHand: Hand; onClose: () => void; onLessons?: () => void; onLeave?: () => void }) {
+  const stages = useMemo(() => stagesFor(step, drawHand), [step, drawHand])
+  const sh = drawHand === 'right' ? 'Left' : 'Right'
+  const dh = drawHand === 'right' ? 'Right' : 'Left'
+  const title = step.title ?? spellName((step as { el: string }).el, (step as { shape: string }).shape)
+  return (
+    <div className="gd-modal" onClick={onClose}>
+      <div className="gd-modal-box gh-sheet" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="gd-modal-head">
+          <b>{title}</b>
+          <button onClick={onClose} aria-label="Close">
+            ×
           </button>
-        ))}
+        </div>
+        <ol className="gh-list">
+          {stages.map((st, k) => (
+            <li key={k}>
+              <b className="gh-label">{st.label}</b>
+              <div className="gh-hands">
+                {drawHand === 'right' ? (
+                  <>
+                    <HandBox pic={st.sign} side={sh} />
+                    <HandBox pic={st.draw} side={dh} />
+                  </>
+                ) : (
+                  <>
+                    <HandBox pic={st.draw} side={dh} />
+                    <HandBox pic={st.sign} side={sh} />
+                  </>
+                )}
+              </div>
+              <p>{st.note}</p>
+            </li>
+          ))}
+        </ol>
+        <div className="gh-foot">
+          {onLessons && <button onClick={onLessons}>All lessons</button>}
+          {onLeave && <button onClick={onLeave}>Leave the lesson</button>}
+        </div>
       </div>
     </div>
   )

@@ -1259,3 +1259,12 @@ Read: it's the shape of the two kits. The pack deals damage on its own while the
 Blight: while it lasts, the target's familiars fade 2x (BLIGHT_FADE). Hex Bomb pop: each familiar also loses its damage as life, like a hit on its wizard (BOMB_PACK 1).
 Ench vs Summ (seed 2, beginner to expert): 72 30 44 52 (was 37 31 32 26). Stronger (fade 3x, pop 2x): 95 65 40 33, too much low down. Kept the base numbers.
 Ench vs Elem unaffected (no pack). Beginner 72 and Average 30 are swingy; recheck after a playtest.
+
+## Dec 16: a familiar alone fades slower (built)
+
+Playtest (tutorial): a lone familiar was half gone before its partner arrived. A familiar out on its own now fades at ALONE_FADE 0.75 of the normal rate (about 13 s instead of 10 s); two out fade as before.
+Summ vs Elem, average, 2 rounds x 200 (rough): base 40%, 0.6 gave 55% (too strong), 0.75 gave 40%. Kept 0.75.
+Ench vs Summ at these short settings came out 0% with or without the change (the short run is broken for this matchup, not this change); recheck with the full run.
+Tutorial and lessons: familiars don't fade and never drop below 30% life (orders and hits can't use them up), so new players have time to try each order.
+Full run, seed 2, after fixing the sim (its drawing-time table lacked the Enchanter's new drawings, so the sim Enchanter only cast Light Hex and lost every fight):
+Ench vs Summ (beginner to expert): 44 45 38 58. Ench vs Elem: 51 52 60 59. Close to even overall; the Enchanter edges the Elementalist at skilled and expert. Most Enchanter buffs (Pull casts) are under 3% and Detonate is unused: the sim's weights rarely pick them, so they may be weak or just under-scripted.

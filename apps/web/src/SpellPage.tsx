@@ -151,7 +151,9 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   // The fight: practice (AI enemy) or online (server). Polled on its own timer, separate from the camera loop.
+  // Dec 16: in the tutorial familiars never fade or die, so new players have time to try every order.
   const dummy = useRef(new DummyArena())
+  if (mode === 'tutorial' && !dummy.current.lesson) dummy.current.setLesson(true)
   const [dummyAttacks, setDummyAttacksState] = useState(false)
   // The tutorial has its own plain dummy: defaults only, never the training dummy's saved settings.
   const tut = mode === 'tutorial'
@@ -315,7 +317,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const endLesson = () => {
     setLesson(false)
     counterTry.current = false
-    dummy.current.lesson = false
+    dummy.current.lesson = mode === 'tutorial'
     dummy.current.pool = dummyPool
     setTwoFoes(loadDummyTwo(), false)
     setDummyAttacks(false)

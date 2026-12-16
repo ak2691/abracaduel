@@ -3,7 +3,7 @@
 import { COMBO, COMBOS_ON, COMBO_CHARGES, COMBO_MIX, COUNTER, COUNTERS_ON, ELEMENTS, FORMS, MIXABLE, PUNCHES, QUICK, beats, chargeInfo, comboOf, elementOn, isMixCounter, isValidSpell, mixBeats, mixCounter, spellName } from './spells'
 
 import {
-  BITE, BLAST, BREATH_CURVE, BREATH_MS, CADENCE_MS, CALL_COST, DUST_DMG, DUST_HEAL, DUST_MAX, DUST_MS, ENCH, ENCHANTER_CHARGES, FADE, GEM_DMG, HIT_LOSS, INTERCEPT_MS, LINK, INTERCEPT_CAP, INTERCEPT_MULT, LIFE_DOT, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, LIFE_RALLY, PACK, PACK_FIRST_MS, PACK_MAX, PECK, PECK_DRAIN, PECK_HEAL_MULT, PECK_TICKS,
+  ALONE_FADE, BITE, BLAST, BREATH_CURVE, BREATH_MS, CADENCE_MS, CALL_COST, DUST_DMG, DUST_HEAL, DUST_MAX, DUST_MS, ENCH, ENCHANTER_CHARGES, FADE, GEM_DMG, HIT_LOSS, INTERCEPT_MS, LINK, INTERCEPT_CAP, INTERCEPT_MULT, LIFE_DOT, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, LIFE_RALLY, PACK, PACK_FIRST_MS, PACK_MAX, PECK, PECK_DRAIN, PECK_HEAL_MULT, PECK_TICKS,
   STANCE, STANCE_NAME, STANCE_SHAPE, summonName, STONE_BLOCK, STONE_THROW, STRIKE_FIRST_MS, STRIKE_MS, SUMMON_CHARGES, SUMMON_SHAPE, SWOOP_FLY_MS, SWOOP_LOCK_MS, isEnchanterCharge, isFamiliar, type ClassId, type FamiliarId, type Stance,
 } from './classes'
 import {
@@ -20,6 +20,9 @@ const bump = (r: Record<string, number>, k: string) => (r[k] = (r[k] ?? 0) + 1)
 // Bolts, notes and floats share one count that never restarts: the 3D view, hit shakes and sounds remember the ids they've
 // shown, so a new fight starting over at 0 had its first spells skipped as already shown (Dec 12, the tutorial).
 let nextId = 0
+
+/** Dec 16: in lessons a familiar keeps at least this much life, so new players can't lose it while learning. */
+const AGELESS_FLOOR = 0.3
 
 export class Combat {
   /** Per-fighter match stats (online results). */
@@ -89,7 +92,7 @@ export class Combat {
   private aegisReadyAt: Record<Fid, number> = {} // Dec 15: Enchanter Aegis cooldown
   private stanceOf: Record<Fid, Partial<Record<FamiliarId, Stance>>> = {} // Dec 15: each familiar's last stance; the next call keeps it
   private lastCastEl: Record<Fid, string | null> = {} // the last charge each fighter cast
-  ageless = false // the Summoner lesson: familiars don't tire with time
+  ageless = false // lessons and the tutorial: familiars don't tire with time and never drop below AGELESS_FLOOR
   private packTick = 0 // when the packs were last advanced
   private dust: Record<Fid, { n: number; power: number; until: number; by: Fid } | null> = {} // power: each dust's strength, added up
   private pecked: Record<Fid, { left: number; next: number; power: number } | null> = {}
@@ -417,6 +420,7 @@ export class Combat {
   }
   private spend(side: Fid, f: Familiar, life: number, now: number) {
     f.life -= life
+    if (this.ageless) f.life = Math.max(AGELESS_FLOOR, f.life) // lessons: orders and hits can't use a familiar up
     if (f.life > 0 || !this.pack[side].includes(f)) return
     this.dismiss(side, f, now)
     this.float(side, `${SUMMON_CHARGES[f.id].name} gone`, SUMMON_CHARGES[f.id].color, now)
@@ -605,7 +609,7 @@ export class Combat {
           this.jinxed[s] > now ||
           (this.hexBomb[s] !== null && this.hexBomb[s] !== undefined && this.hexBomb[s]!.until > now) ||
           this.doomAt[s] > now
-        if (!this.ageless) this.spend(s, f, (dt / 1000) * LIFE_DRAIN * (FADE[f.id] ?? 1) * (cursed ? ENCH.CURSE_PACK_FADE : 1) * (this.mate(s, f)?.id === 'fairy' ? LINK.fairy : 1), now)
+        if (!this.ageless) this.spend(s, f, (dt / 1000) * LIFE_DRAIN * (FADE[f.id] ?? 1) * (cursed ? ENCH.CURSE_PACK_FADE : 1) * (this.mate(s, f)?.id === 'fairy' ? LINK.fairy : 1) * (this.pack[s].length === 1 ? ALONE_FADE : 1), now)
       }
       if (stunned) continue
       for (const f of this.pack[s]) {

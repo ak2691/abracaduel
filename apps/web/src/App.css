@@ -1247,6 +1247,36 @@ html[data-theme] .gd-modal-list button { flex: none; display: flex; align-items:
 html[data-theme] .gd-modal-list button:hover { background: #33364f; }
 html[data-theme] .gd-modal-list button.on { background: #2e3150; }
 .gd-modal-list small { font-size: 15px; color: #b5b3c2; }
+/* Dec 16: the "?" how-to window: every stage with both hands. */
+html[data-theme] .coach .gd-how { font: 800 22px/1 var(--title, inherit); padding: 0; }
+.gh-foot { display: flex; flex-direction: column; gap: 4px; padding: 0 8px 10px; }
+.gh-foot:empty { display: none; }
+html[data-theme] .gh-foot button { min-height: 48px; border: 0; border-radius: 0; box-shadow: none; background: #2b2e42; color: #f3f1ea; font: 700 18px var(--title, inherit); cursor: pointer; }
+html[data-theme] .gh-foot button:hover { background: #444863; }
+.gh-list { margin: 0; padding: 0 8px 8px; list-style: none; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overscroll-behavior: contain; contain: paint; will-change: scroll-position; }
+.gh-list li { display: grid; grid-template-columns: 74px auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 10px; background: #1c1e30; }
+.gh-label { font: 800 18px/1.1 var(--title, inherit); color: #ffb35a; }
+.gh-hands { display: flex; gap: 6px; }
+.gh-hand { margin: 0; width: 60px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.gh-hand img, .gh-hand svg { width: 56px; height: 56px; object-fit: contain; background: #f3f1ea; }
+.gh-hand svg { background: #2b2e42; }
+.gh-hand img.rest { opacity: .3; background: #2b2e42; }
+.gh-hand img.push { animation: gh-push 1.4s ease-in-out infinite; }
+@keyframes gh-up { from { transform: translateY(40%); opacity: 0; } }
+@keyframes gh-push { 0%, 30% { transform: scale(.82); } 70%, 100% { transform: scale(1.06); } }
+.gh-hand figcaption { font: 600 13px/1 var(--title, inherit); color: #a9a7b6; }
+.gh-list p { margin: 0; font: 500 15px/1.3 var(--title, inherit); color: #e4e2ee; }
+@media (max-width: 519px) {
+  .gd-modal:has(.gh-sheet) { align-items: flex-end; padding: 0; }
+  .gh-sheet { width: 100%; max-height: 88vh; padding-bottom: env(safe-area-inset-bottom); animation: gh-up .2s ease-out; }
+  .gh-sheet::before { content: ''; width: 40px; height: 4px; margin: 8px auto 0; background: #4a4c60; }
+  .gh-list li { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "label label" "hands note"; row-gap: 6px; }
+  .gh-label { grid-area: label; }
+  .gh-hands { grid-area: hands; }
+  .gh-list p { grid-area: note; font-size: 14px; }
+  .gh-hand { width: 52px; }
+  .gh-hand img, .gh-hand svg { width: 50px; height: 50px; }
+}
 @media (max-width: 519px) {
   /* Dec 16: a small drawer on the right, under the foes' bars: step words, a picture with a short line, and one
      row of buttons. The tab on its left slides it off the edge and back. */
@@ -1254,9 +1284,10 @@ html[data-theme] .gd-modal-list button.on { background: #2e3150; }
   .coach.two { top: 142px; } /* two dummies: below both their bars */
   .coach.tucked { transform: translateX(100%); }
   .coach:not(.end) .gd-chap, .coach:not(.end) .gd-text { display: none; }
-  html[data-theme] .coach > .gd-tab { display: flex; position: absolute; left: -34px; top: 0; width: 34px !important; min-width: 0 !important; height: 40px !important; padding: 0 !important; align-items: center; justify-content: center; font: 800 22px/1 var(--title); background: rgba(18, 19, 28, .97) !important; color: #fff !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; cursor: pointer; }
-  html[data-theme] .coach > .gd-hide { display: flex; position: absolute; right: 2px; top: 2px; z-index: 1; width: 30px !important; min-width: 0 !important; height: 30px !important; padding: 0 !important; align-items: center; justify-content: center; font: 400 24px/1 sans-serif; background: none !important; color: #a9a7b6 !important; border: 0 !important; box-shadow: none !important; cursor: pointer; }
-  html[data-theme] .coach > .gd-tab:hover, html[data-theme] .coach > .gd-hide:hover { color: var(--el) !important; }
+  html[data-theme] .coach > .gd-tab { display: flex; position: absolute; left: auto; right: 100%; top: 0; width: auto !important; min-width: 0 !important; height: 44px !important; padding: 0 12px !important; align-items: center; justify-content: center; white-space: nowrap; font: 800 17px/1 var(--title); background: rgba(18, 19, 28, .97) !important; color: var(--el) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; cursor: pointer; }
+  html[data-theme] .coach > .gd-hide { display: flex; position: absolute; right: 2px; top: 2px; z-index: 1; width: 30px !important; min-width: 0 !important; height: 30px !important; padding: 0 !important; align-items: center; justify-content: center; font: 700 26px/1 var(--title); background: none !important; color: #a9a7b6 !important; border: 0 !important; box-shadow: none !important; cursor: pointer; }
+  html[data-theme] .coach > .gd-hide:hover { color: var(--el) !important; }
+  html[data-theme] .coach > .gd-tab:hover { filter: brightness(1.2); }
   .coach.end .gd-tab { display: none; }
   .gd-moves { order: -1; display: flex; gap: 7px; padding-right: 26px; }
   .gd-moves span { font-size: 13px; white-space: nowrap; }
@@ -1272,10 +1303,9 @@ html[data-theme] .gd-modal-list button.on { background: #2e3150; }
   .gd-foot { grid-area: foot; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
   .gd-foot > button { min-height: 38px; padding: 0; }
   .gd-back { display: flex !important; align-items: center; justify-content: center; }
-  .coach:not(.end) .gd-mid { font-size: 0 !important; }
-  .coach:not(.end) .gd-mid::before { content: '\2630'; font-size: 18px; color: #fff; }
   .coach.end { display: flex; flex-direction: column; align-items: stretch; }
-  .gd-list { display: grid; grid-template-columns: 1fr 1fr; max-height: none; }
+  .gd-list { display: grid; grid-template-columns: 1fr; max-height: none; }
+  html[data-theme] .coach.end .gd-list button { white-space: nowrap; }
 }
 /* Phones sideways: picture beside the words, above the camera. */
 @media (max-height: 500px) and (min-width: 520px) {
@@ -1294,7 +1324,8 @@ html[data-theme] .gd-modal-list button.on { background: #2e3150; }
   .coach.end { display: flex; max-height: none; }
   .coach.end { width: min(52vw, 440px); top: 58px; gap: 2px; padding: 3px 8px 4px; }
   .coach.end .gd-hint { display: none; }
-  .gd-list { display: grid; grid-template-columns: 1fr 1fr; max-height: none; }
+  .gd-list { display: grid; grid-template-columns: 1fr; max-height: none; }
+  html[data-theme] .coach.end .gd-list button { white-space: nowrap; }
   html[data-theme] .coach .gd-list button { min-height: 44px; padding: 0 8px; font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .gd-pic .push { animation: none; } .gd-pic .push.flip { transform: scaleX(-1); } }
