@@ -1,6 +1,6 @@
 """Meteor spike counter (mirror of spikeCount in apps/web/src/shapes.ts)."""
-import sys, itertools, numpy as np
-sys.path.insert(0, r'C:\dev\ASLSpeedGame\ml')
+import os, sys, itertools, numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from synth_shapes import resample
 
 def fit_circle(pts):

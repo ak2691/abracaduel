@@ -5,13 +5,14 @@ import { Arena3D } from './view'
 import { PRESETS } from './wizardLooks'
 import type { MapId } from './arenaMaps'
 import type { Difficulty, Snapshot } from '../battle'
-import type { Bolt, Fid } from '../combat'
+import type { Bolt, Fid, Mark } from '../combat'
+import { SUMMON_CHARGES, type FamiliarView } from '../classes'
 
 const canvas = document.getElementById('c') as HTMLCanvasElement
 const view = new Arena3D(canvas, location.search.includes('team'), devicePixelRatio, { ally: location.search.includes('ally'), looks: { player: PRESETS[(new URLSearchParams(location.search).get('me') ?? 'F') as 'F'] }, bot: (new URLSearchParams(location.search).get('bot') ?? undefined) as Difficulty | undefined, map: (new URLSearchParams(location.search).get('map') ?? undefined) as MapId | undefined })
 const fields: Record<string, Record<string, unknown>> = {}
 const bolts: Bolt[] = []
-const snap = new Proxy({ running: true, over: false, bolts, enemyCast: null, aim: { player: 'enemy' } } as Record<string, unknown>, {
+const snap = new Proxy({ running: true, over: false, bolts, marks: [], enemyCast: null, aim: { player: 'enemy' }, summoner: true, fighters: [{ id: 'player', team: 'player', maxHp: 350, cls: 'summoner' }, { id: 'enemy', team: 'enemy', maxHp: 350 }] } as Record<string, unknown>, {
   get(t, k: string) {
     if (k in t) return t[k]
     return (fields[k] ??= {})
@@ -22,7 +23,7 @@ const w = window as unknown as Record<string, unknown>
 w.__cast = (el: string, shape: string, o: Partial<Bolt> = {}) => {
   const by: Fid = o.by ?? 'player'
   const to: Fid = o.to ?? (by === 'player' ? 'enemy' : 'player')
-  bolts.push({ id: id++, from: by === 'player' ? 'player' : 'enemy', by, to, name: '', color: '#ffffff', kind: 'hit', el, shape, tier: 'heavy', fly: 700, power: 1, t: performance.now(), parryable: true, ...o } as Bolt)
+  bolts.push({ id: id++, from: by === 'player' ? 'player' : 'enemy', by, to, name: '', color: '#ffffff', kind: 'hit', el, shape, tier: 'heavy', fly: 700, power: 1, t: Math.max(fake, performance.now()), parryable: true, ...o } as Bolt)
 }
 w.__set = (k: string, fid: Fid, v: unknown) => ((fields[k] ??= {})[fid] = v)
 w.__parry = () => {
@@ -56,7 +57,7 @@ function frame(now: number) {
 }
 requestAnimationFrame(frame)
 w.__view = view
-// ?pull=0.6 (with ?el=E): both wizards hold a Slow spell that far in, to look at the gathering energy.
+// ?pull=0.6 (with ?el=E): both wizards hold a super that far in, to look at the gathering energy.
 const pulling = Number(new URLSearchParams(location.search).get('pull') ?? 0)
 if (pulling) {
   const el = new URLSearchParams(location.search).get('el') ?? 'E'
@@ -71,6 +72,19 @@ w.__step = (n = 60) => {
   for (let i = 0; i < n; i++) {
     fake += 16.7
     view.resize(innerWidth, innerHeight)
+    for (let j = bolts.length - 1; j >= 0; j--) if (fake - bolts[j].t > bolts[j].fly + 300) bolts.splice(j, 1)
     view.frame(snap, null, 'enemy', fake)
   }
 }
+// Familiars: __pack('player', { id: 'wolf', life: 1, step: 2 }, { id: 'dragon', breath: 1 }) puts them out; __order('wolf') attacks
+// (name 'Swoop' for the Raven's strike); __look([x, y, z], [x, y, z]) moves the camera up close (no arguments: back to normal).
+if (new URLSearchParams(location.search).has('summoner')) Object.assign(snap, { summoner: true, fighters: [{ id: 'player', cls: 'summoner' }, { id: 'enemy', cls: 'summoner' }] })
+w.__pack = (fid: Fid, ...list: Partial<FamiliarView>[]) => (w.__set as (a: string, b: string, c: unknown) => void)('familiars', fid, list.map((f) => ({ life: 1, strike: false, stone: false, step: 0, breath: 0, ...f })))
+// __rally(2): that many gems leave their empty slots.
+w.__rally = (n = 2, o: Partial<Bolt> = {}) => {
+  for (let i = 0; i < n; i++) (w.__cast as (a: string, b: string, c: object) => void)('pack', 'gem', { color: SUMMON_CHARGES.pack.color, tier: 'light', fly: 320 + i * 70, ...o })
+}
+w.__order = (el: string, o: Partial<Bolt> = {}) => (w.__cast as (a: string, b: string, c: object) => void)(el, 'line', { color: SUMMON_CHARGES[el].color, fly: 900, ...o })
+// __mark('drain', 'enemy') plays a side effect on someone: stone, cancel, drain, dust, guard.
+w.__mark = (kind: Mark['kind'], on: Fid, by: Fid = on === 'player' ? 'enemy' : 'player') => Object.assign(snap, { marks: [{ id: id++, kind, on, by, t: Math.max(fake, performance.now()) }] })
+w.__look = (eye?: [number, number, number], at?: [number, number, number]) => (view.devLook = eye && at ? { eye, at } : null)

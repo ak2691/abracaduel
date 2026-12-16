@@ -2,6 +2,7 @@
 
 Working notes on which letters are hard to recognize, why, and what keeps them working.
 **Read this before retraining the model or changing recognition code.**
+How to train a hand model, and what not to do: `Training Hand Models.md`.
 
 ## How recognition works (short)
 
@@ -58,6 +59,20 @@ Without it the model always picked a letter: an open 5 read as C (laptop) or H (
 
 Heal started with H (palm toward you), so you had to turn the palm back to draw. We trained H to also accept palm-out (on-screen it is H upside down: dataset H rotated 130-190 degrees matched the user's clips; a 3D half turn flipped depth and read as P). Clips read 92-95% as H, but **ASL signers see palm-out H as wrong and close to P, so it was dropped.** Don't add non-standard sign variants as game allowances. Heal then tried B, but B needs the thumb pressed far in to beat the open 5 and mostly read as none, so **Heal stays on standard H** (user, Nov 21, 2026): the small wrist turn makes healing a bit slower, which suits a game that should be mostly attacks. (Later: Angelic got its own letter, A, and Heal became a star
 drawing, so H is now only the heavy drawing.)
+
+## Summoner hand signs (rebuilt Dec 14, 2026)
+
+Own network (`ml/synth_summon_signs.py` -> `ml/train_summon_signs.py` -> `summon_signs.json`): wolf, dragon, golem, fairy, raven, pack, none.
+- **Never train on a drawn skeleton.** The first version did: its own test said ~100%, but real S fists read golem 3% (none 97%). Now every sample starts from a real tracked hand (letter datasets), posed with real bone lengths. Always score real letters too (S/A/T/M/N = golem, L/D = raven, O = fairy).
+- **The tracker doesn't show what the eye sees.** A claw comes out as short, fanned fingers with no hooks; tips-to-thumb comes out with the tips side by side. Run MediaPipe on a picture of any new sign before making data for it.
+- No depth (`dims: 2`): with it, fairy on the reference picture fell to 49-74%.
+- Claw samples keep the thumb away from the index tip; touching = fairy. E sits between golem and fairy: in neither.
+- Mirror every sample both ways (the left hand signs when you draw with the right) and vary palm width: a palm square to the camera is wider than the datasets'. Without both, fairy fell under the 75% the game needs.
+- Unseen signers (P3, P8): claw 98%, others ~100% (partly posed hands, so optimistic). Only golem, raven, most of pack and part of fairy were tested on fully real hands. **Not yet tested live.**
+- App: a sure claw skips the open-hand check.
+- **Pack is the ASL V (Dec 14).** It was a Vulcan split, but players stick the thumb out, and then only the middle gap separates it from an open 5 (pen up, cancel). Keep new signs far from the open 5.
+- **Raven is the ASL L (Dec 14, user).** The model also takes it with the thumb in (real D), so a lazy L still counts. Y / shaka was tiring to hold over and over, so check that a sign is comfortable to repeat, not only that it reads.
+- **Summoner drawings (`ml/synth_summon_shapes.py`), Dec 14:** Raven's V with a flick is now a Z, either way round (the camera's picture is mirrored, so a Z on screen arrives backwards). The old one failed because the guide said "flick up the middle" while the data only had a flick back down from the right arm: drawn as the guide said, it passed 22-34%. **Draw what the guide says and check it passes.** All five now train on looser strokes (rounded corners, wide or narrow, corners off their spots): very loose drawings pass 96-98%, was 64-92%. Synthetic only, not yet checked with real strokes.
 
 ## Lessons from the J/Z motion model (removed Nov 26 2026)
 

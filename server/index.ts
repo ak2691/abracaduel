@@ -10,13 +10,12 @@
 import './env.ts' // first: loads server/.env before anything reads process.env
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { WebSocketServer, type WebSocket } from 'ws'
+import type { ClassId } from '../apps/web/src/classes.ts'
 import { Combat, MAX_HP, canLob, type Fid, type Side } from '../apps/web/src/combat.ts'
-import { COUNTDOWNS, QUICK_CHAT, HP_MAX, HP_MIN, MAP_IDS, ROOM_MAX, TEAM_MAX, isLookCode, type ClientMsg, type LookCode, type MapId, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
+import { CLASS_IDS, COUNTDOWNS, QUICK_CHAT, HP_MAX, HP_MIN, MAP_IDS, ROOM_MAX, TEAM_MAX, isLookCode, type ClientMsg, type LookCode, type MapId, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
 import { hideShrouded, idsFor, viewMapped } from '../apps/web/src/teamView.ts'
 import { readStroke, type Pt, type ShapeModel } from '../apps/web/src/shapes.ts'
 import { db, setupDatabase, startCleanup } from './db.ts'
@@ -25,6 +24,8 @@ import { NEW_PLAYER, rate, type Glicko } from './glicko.ts'
 import { PLACEMENTS, RANKED_UNLOCK } from '../apps/web/src/ranks.ts'
 import { DELETED_NAME, accountOf, handleAuth, sameOrigin, type Account } from './auth.ts'
 import { createSocial } from './social.ts'
+import { limiter } from './rateLimit.ts'
+import { serveStatic } from './httpStatic.ts'
 
 const PORT = Number(process.env.PORT ?? 8787)
 const SETUP_MS = 20_000 // every online match (Nov 28: Custom too): time to turn the camera on...
@@ -47,30 +48,6 @@ const MAX_PER_IP = 50 // open sockets from one address (Nov 30: was 12; dorms, a
 const RANKED_ON = false // Ranked queues (Nov 30: off while the rules change)
 const MAX_SOCKETS = 3000 // open sockets in total, from everyone: a flood from many addresses can't sink the server
 
-/** A sliding-window counter: at most `max` hits per `ms` for each key (a socket, an address, an account). */
-function limiter(max: number, ms: number) {
-  const objHits = new WeakMap<object, number[]>()
-  const strHits = new Map<string, number[]>()
-  return (key: object | string) => {
-    const now = Date.now()
-    const isObj = typeof key === 'object' && key !== null
-    const prev = isObj ? objHits.get(key) : strHits.get(key as string)
-    const h = prev ? prev.filter((t) => now - t < ms) : []
-    if (h.length >= max) {
-      if (isObj) objHits.set(key, h)
-      else strHits.set(key as string, h)
-      return false
-    }
-    h.push(now)
-    if (isObj) {
-      objHits.set(key, h)
-    } else {
-      if (strHits.size > 50_000) strHits.clear()
-      strHits.set(key as string, h)
-    }
-    return true
-  }
-}
 // Nov 30 rate limits for actions that cost more than a plain message.
 const joinTries = limiter(5, 30_000) // room codes tried, per socket: guessing codes is slow
 const joinTriesIp = limiter(40, 60_000) // ...and per address (loose: a whole building shares one)
@@ -84,10 +61,15 @@ const MAX_INK = 3000 // stroke points kept per drawing
 // --trust-drawings, so the ?debug cast buttons (example paths, not real strokes) work locally.
 const TRUST_DRAWINGS = process.argv.includes('--trust-drawings')
 const RTT_EVERY_MS = 1000 // during fights: measure each player's round trip this often (parry lag; combat.ts LAG_CAP_MS)
-const SHAPES: ShapeModel = (() => {
-  const m = JSON.parse(readFileSync(new URL('../apps/web/public/models/shapes.json', import.meta.url), 'utf8'))
+const loadShapeModel = (file: string): ShapeModel => {
+  const m = JSON.parse(readFileSync(new URL(`../apps/web/public/models/${file}`, import.meta.url), 'utf8'))
   return { labels: m.labels, layers: m.layers.map((l: { w: number[]; b: number[] }) => ({ ...l, w: Float32Array.from(l.w), b: Float32Array.from(l.b) })) }
-})()
+}
+const SHAPES_BY_CLASS: Record<ClassId, ShapeModel> = {
+  elementalist: loadShapeModel('shapes.json'),
+  summoner: loadShapeModel('summon_shapes.json'),
+  enchanter: loadShapeModel('enchanter_shapes.json'),
+}
 const drawings = { agreed: 0, overruled: 0 } // for STATS: claimed spell shapes the server's reading agreed with, or not
 
 type Phase = 'lobby' | 'countdown' | 'fighting' | 'over'
@@ -98,6 +80,7 @@ interface Seat {
   team: Side
   ready: boolean
   hp: number // max HP for the next match
+  cls: ClassId // wizard class for the next match
   fid: Fid | null // fighter id in the current match (null = not in it)
   idMap?: Record<Fid, Fid> // cached server fid -> this seat's POV fid for the current match
   flip?: boolean // cached: true when this seat's team is 'enemy'
@@ -167,7 +150,7 @@ const others = (room: Room, seat: Seat) => room.seats.filter((s) => s !== seat)
 const teamSize = (room: Room, t: Side) => room.seats.filter((s) => s.team === t).length
 
 function sendLobby(room: Room) {
-  const seats = room.seats.map((s) => ({ team: s.team, ready: s.ready, hp: s.hp, here: !!s.ws, name: s.player?.name ?? guestName(s.token), portrait: s.player?.portrait, look: s.ws ? lookOfWs.get(s.ws) : undefined }))
+  const seats = room.seats.map((s) => ({ team: s.team, ready: s.ready, hp: s.hp, cls: s.cls, here: !!s.ws, name: s.player?.name ?? guestName(s.token), portrait: s.player?.portrait, look: s.ws ? lookOfWs.get(s.ws) : undefined }))
   room.seats.forEach((s, i) => send(s.ws, { t: 'lobby', code: room.code, seats, you: i, host: 0, quick: room.quick, ranked: room.ranked, counting: room.phase === 'countdown', map: room.map, field: room.field }))
 }
 
@@ -394,7 +377,7 @@ function startCountdown(room: Room) {
     s.sent = {} // the browser starts the match from a blank view: send everything
     s.ink = []
   })
-  room.combat = new Combat({ fighters: room.seats.map((s) => ({ id: s.fid!, team: s.team, maxHp: s.hp })) })
+  room.combat = new Combat({ fighters: room.seats.map((s) => ({ id: s.fid!, team: s.team, maxHp: s.hp, cls: s.cls })) })
   room.wasShrouded = false
   for (const s of room.seats) {
     s.idMap = idsFor(room.combat.roster, s.fid!)
@@ -897,7 +880,7 @@ function startQuickMatch(p: Proposal) {
     if (at) removeSeat(at.room, at.seat, false)
     sendQueue(m.ws, { state: 'off' })
   }
-  const seat = (m: Member, team: Side): Seat => ({ token: m.token, ws: m.ws, awayTimer: null, team, ready: true, hp: MAX_HP, fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(m.ws), chatAt: 0 })
+  const seat = (m: Member, team: Side): Seat => ({ token: m.token, ws: m.ws, awayTimer: null, team, ready: true, hp: MAX_HP, cls: 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(m.ws), chatAt: 0 })
   const seats = [...playersOf(p.teams[0]).map((m) => seat(m, 'player')), ...playersOf(p.teams[1]).map((m) => seat(m, 'enemy'))]
   const r: Room = { code: newCode(), seats, phase: 'lobby', combat: new Combat(), timer: null, pausedAt: null, raw: {}, quick: true, ranked: entries[0].mode === 'ranked', match: null, countdownEnds: 0, map: null, field: MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] }
   rooms.set(r.code, r)
@@ -1178,7 +1161,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       if (!roomOps(ws)) return send(ws, { t: 'error', msg: 'Slow down a moment.' })
       if (at) removeSeat(at.room, at.seat, false)
       leaveQueue(ws, token)
-      const seat: Seat = { token, ws, awayTimer: null, team: 'player', ready: false, hp: MAX_HP, fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
+      const seat: Seat = { token, ws, awayTimer: null, team: 'player', ready: false, hp: MAX_HP, cls: 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
       const r: Room = { code: newCode(), seats: [seat], phase: 'lobby', combat: new Combat(), timer: null, pausedAt: null, raw: {}, quick: false, ranked: false, match: null, countdownEnds: 0, map: null, field: MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] }
       rooms.set(r.code, r)
       seatOfToken.set(token, { room: r, seat })
@@ -1196,7 +1179,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       leaveQueue(ws, token)
       // The smaller team gets the new player (team 2 on a tie, so a 1v1 fills first).
       const team: Side = teamSize(r, 'enemy') <= teamSize(r, 'player') ? 'enemy' : 'player'
-      const seat: Seat = { token, ws, awayTimer: null, team, ready: false, hp: MAX_HP, fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
+      const seat: Seat = { token, ws, awayTimer: null, team, ready: false, hp: MAX_HP, cls: 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
       r.seats.push(seat)
       seatOfToken.set(token, { room: r, seat })
       r.phase = 'lobby'
@@ -1262,6 +1245,12 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       if (room.quick || !lobby || room.seats[0] !== seat || (msg.map !== null && !MAP_IDS.includes(msg.map))) return
       room.map = msg.map // only looks: nobody has to ready up again
       return sendLobby(room)
+    case 'cls':
+      if (!lobby || !CLASS_IDS.includes(msg.cls)) return
+      if (seat.cls === msg.cls) return
+      seat.cls = msg.cls
+      seat.ready = false
+      return sendLobby(room)
     case 'forfeit':
       // A vote (pressing again takes it back). Alone on your team, it ends the match at once.
       if (room.phase !== 'fighting' || !seat.fid) return
@@ -1278,7 +1267,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
   const now = Date.now()
   switch (msg.t) {
     case 'sign': {
-      const el = typeof msg.el === 'string' ? msg.el.slice(0, 1) : ''
+      const el = typeof msg.el === 'string' ? msg.el.slice(0, 16) : ''
       if (!room.combat.chargeOf(side)) seat.ink = [] // a fresh charge: any old drawing is gone (silenced, knocked off)
       if (room.combat.sign(side, el, now)) relay(room, seat, { kind: 'charge', el: room.combat.chargeOf(side) })
       return sendState(room) // even a refusal: it corrects the player's own early display
@@ -1302,7 +1291,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       // The browser may always fizzle its own stroke (too short for its hand size, which only it knows);
       // otherwise what the server reads from the points decides.
       const claim = typeof msg.shape === 'string' ? msg.shape.slice(0, 32) : null
-      const shape = claim === null || TRUST_DRAWINGS ? claim : seat.ink.length >= 2 ? readStroke(SHAPES, seat.ink, room.combat.chargeOf(side)).shape : null
+      const shape = claim === null || TRUST_DRAWINGS ? claim : seat.ink.length >= 2 ? readStroke(SHAPES_BY_CLASS[seat.cls], seat.ink, room.combat.chargeOf(side)).shape : null
       if (claim !== null && !TRUST_DRAWINGS) {
         if (shape === claim) drawings.agreed++
         else drawings.overruled++
@@ -1361,23 +1350,6 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
 }
 
 // ---- HTTP: serve the built web app ---------------------------------------------------------
-const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.map': 'application/json',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-  '.ico': 'image/x-icon',
-  '.wasm': 'application/wasm',
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
-  '.ogg': 'audio/ogg',
-  '.mp3': 'audio/mpeg',
-  '.txt': 'text/plain; charset=utf-8',
-}
 const accountsOn = await setupDatabase()
 if (accountsOn) {
   startCleanup()
@@ -1399,27 +1371,7 @@ const http = createServer(async (req, res) => {
     if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' }).end('{"error":"Server error."}')
     return
   }
-  let path: string
-  try {
-    path = normalize(decodeURIComponent((req.url ?? '/').split('?')[0])).replace(/^([/\\])+/, '')
-  } catch {
-    return res.writeHead(400).end()
-  }
-  if (path.includes('..')) return res.writeHead(400).end()
-  for (const file of [join(DIST, path || 'index.html'), join(DIST, 'index.html')]) {
-    try {
-      const body = await readFile(file)
-      // Caching (Nov 30): the page itself is always checked (so a deploy shows at once); built code has hashed names
-      // and never changes; everything else (sign pictures, sounds, models) is kept a day, then refreshed in the background.
-      const page = extname(file) === '.html'
-      const cache = page ? 'no-cache' : path.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=86400, stale-while-revalidate=604800'
-      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': cache })
-      return res.end(body)
-    } catch {
-      /* try the next one (SPA fallback) */
-    }
-  }
-  res.writeHead(404).end('Not built yet: run `npm run build` in apps/web')
+  await serveStatic(DIST, req, res)
 })
 
 // Compression: state updates are near-identical JSON 40 times a second, so with the shared window

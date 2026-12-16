@@ -11,6 +11,7 @@
 // - Procedural textures are cached across map switches, flags wave in the vertex shader (zero CPU work), and
 //   temporary merged geometries are disposed immediately.
 import * as THREE from 'three'
+import { mkCanvas, TOON_RAMP } from './threeShared'
 import type { MapId } from '../protocol'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
@@ -27,12 +28,6 @@ export const MAPS: MapDef[] = [
 export const CENTER = new THREE.Vector3(-0.9, 0, -1.5)
 export const PLATFORM_R = 15
 
-const mkCanvas = (w: number, h: number) => {
-  const c = (typeof document === 'undefined' ? new OffscreenCanvas(w, h) : document.createElement('canvas')) as HTMLCanvasElement
-  c.width = w
-  c.height = h
-  return c
-}
 const rng = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647
   return (seed - 1) / 2147483646
@@ -40,16 +35,6 @@ const rng = (seed: number) => () => {
 const col = (h: number) => new THREE.Color(h)
 const hex = (c: THREE.Color) => `#${c.getHexString()}`
 const shade = (h: number, k: number) => hex(col(h).multiplyScalar(k))
-
-// Shared 4-step toon gradient ramp (matches wizardModel.ts so the arena and wizards share one shading style).
-const TOON_RAMP = (() => {
-  const d = new Uint8Array([92, 92, 92, 255, 162, 162, 162, 255, 224, 224, 224, 255, 255, 255, 255, 255])
-  const t = new THREE.DataTexture(d, 4, 1)
-  t.minFilter = THREE.NearestFilter
-  t.magFilter = THREE.NearestFilter
-  t.needsUpdate = true
-  return t
-})()
 
 // Cached procedural textures (never disposed on map switch, eliminating rebuild hitches).
 const texCache = new Map<string, THREE.CanvasTexture>()

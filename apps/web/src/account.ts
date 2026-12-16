@@ -77,13 +77,6 @@ export async function markBeaten(id: string) {
   if (me?.account && !me.account.beaten.includes(id)) await sendBeaten([id])
 }
 
-/** Every Tower wizard you've beaten: this browser's and your account's. */
-export function useBeaten(): string[] {
-  const m = useMe()
-  const a = m?.account?.beaten ?? []
-  return [...new Set([...a, ...beatenHere])]
-}
-
 /** The current player, kept fresh across the app (null while the first check is still out). */
 export function useMe() {
   return useSyncExternalStore(

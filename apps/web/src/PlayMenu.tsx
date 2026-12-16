@@ -97,21 +97,21 @@ export const PlayMenu = memo(function PlayMenu(props: {
       <div className="p3-pg">
         {view === 'modes' && (
           <div className="p3-tiles three">
-            <button className="p3-tile" style={{ '--c': '#ff8a4a', '--sign': 'url(/asl/F.svg)' } as React.CSSProperties} onClick={() => setView('casual')}>
-              <i className="big" />
+            <button className="p3-tile" style={{ '--c': '#ff8a4a' } as React.CSSProperties} onClick={() => setView('casual')}>
+              <PlayArt kind="casual" />
               <h2>Casual</h2>
               <div className="what">Queue 1v1 or 2v2. No rating.</div>
               {recLine(rec?.casual ?? null)}
             </button>
-            <button className={`p3-tile ${RANKED_ON ? '' : 'off'}`} disabled={!RANKED_ON} style={{ '--c': '#ffe14d', '--sign': 'url(/asl/L.svg)' } as React.CSSProperties} onClick={() => setView('ranked')}>
-              <i className="big" />
+            <button className={`p3-tile ${RANKED_ON ? '' : 'off'}`} disabled={!RANKED_ON} style={{ '--c': '#ffe14d' } as React.CSSProperties} onClick={() => setView('ranked')}>
+              <PlayArt kind="ranked" />
               <h2>Ranked</h2>
               <div className="what">Climb the ranks.</div>
               {recLine(rec?.ranked ?? null)}
               {!RANKED_ON && <span className="pm-soon">Coming soon</span>}
             </button>
-            <button className="p3-tile" style={{ '--c': '#8fd8ff', '--sign': 'url(/asl/I.svg)' } as React.CSSProperties} onClick={() => setView('custom')}>
-              <i className="big" />
+            <button className="p3-tile" style={{ '--c': '#8fd8ff' } as React.CSSProperties} onClick={() => setView('custom')}>
+              <PlayArt kind="custom" />
               <h2>Custom</h2>
               <div className="what">Play friends with a room code. Up to 4, you set the HP.</div>
             </button>
@@ -124,8 +124,8 @@ export const PlayMenu = memo(function PlayMenu(props: {
               const mine = queue.state === 'searching' && queue.size === size
               const cant = (duo && size === '1v1') || follower
               return (
-                <div key={size} className={`p3-tile ${cant ? 'off' : ''}`} style={{ '--c': view === 'ranked' ? '#ffe14d' : '#ff8a4a', '--sign': `url(/hands/asl-${size === '1v1' ? 'one' : 'two'}.svg)` } as React.CSSProperties}>
-                  <i className="big" />
+                <div key={size} className={`p3-tile ${cant ? 'off' : ''}`} style={{ '--c': view === 'ranked' ? '#ffe14d' : '#ff8a4a', '--sign': `url(/hands/asl-${size === '1v1' ? 'one' : 'two'}.png)` } as React.CSSProperties}>
+                  <PlayArt kind={size} />
                   <h2>{size}</h2>
                   <div className="what">{size === '1v1' ? 'You against one wizard.' : 'You and a teammate against two. Your party plays together.'}</div>
                   <div className="pm-facts">
@@ -151,8 +151,8 @@ export const PlayMenu = memo(function PlayMenu(props: {
         )}
         {view === 'custom' && (
           <div className="p3-tiles two">
-            <div className="p3-tile" style={{ '--c': '#8fd8ff', '--sign': 'url(/hands/asl-four.svg)' } as React.CSSProperties}>
-              <i className="big" />
+            <div className="p3-tile" style={{ '--c': '#8fd8ff' } as React.CSSProperties}>
+              <PlayArt kind="join" />
               <h2>Join a room</h2>
               <div className="what">Type the 4-letter code a friend sent you.</div>
               <form
@@ -166,8 +166,8 @@ export const PlayMenu = memo(function PlayMenu(props: {
                 <button className="rd-btn pm-go" type="submit" disabled={joinCode.length !== 4}>Join</button>
               </form>
             </div>
-            <div className="p3-tile" style={{ '--c': '#8fd8ff', '--sign': 'url(/asl/C.svg)' } as React.CSSProperties}>
-              <i className="big" />
+            <div className="p3-tile" style={{ '--c': '#8fd8ff' } as React.CSSProperties}>
+              <PlayArt kind="create" />
               <h2>Create a room</h2>
               <div className="what">Get a code to share. Up to 4 players. You set the HP.</div>
               <div className="pm-facts">
@@ -429,4 +429,16 @@ export const RatedCard = memo(function RatedCard({ rated }: { rated: { before: n
       </span>
     </div>
   )
+})
+
+/** Dec 16: each Play tile's hand sign, picked from all three classes for its mood. Casual: V (easy-going).
+ *  Ranked: the Golem's fist (serious). Custom: Horns (party). 1v1, 2v2: one and two fingers.
+ *  Join: an open hand, hello. Create: C. */
+type ArtKind = 'casual' | 'ranked' | 'custom' | '1v1' | '2v2' | 'join' | 'create'
+const SIGN: Record<ArtKind, string> = {
+  casual: '/hands/sign-v.png', ranked: '/hands/sign-fist.png', custom: '/hands/sign-horns.png',
+  '1v1': '/hands/asl-one.png', '2v2': '/hands/asl-two.png', join: '/hands/asl-five.png', create: '/asl/C.png',
+}
+const PlayArt = memo(function PlayArt({ kind }: { kind: ArtKind }) {
+  return <i className="big" aria-hidden="true" style={{ '--sign': `url(${SIGN[kind]})` } as React.CSSProperties} />
 })

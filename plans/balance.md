@@ -743,3 +743,534 @@ small alone (~9% per element per heavy) but stacks with Plasma; watch Plasma -> 
 - Full hold, all damage: Earth heavy 21 -> 32, Fire heavy 26 -> 39, Meteor 50 -> 75, Execute 30 -> 45 (cursed 60 -> 90), Doom 30 -> 45, Storm 75 -> 113, Sunfire 75 -> 113, Magma 90 -> 136 (39% of 350 HP, the biggest single cast).
 - Check vs the rest: one heavy's power cost for 1.5 heavies of damage, so it's the power-efficient choice, while casting twice is still more damage per second if your power holds. Counterplay is unchanged and real: 2 s standing still with a readied spell, a flight up to 3x slower, a parry window up to +200 ms, and everyone sees the energy gather. Watch: slowed Magma and Sunfire (the burn half can't be parried once it lands), and slowed Execute into an Earth light (90).
 - Sim (40/pair, quick): order kept, every floor over 50%. Morwen vs Alden 75% (was 57%), Rook vs Vell 78%, Lady Glass vs Tamsin 75%, Archwizard vs Lady Glass 83% (was 63%). Bots not retuned; they slow 10-35% of their big spells, so the higher floors hit a little harder.
+
+## Dec 13: Summoner, first numbers (Training only)
+- Slow spell is called super again; nothing about it changed.
+- How: crude scripted duels, each side casting on a fixed rhythm, the foe throwing only heavies and never parrying. 60 per plan. Guard and bait aren't in them, so this only says whether the numbers are in the right area.
+- First guesses were far too weak (every Summoner plan lost, even parrying 30%). Raised: bites 6/9/12 -> 16/22/28, blast 45 -> 120 (8 s -> 6 s breath), stone 10 -> 20 and throw 20 -> 44, dust 4 dmg/5 HP -> 10/12, peck 2 -> 10, wand 5/15, one action every 3 s -> 2 s, life lost per damage 1.5% -> 1.25%, per order 15% -> 10%. A call costs 45% power instead of dropping to the floor.
+- Result, parrying 30%: Golem + Wolf 67%, rotating all 58%, Wolf + Fairy 55%, Dragon + Fairy 33%, Raven + Wolf 32%, Golem + Dragon 15%, Wand alone 0%. Never parrying: every Summoner plan loses, while the same Elementalist script just wins.
+- So the Summoner still looks weaker than the Elementalist. Only calling and parrying half wins 0 to 13%, so passive play isn't strong.
+- Raven after that: its drain now takes 5% on top of what power recovers that second. Before, recovery hid most of it (93% left after 6 s).
+- Vs the rest: hits that stun (Frozen Prison) stop the pack; heavies and combos kill familiars fastest (80 damage at full life); Golem weakens one big hit, so lights first. Elementalist rules are unchanged.
+
+## Dec 13: A replaced familiar acts as it leaves
+- Was: it just disappeared. Now it does its order once (Wolf bites 2x, Dragon blasts, Golem throws, Fairy adds 2 dust, Raven pecks, or cancels if on guard), at whatever life it has left.
+- Same scripts, parrying 30%: rotating Wolf, Dragon, Golem, Fairy and Wand 57% -> 90%. Two-familiar plans never swap, so they're unchanged (Wolf + Fairy 55%). The Elementalist script still wins 100%.
+- Watch: swapping may beat keeping a pair. If so, make the last action unordered strength (Wolf 1x, Fairy 1 dust) before touching the 45% call cost.
+- Same day, user's call: the last action is normal strength, not order strength. Wolf 1x, Fairy 1 dust, a guarding Raven only pecks; Dragon (blast by breath) and Golem (throw, 44) are the same either way. Rotating all: 90% -> 87%, so most of the gain is the Dragon's and Golem's last hits. Next lever if it's still too strong: the Golem throws only if its stone is up.
+
+## Dec 13: Parting attack removed; Summoner simulated properly
+- A replaced familiar just leaves again: forcing an attack is what an order (the light) is for.
+- New script: both sides spend real time signing and drawing, both parry 30% or 60% of hits, 80 duels a cell. The Summoner calls whichever familiar has the most power. Opponents: heavies only, lights only, and a full Elementalist (lights, heavies and signatures, no combos, supers or counterspells). The earlier scripts re-called drained familiars, so their numbers aren't comparable.
+
+| Plan | Average | Vs full Elementalist, parry 30% / 60% |
+|---|---|---|
+| Full Elementalist (control) | 59% | 54% / 55% |
+| Summoner, never orders | 61% | 15% / 54% |
+| Summoner, orders when they pay off | 75% | 48% / 63% |
+
+- Spamming orders is worse than well-timed ones (83% vs 88%, against simpler opponents). Wolf order 2x -> 1.5x, or order cost 10% -> 20% life, changed almost nothing (87%).
+- Taking one familiar away from the good-orders plan: no Wolf 57%, no Raven 69%, others 75 to 79%. The Wolf carries the class.
+- Softer numbers tried, not applied: bites 12/17/22, blast 100, dust 7 dmg/8 HP, peck 6 gives 57% average, but 25% / 43% vs the full Elementalist. One action every 2.5 s instead of 2 s gives 64%, 40% / 44%.
+- Limits: no Guard, combos, supers, counterspells or bluffing, and 80 duels is about +/-10 points a cell.
+
+## Dec 13: Wolf toned down, setup familiars hit harder
+- Bites 16/22/28 -> 10/16/24 (ordered 32/44/56 -> 20/32/48). Blast 120 -> 135, stone throw 44 -> 52, dust 10 -> 14 damage. Why: Summoner is meant to be the slow, planned, heavy-hitting class, and the Wolf (the least setup) carried it.
+- New opponent in the script: an Elementalist without Angelic and Unholy that uses lights, heavies, 1 s supers, signatures and the six element combos. Against itself it wins 49%. The 75% in the entry above was against simpler opponents. 200 duels a cell, both sides parrying 0 / 30 / 60%.
+
+| Summoner plan | Before | After |
+|---|---|---|
+| Orders at good moments | 4 / 47 / 74%, average 42% | 3 / 45 / 72%, average 40% |
+| Never orders | 0 / 34 / 62%, average 32% | 0 / 29 / 66%, average 32% |
+| Good orders, no Wolf | 0 / 28 / 42%, average 23% | 2 / 44 / 56%, average 34% |
+
+- Only weakening the Wolf (same bites, nothing raised) gave 37% average. Bigger raises (blast 150, throw 60, dust 16) gave 45%, not used: single orders would hit too hard.
+- Watch: with no parries the Summoner almost never wins (3%); with many it's well ahead (72%). Skill at parrying decides this matchup more than the numbers do. Fairy and Golem still add little in scripts (the plan does as well without either).
+- Limits: no counterspells, Guard or bluffing; about +/-7 points a cell.
+
+## Dec 13: Small Golem and Fairy buff
+- Golem's stone takes 20 -> 26 off the next hit. Fairy dust heals 12 -> 16 each. Damage unchanged, so orders don't hit harder.
+- Same script as above, 400 duels a cell (about +/-5 points), parrying 0 / 30 / 60%:
+
+| Summoner plan | Before | After |
+|---|---|---|
+| Good orders | 4 / 46 / 71%, average 40% | 5 / 54 / 74%, average 44% |
+| Good orders, no Golem | average 43% | average 44% |
+| Good orders, no Fairy | average 44% | average 43% |
+
+- Both used to make the plan slightly worse; now they break even. Bigger buffs (stone 32, heal 20) gave 48%, not used.
+- Vs the rest: a full-life stone now eats any single heavy (hardest is Earth's 21), so break it with a light first. Signatures, combos and supers still get through.
+
+## Dec 13: Dragon and Wolf burst cut, Summoner made sturdier
+- User playtest: once they're out, lights do 50 to 100 damage far too easily, and an early Dragon blast is a better Wolf. True: the blast grew evenly with the breath, so ordering it early cost nothing.
+- Dragon: breath 6 -> 8 s, and damage now follows the breath squared (half a breath = a quarter). Wolf's ordered bite 2x -> 1.5x (15 / 24 / 36). To make up for it without damage: familiars lose 1.25% -> 1% life per damage, stone 26 -> 30, dust heal 16 -> 20.
+- One order on a fresh Dragon, by time since the call: 2 s 40 -> 7, 4 s 68 -> 26, blast on its own 86 (at 6 s) -> 70 (at 8 s).
+
+| Still dummy, lights drawn in about 1 s | Best 5 s | First 20 s |
+|---|---|---|
+| Elementalist, normal mix | 95 | 170 |
+| Elementalist, only combos | 122 | 241 |
+| Dragon + Wolf, before | 189 | 293 |
+| Dragon + Wolf, after | 123 | 200 |
+
+- Duels vs the Elementalist without Angelic and Unholy, 200 a cell, parrying 0 / 30 / 60%: good orders across all five 4 / 52 / 76% -> 4 / 50 / 74%. Always Dragon + Wolf first: average 21% -> 15%. It has no defense, so it loses to anyone who fights back.
+- Limits: no Guard, counterspells or bluffing; about +/-7 points a cell.
+
+## Dec 13: Orders have no bonus
+- User's call: acting right away is already strong. Ordered bite 1.5x -> 1x, ordered dust 2 -> 1. Every order is now the normal action, just sooner.
+- Still dummy, Dragon + Wolf: best 5 s 123 -> 105, first 20 s 195 -> 176 (Elementalist: normal mix 102 / 182, only combos 122 / 242).
+- Duels vs the Elementalist without Angelic and Unholy, parrying 0 / 30 / 60%: good orders 1 / 45 / 68% (average 38%) -> 1 / 41 / 62% (34%). Never orders: 31%. 200 a cell, about +/-7 points, so orders now add little in scripts; their value is timing, which scripts play badly.
+- Summoner is now a bit behind in duels. Not compensated yet: counterspells don't work on it at all, and fixing that changes the matchup.
+
+## Dec 13: Counterspells off (trial)
+- `COUNTERS_ON = false` in `spells.ts`. Advancing Glacier can now be parried (100 ms window). Earthquake knocks the charge off from 70% Earth power (was 100%). Bots whose habit was countering now set up, punish openings, or interrupt with their own stoppers.
+- Each top bot against itself, all spells, 30 fights each:
+
+| Bot | Length, with -> without | Healed by both | Combos, share of casts |
+|---|---|---|---|
+| Gideon | 124 -> 177 s | 396 -> 1141 | 3 -> 8% |
+| Tamsin | 108 -> 169 s | 317 -> 1198 | 3 -> 7% |
+| Lady Glass | 98 -> 144 s | 227 -> 1073 | 2 -> 6% |
+| The Archwizard | 103 -> 113 s | 269 -> 834 | 2 -> 7% |
+
+- The cause is healing: the Unholy counterspell was what punished it. With no Angelic or Unholy (40 fights each), it flips: Gideon 74 -> 59 s, Tamsin 71 -> 53 s, and combos about double.
+- Stuns fell from about 5 a minute to under 1. Casts rose about 10%. Parries barely changed.
+- Tower order still holds except Nyx, who now loses to Master Ito (wins 33%, was 63%, 60 fights). Not retuned while this is a trial.
+- Summoner, good orders, vs the Elementalist without Angelic and Unholy at 0 / 30 / 60% parry: 1 / 45 / 71%, average 39% (was 34%; within noise).
+- Limits: bots, not people. Heals are still unanswered.
+
+## Dec 13: Angelic and Unholy off (trial)
+- `MAGIC_ON = false` in `spells.ts`. Off: Heal, Regen, Aegis, Doom, Shroud, Execute, Twilight, Sunfire, Grave. Tidal Wave (28) and Water lights and heavies are the only heals left.
+- Bots: Nyx and Morwen lived on curses. Nyx now punishes openings and throws Steam instead of Sunfire; Morwen chills, then goes heavy, with Glacier instead of Grave.
+- Each top bot against itself, 30 fights each:
+
+| Bot | As before Dec 13 | Counterspells off | Angelic and Unholy off too |
+|---|---|---|---|
+| Gideon | 124 s | 177 s | 63 s |
+| Tamsin | 108 s | 169 s | 54 s |
+| Lady Glass | 98 s | 144 s | 47 s |
+| The Archwizard | 103 s | 113 s | 48 s |
+
+- Healing falls to about 45 to 60 HP a fight. Combos are 9 to 12% of their casts, up from 2 to 3%.
+- Tower: no floor loses to the one below. Nearly even: Morwen and Master Ito (56%), Nyx and Proctor Vell (50%). Big jump: Master Ito to Nyx (93%). 60 to 80 fights a pair.
+- Watch: top fights are half as long as they were. If they feel too short, raise HP before touching spells.
+
+## Dec 13: Raven's Guard became a strike that recharges
+- Guard mode (an H first, then a light) is gone. The light strikes when the Raven's ring shows: 4 s after its call, then 4 s after each strike, hit or miss. An earlier order is a normal peck.
+- Share of the opponent's casts stopped over 30 s, Raven alone, 60 runs each. "Reacting" = the order starts 0.3 s after they begin drawing.
+
+| Their casts | No recharge, spammed | No recharge, reacting | 4 s, spammed | 4 s, reacting |
+|---|---|---|---|---|
+| Lights | 40% | 30% | 2% | 10% |
+| Heavies | 62% | 59% | 10% | 12% |
+| Signatures | 65% | 54% | 4% | 8% |
+| Combos | 61% | 84% | 0% | 22% |
+
+- With no recharge it could stop many casts in a row. At 4 s it never stopped two in a row. 6 s and 8 s were tried: 0 to 7%, too weak to bother with.
+- Limits: the opponent never baits or parries, and the Raven works alone.
+
+## Dec 14: Pack takes a line first; Raven's drawing is a Z
+- Pack commands now cost a line and an open hand before the move, about as long as ordering one familiar. Rally still orders both for one cast, so it stays worth it with two out. Numbers unchanged.
+- Surge and Intercept now show on the familiars before they pay off, so an opponent can read them: hold a big spell while the familiars stand in front, or spend a light on them.
+- Raven's Z has three lines, like the V and flick before it, and one fewer than the other four. Not simulated, since no damage or timing number moved. Watch: Pack may feel slow in a rush.
+
+## Dec 14: the fast throw is a drop of the hand
+- Was: tilt the wrist 30 degrees to arm it, then push. Now: drop the open hand and it goes at once, no push (user: wrist flicks strain with repetition, and an armed spell could still be turned into a super).
+- Same numbers: 0.7x flight for 15% extra power. Heavies, signatures and combos only, like the slow throw (lift).
+- It comes out a little sooner than before, since there's no arming step. Not simulated. Watch: if fast becomes the default throw, raise the power cost. Offline only: the server still throws these as normal pushes.
+
+## Dec 14: Advancing Glacier has ice to melt
+- User's rule: 45 HP of ice, only Fire melts it, and it hits for 100 x the ice left. It also works as a shield: whatever its target throws at its caster stops on the ice. In 2v2 only its target can hit it or be blocked by it; their teammate's spells pass.
+- No parry any more (was 100 ms). Two Glaciers pass each other. Spells already in the air when it's thrown aren't blocked.
+- Fire counts hit and burn together: light 11, heavy 26, Meteor 50, Steam 40, Thermal 60, Plasma 66, Magma 90. The Dragon counts too. So a light cuts the hit to 76, a heavy to 42, and two heavies or one Meteor break it. Low power makes thinner ice (40%: 18 HP, hits for 40).
+- Vs the rest: the only spell that both defends and threatens, for a slow drawing and 30% of Ice and Earth. An Elementalist always has an answer, unless Fire is worn down. Plasma or Fire-baiting first is the line to watch.
+- Summoner's answers: the Dragon, Intercept, the Golem's stone. Without them it's blocked for 6 s and takes 100. Watch this one.
+- Bots, floor vs floor below: no big shifts. Vell vs Nyx 57 -> 46% (160 games), now about even. Not retuned.
+
+## Dec 14: any attack breaks Glacier's ice
+- Fire only was too strong, and left the Summoner without an answer (user). Now every attack from its target takes its damage off the ice. Still 45 HP, still only its target, still no parry. Damage over time counts at once, so Fire stays the best at it.
+- One heavy leaves it hitting for: Fire 42, Earth 53, Water and Lightning 64, Ice 73. Earthquake 16. Two heavies about break it. Storm, Thermal, Plasma and Magma break it outright.
+- Summoner, familiar left alone, no orders: Wolf 100 -> 33, Raven 64, Dragon 100 (its breath came later), Fairy 100. The Golem's stone takes it to 75.
+- Fairy dust and the Raven's strike do no damage, so the ice just stops them.
+- Bots, 60 games a pair: every floor at or above the one below. Closest: Gideon vs Rook 52%, Vell vs Nyx 55%. This also includes the Rally and Raven healing changes made the same day.
+
+## Dec 14: can a Summoner with an empty board be locked out?
+- Script: opponents throw nothing but stoppers (Prison, Earthquake, Thunderbolt, Plasma in turn, real power loss), starting first. The Summoner only tries to call, with a 0.35 s pause after each stop. 60 runs a cell. Time until the first call goes out:
+
+| Opponents | A stopper every | Parry | Wolf (1.9 s cast) | Dragon (2.6 s cast) | Elementalist heavy (1.9 s) |
+|---|---|---|---|---|---|
+| 1 | 2.6 s | 0% | 6.7 s | 7.6 s | 6.7 s |
+| 1 | 1.9 s | 40% | 6.1 s | 7.0 s | 6.1 s |
+| 2 | 2.6 s each | 0% | 6.8 s | 7.6 s | 6.8 s |
+| 2 | 1.9 s each | 0% | 10 s | 28 s | 10 s |
+| 2 | 1.9 s each | 40% | 9.6 s | 21 s | 9.6 s |
+
+- 1v1 is fine: stoppers wear their own elements down, so gaps open. Two fast opponents can lock anyone, and some of those runs never got a spell out. It's the same for both classes at the same cast time, so it isn't a Summoner problem. A quick familiar is the way out.
+- Limits: scripts, and stoppers thrown this fast are near the best a person can do.
+
+## Dec 14: a tougher Dragon, a faster Wolf (all five compared, no Wand)
+- User: the Dragon takes so long to build up that it dies first, so a Wolf is always better. True: at 7 damage a second or more it never got its full blast off by itself.
+- Dragon: hits on the Summoner cost it half as much life (`HIT_LOSS`). Time, orders and Intercept cost it the same as the rest.
+- Tried first: also fading 20% slower. Dragon + Fairy then reached 145 at 7 damage a second, against 123 for the next best pair, so that part was dropped.
+- Wolf: bites every 3 s -> 2.5 s. With a working Dragon it was the weakest to leave out on its own. Bite damage stays: it was cut on Dec 13 because lights hurt too much.
+- Worth of one call or pair = damage dealt + HP healed + damage the opponent lost to it. They parry 30%. "Played well" is the best of 40 random plans (orders, Rally, Sacrifice, no Surge or Intercept) for each order of calling.
+
+| Damage the Summoner takes a second | 4 | 7 | 10 |
+|---|---|---|---|
+| Wolf | 39 | 38 | 32 |
+| Dragon | 58 | 58 | 38 |
+| Golem | 55 | 55 | 44 |
+| Fairy (Rally's gems set the dust off) | 85 | 77 | 58 |
+| Raven | 26 | 31 | 34 |
+| Dragon + Fairy | 143 | 126 | 126 |
+| Golem + Fairy | 134 | 123 | 110 |
+| Dragon + Golem | 134 | 111 | 111 |
+| Golem + Raven | 76 | 95 | 107 |
+| Fairy + Raven | 92 | 93 | 90 |
+| Dragon + Raven | 90 | 92 | 97 |
+| Wolf + Fairy | 110 | 90 | 78 |
+| Wolf + Golem | 87 | 87 | 85 |
+| Wolf + Dragon | 103 | 86 | 66 |
+| Wolf + Raven | 67 | 70 | 69 |
+
+- The Raven scores low here because a cancel only counts the damage it stopped, not the power, time and opening the opponent lost. Not changed.
+- Two familiars take two calls, so pairs aren't twice as good as one.
+- Watch: Dragon with a Fairy or Golem is still among the best pairs. Next lever is the blast (72). Surge speeding up the breath isn't in these numbers.
+- Limits: scripts, not duels against a real opponent.
+
+## Dec 14: Summoner vs Elementalist duels; Dragon and Fairy fade slower (Glacier's cost rise here was undone, see next entry)
+- New script: `npm run sim:classes` in apps/web. The real fight rules, both players with the same hands (cast speed, pauses, reactions, parries, misdraws, choices) at four skill levels. Each side searches for plans that beat the other's, then their best mixes fight 1000 duels. Two runs of the same numbers can differ by about 10 points.
+- In those duels familiars were out 5 to 9 s, and time took 45 to 80% of their life. The Dragon got about one blast per call, and the Fairy left before its third dust. Both now fade 25% slower (`FADE`): 16.7 s untouched, the others 12.5 s.
+- Advancing Glacier over and over beat the Summoner: the ice blocks the familiars and the Raven's cancel. It wins 0 to 3% between two good Elementalists. Now costs 45% of Ice and Earth instead of 30% (`GLACIER_WEAR`).
+
+| Summoner wins | Beginner | Average | Skilled | Expert |
+|---|---|---|---|---|
+| Before both changes | 50% | 40% | 44% | 36% |
+| After (average of 3 runs) | 48% | 47% | 43% | 39% |
+
+- One skill level apart, the better player wins 88 to 95% either way.
+- Against the ladder bots, which don't know how to fight familiars, the Summoner does better than the same hands as an Elementalist: 92 vs 81% (Vell), 85 vs 77% (Lady Glass), 90 vs 88% (Tamsin), each with its best plan. So it can feel strong until opponents learn the answers (Glacier, Plasma, stopping the calls). That's why it got no further buff.
+- Tried, not used: every familiar fading 6% slower (52 to 56% for beginners), Glacier at 60% power (50 / 47 / 47 / 49%, the next step if experts struggle), the Raven flying over the ice (no clear change).
+- Without the Raven the Summoner wins 14 to 27%, so it's the most important familiar. Without the Fairy, almost no change.
+- Bots, after the Glacier change: every floor still at or above the one below (Vell vs Nyx 54% over 200 games).
+- Wand removed from the code.
+- Limits: scripts, no bluffing. Familiar drawing times are estimates, not measured on real hands.
+
+## Dec 14: Glacier's ice 45 -> 30 HP, cost back to 30%
+- User's call: keep the 30% cost, nerf it as a shield. Damage (100) and travel (6 s) are unchanged. Ice and damage already scale with power: at 50% it's 15 HP and hits for 50.
+- One heavy now leaves it hitting for: Fire 13, Earth 30, Water and Lightning 47, Ice 60. The Golem's stone or a full Dragon blast breaks it outright; the Wolf needs two to four bites (ice does not make its next bite harder).
+- Short test, 2 runs each, 400 duels a run (runs differ by 10 points or more, so only big gaps count):
+
+| Summoner wins | Average | Expert |
+|---|---|---|
+| 45 HP | 32% | 42% |
+| 30 HP (used) | 52% | 59% |
+| 30 HP, 80 damage | 62% | 54% |
+| 30 HP, 8 s travel | 59% | 63% |
+| 20 HP | 49% | 68% |
+
+- Slower travel isn't a clean nerf: it also shields for longer.
+- `npm run sim:classes` now does a short search by default. For a careful one: `TRIES=30 npm run sim:classes -- all 8 1000`.
+- Watch: the Summoner may now be slightly ahead at the top. Next lever is the familiars' fade time.
+
+## Dec 14: Rally scales with Pack power
+- Gems always did 5, and familiars acted at full strength whatever the Pack's power. Now both are multiplied by it (a gem does 5, then 4 from about 89% down).
+- Still needs 70% Pack power and costs 15%, which takes 5 s to come back. Rallying as fast as possible fires 6 times in 20 s; two gems each time is about 50 damage if none are parried.
+- Each Rally still takes 14% life off every familiar, so spamming it also burns the board.
+
+## Dec 14: is Rally spam the best plan? (no change made)
+- One of each familiar, so never two Wolves. Still target, an action every 1.6 s for 30 s, nobody hitting the Summoner, no parries. Damage:
+
+| Pair | Leave them alone | Single orders | Only Rally | Orders and Rally mixed |
+|---|---|---|---|---|
+| Wolf + Dragon | 290 | 202 | 178 | 167 |
+| Wolf + Raven | 144 | 141 | 141 | 172 |
+| Wolf + Golem | 104 | 241 | 228 | 261 |
+| Wolf + Fairy | 104 | 188 | 213 | 232 |
+
+- Rally spam only beats single orders with the Fairy, by about 13%. At 30% cost it falls behind everywhere but Wolf + Dragon. Without the minimum, spam does the same or slightly less damage.
+- Watch: ordering the Golem over and over (stone up, throw, stone up) gives the biggest 5 s burst, 141.
+
+## Dec 14: orders trade life for speed (Rally, orders, Surge, Golem)
+- User's rule: left alone, a familiar should do the most over its life. Ordering or rallying only gets it sooner, worth it when hits are about to kill it.
+- Rally: no minimum, costs 30% Pack power (was 70% minimum, 15%). Order or Rally: 14 -> 18% life. Golem's throw 42 -> 36. Surge: fades 2x as fast (was 1.25x), since twice the actions for 1.25x the life was free damage.
+- One call's whole worth (damage + healing + blocked, they parry 30%), alone / one order just before it dies / orders nonstop:
+
+| | Nobody hits you | 7 damage a second | 14 a second |
+|---|---|---|---|
+| Wolf, 100% power | 45 / 45 / 34 | 20 / 25 / 28 | 14 / 18 / 21 |
+| Dragon, 100% | 101 / 83 / 17 | 66 / 67 / 13 | 23 / 37 / 11 |
+| Raven, 100% | 24 / 17 / 17 | 13 / 12 / 13 | 10 / 8 / 10 |
+| Golem, 100% | 0 / 25 / 50 | 32 / 33 / 38 | 29 / 29 / 34 |
+| Wolf, 70% | 24 / 24 / 17 | 10 / 14 / 15 | 7 / 10 / 11 |
+| Dragon, 70% | 35 / 36 / 10 | 7 / 22 / 7 | 0 / 12 / 7 |
+
+- The Golem is the exception on purpose: it does no damage by itself, so alone it's only worth what it blocks.
+- The Raven's numbers leave out what a cancel is worth. The Fairy does nothing alone; it needs something to set the dust off.
+- Classes, short runs (3 each, about 10 points of noise): Summoner wins 52% at average skill, 55% at expert. Beginner 58% and skilled 53% were measured just before the Surge change.
+
+## Dec 14: Rally costs 25% life each (order 18%)
+- Why (user): two attacks for one cast at the same life as two orders made single orders pointless.
+- Single orders: cheaper in life, full strength whatever the Pack's power, pick which familiar acts and leave a Dragon's breath alone, and keep Pack power for Intercept, Surge and Sacrifice.
+- Surge against Rally, per 30% Pack power: Surge uses about 58% life over 3.6 s for 7.2 s worth of actions (about three Wolf bites). Rally uses 25% for one action at once. Surge is the better deal; Rally is the one that can't be interrupted halfway.
+
+## Dec 14: Sacrifice is a real sacrifice
+- Hits: Wolf 45, Dragon 35 to 70 by breath, Golem 45 (and 22 off the next hit), Fairy 25 (and 25 HP), all times life left and Pack power. Raven: cancel and drain, as before; the cancel doesn't weaken with life. Was: Wolf 19, Dragon 18 to 63, Golem 36 or a 28 ward, Fairy 2 dust and 18 HP, whatever life was left, from the lowest-life one.
+- All but the Raven's fly like a heavy and can be parried.
+- One familiar at 100%, then one kind of action every 1.6 s, no parries. Damage by 3 s / 5 s / 12 s after the call:
+
+| | Left alone | Orders | Rally | Sacrifice |
+|---|---|---|---|---|
+| Wolf | 8 / 21 / 78 | 21 / 40 / 59 | 26 / 44 / 65 | 47 / 47 / 47 |
+| Dragon | 0 / 0 / 72 | 6 / 12 / 24 | 11 / 20 / 35 | 38 / 38 / 38 |
+| Golem | 0 / 0 / 0 | 36 / 36 / 72 | 41 / 45 / 75 | 39 / 39 / 39 |
+
+- Calling and sacrificing on repeat for 30 s: 197 damage. Orders with two out: 322. Leaving two alone: 242.
+- Classes, short runs: 51% at average skill. Expert 66% (62% with Sacrifice never used, so it isn't the cause). Short searches flatter the Summoner, but experts may be ahead. Next lever: familiars' fade time.
+
+## Dec 14: Sacrifice removed
+- User's call: it invites summon, sacrifice, repeat. Orders and Rally already cash in a dying familiar, and a third call already swaps one out. Pack has three moves; dropping the hand does nothing for now.
+
+## Dec 14: Full Pack replaces Surge
+- Lift: 30% Pack power, then your next call within 6 s joins as a third. Three out fade 2.5x as fast.
+- One use from a fresh pair, no parries, damage and healing 4.8 s later: lift, call, Rally against two Rallies: Wolf+Dragon+Golem 103 / 73, Wolf+Dragon+Fairy 118 / 73, Golem+Fairy+Wolf 115 / 106, Wolf+Raven+Golem 84 / 56, Dragon+Golem+Wolf 88 / 74. A bigger hit, but nothing for the first 3 s, so it can be stopped.
+- Going for three whenever possible, 30 s, 30% parried, random familiars. Worth when not hit / at 7 damage a second: pair with orders 236 / 167, three with orders 183 / 141, always refilling three 103 / 105. At normal fade (1x) three is 239 / 154, so even without the fast fade it isn't better over time.
+- Classes, 4 short runs each: Summoner wins 43% at average, 54% at expert (10 points of noise). The searched Summoners rarely use Full Pack (4% of casts at most).
+
+## Dec 14: class duels with Full Pack
+- The sim's Summoner now calls right after a lift and prefers Rally with three out. `BAN=full` takes the move away, `FULL=8` makes every plan use it a lot. Four short runs each, so single levels are off by 10 points or more.
+
+| Summoner wins | Beginner | Average | Skilled | Expert | All |
+|---|---|---|---|---|---|
+| Uses it when it wants | 65% | 45% | 49% | 54% | 53% |
+| Never | 59% | 42% | 48% | 63% | 53% |
+| As often as it can | 64% | 51% | 55% | 45% | 53% |
+
+- Full Pack doesn't change who wins overall. Left to choose, it's 5% of casts at most.
+- Beginners: the Summoner was ahead in all 12 runs (51 to 73%). Likely because familiars keep acting while slow hands draw.
+
+## Dec 14: Full Pack removed
+- User's call: too big a change for the class and too much to think about, most of all in 2v2. Pack is Rally and Intercept. No other numbers changed, so "Never" in the table above is the class as it stands (53% overall, beginners 59%).
+
+## Dec 14: pair links, tried in sims (off in the game: `LINK.on` in classes.ts)
+- Rules: Wolf makes its partner act 40% more often. Golem: its partner loses 60% of the usual life to hits on you. Fairy: its partner fades at 70%, and its partner's attacks set off dust without an order. Raven: each partner attack brings its cancel back 1.6 s sooner. Dragon gives nothing, since Dragon pairs were already ahead.
+- Pair test: one pair's whole life, 30% parried, the foe drawing half the time, a cancel worth 30. Score is the average of total worth and worth per second against the average pair, the better of left alone and orders. Not hit / 7 / 14 damage a second, then the mean:
+
+| Pair | No links | Links |
+|---|---|---|
+| Wolf + Dragon | 131 / 105 / 75: 104% | 101 / 83 / 112: 99% |
+| Wolf + Golem | 95 / 103 / 113: 104% | 90 / 122 / 121: 111% |
+| Wolf + Fairy | 60 / 72 / 73: 68% | 116 / 87 / 76: 93% |
+| Wolf + Raven | 89 / 96 / 97: 94% | 90 / 97 / 83: 90% |
+| Dragon + Golem | 108 / 118 / 142: 123% | 96 / 104 / 127: 109% |
+| Dragon + Fairy | 141 / 118 / 86: 115% | 115 / 101 / 90: 102% |
+| Dragon + Raven | 120 / 115 / 121: 118% | 107 / 103 / 99: 103% |
+| Golem + Fairy | 107 / 109 / 105: 107% | 97 / 109 / 101: 102% |
+| Golem + Raven | 102 / 113 / 133: 116% | 96 / 106 / 113: 105% |
+| Fairy + Raven | 47 / 51 / 54: 51% | 93 / 87 / 78: 86% |
+
+- Spread of the means: 51 to 123% without links, 86 to 111% with them. The Fairy dust link does most of it. The first try (Wolf 25%, Dragon breath, Golem 50%, Fairy 70% fade only) left Fairy + Raven at 49%.
+- Class duels, 3 short runs each: average 45% to 55%, expert 63% to 71% for the Summoner. Calls per familiar barely moved, so no familiar became the pick. Links are a buff overall, so they'd need a cut elsewhere (familiars fading a little faster, say) before going in.
+
+## Dec 14: links on, familiars fade faster
+- Links switched on with the numbers above. Familiars fade 10% a second (was 8%): 10 s from full, Dragon and Fairy 13.3 s.
+- Class duels, 3 short runs each, links on: at 9% a second the Summoner won 55% average, 61% expert; at 10%, 43% and 64%, about where it was before links (45%, 63%). Kept 10%.
+- Pair table at 10% fade, short run: 85 to 118% (Wolf + Golem highest, Fairy + Raven lowest). Ladder bots not rerun.
+
+## Dec 14: class duels with links, and two cuts
+- Five short runs a level with links on and 10% fade: Summoner wins 64% beginner, 45% average, 44% skilled, 61% expert. Too strong at both ends.
+- Tried, three runs a level (beginner / average / skilled / expert):
+  - Orders 22% life, Wolf bites every 2.8 s: 47 / 39 / 34 / 62
+  - Orders 22%, Wolf link 25%: 45 / 42 / 37 / 53
+  - Wolf link 25%: 44 / 37 / 47 / 64
+  - **Orders 20%, Wolf link 25%: 55 / 40 / 44 / 48. Kept.** Each level is off by about 7 points.
+- Why those two: beginners lean on familiars acting by themselves (the Wolf link speeds that up), experts on orders.
+- Pairs afterwards, short run: 84 to 115% of the average pair (Wolf + Dragon lowest, Golem + Fairy highest).
+
+## Dec 14: Enchanter rework (no class sims yet)
+- Blight curse 6 s -> 10 s (healing halved instead of blocked), Expose 5 s -> 8 s, Jinx drain 50% -> 15%.
+- Overclock -> Prolong (+4 s on Blight, Expose, Hex Bomb). Purge no longer gives +25% next hit.
+- A clean parry of an Enchanter spell removes one curse.
+- Node check: Blight, Expose, Jinx, then Execute = 16 + 20 + 32 + 72 damage. Not yet checked against the other classes.
+
+## Dec 14: Enchanter class duels (rough: 1 round, 200 fights each)
+| Enchanter wins vs | Beginner | Expert |
+|---|---|---|
+| Elementalist | 17% | 71% |
+| Summoner | 6% | 98% |
+- Experts win by looping Aegis (Pull), Shroud (Pull) and Light Hex; curses are barely used (Hex Bomb 3-4%). Beginners play curses into Execute and lose.
+- Suspects: Light Hex is the same 11 on all six charges, so rotating charges dodges power loss; Aegis gives a free 12 counter-blast every cast; Shroud's +25% stacks on that.
+- Not tuned yet.
+
+## Dec 14: Enchanter fixes, class duels again (rough, 200 fights each)
+| Change | Beginner vs Elem / Summ | Expert vs Elem / Summ |
+|---|---|---|
+| Before | 17 / 6 | 71 / 98 |
+| Light Hex one shared power; Aegis no free +12 | 26 / 8 | 59 / 82 |
+| + Shroud no +25%; Aegis 25 -> 18; Execute +16 -> +20 per curse | 27 / 9 | 54 / 77 |
+| + Aegis 18 -> 12; Execute base 24 -> 12 (kept) | 14 / 6 | 37 / 54 |
+- Experts still cast mostly Aegis and Shroud. Shroud only hides you from a person, so in the sim it's a free pause (a sim artifact).
+- Beginners play curses into Execute and still lose badly. Not solved; may be the sim's slow beginner hands on long runes, worth a playtest before more cuts.
+| + curse hits 16 -> 22, Hex Bomb 12 -> 16 (kept) | 34 / 15 | 41 / 61 |
+- Beginners vs the Summoner stay low; Summoner beginners also beat Elementalist beginners (55%), and Summoner balance is frozen, so left for playtesting.
+
+## Dec 15: Enchanter second audit (Hex Mark, Return, bomb reflect, Hasten grows bomb, Blight 6 s), rough: 1 round, 200 fights each
+| Enchanter wins vs | Beginner | Expert |
+|---|---|---|
+| Elementalist | 23% (was 34) | 49% (was 41) |
+| Summoner | 2% (was 15) | 24% (was 61) |
+- Includes Gemini's Dec 15 changes too (Execute keeps timers, Blight 12 + poison), so not all of the drop is from this pass. Noise about +/-6.
+- Not overtuned: the Enchanter got weaker, mostly against the Summoner. Hex Mark and Return are barely cast (0-3%); experts still lean on Aegis and Siphon.
+- Suspect: Blight's curse 10 s -> 6 s (to match the poison at the 500 ms tick) makes curse stacks for Execute harder.
+- Sim limits: bots never avoid a marked charge (flatters Mark) and the bot weights for Mark and Return are first guesses (may undersell them).
+- **Is it Blight? (same settings)** Only Blight changed:
+
+| Blight | Beginner vs Elem | Beginner vs Summ | Expert vs Summ |
+|---|---|---|---|
+| Curse 6 s, poison 24 over 6 s (now) | 23% | 2% | 24% |
+| Curse 10 s, poison 24 over 6 s | 24% | 10% | 50% |
+| Curse 10 s, poison 24 over 3 s (before) | 26% | 8% | 47% |
+- Poison speed doesn't matter; the curse's length does, and only vs the Summoner: Execute needs curses that last long enough to stack, and Summoner fights are long and spread out. It's the Execute stacking window, not Blight's own power.
+- Blight doesn't explain the beginner Elementalist drop (34 -> 23); that comes from another Dec 15 change (not yet isolated).
+
+## Dec 15: Blight 10 s (20 poison over 10 s), one change at a time (rough, 1 round, 200 fights)
+| Version | Beginner vs Elem | Beginner vs Summ | Expert vs Summ |
+|---|---|---|---|
+| Now (Blight 10 s, 20 over 10 s) | 16% | 8% | 21% |
+| + Execute also counts Hex Bomb and Doom | 21% | | |
+| Hex Mark off | 16% | | |
+| Return off | 16% | | |
+- Hex Mark and Return change nothing here: the bots barely cast them. They are not behind the drop.
+- Run-to-run noise is much bigger than the +/-6 shown (that's only the final fights; the plan search itself swings). Expert vs Summoner has read 24, 50, 47 and 21 across near-identical setups, and its fights run 160-185 s with Aegis at 33-40% of casts: the search finds a stall, a sim artifact. Don't tune from the expert Summoner number.
+- What holds across every run: beginner Enchanters lose (16-26% vs Elem, 2-10% vs Summ), as on Dec 14 before any of today's changes. Execute counting timers again may help beginners a little (+5, inside the noise).
+- Left for playtesting rather than more sims.
+
+## Dec 15: Enchanter tuning, 5 iterations (rough, 1 round, 200 fights each)
+| # | Change (each on top of Blight 10 s) | Beg vs Elem | Exp vs Elem | Beg vs Summ | Exp vs Summ |
+|---|---|---|---|---|---|
+| 0 | none | 16 | (49) | 8 | 21 |
+| 1 | Execute counts Hex Bomb and Doom, +20 -> +24 per curse | 31 | 57 | 13 | 49 |
+| 2 | + curse hits: Expose and Jinx 22 -> 26, Blight 12 -> 14, Hex Bomb 16 -> 19; Mark 70% -> 75% | 37 | 55 | 16 | 48 |
+| 3 | + Execute base 12 -> 16, Doom 30 -> 36, Light Hex 11 -> 12 | 34 | 73 | 20 | 23 |
+| 4 | 2 + Execute base 16 only | 52 | 64 | 16 | 31 |
+| 5 | 2 with Mark 80% (**kept**) | 32 | 55 | 16 | 48 |
+- Kept #5: experts near even against both. Beginner vs Elementalist about a third.
+- Not solved: beginner vs Summoner stays near 16%. Beginner Summoners also beat beginner Elementalists (55%), and Summoner balance is frozen, so part of it is the Summoner. Playtest before more.
+- #3 and #4 show the noise: +4 Execute base moved beginner vs Elem 15 points. Expert Enchanters still lean on Aegis (30-38%) and Hex Mark (14-23%); bots never avoid a marked charge, so Mark may be weaker against people.
+
+## Dec 15: Summoner stances built + Enchanter curse-end floor, 9 sim rounds (rough, 1 round, 200 fights each)
+Stances on (flip with the familiar's sign + a line in the sim; real drawing not chosen). Enchanter: a Blight, Expose or Hex curse that runs out on its own hits once.
+
+| # | Change | Ench v Elem beg/exp | Ench v Summ beg/exp | Summ v Elem beg/exp |
+|---|---|---|---|---|
+| 1 | stances on, curse end 8 | 37 / 55 | 18 / 64 | 57 / 70 |
+| 2 | stances off (to compare) | 37 / 55 | 24 / 72 | 58 / 61 |
+| 3 | Spray 12 -> 9, flip cost 0.10 -> 0.15, curse end 14 | 47 / 54 | 43 / 58 | 52 / 62 |
+| 4 | 3 on another seed | 53 / 75 | 36 / 78 | 42 / 57 |
+| 5 | + Aegis holds 9 (2 seeds avg) | 50 / 65 | 42 / 61 | |
+| 6 | + Aegis breaks at 25 (was 45), holds 10 | 50 / 41 | 31 / 48 | |
+| 7 | Aegis breaks at 35 | 50 / 43 | 41 / 40 | |
+| 8 | Aegis breaks at 40 | 50 / 39 | 43 / 50 | |
+| 9 | Aegis breaks at 43 (**kept**) | 50 / 51 | 41 / 57 | (47 / 60 from 3-4) |
+- Rounds 5-9 average two seeds. Seeds disagree by up to 20 points at expert, so expert numbers are the shakiest.
+- Stances add about 6-9 points to the Summoner, mostly experts. Expert Summoners vs Elementalists were already ~61% without them.
+- The expert Enchanter stall was Aegis soaking up to 45 per cast (the cap only limits what it returns). The win rate flips sharply between 40 and 45, likely where big Elementalist spells land.
+- Bots barely flip stances (1-7% of Summoner casts: Dragon Spray most, then Raven Drain, Golem Shelter). Whether stances are fun needs a playtest.
+
+## Dec 15: do stances get used? (Summoner sims, stances on vs off, 3 rounds, 300 finals, seed 1)
+
+Summoner win rate (stances on / off):
+
+| vs | Beginner | Average | Skilled | Expert |
+|---|---|---|---|---|
+| Elementalist | 41 / 41 | 37 / 38 | 61 / 43 | 57 / 57 |
+| Enchanter | 78 / 79 | 86 / 75 | 42 / 44 | 7 / 16 |
+
+Flips as a share of all Summoner moves: under 4% at every level, nearly all Dragon Spray (0.8-3.5%). Raven Drain, Wolf Guard: 0-1.8%. Golem Shelter and Fairy Tend: 0-0.6%. The search never found a use for the support stances.
+Read: stances change nothing measurable; Shelter and Tend are dead as built (the partner's life drains on a timer anyway, so saving some of it buys little).
+Also seen: Expert Enchanter beats Expert Summoner 84-93% with Aegis spam (buff ward 43-49% of casts, 108-158 s fights). The Aegis stall is back in this matchup; earlier tuning (Enchanter as side A) didn't show it. Not tuned here.
+
+## Dec 15: Rampart and Mend (replaced Shelter and Tend), same sim setup
+
+Summoner win rate with the new stances (previous run in brackets): vs Elementalist 38 (41), 44 (37), 59 (61), 57 (57); vs Enchanter 80 (78), 94 (86), 46 (42), 7 (7). Within noise.
+Flips are still under 3% of moves at every level; Rampart 0-0.4%, Mend 0.1-0.5%.
+Smoke test: Rampart blocked 22 of a 30 hit, then only 16 (all the life it had left) with 14 going through, then it was gone. Mend healed 10 over 8 s (a full dust pop heals 36).
+Read: the problem isn't which effect a stance has but the flip itself. A familiar is out about 5-7 s; a flip costs a full cast (~2.4 s) and 15% life, so the second stance runs for only a few seconds. Proposed fix: choose the stance as part of calling, or let a flip carry to that familiar's next call.
+
+## Dec 15: stances carry over to the next call (same setup)
+
+Summoner win rate (previous run in brackets): vs Elementalist 43 (38), 35 (44), 49 (59), 45 (57); vs Enchanter 83 (80), 86 (94), 92 (46), 10 (7).
+Flips now get used where the bots are strong: Expert vs Elementalist about 12% of moves (all four B stances, about 3% each); Skilled vs Enchanter about 17% (Raven Drain 6%, Dragon Spray 5%, Golem Rampart 5%). Since one flip now lasts the fight, a few % of moves is a lot.
+Skilled Summoner vs Enchanter jumped 46 to 92 using Drain + Spray + Rampart (Rampart also stops the Enchanter's curse hits from landing whole). Expert vs Elementalist fell 57 to 45 (the search's last round swung 76 to 46; likely noise, recheck).
+Still unused: Fairy Mend (under 0.5%). Expert vs Enchanter is still the Aegis stall (10%).
+
+## Dec 15: Enchanter Aegis stall fix
+
+Two changes, Enchanter Aegis only (the Elementalist's is unchanged): the hit that breaks it lets its overflow through, and another can't be cast until 5 s after the last one ends (AEGIS_CD; up at most half the time).
+Overflow alone did nothing vs Summoners (Expert: Aegis 71% of casts, 197 s fights; their hits are too small to break it). With the cooldown, Aegis falls to about 1% of casts and fights run 40-74 s.
+Enchanter win rate (Enchanter as side A, 3 rounds, 300 finals): vs Elementalist 53 / 46 / 44 / 45 (beginner to expert), fair. vs Summoner 39 / 15 / 6 / 8: the stall was hiding that Summoner (with carried-over stances) beats Enchanter badly from Average up. Next: tune that matchup.
+
+## Dec 15: Summoner vs Enchanter, Intercept cap
+
+Skilled/Expert Summoners leaned on Intercept (31-41% of casts): it wiped one whole hit, and the Enchanter's damage comes in a few big hits (Execute 60-84, bomb pops).
+Built: Intercept takes at most INTERCEPT_CAP (30) of a hit; the rest hits you. Enchanter win rate vs Summoner (beginner to expert): cap 30: 33 / 16 / 18 / 18; cap 20: 31 / 22 / 7 / 18 (was 39 / 15 / 6 / 8). Intercept use fell to 2-3% (one Skilled run at cap 20 still 30%). Kept at 30.
+Still far off. Read: the Enchanter's answers are built for single casts. Jinx weakens one next hit (one 8-point bite vs a pack), Hex Mark and Doom target casts while a pack keeps attacking without casting. The fix is likely in how Jinx and Mark meet familiars, not more numbers.
+
+## Dec 15: Jinx lasts 3 s (JINX_MS), and a stances-off check
+
+Jinx now weakens every hit from the target for 3 s (was the next hit only). Enchanter win rate (beginner to expert): vs Summoner 33 / 13 / 19 / 9; vs Elementalist 48 / 40 / 39 / 40. No gain: the bots cast Jinx only 4-12% of the time.
+Stances off (same build): Enchanter vs Summoner 39 / 13 / 14 / 14. So carried-over stances aren't the cause: the base Summoner beats the Enchanter.
+Overall picture: Summoner vs Elementalist about even, Enchanter vs Elementalist 40-53, Summoner vs Enchanter 61-91 for the Summoner. The Enchanter is the weakest class, worst vs Summoner.
+
+## Dec 15: Enchanter buff
+
+Tried (Enchanter win rate vs Summoner / vs Elementalist, beginner to expert):
+- Main hits +15% (Light 13, Blight 16, Bomb 22, Jinx 30, Expose 30): 32 28 16 12 / 57 50 45 46. Built.
+- Execute 16 + 28 a curse: 21 31 15 8 / 46 34 44 46.
+- Hex Bomb 10 + 10 a hit: 41 11 20 11 / 49 39 45 43.
+Enchanter vs Elementalist is now fair. Vs Summoner it stays 12-32: damage isn't the gap there; the Summoner's pack outlasts single-target curses. Needs a design answer (Hex Mark on a familiar, or a curse that hits the pack), not numbers. Summoner balance freeze still holds.
+
+## Dec 15: Hex Mark on familiars
+
+Vs a Summoner, Mark lands on their strongest familiar for MARK_MS: it hits for MARK_CUT (0.8), fades 2x (MARK_FADE), and each of its turns curses the Summoner. Enchanter vs Summoner: 37 / 11 / 16 / 11 (was 32 / 28 / 16 / 12). No gain; bots cast Mark 5-11%.
+Five changes in a row (Jinx 3 s, hits +15%, Execute, Bomb, familiar Mark) all leave this at 10-30%. The sim's Enchanter may just play this matchup badly; best checked by playtest before more changes.
+
+## Dec 15: Summoner vs Enchanter, round 2 (Summoner nerfs allowed)
+
+Tried (win rate of first class, beginner to expert):
+- Familiars fade 20% faster: Ench vs Summ 47 38 25 20, but Summ vs Elem 31 24 36 47. Dropped (breaks the Elementalist matchup).
+- Bites 7/11/16: Ench vs Summ 32 35 14 9. No help.
+- Enchanter hits +30%: Ench vs Summ 32 25 16 18, Ench vs Elem 63 54 50 56.
+- Intercept takes half a hit (share 0.5): Expert Intercept use fell from 32% to 1%, and with cap 20 Summ vs Elem stayed 48 59 41 45.
+Built: Intercept takes half of one hit, at most 20 (INTERCEPT_CAP); Enchanter hits Light 14, Blight 17, Bomb 24, Jinx 32, Expose 32.
+Check (seed 2): Ench vs Summ 37 31 32 26 (was 11-37); Ench vs Elem 54 43 51 57; Summ vs Elem 35 31 53 57.
+Still Summoner-favoured from Skilled up, and the Summoner is now weak at Beginner/Average vs the Elementalist.
+
+## Dec 15: why Summoner beats Enchanter (experiments, not built)
+
+Seed 2, Ench vs Summ / Summ vs Elem, beginner to expert. Baseline: 37 31 32 26 / 35 31 53 57.
+- Golem Wall halved (block 11): 41 27 22 23 / 53 29 46 58. Not the cause.
+- Raven strike off: 38 22 22 20 / 53 33 44 47. Not the cause.
+Earlier: Intercept fixed, Jinx, Mark-on-familiar, +25% hits, Execute and Bomb buffs each moved it a few points at most.
+Read: it's the shape of the two kits. The pack deals damage on its own while the Summoner keeps casting (two damage sources), and every Enchanter tool hits one wizard. The Elementalist wins its fights fast with burst (about 37 s); the Enchanter has neither burst nor anything that reaches the pack.
+
+## Dec 15: curses reach the pack (built)
+
+Blight: while it lasts, the target's familiars fade 2x (BLIGHT_FADE). Hex Bomb pop: each familiar also loses its damage as life, like a hit on its wizard (BOMB_PACK 1).
+Ench vs Summ (seed 2, beginner to expert): 72 30 44 52 (was 37 31 32 26). Stronger (fade 3x, pop 2x): 95 65 40 33, too much low down. Kept the base numbers.
+Ench vs Elem unaffected (no pack). Beginner 72 and Average 30 are swingy; recheck after a playtest.
+
+## Dec 16: a familiar alone fades slower (built)
+
+Playtest (tutorial): a lone familiar was half gone before its partner arrived. A familiar out on its own now fades at ALONE_FADE 0.75 of the normal rate (about 13 s instead of 10 s); two out fade as before.
+Summ vs Elem, average, 2 rounds x 200 (rough): base 40%, 0.6 gave 55% (too strong), 0.75 gave 40%. Kept 0.75.
+Ench vs Summ at these short settings came out 0% with or without the change (the short run is broken for this matchup, not this change); recheck with the full run.
+Tutorial and lessons: familiars lose no life at all (time, orders, hits), so new players have time to try each order; only a third call replaces one.
+Full run, seed 2, after fixing the sim (its drawing-time table lacked the Enchanter's new drawings, so the sim Enchanter only cast Light Hex and lost every fight):
+Ench vs Summ (beginner to expert): 44 45 38 58. Ench vs Elem: 51 52 60 59. Close to even overall; the Enchanter edges the Elementalist at skilled and expert. Most Enchanter buffs (Pull casts) are under 3% and Detonate is unused: the sim's weights rarely pick them, so they may be weak or just under-scripted.
+
+## Dec 16: Blight's drawing is a plain triangle (built)
+
+The line through the triangle is gone, so Blight draws a little faster (sim draw time 2000 → 1500 ms). Blight is a short
+poison curse, not a burst, so drawing it a bit faster shouldn't upset balance. If the Enchanter starts pressuring too
+hard, Blight is the first thing to look at. No sim run.

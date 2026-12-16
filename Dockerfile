@@ -23,7 +23,10 @@ COPY --from=deps /app/server/node_modules server/node_modules
 COPY server/*.ts server/package.json server/
 COPY server/db server/db
 COPY apps/web/src apps/web/src
-COPY apps/web/public/models/shapes.json apps/web/public/models/shapes.json
+# Its package.json says the shared code is ES modules: without it, re-exports like combat.ts's `export *` come out empty
+# and the server crashes on start (Dec 16).
+COPY apps/web/package.json apps/web/package.json
+COPY apps/web/public/models/shapes.json apps/web/public/models/summon_shapes.json apps/web/public/models/enchanter_shapes.json apps/web/public/models/
 COPY --from=web /app/apps/web/dist apps/web/dist
 USER node
 WORKDIR /app/server

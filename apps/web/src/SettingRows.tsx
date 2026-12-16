@@ -204,3 +204,26 @@ export function HintLine() {
     </p>
   )
 }
+
+/** Shared settings sections (Controls, Display, Sound) used on both the Settings page and the in-match menu. */
+export function SettingsSections({ drawHand, onDrawHand, soundExtra }: { drawHand: 'left' | 'right'; onDrawHand: (h: 'left' | 'right') => void; soundExtra?: ReactNode }) {
+  return (
+    <>
+      <HintLine />
+      <SlabSection title="Controls" startOpen>
+        <SlabChoice label="Draw with" value={drawHand} options={[{ v: 'left', name: 'Left' }, { v: 'right', name: 'Right' }]} onChange={onDrawHand} />
+        <PushSlab />
+        <SignDelaySlab />
+      </SlabSection>
+      <SlabSection title="Display">
+        <SpellTrailsSlab />
+        <EffectParticlesSlab />
+        <GpuTipSlab />
+      </SlabSection>
+      <SlabSection title="Sound">
+        <VolumeSlab />
+        {soundExtra}
+      </SlabSection>
+    </>
+  )
+}

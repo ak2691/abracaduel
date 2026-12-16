@@ -1,5 +1,5 @@
 // Two effects that belong to a wizard rather than a spell (Dec 12):
-// - Ki: the energy that gathers while a Slow spell is held. An aura climbs round the wizard, embers rise through it,
+// - Ki: the energy that gathers while a super is held. An aura climbs round the wizard, embers rise through it,
 //   rings close in on its feet, and an orb swells between its hands. All of it grows with the hold (combat.ts lobDmg).
 // - The air wall: a parry's two-hand push throws up a curved sheet of rushing air in front of the wizard.
 // Both are built once per wizard and only shown while in use, so nothing compiles mid-fight.

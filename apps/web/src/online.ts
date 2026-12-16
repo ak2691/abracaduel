@@ -3,6 +3,7 @@
 import { myLookCode } from './arena3d/wizardLooks'
 import { MAX_HP, POWER_DECAY_MS, POWER_FLOOR, POWER_STEP, LOB_PULL_MS, type CombatView, type Fid } from './combat'
 import { type Arena, type OppCast, type Pt01 } from './battle'
+import type { ClassId } from './classes'
 import { COUNTDOWNS, type ClientMsg, type MapId, type OppEvent, type PartyInfo, type QueueInfo, type SeatInfo, type ServerMsg, type StateFields } from './protocol'
 import type { TeamSnapshot } from './team'
 import { chargeInfo, spellName } from './spells'
@@ -73,7 +74,6 @@ const EMPTY_VIEW: CombatView = {
   shield: { player: 0, enemy: 0 },
   aegisStored: { player: 0, enemy: 0 },
   aegisMs: { player: 0, enemy: 0 },
-  mirror: { player: 0, enemy: 0 },
   doom: { player: 0, enemy: 0 },
   shroud: { player: 0, enemy: 0 },
   shroudHp: { player: 0, enemy: 0 },
@@ -88,6 +88,8 @@ const EMPTY_VIEW: CombatView = {
   noHeal: { player: 0, enemy: 0 },
   power: { player: {}, enemy: {} },
   glacier: { player: 0, enemy: 0 },
+  familiars: { player: [], enemy: [] },
+  dust: { player: 0, enemy: 0 },
   storm: { player: false, enemy: false },
   ready: { player: null, enemy: null },
   fizzled: { player: 0, enemy: 0 },
@@ -203,6 +205,11 @@ export class OnlineArena implements Arena {
 
   close() {
     this.closed = true
+    if (this.sendTimer) {
+      clearTimeout(this.sendTimer)
+      this.sendTimer = 0
+    }
+    this.outbox.length = 0
     this.ws.close()
   }
 
@@ -269,9 +276,17 @@ export class OnlineArena implements Arena {
   setMap(map: MapId | null) {
     this.send({ t: 'map', map })
   }
+  setClass(cls: ClassId) {
+    this.send({ t: 'cls', cls })
+  }
   leave() {
     this.send({ t: 'leave' })
     setOnlineFlag(false)
+    if (this.sendTimer) {
+      clearTimeout(this.sendTimer)
+      this.sendTimer = 0
+    }
+    this.outbox.length = 0
     this.casts = {}
     this.resetView()
     this.info = { ...this.info, phase: 'menu', code: null, seats: [], paused: false, awayUntil: null, note: null }

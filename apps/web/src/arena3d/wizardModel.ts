@@ -6,6 +6,7 @@
 // - Everyone wears seamless SDF-sculpted cartoon mage gloves with prominent cuffs wrapping cleanly around the wrist
 //   (zero square palms, zero slapped-on sausage fingers, zero ASL finger tracking).
 import * as THREE from 'three'
+import { mkCanvas, TOON_RAMP } from './threeShared'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { createSculptedGlove, type HandPose, type SculptedGlove } from './gloveMesh'
@@ -65,21 +66,6 @@ let toon = true
 export function setToon(on: boolean) {
   toon = on
 }
-const mkCanvas = (w: number, h: number) => {
-  const c = (typeof document === 'undefined' ? new OffscreenCanvas(w, h) : document.createElement('canvas')) as HTMLCanvasElement
-  c.width = w
-  c.height = h
-  return c
-}
-const TOON_RAMP = (() => {
-  const d = new Uint8Array([92, 92, 92, 255, 162, 162, 162, 255, 224, 224, 224, 255, 255, 255, 255, 255])
-  const t = new THREE.DataTexture(d, 4, 1)
-  t.minFilter = THREE.NearestFilter
-  t.magFilter = THREE.NearestFilter
-  t.userData.cached = true
-  t.needsUpdate = true
-  return t
-})()
 
 function rng(seed: number) {
   let s = seed >>> 0
@@ -1287,6 +1273,7 @@ export class WizardModel {
         return g.applyMatrix4(o.matrix)
       })
       const joined = this.geo(mergeGeometries(geos))
+      for (const g of geos) g.dispose()
       let mat: THREE.Material = set[0].mat
       if (plain) {
         const m = (mat = set[0].mat.clone())

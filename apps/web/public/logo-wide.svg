@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 56">
+  <defs>
+    <filter id="spark" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="1.4" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <g transform="translate(8,8)">
+    <g fill="none" stroke="#ffd166" stroke-width="2.6" stroke-linecap="butt">
+      <path d="M9.6 8.5 A15.5 15.5 0 0 1 30.4 8.5"/>
+      <path d="M32.4 10.9 A15.5 15.5 0 0 1 32.4 29.1"/>
+      <path d="M30.4 31.5 A15.5 15.5 0 0 1 9.6 31.5"/>
+      <path d="M7.6 29.1 A15.5 15.5 0 0 1 7.6 10.9"/>
+    </g>
+    <path d="M12.2 28.2 L18.8 11.2 L21.4 11.2 L26.9 28.2" fill="none" stroke="#f4f6fa" stroke-width="3" stroke-linecap="butt" stroke-linejoin="miter"/>
+    <path d="M14.2 24.4 Q20.2 20.6 26.8 19.6" fill="none" stroke="#f4f6fa" stroke-width="2.7" stroke-linecap="round"/>
+    <circle cx="30.2" cy="19.1" r="2.1" fill="#5ce1e6" filter="url(#spark)"/>
+  </g>
+  <text x="58" y="38" fill="#f4f6fa" font-family="'Barlow Condensed', 'Oswald', 'Arial Narrow', Impact, sans-serif" font-size="34" font-weight="800" font-style="italic" letter-spacing="1.5">ABRACADUEL</text>
+</svg>

@@ -1,6 +1,8 @@
 # Practice AI: how each opponent plays
 
-The practice ladder has 13 opponents. The first 8 are intro bots that each teach one thing; the last 5 are full wizards that get faster and smarter as you climb. Numbers come from the `AI` table in `apps/web/src/battle.ts` (keep this file in sync when it changes).
+> **Note:** The current 13-bot Elementalist ladder is frozen and will be replaced by per-class difficulty (`docs/agent-rules.md`). Do not re-tune these bots.
+
+The practice ladder has 13 opponents. The first 8 are intro bots that each teach one thing; the last 5 are full wizards that get faster and smarter as you climb. Numbers come from the `AI` table in `apps/web/src/battle.ts`.
 
 ## The ladder
 
@@ -83,7 +85,7 @@ Which ones each opponent throws is in the tables above. How it uses them:
 - **Magus and up** pick the combo that fits the moment: Grave right after you heal, Plasma or Advancing Glacier while you're drawing, Storm when you spam light attacks, Thermal Shock when you're burning or chilled, Steam after a run of your hits, Magma when you're silenced, Twilight or Sunfire when it's hurt.
 - It never throws the same combo twice in a row, and it signs C and both letters like you do, so you can see it coming and counter it.
 - **Countering your combos:** a combo you're still mixing isn't a target. Once you start drawing, it may answer with C + the two elements that beat yours + a circle.
-- **Your Advancing Glacier:** once per Glacier it may answer with C, Fire, Ice and a circle.
+- **Your Advancing Glacier:** they break its ice (20% of casts at the bottom, 90% at the top pick a light, heavy or signature to fit the ice left, Fire first). Their other attacks wear it down too.
 
 ## How the smarter ones think (Magus and up)
 

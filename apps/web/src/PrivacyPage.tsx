@@ -1,7 +1,7 @@
 import { PageTop } from './HomeCorner'
 // Privacy policy. Must match what the app and server actually do: see "Privacy" in the repo CLAUDE.md.
 // Any change to data handling updates this page and UPDATED in the same change.
-const UPDATED = 'December 12, 2026'
+const UPDATED = 'December 16, 2026'
 const CONTACT = <a href="mailto:support@abracaduel.com">support@abracaduel.com</a>
 
 export function PrivacyPage({ onHome }: { onHome: () => void }) {
@@ -37,7 +37,7 @@ export function PrivacyPage({ onHome }: { onHome: () => void }) {
       <section className="pv-sec" id="pv-what-stays-on-your-device">
         <h3>What stays on your device</h3>
         <ul className="info-list">
-          <li>Your settings, theme, chosen background, wizard look and bot progress are kept in your browser's storage.</li>
+          <li>Your settings, theme, chosen background, wizard look, bot progress and tutorial progress are kept in your browser's storage.</li>
           <li>Clearing this site's data in your browser erases them.</li>
         </ul>
       </section>
@@ -84,7 +84,7 @@ export function PrivacyPage({ onHome }: { onHome: () => void }) {
       <section className="pv-sec" id="pv-your-data-your-call">
         <h3>Your data, your call</h3>
         <ul className="info-list">
-          <li>You can delete your account any time: your profile, then Edit wizard, then Delete account.</li>
+          <li>You can delete your account any time: your profile, then Edit profile, then Delete account.</li>
           <li>Deleting removes your wizard, email, ratings, friends and sign-in. Past match results stay for the other players in them, shown as Deleted wizard.</li>
           <li>To see or fix your account data, contact us at {CONTACT} from your sign-in email.</li>
         </ul>

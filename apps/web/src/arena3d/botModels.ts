@@ -2,6 +2,7 @@
 // top bots) aura, taken from its oil portrait. Storybook direction: each one's outline is its own, so it reads from
 // across the arena. Faces stay shadowed with glowing eyes, like the players'.
 import * as THREE from 'three'
+import { mkCanvas } from './threeShared'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { cloth, lathe, taperTube, WizardModel, ELEM_COLOR, ELEMS, type Elem, type Look } from './wizardModel'
 import type { Difficulty } from '../battle'
@@ -16,8 +17,7 @@ type Place = { p?: P3; r?: P3; s?: P3 | number }
 let puff: THREE.CanvasTexture | null = null
 function puffTexture() {
   if (puff) return puff
-  const c = (typeof document === 'undefined' ? new OffscreenCanvas(64, 64) : document.createElement('canvas')) as HTMLCanvasElement
-  c.width = c.height = 64
+  const c = mkCanvas(64, 64)
   const g = c.getContext('2d')!
   const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32)
   gr.addColorStop(0, 'rgba(255,255,255,.85)')

@@ -1,5 +1,8 @@
 // Messages between the browser and the game server (one WebSocket per player, JSON).
+import type { ClassId } from './classes'
 import type { CombatView, Fid, Side } from './combat'
+
+export const CLASS_IDS: readonly ClassId[] = ['elementalist', 'summoner', 'enchanter']
 
 export const ROOM_MAX = 4 // up to 2 per team
 export const TEAM_MAX = 2
@@ -26,6 +29,7 @@ export type ClientMsg =
   | { t: 'team' } // switch to the other team (lobby only)
   | { t: 'hp'; seat: number; hp: number } // host only: a player's max HP for the next match
   | { t: 'map'; map: MapId | null } // host only: the next match's map (null = random each time)
+  | { t: 'cls'; cls: ClassId } // your class for the next match (lobby only)
   // What your browser recognized. The server decides what it does (charge, ready, throw, fizzle)
   // and relays the results to the others so they can read you:
   | { t: 'sign'; el: string } // a held letter that is an element
@@ -94,11 +98,12 @@ export interface SeatInfo {
   name?: string // signed in: their wizard name (guests have none)
   portrait?: string
   look?: LookCode // their Wardrobe look
+  cls?: ClassId // their chosen wizard class
 }
 
 export type ServerMsg =
   | { t: 'welcome'; resumed: boolean; name: string; guest: boolean } // resumed = you were put back into your room; name = what others see you as (guests: "Guest48213")
-  | { t: 'lobby'; code: string; seats: SeatInfo[]; you: number; host: number; quick?: boolean; ranked?: boolean; counting?: boolean; map: MapId | null; field: MapId } // map = the host's pick (null = random), field = where this match is played; counting = the setup countdown is on (who's Ready changes during it); host = the seat that sets HP; duo = a Duo Tower room; quick = made by the queue; ranked = a Ranked match (no rematch)
+  | { t: 'lobby'; code: string; seats: SeatInfo[]; you: number; host: number; quick?: boolean; ranked?: boolean; counting?: boolean; map: MapId | null; field: MapId } // map = the host's pick (null = random), field = where this match is played; counting = the setup countdown is on (who's Ready changes during it); host = the seat that sets HP; quick = made by the queue; ranked = a Ranked match (no rematch)
   | { t: 'rated'; before: number; after: number; games: number; won: boolean } // your Ranked rating after a match (games = Ranked matches played, placements included)
   | { t: 'queue'; queue: QueueInfo } // your place in quick match (sent on every change)
   | { t: 'party'; party: PartyInfo | null }
@@ -129,4 +134,4 @@ export interface StateFields extends CombatView {
 /** Fields that count down (ms left). On the wire they're end times on the server's clock (0 = none), so they
  *  stay the same between events and aren't resent; the browser counts them down itself. */
 // `power` is sent the same way: for each weakened element, the time it's back to full power (POWER_DECAY_MS per 30%).
-export const COUNTDOWNS = ['silenced', 'chillMs', 'fizzled', 'staggered', 'locked', 'recover', 'mirror', 'doom', 'shroud', 'guard', 'exposed', 'soaked', 'grounded', 'aegisMs', 'blessed', 'fog', 'noHeal', 'glacier'] as const satisfies readonly (keyof CombatView)[]
+export const COUNTDOWNS = ['silenced', 'chillMs', 'fizzled', 'staggered', 'locked', 'recover', 'doom', 'shroud', 'guard', 'exposed', 'soaked', 'grounded', 'aegisMs', 'blessed', 'fog', 'noHeal', 'glacier'] as const satisfies readonly (keyof CombatView)[]

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Hand } from './recognition'
 import { SpellPage, type Mode } from './SpellPage'
@@ -12,8 +12,7 @@ import { GEAR, Icon } from './HomeCorner'
 import { Avatar } from './Avatar'
 import { BackdropDots } from './HomeBackdrop'
 import { rankOf } from './ranks'
-import { shapePoints } from './battle'
-import { SIGNATURE } from './spells'
+import { loadGuideDone } from './settings'
 import { HomeBackdrop } from './HomeBackdrop'
 import { AccountPage } from './AccountPage'
 import { loadMe, useMe } from './account'
@@ -34,6 +33,7 @@ export default function App() {
   // Every page change: the old screen slides out first, then the new one slides in (TETR.IO-style); the
   // background stays put.
   const slideTo = (m: Page | null) => {
+    if (m === 'practice') return
     if (document.body.classList.contains('page-leaving')) return
     document.body.classList.add('page-leaving')
     setTimeout(() => {
@@ -85,8 +85,7 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
   const me = useMe()
   const name = me?.account?.username
   const rating = me?.ranked?.rating
-  // The real bot strokes from the game behind each sign (same wobble), fresh each visit.
-  const strokes = useMemo(() => Object.fromEntries(BANDS.map((b) => [b.page, shapePoints(SIGNATURE[b.el]).map((q, i) => (i ? 'L' : 'M') + (q.x * 40).toFixed(1) + ' ' + (q.y * 40).toFixed(1)).join(' ')])), [])
+  const guideDone = useMemo(loadGuideDone, [])
   return (
     <main className="home home2">
       <header className="h2-top">
@@ -123,15 +122,12 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
       <BackdropDots />
       <nav className="h2-bands" aria-label="Game modes">
         {BANDS.map((b) => (
-          <button key={b.page} className={`band band-${b.cls}`} style={{ '--sign': `url(/asl/${b.el}.svg)` } as React.CSSProperties} onClick={() => slideTo(b.page)}>
-            <span className="glyph" aria-hidden="true">
-              <svg viewBox="0 0 40 40"><path d={strokes[b.page]} /></svg>
-              <span className="knock"><i /></span>
-            </span>
+          <button key={b.page} className={`band band-${b.cls}${b.page === 'tutorial' && !guideDone ? ' band-new' : ''}${b.soon ? ' band-soon' : ''}`} disabled={b.soon} onClick={() => !b.soon && slideTo(b.page)}>
             <span className="txt">
               <b>{b.name}</b>
               <small>{b.line}</small>
             </span>
+            <BandArt sign={b.sign} />
           </button>
         ))}
       </nav>
@@ -148,14 +144,21 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
   )
 }
 
-/** The home bands, in order (approved mockup-bands3). Each mode's glyph is a hand sign. */
-const BANDS: { page: Page; cls: string; el: string; name: string; line: string }[] = [
-  { page: 'online', cls: 'play', el: 'F', name: 'PLAY', line: 'Casual, Ranked or a custom game' },
-  { page: 'practice', cls: 'tower', el: 'E', name: 'BOTS', line: 'Duel a wizard at your level' },
-  { page: 'dummy', cls: 'dummy', el: 'W', name: 'TRAINING DUMMY', line: 'Practice your spells, no pressure' },
-  { page: 'tutorial', cls: 'tut', el: 'L', name: 'TUTORIAL', line: 'Learn to cast' },
-  { page: 'guide', cls: 'book', el: 'I', name: 'SPELLBOOK', line: 'Every spell and how to cast it' },
+/** The home bands, in order (Dec 16: Play biggest; Tutorial and Spellbook share the last row). Each shows its mode,
+ *  drawn from the 3D models as still pictures (no live three.js on pages). */
+const BANDS: { page: Page; cls: string; name: string; line: string; sign: string; soon?: boolean }[] = [
+  { page: 'online', cls: 'play', name: 'PLAY', line: 'Casual, Ranked or a custom game', sign: '/hands/sign-claw.png' },
+  { page: 'practice', cls: 'tower', name: 'BOTS', line: 'Bots coming soon', sign: '/asl/E.png', soon: true },
+  { page: 'dummy', cls: 'dummy', name: 'TRAINING DUMMY', line: 'Practice your spells, no pressure', sign: '/asl/F.png' },
+  { page: 'tutorial', cls: 'tut', name: 'TUTORIAL', line: 'Learn to cast', sign: '/hands/sign-ily.png' },
+  { page: 'guide', cls: 'book', name: 'SPELLBOOK', line: 'Every spell and how to cast it', sign: '/hands/sign-tips.png' },
 ]
+
+/** Each band's hand sign (Dec 16: back to signs, mixed from all classes: Claw, E, F, I Love You, fingertips
+ *  holding a page). Same size and spot on every band. */
+const BandArt = memo(function BandArt({ sign }: { sign: string }) {
+  return <span className="art art-sign" aria-hidden="true" style={{ '--sign': `url(${sign})` } as React.CSSProperties}><i /></span>
+})
 
 /** Home's Friends button (signed in): friend requests as a number; a party invite pops up by it. */
 function FriendsChip({ onOpen }: { onOpen: () => void }) {

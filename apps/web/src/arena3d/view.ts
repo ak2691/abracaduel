@@ -1,8 +1,10 @@
 // The 3D fight view (plans/3d-arena.md): draws a fight snapshot as wizards on rune circles. Rules and input stay
 // in the fight screen; this only reads the snapshot and your ink each animation frame (never on the React tick).
 import * as THREE from 'three'
-import { COUNTER, ELEMENTS, SIGNATURE, chargeInfo } from '../spells'
-import { COUNTER_CUTOFF, PARRY_WINDOW_MS, PLASMA, STATIC_CUTOFF, TIDAL_WASH_CUTOFF, type Fid } from '../combat'
+import { mkCanvas } from './threeShared'
+import { burstTexture, ctx2d, paintTrail, runeTexture } from './inkPanels'
+import { MAGIC_ON, COUNTER, ELEMENTS, SIGNATURE, chargeInfo } from '../spells'
+import { COUNTER_CUTOFF, PARRY_WINDOW_MS, PLASMA, QUAKE_CUTOFF, STATIC_CUTOFF, TIDAL_WASH_CUTOFF, type Fid } from '../combat'
 import type { Snapshot } from '../battle'
 import { makeBot, type BotModel, type ModelId } from './botModels'
 import type { TeamSnapshot } from '../team'
@@ -14,7 +16,13 @@ import { WizardModel, type Look } from './wizardModel'
 import { MAPS, buildArena, type Arena, type MapId } from './arenaMaps'
 import { otherLooks, loadMyLook } from './wizardLooks'
 import { makeAirWall, makeKi, type AirWall, type Ki } from './forces'
+import { PackView, familiarMini, warmPack } from './familiars'
+import { FamiliarBolt, GemBolt, type BoltFx } from './familiarFx'
+import { MarkFx, warmMarks } from './familiarMarks'
+import { needFamiliars } from './familiarKit'
+import { ENCH, isEnchanterCharge, isFamiliar } from '../classes'
 import { bodyStatus, setParticleScale, tipSparkle } from './spellFx'
+import { EnchanterStatus, enchanterSig } from './enchanterFx'
 import { modelsReady, whenModels } from './spellModels'
 
 /** Your stroke, as the fight screen's camera loop leaves it: pixel points in the camera frame (W x H). */
@@ -24,23 +32,13 @@ export type MyInk = { camPx: number; box: { w: number; h: number; vw: number; vh
 export function effectCut(el: string, shape?: string | null): number {
   if (shape === COUNTER) return COUNTER_CUTOFF
   if (el === 'L' || el === 'storm') return STATIC_CUTOFF
-  if (el === 'W' && shape === SIGNATURE.W) return TIDAL_WASH_CUTOFF
+  if (MAGIC_ON && el === 'W' && shape === SIGNATURE.W) return TIDAL_WASH_CUTOFF
   if (el === 'plasma') return PLASMA.cutoff
-  if (el === 'E' && shape === SIGNATURE.E) return 1 // Earthquake's knockdown
+  if (el === 'E' && shape === SIGNATURE.E) return QUAKE_CUTOFF // Earthquake's knockdown
   if (el === 'A' && shape === 'star') return 1 // Heal clears curses only at full power
   return 0
 }
 const fullEffect = (el: string, shape: string | null | undefined, pw: number) => pw >= effectCut(el, shape) - 1e-6
-
-/** Works on the page and in the render worker (Dec 7: 3D draws in a worker where it can). */
-const mkCanvas = (w: number, h: number): HTMLCanvasElement | OffscreenCanvas => {
-  if (typeof document === 'undefined') return new OffscreenCanvas(w, h)
-  const c = document.createElement('canvas')
-  c.width = w
-  c.height = h
-  return c
-}
-const ctx2d = (c: HTMLCanvasElement | OffscreenCanvas) => c.getContext('2d') as CanvasRenderingContext2D
 
 /** What to show above an opponent's head, in screen px: the host page draws it as HTML. */
 export type HeadState = { x: number; y: number; html: string }
@@ -48,7 +46,6 @@ export type HeadState = { x: number; y: number; html: string }
 /** Status looks on a body (Dec 8), all built once and toggled: cheap basic materials, no lights. */
 type Fx = {
   bubble: THREE.Mesh // Aegis (gold) or Twilight's guard (lilac)
-  mirror: THREE.Mesh // a silver ring circling the body
   stars: THREE.Group // staggered, locked, fizzled (yellow) or silenced (red): circling the head
   starMat: THREE.MeshBasicMaterial
   cloud: THREE.Group // Storm raining on them
@@ -73,8 +70,9 @@ type Wiz = {
   mark: THREE.Group // the charged element's shape, over the signing hand
   markEl: string | null
   aegis: ReturnType<typeof makeAegis> | null
+  ench?: EnchanterStatus // Dec 15: Enchanter curses and buffs on them
   aegisWas: number
-  ki: Ki // a Slow spell's energy, while it's held (forces.ts)
+  ki: Ki // a super's energy, while it's held (forces.ts)
   air: AirWall // a parry's wall of air
   pulled: number // 0..1, eased: how far into the hold stance
   out: number // 0..1, eased: knocked out, lying on its back
@@ -91,11 +89,12 @@ type Live = {
   arrive: number
   landed: boolean
   ring: THREE.Mesh | null
+  ice?: boolean // its layout ends on a Glacier's ice
 }
 const SIG_FN: Record<string, (t0: number, full: boolean) => Sig> = Object.fromEntries(COMBOS.map(([id, , f]) => [id, f]))
 /** Combo charge -> its effect; Angelic and Unholy shapes -> theirs. Anything else keeps the plain ball. */
 const COMBO_FX: Record<string, string> = { storm: 'storm', magma: 'magma', glacier: 'glacier', plasma: 'plasma', sunfire: 'sunfire', grave: 'grave', steam: 'steam', twilight: 'twilight', thermal: 'thermal' }
-const SHAPE_FX: Record<string, string> = { star: 'heal', hourglass: 'regen', scythe: 'doom', veil: 'shroud', blade: 'execute' }
+const SHAPE_FX: Record<string, string> = { star: 'heal', hourglass: 'regen', scythe: 'doom', veil: 'shroud', blade: 'execute', pierced_diamond: 'execute' }
 const ON_SELF = new Set(['heal', 'regen', 'shroud'])
 const ZERO = new THREE.Vector3()
 type Panel = { sprite: THREE.Sprite; pts: (Pt | null)[]; src: (Pt | null)[] | null; srcLen: number; color: string; power: number; frac: number; update: () => void; dispose: () => void }
@@ -119,9 +118,26 @@ const FOE_HEAD = 3.7
 /** Online 2v2: your teammate stands level with you on the right, its drawing over its head, clear of both foes' and
  *  of your camera box. Upright screens see less to the sides, so it stands ahead, in the gap between the foes. Its drawing is smaller than a
  *  foe's: the foes' are the ones you must read. */
-const ALLY_WIDE = { x: 5.25, z: 2.6 }
-const ALLY_TALL = { x: 0.2, z: -3.5 }
+const ALLY_WIDE = { x: 4.8, z: 8 } // Dec 15: level with you, mirroring the foes (they stand at -4.6 and 4.8)
+const ALLY_TALL = ALLY_WIDE
+const ALLY_MIRROR = { me: -4.6 }
 const ALLY_SCALE = 0.72
+const ALLY_PIN = { x: 0.8, y: 0.34 } // upright phones: where your teammate's drawing is pinned (share of the screen)
+/** A red rounded frame, for the pinned teammate drawing while a spell flies at them. */
+function redFrame() {
+  const S = 128
+  const c = (typeof document === 'undefined' ? new OffscreenCanvas(S, S) : document.createElement('canvas')) as HTMLCanvasElement
+  c.width = c.height = S
+  const g = c.getContext('2d')!
+  g.lineWidth = 7
+  g.strokeStyle = '#ff4040'
+  g.beginPath()
+  g.roundRect(4, 4, S - 8, S - 8, 18)
+  g.stroke()
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
 /** Everyone but you, in the order they're posed. */
 const OTHERS: Fid[] = ['ally', 'enemy', 'enemy2']
 const isFoe = (id: Fid) => id.startsWith('enemy')
@@ -136,7 +152,7 @@ const MY_DIST = 9 // how far in front of the camera it floats
 const MY_SCREEN_TALL = { x: 0.5, y: 0.585 }
 const MY_MAX_W = 0.94
 const WIDE_FOV = 55
-const TALL_FOV = 80
+const TALL_FOV = 68 // Dec 16: was 80 (close and wide: your wizard filled the screen, the foes were tiny)
 /** Bots draw their shape across 80% of their box; a player's drawing spans about half their camera frame. Bot
  *  drawings are shrunk to that, so theirs and yours look the same size. */
 const BOT_SPAN = 0.6
@@ -146,7 +162,6 @@ const SOAK = new THREE.Color(0x1d4fa0)
 const STAR_GEO = new THREE.OctahedronGeometry(0.11)
 const PUFF_GEO = new THREE.SphereGeometry(0.32, 10, 8)
 const BUBBLE_GEO = new THREE.SphereGeometry(1.7, 16, 12)
-const MIRROR_GEO = new THREE.TorusGeometry(1.15, 0.035, 6, 32)
 const MIST_GEO = new THREE.SphereGeometry(1.45, 14, 10)
 const GROUND_GEO = new THREE.RingGeometry(0.85, 1.15, 28)
 const RISE_GEO = new THREE.TorusGeometry(0.85, 0.03, 6, 28)
@@ -161,105 +176,6 @@ const BOLT_LIGHTS = 4
 const WHITE = new THREE.Color(0xffffff)
 const BURST_MS = 260 // a landing flash
 const RECOIL_MS = 320 // the target's jolt back
-
-/** A soft round glow, shared by every burst. */
-const burstTexture = (() => {
-  let tex: THREE.Texture | null = null
-  return () => {
-    if (tex) return tex
-    const c = mkCanvas(64, 64)
-    const g = ctx2d(c)
-    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-    r.addColorStop(0, 'rgba(255,255,255,1)')
-    r.addColorStop(0.35, 'rgba(255,255,255,.75)')
-    r.addColorStop(1, 'rgba(255,255,255,0)')
-    g.fillStyle = r
-    g.fillRect(0, 0, 64, 64)
-    tex = new THREE.CanvasTexture(c)
-    return tex
-  }
-})()
-
-/** Single cached white rune ring texture, tinted per wizard via material.color (replaces 4× 512px canvases). */
-const runeTexture = (() => {
-  let tex: THREE.Texture | null = null
-  return () => {
-    if (tex) return tex
-    const S = 384
-    const c = mkCanvas(S, S)
-    const g = ctx2d(c)
-    const sc = S / 512
-    g.scale(sc, sc)
-    g.translate(256, 256)
-    g.strokeStyle = '#ffffff'
-    g.shadowColor = '#ffffff'
-    g.shadowBlur = 16 // painted once
-    g.lineWidth = 6
-    for (const r of [240, 200, 120]) {
-      g.beginPath()
-      g.arc(0, 0, r, 0, Math.PI * 2)
-      g.stroke()
-    }
-    g.lineWidth = 4
-    g.beginPath()
-    for (let i = 0; i <= 5; i++) {
-      const a = ((i * 4) / 5) * Math.PI - Math.PI / 2
-      if (i) g.lineTo(Math.cos(a) * 200, Math.sin(a) * 200)
-      else g.moveTo(Math.cos(a) * 200, Math.sin(a) * 200)
-    }
-    g.stroke()
-    g.font = 'bold 26px serif'
-    g.fillStyle = '#ffffff'
-    g.textAlign = 'center'
-    const glyphs = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊ'
-    for (let i = 0; i < 16; i++) {
-      g.save()
-      g.rotate((i / 16) * Math.PI * 2)
-      g.fillText(glyphs[i], 0, -212)
-      g.restore()
-    }
-    tex = new THREE.CanvasTexture(c)
-    return tex
-  }
-})()
-
-/** A stroke: as thick as on your camera (a bit thinner and dimmer at low power), with a thin dark edge so it reads on
- *  the arena. Uses midpoint quadratic curves so fast strokes stay smooth, and builds the path once per paint. */
-function paintTrail(g: CanvasRenderingContext2D, W: number, pts: (Pt | null)[], col: string, pw: number, frac = CAM_LINE / 640, H = W) {
-  const len = pts.length
-  if (!len) return
-  g.lineCap = g.lineJoin = 'round'
-  const th = 0.8 + 0.2 * pw
-  g.beginPath()
-  for (let i = 0; i < len; i++) {
-    const q = pts[i]
-    if (!q) continue
-    const x = q.x * W
-    const y = q.y * H
-    const prev = i ? pts[i - 1] : null
-    if (!prev) g.moveTo(x, y)
-    else {
-      const next = i + 1 < len ? pts[i + 1] : null
-      if (next) g.quadraticCurveTo(x, y, (x + next.x * W) * 0.5, (y + next.y * H) * 0.5)
-      else g.lineTo(x, y)
-    }
-  }
-  // Two edges (Dec 12), so a line reads on any robe, even its own colour: a thin pale rim for dark cloth, then a
-  // solid dark one for bright cloth. Neither fades with power; only the colour does.
-  g.globalAlpha = 0.8
-  g.strokeStyle = '#f4efff'
-  g.lineWidth = W * frac * (th + 0.95)
-  g.stroke()
-  g.globalAlpha = 1
-  g.strokeStyle = '#0a0519'
-  g.lineWidth = W * frac * (th + 0.6)
-  g.stroke()
-  g.strokeStyle = col
-  g.globalAlpha = 0.55 + 0.45 * pw
-  g.lineWidth = W * frac * th
-  g.stroke()
-  g.globalAlpha = 1
-}
 
 // Cached geometries & materials for floating charge element shapes (zero allocations/leaks on charge switches).
 const EL_GEOS = {
@@ -291,6 +207,15 @@ const U_DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, 
 function elementShape(el: string, color: string): THREE.Object3D {
   const mat = elMat(color)
   const g = new THREE.Group()
+  if (isFamiliar(el)) {
+    const m = familiarMini(el)
+    if (m) {
+      m.scale.setScalar(0.42)
+      m.position.y = el === 'fairy' || el === 'raven' ? -0.65 : -0.35
+      g.add(m)
+    }
+    return g
+  }
   switch (el) {
     case 'F': {
       const a = new THREE.Mesh(EL_GEOS.F1, mat)
@@ -356,9 +281,13 @@ export class Arena3D {
   private camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200)
   private wiz: Partial<Record<Fid, Wiz>> = {}
   private wizList: [Fid, Wiz][] = []
+  private packs: Partial<Record<Fid, PackView>> = {}
+  private ids: Fid[] = []
+  private marks = new MarkFx(this.scene, { feet: (f) => this.wiz[f]?.g.position, drawing: (f) => this.wiz[f]?.panelAt, pack: (f) => this.packs[f] })
   private panels: Partial<Record<Fid, Panel>> = {}
   private panelList: [Fid, Panel][] = []
   private bolts = new Map<number, THREE.Mesh>()
+  private famBolts = new Map<number, { fx: BoltFx; from: THREE.Vector3; landed: boolean }>() // familiars' attacks
   private fxRoot = new THREE.Group()
   private spells = new Map<number, Live>()
   private spellSeen = new Set<number>()
@@ -374,12 +303,17 @@ export class Arena3D {
   headsVersion = 0
   /** Dev: stand-ins for the camera box when there's no camera (see zones3d). */
   devCamPx = 0
+  devLook: { eye: [number, number, number]; at: [number, number, number] } | null = null // view3d.html: look from here instead
   devBox: MyInk['box'] | undefined = undefined
   private lastT = 0
   private w = 1
   private h = 1
   private tanHalf = Math.tan(((WIDE_FOV / 2) * Math.PI) / 180)
   private foeGap = Infinity
+  // Dec 15: a red ring at your teammate's feet while a foe's spell is flying at them (and a red frame on their pinned
+  // drawing on upright phones, where they stand off screen).
+  private threatFrame = new THREE.Sprite(new THREE.SpriteMaterial({ map: redFrame(), transparent: true, depthTest: false, depthWrite: false }))
+  private threat = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.45, 48), new THREE.MeshBasicMaterial({ color: 0xff4040, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }))
   private tmpA = new THREE.Vector3()
   private tmpB = new THREE.Vector3()
   private tmpHead = new THREE.Vector3()
@@ -435,6 +369,7 @@ export class Arena3D {
   private seenBolts = new Set<number>()
   private parriedSeen = new Set<number>()
   private throwAt: Partial<Record<Fid, number>> = {}
+  private arcThrow: Partial<Record<Fid, boolean>> = {}
   private parryAt: Partial<Record<Fid, number>> = {}
   private parryHit: Partial<Record<Fid, boolean>> = {}
   private kiFull: Partial<Record<Fid, boolean>> = {}
@@ -465,7 +400,9 @@ export class Arena3D {
     s.background = this.arena.background
     // Your wizard: in front, your drawing well out ahead of you. Foes face you, drawing in front of their bodies.
     const mine = opts.looks?.player ?? loadMyLook()
-    this.wiz.player = this.makeWizard(mine, -2.6, 8, false, '#7fd4ff', new THREE.Vector3(-2.3, 1.45, 4.2))
+    // Dec 15: with a teammate, your side mirrors the foes' (you under the left foe, your teammate under the right).
+    const meX = opts.ally ? ALLY_MIRROR.me : -2.6
+    this.wiz.player = this.makeWizard(mine, meX, 8, false, '#7fd4ff', new THREE.Vector3(meX + 0.3, 1.45, 4.2))
     // Your bolts start from one place in the arena, beside your wizard: the drawing's centre on a wide screen.
     const wide = Math.tan(((WIDE_FOV / 2) * Math.PI) / 180)
     this.wiz.player.panelAt
@@ -489,6 +426,8 @@ export class Arena3D {
       this.panels[id] = this.makePanel(this.wiz[id]!.panelAt, 1, 1, 384)
     }
     this.wizList = Object.entries(this.wiz) as [Fid, Wiz][]
+    this.ids = this.wizList.map(([id]) => id)
+    for (const [id, w] of this.wizList) this.packs[id] = new PackView(this.scene, w.g.position, isFoe(id), runeTexture())
     this.panelList = Object.entries(this.panels) as [Fid, Panel][]
     // Pre-create fixed bolt lights BEFORE prewarm() so lit shaders compile once with the final light count.
     for (let i = 0; i < BOLT_LIGHTS; i++) {
@@ -503,6 +442,10 @@ export class Arena3D {
     else void whenModels.then(() => this.disposed || this.prewarm())
   }
   private disposed = false
+  private boltDt = 0
+  private famAsked = false // a Summoner is here: its models are on the way
+  private warmFamDispose: (() => void) | null = null
+  private breathWas: Partial<Record<Fid, number>> = {} // each Dragon's breath last frame (a blast empties it)
 
   /** Builds every effect once and compiles its shaders, so the first cast of each doesn't stall a frame. */
   private prewarm() {
@@ -513,6 +456,17 @@ export class Arena3D {
     const charges: Spell[] = []
     for (const f of [...Object.values(SIG_FN), ...Object.values(SIG_OF)]) made.push(f(0, true))
     for (const el of Object.keys(EL) as El[]) charges.push(makeSpell(el, 1, true))
+    for (const [el, sh] of [
+      ['blight', 'line'],
+      ['blight', 'star'],
+      ['ward', 'aegis'],
+      ['fury', 'flame'],
+      ['fury', 'bomb_pop'],
+      ['veil', 'veil'],
+    ] as const) {
+      const s = enchanterSig(el, sh, true, '#ffffff')
+      if (s) made.push(s.sig)
+    }
     const aegis = makeAegis()
     g.add(aegis.shell)
     this.renderer.compile(this.scene, this.camera)
@@ -520,6 +474,24 @@ export class Arena3D {
     for (const m of made) m.dispose()
     for (const c of charges) dropSpell(c)
     g.removeFromParent()
+  }
+
+  /** Draws one of each familiar once, so the first call doesn't stall a frame. */
+  private prewarmFamiliars() {
+    const g = warmPack(runeTexture())
+    const marks = warmMarks()
+    g.add(marks)
+    this.scene.add(g)
+    this.renderer.render(this.scene, this.camera) // never seen: the next frame is drawn over it
+    g.removeFromParent()
+    this.warmFamDispose = () => {
+      ;(g.userData.dispose as (() => void) | undefined)?.()
+      marks.traverse((o) => {
+        const m = (o as THREE.Mesh).material
+        if (Array.isArray(m)) m.forEach((x) => x.dispose())
+        else m?.dispose()
+      })
+    }
   }
 
   private makeWizard(look: Look, x: number, z: number, facesUs: boolean, ringColor: string, panelAt: THREE.Vector3, botId?: ModelId): Wiz {
@@ -533,8 +505,6 @@ export class Arena3D {
     const basic = (color: number, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 })
     const bubble = new THREE.Mesh(BUBBLE_GEO, basic(0xffe28a, 0.18))
     bubble.position.y = 1.5
-    const mirror = new THREE.Mesh(MIRROR_GEO, basic(0xe8f2ff, 0.85))
-    mirror.position.y = 1.4
     const group = (n: number, make: (i: number) => THREE.Object3D) => {
       const gr = new THREE.Group()
       for (let i = 0; i < n; i++) gr.add(make(i))
@@ -555,8 +525,8 @@ export class Arena3D {
     ground.position.y = 0.06
     const rise = new THREE.Mesh(RISE_GEO, basic(0x6be38a, 0.9))
     rise.rotation.x = Math.PI / 2
-    for (const o of [bubble, mirror, stars, cloud, mist, ground, rise]) o.visible = false
-    g.add(bubble, mirror, stars, cloud, mist, ground, rise)
+    for (const o of [bubble, stars, cloud, mist, ground, rise]) o.visible = false
+    g.add(bubble, stars, cloud, mist, ground, rise)
     g.position.set(x, 0, z)
     const base = facesUs ? Math.PI : 0
     g.rotation.order = 'YXZ' // the recoil tilt stays in the wizard's own frame
@@ -573,7 +543,7 @@ export class Arena3D {
     g.add(mark)
     const ki = makeKi(this.scene, burstTexture())
     const air = makeAirWall(g)
-    return { g, arms, model, fwd, base, drawing: false, thrust: 0, fx: { bubble, mirror, stars, starMat, cloud, cloudMat, mist, ground, rise }, rune, panelAt, mark, markEl: null, aegis: null, aegisWas: 0, ki, air, pulled: 0, out: 0, bot }
+    return { g, arms, model, fwd, base, drawing: false, thrust: 0, fx: { bubble, stars, starMat, cloud, cloudMat, mist, ground, rise }, rune, panelAt, mark, markEl: null, aegis: null, aegisWas: 0, ki, air, pulled: 0, out: 0, bot }
   }
 
   private makePanel(at: THREE.Vector3, size: number, aspect = 1, S = 512): Panel {
@@ -638,6 +608,21 @@ export class Arena3D {
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.fov = w < h ? TALL_FOV : WIDE_FOV // portrait phones: see the whole duel
+    // Dec 16: upright phones keep the desktop's angle: you a little left of centre, the foes centred, so your spells
+    // cross the arena on the same slant (fully centring you made it feel like another game).
+    if (w < h) {
+      const mx = this.wiz.player?.g.position.x ?? -2.6
+      this.camera.position.set(mx + 1.5, 6.2, 18.6)
+      this.camera.lookAt(mx + 2.6, 0.3, -6)
+    } else if (this.wiz.ally) {
+      // 2v2: a little further back and centred on both teams, so your teammate is in view as the far foe is.
+      this.camera.position.set(0.1, 5.4, 18.8)
+      this.camera.lookAt(0.1, 1.7, -6)
+    } else {
+      this.camera.position.set(-0.8, 4.6, 15.6)
+      this.camera.lookAt(0.2, 1.7, -6)
+    }
+    this.camera.updateMatrixWorld()
     this.camera.updateProjectionMatrix()
     this.tanHalf = Math.tan(((this.camera.fov / 2) * Math.PI) / 180)
     this.foeGap = this.wiz.enemy && this.wiz.enemy2 ? Math.abs(this.screenX(this.wiz.enemy2) - this.screenX(this.wiz.enemy)) : Infinity
@@ -651,6 +636,24 @@ export class Arena3D {
     }
     const spot = w < h ? MY_SCREEN_TALL : MY_SCREEN
     this.panels.player!.sprite.position.set(spot.x * 2 - 1, 1 - spot.y * 2, 0.5).unproject(this.camera).sub(this.camera.position).setLength(MY_DIST).add(this.camera.position)
+  }
+
+  /** Your teammate's ring turns red while any foe's spell is in the air at them. Steady on purpose: no size,
+   *  brightness or flash tied to the flight, so it never tells you when it lands (you read that from the bolt,
+   *  as you do for your own parries). */
+  private poseThreat(snap: Snapshot, on: boolean, now: number) {
+    const ally = this.wiz.ally
+    const m = this.threat
+    const coming = !!ally && on && snap.bolts.some((b) => b.to === 'ally' && isFoe(b.by) && now < b.t + b.fly)
+    m.visible = coming
+    this.threatFrame.visible = coming && this.w < this.h
+    if (!coming) return
+    if (!m.parent) {
+      m.rotation.x = -Math.PI / 2
+      this.scene.add(m)
+    }
+    const p = ally.g.position
+    m.position.set(p.x, 0.05, p.z)
   }
 
   /** One frame. `aim`: who your readied spell would go to, a foe or your teammate (only you see it lit). */
@@ -779,25 +782,59 @@ export class Arena3D {
       const [id, p] = this.panelList[i]
       if (id === 'player') continue
       const w = this.wiz[id]!
+      if (id === 'ally' && tall) {
+        // Dec 15: upright phones pin your teammate's drawing to the right edge, so it's always in view.
+        const px = Math.min(0.34 * this.w, 0.2 * this.h)
+        p.sprite.position.set(ALLY_PIN.x * 2 - 1, 1 - ALLY_PIN.y * 2, 0.5).unproject(cam).sub(cam.position).setLength(MY_DIST).add(cam.position)
+        p.sprite.scale.setScalar(px * perPx)
+        p.update()
+        if (!this.threatFrame.parent) {
+          this.threatFrame.renderOrder = 9
+          this.scene.add(this.threatFrame)
+        }
+        this.threatFrame.position.copy(p.sprite.position)
+        this.threatFrame.scale.setScalar(px * perPx * 1.08)
+        continue
+      }
       const at = w.panelAt
       const d = at.distanceTo(cam.position)
       const size = ((foePx * (id === 'ally' ? ALLY_SCALE : 1)) / this.h) * 2 * d * tanHalf
       p.sprite.position.copy(at)
-      p.sprite.position.y = (w.bot ? Math.max(3.3, w.bot.top) : FOE_HEAD) + (size * BOT_SPAN) / 2 // clear of a tall hat
+      // Dec 16: upright phones hold it a little lower (it sat high in the sky, crowding the HP bars and tutorial card).
+      p.sprite.position.y = (w.bot ? Math.max(3.3, w.bot.top) : FOE_HEAD) + (size * BOT_SPAN) / 2 - (tall ? size * 0.11 : 0) // clear of a tall hat
       p.sprite.scale.setScalar(size)
       p.update()
     }
     for (let i = 0; i < this.wizList.length; i++) this.wizList[i][1].rune.rotation.z += dt * 0.15
+    this.poseThreat(snap, on, now)
 
     this.snapNow.snap = snap
     this.snapNow.now = now
     this.updateSpells(on ? snap.bolts : [], now, dt, snap)
+    this.boltDt = dt
     this.updateBolts(on ? snap.bolts : [], now, snap)
+    for (const [id] of this.wizList) this.breathWas[id] = snap.familiars?.[id]?.find?.((f) => f.id === 'dragon')?.breath || this.breathWas[id]
     this.updateBursts()
     this.updateRings(on && this.parryCue ? snap.bolts : [], now)
     this.updateBodies(snap, on, t, now, dt)
+    this.marks.update(snap, on, this.ids, now, dt)
     updateFx(now, dt)
+    if (this.devLook) {
+      const c = new THREE.PerspectiveCamera(35, this.w / this.h, 0.1, 200)
+      c.position.fromArray(this.devLook.eye)
+      c.lookAt(...this.devLook.at)
+      this.renderer.render(this.scene, c)
+      return
+    }
     this.renderer.render(this.scene, cam)
+  }
+
+  private spotOf = (id: string) => this.wiz[id as Fid]?.g.position
+  /** Where a spell ends, on the ground: its target, or the ice of a Glacier in its way. */
+  private endOf(b: Bolt, out: THREE.Vector3) {
+    out.copy(this.wiz[b.to]!.g.position)
+    const from = this.wiz[b.by]
+    return b.iceAt && from ? out.lerp(from.g.position, 1 - b.iceAt) : out
   }
 
   private updateBolts(bolts: Snapshot['bolts'], now: number, snap: Snapshot) {
@@ -805,6 +842,10 @@ export class Arena3D {
     live.clear()
     for (const b of bolts) {
       if (this.spellSeen.has(b.id)) continue // drawn by updateSpells
+      if (isFamiliar(b.el) || b.shape === 'gem') {
+        this.updateFamiliarBolt(b, now, snap)
+        continue
+      }
       const k = (now - b.t) / b.fly
       // Landing: a burst where it hits; the target jolts back unless a shield took it (then the bubble flashes).
       const prev = this.bolts.get(b.id)
@@ -815,6 +856,7 @@ export class Arena3D {
         else if (b.by !== b.to) {
           const blocked = snap.guard[b.to] > 0 || snap.shield[b.to] > 0
           this.burst(prev.position, b.color, (1.6 + 1.6 * pw) * (fullEffect(b.el, b.shape, pw) ? 1.25 : 1), fullEffect(b.el, b.shape, pw))
+          if (b.iceAt) continue
           if (blocked) this.blockAt[b.to] = performance.now()
           else this.hitAt[b.to] = performance.now()
         }
@@ -844,7 +886,7 @@ export class Arena3D {
         this.bolts.set(b.id, m)
       }
       this.tmpA.copy(from.panelAt)
-      this.tmpB.copy(to.g.position).setY(b.by === b.to ? 2.5 : 1.8)
+      this.endOf(b, this.tmpB).setY(b.by === b.to ? 2.5 : 1.8)
       m.position.lerpVectors(this.tmpA, this.tmpB, k)
       m.position.y += Math.sin(k * Math.PI) * 1.2
       const ring = m.userData.reflect as THREE.Mesh | undefined
@@ -859,7 +901,21 @@ export class Arena3D {
       m.traverse((o) => ((o as THREE.Mesh).material as THREE.Material | undefined)?.dispose())
       this.bolts.delete(id)
     }
+    for (const [id, f] of this.famBolts) {
+      if (live.has(id)) continue
+      f.fx.dispose()
+      this.famBolts.delete(id)
+    }
     let li = 0
+    for (const { fx } of this.famBolts.values()) {
+      const l = this.boltLights[li]
+      if (!l || !fx.light.i || !fx.obj.visible) continue
+      li++
+      l.color.copy(fx.light.color)
+      l.intensity = fx.light.i
+      l.distance = fx.light.d
+      l.position.copy(fx.obj.position)
+    }
     for (const m of this.bolts.values()) {
       const l = this.boltLights[li++]
       if (!l) break
@@ -872,11 +928,70 @@ export class Arena3D {
     for (; li < BOLT_LIGHTS; li++) this.boltLights[li].intensity = 0
   }
 
+  /** A Summoner's attack. A familiar's: it moves, its own effect flies, and that effect lands. */
+  private updateFamiliarBolt(b: Bolt, now: number, snap: Snapshot) {
+    const from = this.wiz[b.by]
+    const to = this.wiz[b.to]
+    if (!from || !to || b.by === b.to) return // a call: its circle and body show it (PackView)
+    const at = this.endOf(b, this.tmpB).setY(1.8)
+    const ms = now - b.t
+    let f = this.famBolts.get(b.id)
+    if (!f) {
+      if (ms < 0 || ms >= b.fly || this.landSeen.has(b.id)) return
+      const swoop = b.el === 'raven' && b.name === 'Swoop'
+      const pack = b.reflected ? undefined : this.packs[b.by] // sent back by a parry: no familiar's doing
+      pack?.attack(b.el, at, b.t, swoop ? b.fly : 0)
+      const breath = b.el === 'dragon' ? (this.breathWas[b.by] ?? 1) : 1
+      const gemAt = b.shape === 'gem' ? pack?.throwGem(now, b.t + b.fly, new THREE.Vector3()) : null
+      const fx = isFamiliar(b.el) ? new FamiliarBolt(b.el, b.power ?? 1, breath, swoop) : new GemBolt(gemAt && gemAt.x < from.g.position.x ? -1 : 1)
+      if (b.reflected) {
+        const ring = new THREE.Mesh(REFLECT_GEO, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }))
+        ring.scale.setScalar(1.6)
+        fx.obj.add(ring)
+      }
+      this.scene.add(fx.obj)
+      f = { fx, from: gemAt ?? pack?.from(b.el, at, new THREE.Vector3()) ?? from.panelAt.clone(), landed: false }
+      this.famBolts.set(b.id, f)
+    }
+    if (!f.landed && (b.parried || ms >= b.fly)) {
+      f.landed = true
+      this.landSeen.add(b.id)
+      f.fx.obj.position.copy(b.parried ? f.fx.obj.position : at)
+      if (b.parried) this.burst(f.fx.obj.position, '#ffffff', 1.2)
+      else if (b.kind !== 'missed') {
+        f.fx.land(now)
+        if (b.iceAt) return
+        if (snap.guard[b.to] > 0 || snap.shield[b.to] > 0) this.blockAt[b.to] = performance.now()
+        else if (b.el !== 'fairy') this.hitAt[b.to] = performance.now()
+      }
+    }
+    if (f.landed || b.kind === 'fizzle') return
+    this.boltLive.add(b.id)
+    f.fx.update(f.from, at, ms, b.fly, now, this.boltDt)
+  }
+
+  /** A Glacier's ice, as attacks wear it down. */
+  private melt(s: Live, now: number) {
+    const b = s.b
+    setFrame(s.frame, true, now - ((now - b.t) * s.arrive) / b.fly)
+    s.sig!.melt!(b.broken ? 0 : b.hp! / b.hpMax!, ((now - b.t) * s.arrive) / b.fly)
+  }
+
   /** Which full effect a bolt gets (null: the plain ball). */
   private startSpell(b: Bolt, snap: Snapshot): Live | null {
     const pw = b.power ?? 1
     const full = fullEffect(b.el, b.shape, pw)
     const el = b.el as El
+    if (isEnchanterCharge(b.el) && (b.el !== 'verdict' || b.shape === 'line')) {
+      // Dec 15: the Enchanter's own effects (enchanterFx.ts). Verdict's rune is Execute's sword, below.
+      if (!this.wiz[b.by] || !this.wiz[b.to] || b.by === b.to) return null
+      if (!(b.shape === 'line' || b.shape === 'bomb_pop' || b.el === 'blight' || b.el === 'ward' || b.el === 'fury' || b.el === 'veil')) return null
+      const frame = this.frameFor(b.by, b.to, snap)
+      setFrame(frame, true) // before the effect is made: it adds itself to the current frame
+      const e = enchanterSig(b.el, b.shape, full, b.color)
+      if (!e) return null
+      return { b, charge: null, sig: e.sig, kind: 'ench', frame, arrive: e.arrive, landed: false, ring: null }
+    }
     const kind = b.el in EL ? (b.shape === SIGNATURE[b.el] ? b.el : 'charge') : (COMBO_FX[b.el] ?? SHAPE_FX[b.shape] ?? null)
     if (!kind || !this.wiz[b.by] || !this.wiz[b.to]) return null
     if (kind === 'charge') {
@@ -886,6 +1001,7 @@ export class Arena3D {
       return { b, charge, sig: null, kind, frame: this.fxRoot, arrive: 0, landed: false, ring: this.reflectRing(b) }
     }
     const frame = this.frameFor(ON_SELF.has(kind) ? b.to : b.by, ON_SELF.has(kind) || b.by === b.to ? null : b.to, snap)
+    if (b.iceAt) this.aimAtIce(frame, b)
     setFrame(frame, true)
     let sig: Sig
     if (kind === 'doom') {
@@ -908,7 +1024,7 @@ export class Arena3D {
         return fate
       })
     } else sig = (SIG_FN[kind] ?? SIG_OF[el])(0, full)
-    return { b, charge: null, sig, kind, frame, arrive: ARRIVE[kind] ?? 0, landed: false, ring: null }
+    return { b, charge: null, sig, kind, frame, arrive: ARRIVE[kind] ?? 0, landed: false, ring: null, ice: !!b.iceAt }
   }
 
   /** A group mapping the effects' layout (caster at YOU, target at TARGET_G) onto `at` facing `toward`. */
@@ -931,6 +1047,14 @@ export class Arena3D {
       .multiply(this.tmpM.makeTranslation(-YOU.x, 0, -YOU.z))
     this.fxRoot.add(g)
     return g
+  }
+
+  /** Moves a spell's layout so it hits the ice in its way, and squeezes it to fit the shorter way there. */
+  private aimAtIce(frame: THREE.Group, b: Bolt) {
+    const end = this.endOf(b, this.tmpB)
+    const k = Math.max(0.6, b.iceAt!)
+    const to = this.wiz[b.to]!.g.position
+    frame.matrix.premultiply(this.tmpM.makeTranslation(-to.x, 0, -to.z)).premultiply(this.tmpM.makeScale(k, 1, k)).premultiply(this.tmpM.makeTranslation(end.x, 0, end.z))
   }
 
   private reflectRing(b: Bolt) {
@@ -962,6 +1086,14 @@ export class Arena3D {
       if (this.spellSeen.has(b.id)) {
         const s = this.spells.get(b.id)
         if (s) s.b = b
+        if (s?.ice && !b.iceAt && !s.landed) {
+          // The ice is gone before it got there: it flies on to its target.
+          s.ice = false
+          const full = this.frameFor(b.by, b.to, snap)
+          s.frame.matrix.copy(full.matrix)
+          full.removeFromParent()
+        }
+        if (s?.sig?.melt && b.hpMax) this.melt(s, now)
         continue
       }
       if (b.kind === 'fizzle' || b.parried || now - b.t >= b.fly || now < b.t) continue
@@ -978,6 +1110,10 @@ export class Arena3D {
       const to = this.wiz[b.to]
       const k = (now - b.t) / b.fly
       // Sent back by a parry, or gone before landing (the fight ended): a white flash where it was, then gone.
+      if (b.broken) {
+        this.endSpell(id, s)
+        continue
+      }
       if (!s.landed && (b.parried || !present.has(id) || !from || !to)) {
         if (b.parried && to) this.burst(s.charge ? s.charge.obj.position : this.tmpA.copy(to.g.position).setY(2.2), '#ffffff', 1.2)
         this.endSpell(id, s)
@@ -985,12 +1121,12 @@ export class Arena3D {
       }
       if (!s.landed && k >= 1) {
         s.landed = true
-        if (b.by !== b.to && to) {
+        if (b.by !== b.to && to && !b.iceAt) {
           if (snap.guard[b.to] > 0 || snap.shield[b.to] > 0) this.blockAt[b.to] = performance.now()
           else this.hitAt[b.to] = performance.now()
         }
-        // A Slow spell lands heavier: a second soft flash in its colour, sized by the hold.
-        if (b.lobK && to && b.by !== b.to) this.burst(this.tmpA.copy(to.g.position).setY(1.8), b.color, 1.8 + 1.4 * b.lobK)
+        // A super lands heavier: a second soft flash in its colour, sized by the hold.
+        if (b.lobK && to && b.by !== b.to) this.burst(this.endOf(b, this.tmpA).setY(1.8), b.color, 1.8 + 1.4 * b.lobK)
         if (s.charge) {
           setFrame(this.fxRoot, false)
           fxBurst(s.charge, s.charge.obj.position, now)
@@ -1001,7 +1137,7 @@ export class Arena3D {
       if (s.charge) {
         // Straight from their drawing to the target; only Earth (a thrown boulder) arcs.
         const at = (kk: number, out: THREE.Vector3) => {
-          out.lerpVectors(from!.panelAt, this.tmpB.copy(to!.g.position).setY(1.8), kk)
+          out.lerpVectors(from!.panelAt, this.endOf(b, this.tmpB).setY(1.8), kk)
           if (b.el === 'E') out.y += Math.sin(kk * Math.PI) * 0.9
           return out
         }
@@ -1093,7 +1229,10 @@ export class Arena3D {
     for (const b of on ? snap.bolts : []) {
       if (!this.seenBolts.has(b.id)) {
         this.seenBolts.add(b.id)
-        if (b.kind !== 'fizzle' && now - b.t < 300) this.throwAt[b.by] = b.t
+        if (b.kind !== 'fizzle' && now - b.t < 300) {
+          this.throwAt[b.by] = b.t
+          this.arcThrow[b.by] = !!b.arc
+        }
       }
       if (b.parried && !this.parriedSeen.has(b.id)) {
         this.parriedSeen.add(b.id)
@@ -1116,7 +1255,7 @@ export class Arena3D {
       const cast = !on || id === 'player' ? null : casts ? casts[id] : id === 'enemy' ? snap.enemyCast : null
       const shroud = isFoe(id) && snap.shroud[id] > 0
       const pull = id === 'player' ? (on ? ink?.pull ?? 0 : 0) : cast?.phase === 'ready' && !shroud ? cast.pull ?? 0 : 0
-      // Holding a Slow spell: both hands cup the gathering energy. You hold it at your hip, where you can see it from
+      // Holding a super: both hands cup the gathering energy. You hold it at your hip, where you can see it from
       // behind; a foe holds it in front of its chest, facing you.
       const mine = !isFoe(id) // your teammate too: you see its back
       w.pulled += ((pull > 0 ? 1 : 0) - w.pulled) * Math.min(1, dt * 9)
@@ -1137,7 +1276,15 @@ export class Arena3D {
       this.kiFull[id] = pull >= 1
       w.air.update(this.parryAt[id], !!this.parryHit[id], now)
       const th = ease(260, this.throwAt[id])
-      if (th > 0) L.target.lerp(this.tmpA.set(-0.4, 1.7, f * 1.0), Math.sin(th * Math.PI))
+      if (th > 0) {
+        const k = Math.sin(th * Math.PI)
+        if (this.arcThrow[id]) {
+          L.target.lerp(this.tmpA.set(-0.42, 2.55, f * 0.45), k)
+          R.target.lerp(this.tmpA.set(0.42, 2.55, f * 0.45), k)
+        } else {
+          L.target.lerp(this.tmpA.set(-0.4, 1.7, f * 1.0), k)
+        }
+      }
       const pa = ease(this.parryHit[id] ? 560 : 400, this.parryAt[id])
       w.thrust = Math.max(th > 0 ? Math.sin(th * Math.PI) : 0, pa > 0 ? Math.sin(pa * Math.PI) : 0)
       if (pa > 0) {
@@ -1149,7 +1296,16 @@ export class Arena3D {
       const key = ch === 'C' ? `C${snap.mix[id]?.join('') ?? ''}` : ch
       if (key !== w.markEl) {
         w.markEl = key
-        w.mark.children.slice().forEach((c) => w.mark.remove(c))
+        for (const c of w.mark.children.slice()) {
+          c.traverse((o) => {
+            const sk = o as THREE.SkinnedMesh
+            if (sk.isSkinnedMesh) sk.skeleton?.dispose()
+            const m = (o as THREE.Mesh).material
+            if (Array.isArray(m)) m.forEach((x) => x.dispose())
+            else m?.dispose()
+          })
+          w.mark.remove(c)
+        }
         if (ch === 'C' && snap.mix[id]?.length) {
           snap.mix[id].forEach((el, i, all) => {
             const m = elementShape(el, ELEMENTS[el]?.color ?? '#ffffff')
@@ -1157,7 +1313,7 @@ export class Arena3D {
             m.position.x = (i - (all.length - 1) / 2) * 0.32
             w.mark.add(m)
           })
-        } else if (ch) w.mark.add(elementShape(ch, ELEMENTS[ch]?.color ?? '#ffffff'))
+        } else if (ch) w.mark.add(elementShape(ch, chargeInfo(ch)?.color ?? '#ffffff'))
       }
       w.mark.visible = !!ch
       if (ch) {
@@ -1217,6 +1373,12 @@ export class Arena3D {
     for (let wi = 0; wi < this.wizList.length; wi++) {
       const [id, w] = this.wizList[wi]
       const chill = on && snap.chill[id] > 0
+      if (!this.famAsked && snap.summoner) {
+        this.famAsked = true
+        void needFamiliars().then(() => this.disposed || this.prewarmFamiliars())
+      }
+      const isSum = snap.fighters.find((f) => f.id === id)?.cls === 'summoner'
+      this.packs[id]?.update(on ? snap.familiars?.[id] ?? [] : [], now, this.w < this.h, on && (snap.intercept?.[id] ?? 0) > 0, this.spotOf, on && isSum)
       // Body statuses as particles (Dec 12), from the feet.
       const feet = this.tmpFeet.copy(w.g.position)
       if (on) {
@@ -1224,11 +1386,17 @@ export class Arena3D {
         if (snap.burning[id]) bodyStatus('burn', feet, now, dt)
         if (snap.static[id]) bodyStatus('static', feet, now, dt)
         if (snap.soaked[id] > 0) bodyStatus('soaked', feet, now, dt)
-        if (snap.exposed[id] > 0 || snap.doom[id] > 0 || snap.noHeal[id] > 0) bodyStatus('curse', feet, now, dt)
+        const hx = snap.hex?.[id]
+        if ((snap.doom[id] > 0 && !hx?.doom) || snap.noHeal[id] > 0) bodyStatus('curse', feet, now, dt)
+        if (hx && !w.ench) {
+          w.ench = new EnchanterStatus()
+          this.fxRoot.add(w.ench.g)
+        }
+        w.ench?.update(hx, snap.exposed[id] ?? 0, feet, this.camera, ENCH.DOOM_MS, now, dt)
         if (snap.regen[id]) bodyStatus('regen', feet, now, dt)
         if (snap.blessed[id] > 0) bodyStatus('blessed', feet, now, dt)
         if (snap.grounded[id] > 0) bodyStatus('grounded', feet, now, dt)
-      }
+      } else w.ench?.update(undefined, 0, feet, this.camera, ENCH.DOOM_MS, now, dt)
       const fx = w.fx
       const aegis = on && (snap.shield[id] > 0 || (snap.aegisMs[id] ?? 0) > 0)
       // Aegis: a thin shell, gold while it stores damage, white honeycomb once full, rippling where it's struck.
@@ -1251,8 +1419,6 @@ export class Arena3D {
         bm.opacity = 0.14 + 0.5 * bl
         fx.bubble.scale.setScalar(1 + 0.08 * bl)
       }
-      fx.mirror.visible = on && snap.mirror[id] > 0
-      if (fx.mirror.visible) fx.mirror.rotation.set(Math.PI / 2 + Math.sin(t * 1.3) * 0.35, 0, t * 2)
       const silenced = on && snap.silenced[id] > 0
       fx.stars.visible = silenced || (on && (snap.staggered[id] > 0 || snap.locked[id] > 0 || snap.fizzled[id] > 0))
       if (fx.stars.visible) {
@@ -1362,20 +1528,33 @@ export class Arena3D {
       ;(b.sp.material as THREE.Material).dispose()
     }
     this.bursts.length = 0
+    for (const f of this.famBolts.values()) f.fx.dispose()
+    this.famBolts.clear()
+    for (const p of Object.values(this.packs)) p?.dispose()
+    this.marks.dispose()
     for (const [, p] of this.panelList) p.dispose()
     this.pointer.removeFromParent()
     ;(this.pointer.material as THREE.Material).dispose()
     this.pointerTex?.dispose()
+    this.threat.removeFromParent()
+    this.threat.geometry.dispose()
+    ;(this.threat.material as THREE.Material).dispose()
+    this.threatFrame.removeFromParent()
+    const tfMat = this.threatFrame.material as THREE.SpriteMaterial
+    tfMat.map?.dispose()
+    tfMat.dispose()
+    this.warmFamDispose?.()
+    this.warmFamDispose = null
     for (const [, w] of this.wizList) {
       if (w.bot) w.bot.dispose()
       else w.model.dispose()
       w.ki.dispose()
       w.air.dispose()
       w.aegis?.dispose()
+      w.ench?.dispose()
       ;(w.rune.material as THREE.Material).dispose()
       w.rune.removeFromParent()
       ;(w.fx.bubble.material as THREE.Material).dispose()
-      ;(w.fx.mirror.material as THREE.Material).dispose()
       w.fx.starMat.dispose()
       w.fx.cloudMat.dispose()
       ;(w.fx.mist.material as THREE.Material).dispose()
