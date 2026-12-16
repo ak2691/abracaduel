@@ -83,6 +83,7 @@ html[data-theme] .home2 .band b  { display: block; font-weight: 700; font-size: 
 html[data-theme] .home2 .band small  { display: block; font-weight: 500; font-size: 17px; color: var(--sub); letter-spacing: .02em; }
 html[data-theme] .home2 .band-play  { --bg: #3a1d16; --hi: #8a3a22; --fg: #ffb27a; --sub: #e08c5a; }
 html[data-theme] .home2 .band-tower  { --bg: #33261a; --hi: #7a5a34; --fg: #f0cf9e; --sub: #c79a68; }
+html[data-theme] .home2 .band-soon   { filter: grayscale(1); opacity: .45; cursor: default; pointer-events: none; }
 html[data-theme] .home2 .band-dummy  { --bg: #142640; --hi: #2f5c9a; --fg: #a9cdff; --sub: #6f9ad6; }
 html[data-theme] .home2 .band-book  { --bg: #12303a; --hi: #2e6f86; --fg: #bfeaff; --sub: #7fbcd6; }
 html[data-theme] .home2 .band-tut  { --bg: #332d12; --hi: #7a6a22; --fg: #ffe78a; --sub: #d1b95a; }
@@ -156,3 +157,90 @@ html[data-theme] .home2 .h2-priv a { display: inline-block; padding: 12px 6px; m
 /* Dec 6: pages slide in from 28 px to the right. Without this, that brief overflow lets phone browsers zoom the
    page out a little, which pushes bottom buttons off the screen. clip (not hidden) keeps position: sticky working. */
 html, body { overflow-x: clip; }
+/* Dec 16: home bands show their mode (3D stills), not a spell. Play is biggest; Tutorial and Spellbook share a row. */
+html[data-theme] .home2 .band .txt { margin-left: 0; z-index: 1; }
+html[data-theme] .home2 .band .art { position: absolute; right: 14px; top: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: flex-end; pointer-events: none;
+  transition: transform 200ms var(--ease); }
+html[data-theme] .home2 .band:hover .art { transform: translateY(-4px) scale(1.05); }
+html[data-theme] .home2 .art img { height: 100%; width: auto; object-fit: contain; }
+html[data-theme] .home2 .art .fo-wiz { position: relative; height: 118%; display: block; }
+html[data-theme] .home2 .art-duel { gap: 0; } html[data-theme] .home2 .art-duel .foe { margin-left: -18px; filter: brightness(.8); }
+html[data-theme] .home2 .art-dummy { height: 112%; top: auto; }
+html[data-theme] .home2 .art-bots { align-items: center; gap: 6px; }
+html[data-theme] .home2 .art-bots img { height: 64px; width: 64px; object-fit: cover; border: 2px solid var(--hi); }
+html[data-theme] .home2 .art-bots img:nth-child(2) { height: 74px; width: 74px; }
+html[data-theme] .home2 .art-wisp { right: 46px; top: 50%; bottom: auto; transform: translateY(-50%); position: absolute; width: 44px; height: 44px; }
+html[data-theme] .home2 .band:hover .art-wisp { transform: translateY(-60%) scale(1.08); }
+html[data-theme] .home2 .art-wisp > span { position: absolute; }
+html[data-theme] .home2 .art-book { align-items: center; color: var(--fg); }
+html[data-theme] .home2 .art-book svg { width: 54px; height: 46px; }
+html[data-theme] .home2 .band-new { box-shadow: 0 4px 0 rgba(0,0,0,.45), 0 0 0 2px var(--fg), 0 0 22px color-mix(in srgb, var(--fg) 60%, transparent); }
+@media (max-width: 640px) {
+  html[data-theme] .home2 .art-bots img { height: 46px; width: 46px; } html[data-theme] .home2 .art-bots img:nth-child(2) { height: 54px; width: 54px; }
+  html[data-theme] .home2 .art-wisp { right: 22px; } html[data-theme] .home2 .art-book svg { width: 40px; height: 34px; }
+  html[data-theme] .home2 .band-tut .art, html[data-theme] .home2 .band-book .art { right: 8px; }
+}
+@media (min-width: 641px) and (min-height: 700px) {
+}
+html[data-theme] .home2 .art-wisp { --el: #8fd3ff; }
+html[data-theme] .home2 .art-wisp .wisp-glow, html[data-theme] .home2 .art-wisp .wisp-head { position: absolute; }
+html[data-theme] .home2 .art-duel .fo-wiz { width: 96px; height: 118%; }
+html[data-theme] .home2 .art-duel .fo-wiz img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+html[data-theme] .home2 .art-dummy img { object-position: bottom; }
+html[data-theme] .home2 .art-wisp { top: calc(50% - 22px); bottom: auto; height: 44px; transform: none; }
+html[data-theme] .home2 .band:hover .art-wisp { transform: translateY(-4px) scale(1.08); }
+html[data-theme] .home2 .art-bots { align-items: center; }
+@media (max-width: 640px) {
+  html[data-theme] .home2 .art-duel .fo-wiz { width: 62px; height: 96%; }
+  html[data-theme] .home2 .art-duel { right: 4px; }
+}
+/* Dec 16: pages sit above the fixed home backdrop (Settings and Profile were painted under it). */
+html[data-theme] main.page, html[data-theme] main.rd-page, html[data-theme] main.info-page { position: relative; z-index: 1; }
+/* ===== Dec 16: Fighter select (refs: Guilty Gear Strive, Street Fighter 6 menus). Slanted panels, heavy italic
+   titles, one big character per button, cropped by its edge and tinted to the button colour; full colour on hover. */
+html[data-theme] .home2 .band { clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); border-top: none;
+  background: linear-gradient(100deg, var(--bg) 0 46%, color-mix(in srgb, var(--hi) 55%, var(--bg)) 100%); box-shadow: none; }
+html[data-theme] .home2 .band::before { width: 100%; background: repeating-linear-gradient(115deg, rgba(255,255,255,.035) 0 2px, transparent 2px 9px); }
+html[data-theme] .home2 .band::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--fg); opacity: .7; z-index: 2; }
+html[data-theme] .home2 .band b { font-weight: 800; font-style: italic; letter-spacing: .01em; text-shadow: 3px 3px 0 rgba(0,0,0,.45); }
+html[data-theme] .home2 .band small { font-style: italic; }
+html[data-theme] .home2 .band:hover { transform: translateX(8px); filter: none; }
+/* the art: one subject, big, right side, bleeding off the band */
+html[data-theme] .home2 .band .art { position: absolute; right: 30px; top: 0; bottom: 0; left: auto; width: 46%; display: block; overflow: visible; transform: none;
+  -webkit-mask: linear-gradient(90deg, transparent 0, #000 40%); mask: linear-gradient(90deg, transparent 0, #000 40%);
+  filter: grayscale(1) brightness(.75) sepia(1) hue-rotate(var(--hue, 0deg)) saturate(1.6); opacity: .55; transition: filter 220ms, opacity 220ms, transform 220ms var(--ease); }
+html[data-theme] .home2 .band:hover .art { filter: none; opacity: 1; transform: scale(1.06); }
+html[data-theme] .home2 .art-wiz img, html[data-theme] .home2 .art-bot img { position: absolute; right: 0; top: -12%; height: 260%; width: auto; max-width: none; object-fit: contain; object-position: top; }
+html[data-theme] .home2 .art-bot img { height: 150%; top: -20%; border: none; }
+html[data-theme] .home2 .art-dummy img { top: -18%; height: 240%; }
+html[data-theme] .home2 .art .fo-wiz, html[data-theme] .home2 .art.fo-wiz { height: auto; }
+html[data-theme] .home2 .art-wisp { right: 30px; top: 0; bottom: 0; height: auto; width: 46%; }
+html[data-theme] .home2 .art-wisp > span { position: absolute; right: 20px; top: 50%; transform: translateY(-50%) scale(2.4); transform-origin: right center; left: auto; }
+html[data-theme] .home2 .art-wisp .wisp-glow { right: 4px; margin-top: 0; }
+html[data-theme] .home2 .band:hover .art-wisp { transform: scale(1.06); }
+html[data-theme] .home2 .art-book { display: flex !important; align-items: center; justify-content: flex-end; }
+html[data-theme] .home2 .art-book svg { width: auto; height: 150%; margin-right: 6px; color: var(--fg); }
+html[data-theme] .home2 .band-play { --hue: -20deg; } html[data-theme] .home2 .band-tower { --hue: 0deg; }
+html[data-theme] .home2 .band-dummy { --hue: 180deg; } html[data-theme] .home2 .band-tut { --hue: 20deg; } html[data-theme] .home2 .band-book { --hue: 160deg; }
+html[data-theme] .home2 .band-new { outline: 2px solid var(--fg); outline-offset: -2px; }
+@media (max-width: 640px) {
+  html[data-theme] .home2 .band { clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+  html[data-theme] .home2 .band .art { right: 16px; width: 50%; }
+  html[data-theme] .home2 .art-wisp > span { transform: translateY(-50%) scale(1.8); }
+}
+html[data-theme] .home2 .art-wiz img { top: -62%; height: 270%; }
+html[data-theme] .home2 .art-dummy img { top: -50%; height: 250%; }
+html[data-theme] .home2 .art-bot { -webkit-mask: radial-gradient(closest-side at 72% 50%, #000 55%, transparent 100%); mask: radial-gradient(closest-side at 72% 50%, #000 55%, transparent 100%); }
+html[data-theme] .home2 .art-bot img { height: 170%; top: -35%; right: -6%; }
+html[data-theme] .home2 .art-book svg { height: 96%; margin-right: 18px; }
+/* Dec 16: no slants anywhere; everything stays straight. */
+html[data-theme] .home2 .band { clip-path: none !important; }
+/* Dec 16: home bands show a hand sign again, one size, one spot (right side, centred), tinted to the band. */
+html[data-theme] .home2 .band .art.art-sign { position: absolute; top: 0; bottom: 0; right: 34px; left: auto; width: 96px; display: flex !important; align-items: center; justify-content: center;
+  -webkit-mask: none; mask: none; filter: none; opacity: .5; transform: none; }
+html[data-theme] .home2 .art-sign i { display: block; width: 72px; height: 72px; background: var(--fg); -webkit-mask: var(--sign) center / contain no-repeat; mask: var(--sign) center / contain no-repeat; }
+html[data-theme] .home2 .band:hover .art.art-sign { opacity: 1; transform: scale(1.08); }
+@media (max-width: 640px) {
+  html[data-theme] .home2 .band .art.art-sign { right: 16px; width: 70px; }
+  html[data-theme] .home2 .art-sign i { width: 54px; height: 54px; }
+}

@@ -405,9 +405,24 @@ html[data-theme] .fo .fo-map .rd-btn { align-self: stretch; height: auto; width:
 .fo-seat.mine .fo-ring { border-width: 6px; }
 .fo-seat.away img { filter: grayscale(1) brightness(.6); }
 @keyframes fo-in { from { opacity: 0; } }
-.fo-plate { flex: none; height: 100px; padding-top: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; box-sizing: border-box; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
-.fo-name { max-width: 100%; font: 700 25px/1.25 var(--title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fo-plate { flex: none; height: 124px; padding-top: 8px; display: flex; flex-direction: column; align-items: center; gap: 3px; box-sizing: border-box; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+.fo-name { max-width: 100%; font: 700 25px/1.2 var(--title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fo-seat.mine .fo-name { color: #ffd24d; }
+.fo-cls-tag { font: 700 16px/1.2 var(--title); color: #9fd9ff; }
+html[data-theme] .fo .rd-btn.fo-cls { height: 28px; padding: 0 10px; font: 700 16px/1 var(--title); color: #9fd9ff; border-color: #3e4d66; background: rgba(16, 20, 32, .9); white-space: nowrap; }
+html[data-theme] .fo .rd-btn.fo-cls:hover { background: rgba(34, 44, 68, .96); border-color: #8fd8ff; color: #fff; }
+.fo-modal-bg { position: fixed; inset: 0; z-index: 40; background: rgba(6, 7, 12, .72); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.fo-modal { width: min(360px, 100%); background: #12141e; border: 1px solid #3c4058; padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 16px 40px rgba(0, 0, 0, .6); }
+.fo-modal-head { display: flex; align-items: center; justify-content: space-between; }
+.fo-modal-head b { font: 700 24px/1 var(--title); color: #fff; }
+html[data-theme] .fo-modal .rd-btn.fo-modal-x { width: 34px; height: 34px; padding: 0; font-size: 22px; line-height: 1; }
+.fo-cls-list { display: flex; flex-direction: column; gap: 8px; }
+.fo-cls-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 12px; background: #1a1d2a; border: 1px solid #34384e; color: #f4f6fa; text-align: left; cursor: pointer; }
+.fo-cls-opt:hover { background: #24293d; border-color: #7c85a6; }
+.fo-cls-opt.on { background: #1d283b; border-color: #8fd8ff; }
+.fo-cls-opt b { font: 700 20px/1.15 var(--title); color: #fff; }
+.fo-cls-opt.on b { color: #ffd24d; }
+.fo-cls-opt span { font-size: 14px; color: #b8b6c7; }
 .fo-state { color: #d6d4e0; }
 .fo-state.on { color: #7df09a; }
 .fo-hp { font-weight: 700; }
@@ -438,8 +453,9 @@ html[data-theme] .fo .rd-btn.go.is-ready { background: #1d1f28; border-color: #3
   .fo-title { font-size: 20px; }
   .fo-seat { max-width: 50%; }
   .fo-seat + .fo-seat { padding-bottom: 0; }
-  .fo-plate { height: 88px; padding-top: 6px; gap: 0; }
+  .fo-plate { height: 108px; padding-top: 4px; gap: 2px; }
   .fo-name { font-size: 21px; }
+  html[data-theme] .fo .rd-btn.fo-cls { height: 26px; padding: 0 8px; font-size: 15px; }
   .fo-go { min-height: 78px; }
   html[data-theme] .fo .rd-btn.go { height: 52px; font-size: 26px; }
 }
@@ -453,7 +469,7 @@ html[data-theme] .fo .rd-btn.go.is-ready { background: #1d1f28; border-color: #3
   html[data-theme] .fo .fo-map .rd-btn { width: 44px; }
   .fo-code b { font-size: 26px; }
   .fo-title { font-size: 20px; }
-  .fo-plate { height: 76px; padding-top: 4px; gap: 0; }
+  .fo-plate { height: 96px; padding-top: 2px; gap: 1px; }
   .fo-name { font-size: 19px; }
   .fo-state { font-size: 16px; line-height: 1.15; }
   .fo-seat + .fo-seat { padding-bottom: 0; }

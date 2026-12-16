@@ -147,3 +147,132 @@ html[data-theme] .p3-tile, html[data-theme] .pb-pop, html[data-theme] .pm-code i
   html[data-theme] .mf .mf-go { width: 300px; height: 54px; font-size: 30px; } html[data-theme] .mf .mf-no { height: 54px; }
   .mf-wait { padding: 0; font-size: 22px; }
 }
+/* Dec 16: wizards on the Play tiles (3D stills). Duels face each other; Ranked is darker and more serious. */
+html[data-theme] .p3-art { position: absolute; right: 8px; bottom: 0; height: 62%; display: flex; align-items: flex-end; pointer-events: none; transition: transform 200ms; }
+html[data-theme] .p3-art .fo-wiz { position: relative; display: block; height: 100%; width: 130px; margin-left: -34px; }
+html[data-theme] .p3-art .fo-wiz:first-child { margin-left: 0; }
+html[data-theme] .p3-art .fo-wiz img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+html[data-theme] .p3-art.vs .fo-wiz.right { margin-left: 4px; }
+html[data-theme] .p3-art.n4 .fo-wiz { width: 96px; margin-left: -26px; }
+html[data-theme] .p3-art.n4 .fo-wiz:first-child { margin-left: 0; }
+html[data-theme] .p3-art.n4.vs .fo-wiz:nth-child(3) { margin-left: 14px; }
+html[data-theme] .p3-art.n1 { right: 24px; }
+html[data-theme] .p3-art::before { content: ''; position: absolute; left: 10%; right: 10%; bottom: 2px; height: 18px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.55), transparent); }
+html[data-theme] button.p3-tile:not(:disabled):hover .p3-art { transform: translateY(-6px) scale(1.04); }
+html[data-theme] .p3-tile .what, html[data-theme] .p3-tile h2, html[data-theme] .p3-tile .pm-facts { z-index: 1; }
+html[data-theme] .p3-tiles.three .p3-tile:nth-child(2) .p3-art { filter: saturate(.8) brightness(.85) drop-shadow(0 0 14px rgba(255, 225, 77, .25)); }
+@media (max-width: 640px) {
+  html[data-theme] .p3-art { height: 88%; right: 4px; }
+  html[data-theme] .p3-art .fo-wiz { width: 84px; margin-left: -24px; }
+  html[data-theme] .p3-art.n4 .fo-wiz { width: 62px; margin-left: -20px; }
+}
+html[data-theme] .p3-art.n4 .fo-wiz { width: 78px; margin-left: -18px; }
+html[data-theme] .p3-tiles.two .p3-art { height: 44%; bottom: 70px; }
+html[data-theme] .p3-tile .pm-facts { position: relative; z-index: 2; }
+@media (max-width: 640px) {
+  html[data-theme] .p3-tiles.two .p3-art { height: 60%; bottom: 8px; right: 4px; }
+  html[data-theme] .p3-art.n4 .fo-wiz { width: 56px; margin-left: -16px; }
+}
+html[data-theme] .p3-tiles.two .p3-art.n2 .fo-wiz { width: 104px; }
+@media (max-width: 640px) {
+  html[data-theme] .p3-tiles.two .p3-art { top: 6px; bottom: auto; height: 44%; }
+}
+/* ===== Dec 16: Fighter select on the Play tiles: slanted, italic, wizards tinted into the tile until hover. */
+html[data-theme] .p3-tile { clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%); border: none !important; border-bottom: 3px solid var(--c) !important;
+  background: linear-gradient(160deg, #15131d 0 40%, color-mix(in srgb, var(--c) 26%, #15131d) 100%) !important; }
+html[data-theme] .p3-tile::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255,255,255,.03) 0 2px, transparent 2px 9px); pointer-events: none; }
+html[data-theme] .p3-tile h2 { font-weight: 800; font-style: italic; font-size: 48px; text-shadow: 3px 3px 0 rgba(0,0,0,.5); }
+html[data-theme] .p3-tile .what { font-style: italic; }
+html[data-theme] button.p3-tile:not(:disabled):hover { box-shadow: none; transform: translateY(-3px); }
+html[data-theme] .p3-art { right: 18px; height: 70%; filter: grayscale(1) brightness(.7); opacity: .5; transition: filter 220ms, opacity 220ms, transform 220ms;
+  -webkit-mask: linear-gradient(180deg, #000 55%, transparent 100%); mask: linear-gradient(180deg, #000 55%, transparent 100%); }
+html[data-theme] .p3-art::before { display: none; }
+html[data-theme] button.p3-tile:not(:disabled):hover .p3-art, html[data-theme] div.p3-tile:hover .p3-art { filter: none; opacity: 1; transform: scale(1.05); }
+html[data-theme] .p3-tiles.three .p3-tile:nth-child(2) .p3-art { filter: grayscale(1) brightness(.5); }
+html[data-theme] .rd-btn.pm-go { clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); font-style: italic; font-weight: 800; }
+@media (max-width: 640px) {
+  html[data-theme] .p3-tile { clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%); }
+  html[data-theme] .p3-tile h2 { font-size: 34px; }
+}
+html[data-theme] .p3-art { height: 105%; bottom: -26%; right: -6px; opacity: .6; filter: grayscale(1) brightness(.8);
+  -webkit-mask: linear-gradient(180deg, #000 45%, transparent 78%); mask: linear-gradient(180deg, #000 45%, transparent 78%); }
+html[data-theme] .p3-art .fo-wiz { width: 170px; margin-left: -60px; }
+html[data-theme] .p3-art.n4 .fo-wiz { width: 120px; margin-left: -50px; }
+html[data-theme] .p3-tiles.two .p3-art { height: 80%; bottom: 10px; }
+html[data-theme] .p3-tiles.two .p3-art.n2 .fo-wiz { width: 150px; }
+@media (max-width: 640px) {
+  html[data-theme] .p3-art { height: 150%; bottom: -60%; }
+  html[data-theme] .p3-art .fo-wiz { width: 110px; margin-left: -40px; }
+  html[data-theme] .p3-art.n4 .fo-wiz { width: 80px; margin-left: -34px; }
+  html[data-theme] .p3-tiles.two .p3-art { height: 70%; top: auto; bottom: 40px; }
+}
+html[data-theme] .p3-tiles.three .p3-art { height: 78%; bottom: -14%; -webkit-mask: linear-gradient(180deg, #000 60%, transparent 92%); mask: linear-gradient(180deg, #000 60%, transparent 92%); }
+@media (max-width: 640px) { html[data-theme] .p3-tiles.three .p3-art { height: 120%; bottom: -40%; } }
+html[data-theme] .p3-tiles.three .p3-art .fo-wiz { width: 136px; margin-left: -46px; }
+html[data-theme] .p3-tiles.three .p3-art.n4 .fo-wiz { width: 96px; margin-left: -40px; }
+html[data-theme] .p3-tiles.three .p3-art .fo-wiz:first-child { margin-left: 0; }
+/* Dec 16: every group fits its tile: wizards share the width evenly (no clipping), a gap splits the two sides. */
+html[data-theme] .p3-art, html[data-theme] .p3-tiles.three .p3-art, html[data-theme] .p3-tiles.two .p3-art { left: 12px; right: 30px; justify-content: center; gap: 0; }
+html[data-theme] .p3-art .fo-wiz, html[data-theme] .p3-art.n4 .fo-wiz, html[data-theme] .p3-tiles.three .p3-art .fo-wiz,
+html[data-theme] .p3-tiles.three .p3-art.n4 .fo-wiz, html[data-theme] .p3-tiles.two .p3-art.n2 .fo-wiz { flex: 1 1 0; min-width: 0; max-width: 130px; width: auto; margin: 0 -10px; }
+html[data-theme] .p3-art.n1 .fo-wiz { max-width: 170px; }
+html[data-theme] .p3-art.vs.n2 .fo-wiz.right { margin-left: 14px; }
+html[data-theme] .p3-art.vs.n4 .fo-wiz:nth-child(3) { margin-left: 22px; }
+html[data-theme] .p3-tiles.two .p3-art { height: 52%; bottom: 76px; }
+@media (max-width: 640px) {
+  html[data-theme] .p3-tiles.two .p3-art { height: 52%; bottom: 58px; }
+  html[data-theme] .p3-tiles.three .p3-art { height: 100%; bottom: -30%; }
+}
+html[data-theme] .p3-art, html[data-theme] .p3-tiles.three .p3-art, html[data-theme] .p3-tiles.two .p3-art { filter: saturate(.55) brightness(.85) drop-shadow(0 0 1px rgba(255,255,255,.5)); opacity: .85; left: 28px; }
+html[data-theme] .p3-tiles.three .p3-tile:nth-child(2) .p3-art { filter: saturate(.3) brightness(.65) drop-shadow(0 0 1px rgba(255,255,255,.4)); }
+html[data-theme] .p3-tiles.two .p3-art.n4 { height: 62%; }
+html[data-theme] .p3-art, html[data-theme] .p3-tiles.three .p3-art, html[data-theme] .p3-tiles.two .p3-art { -webkit-mask: none; mask: none; }
+html[data-theme] .p3-tiles.three .p3-art { height: 52%; bottom: 3px; }
+html[data-theme] .p3-tiles.two .p3-art, html[data-theme] .p3-tiles.two .p3-art.n4 { height: 46%; bottom: 72px; }
+html[data-theme] .p3-art .fo-wiz img { object-position: center bottom; }
+@media (max-width: 640px) {
+  html[data-theme] .p3-tiles.three .p3-art { height: 70%; bottom: 3px; left: 40%; }
+  html[data-theme] .p3-tiles.two .p3-art, html[data-theme] .p3-tiles.two .p3-art.n4 { height: 44%; bottom: auto; top: 4px; left: 40%; }
+}
+@media (min-width: 641px) { html[data-theme] .p3-tiles.three .p3-art { left: 44px; right: 40px; } }
+html[data-theme] .p3-tile, html[data-theme] .rd-btn.pm-go { clip-path: none !important; }
+/* ===== Dec 16: fight-poster tiles. The poster fills the tile behind its words. */
+html[data-theme] .p3-art { display: none; }
+html[data-theme] .pz { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+html[data-theme] .pz-row, html[data-theme] .pz-half { position: absolute; inset: 0; }
+/* each side keeps to its half, so the two faces meet in the middle like a fight card */
+html[data-theme] .pz-half.left { clip-path: inset(0 50% 0 0); }
+html[data-theme] .pz-half.right { clip-path: inset(0 0 0 50%); }
+html[data-theme] .pz-custom .pz-half, html[data-theme] .pz-create .pz-half { clip-path: none; }
+html[data-theme] .pz-face { position: absolute; display: block; aspect-ratio: 3 / 4; height: auto; }
+html[data-theme] .pz-face img { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* the shadow: each half darkens toward its outer edge; the back row sits deeper and dimmer */
+html[data-theme] .pz-half.left::after, html[data-theme] .pz-half.right::after { content: ''; position: absolute; inset: 0; }
+html[data-theme] .pz-half.left::after { background: linear-gradient(90deg, rgba(8,7,14,.92) 0%, rgba(8,7,14,.35) 30%, transparent 48%); }
+html[data-theme] .pz-half.right::after { background: linear-gradient(270deg, rgba(8,7,14,.92) 0%, rgba(8,7,14,.35) 30%, transparent 48%); }
+html[data-theme] .pz-row.back { filter: brightness(.55) saturate(.6); }
+html[data-theme] .pz-custom .pz-half::after { background: none; }
+/* words stay readable: dark at the top (title) and bottom (button) */
+html[data-theme] .pz::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,9,16,.88) 0%, rgba(10,9,16,.2) 34%, transparent 60%, rgba(10,9,16,.85) 100%); }
+html[data-theme] .pz { filter: saturate(.75); transition: filter 220ms, transform 220ms; }
+html[data-theme] button.p3-tile:not(:disabled):hover .pz, html[data-theme] div.p3-tile:hover .pz { filter: none; }
+html[data-theme] button.p3-tile:not(:disabled):hover .pz-face, html[data-theme] div.p3-tile:hover .pz-face { scale: 1.04; }
+html[data-theme] .pz-face { transition: transform 260ms; }
+html[data-theme] .pz-ranked { filter: saturate(.35) sepia(.35) brightness(.8); }
+html[data-theme] .p3-tile h2, html[data-theme] .p3-tile .what, html[data-theme] .p3-tile .pm-facts, html[data-theme] .p3-tile .pm-soon, html[data-theme] .p3-tile .p3-rec { position: relative; z-index: 1; }
+html[data-theme] .p3-tile .what { text-shadow: 0 1px 3px #000; }
+html[data-theme] .pz-face { width: var(--w); }
+@media (max-width: 640px) {
+  html[data-theme] .pz-face { width: calc(var(--w) * .42); }
+  html[data-theme] .pz-row { left: 34%; }
+  html[data-theme] .pz::after { background: linear-gradient(90deg, rgba(10,9,16,.9) 0%, rgba(10,9,16,.55) 40%, transparent 65%); }
+}
+@media (max-width: 640px) {
+  html[data-theme] .pz-face { width: calc(var(--w) * .66); }
+  html[data-theme] .p3-tiles.two .pz-face { width: calc(var(--w) * .5); top: calc(var(--y, 0px) + 0px); }
+  html[data-theme] .p3-tiles.two .pz-row { bottom: 64px; top: -10%; }
+}
+/* Dec 16: signs instead of posters; one size and spot on every tile, brighter on hover. */
+html[data-theme] .p3-tile .big { right: 18px; bottom: 50%; transform: translateY(50%); width: 46%; opacity: .16; transition: opacity 200ms, transform 200ms; }
+html[data-theme] button.p3-tile:not(:disabled):hover .big, html[data-theme] div.p3-tile:hover .big { opacity: .34; transform: translateY(50%) scale(1.06); }
+@media (max-width: 640px) { html[data-theme] .p3-tile .big { width: 30%; } }

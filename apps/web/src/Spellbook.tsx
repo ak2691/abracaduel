@@ -1,54 +1,29 @@
 // The spellbook (Nov 25): How to cast + Spell Info in one book. One spell per page: the drawing and sign on the
 // left, how to cast it and what it does on the right (a two-page spread on desktop, one page on a phone).
 // Ribbons jump to chapters; arrows, swipes and arrow keys turn pages. Numbers come from combat.ts.
-import { BeatWheel } from './BeatWheel'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  HEAL, REGEN, AEGIS_HP, AEGIS_BREAK, AEGIS_MS, GROUNDED_MS, COUNTER_DRAIN, TIDAL_WASH_CUTOFF, STATIC_CUTOFF, GLACIER_DMG, GLACIER_HP, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SOAK, STORM, SUNFIRE, THERMAL,
-  TWILIGHT_MS, DOOM_DMG, DOOM_MS, DOOM_LIFT, SHROUD_MS, EXECUTE, BURN, CHILL, CHILL_MS, CHILL_HEAVY_MS, COUNTER_SILENCE_MS, FIZZLE_LOCK_MS, PRISON_CHILL,
-  PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, COUNTER_CUTOFF, QUAKE_CUTOFF, COUNTER_CHIP, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, POWER_FLOOR, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, LOB_PULL_MS, LOB_DMG, LOB_MIN_MS, LOB_FLY, LOB_PARRY_MS, SOAK, BLESS,
+  AEGIS_HP, AEGIS_BREAK, AEGIS_MS, GROUNDED_MS, TIDAL_WASH_CUTOFF, STATIC_CUTOFF, GLACIER_DMG, GLACIER_HP, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SOAK, STORM, SUNFIRE, THERMAL,
+  TWILIGHT_MS, DOOM_DMG, DOOM_LIFT, BURN, CHILL, CHILL_MS, CHILL_HEAVY_MS, COUNTER_SILENCE_MS, FIZZLE_LOCK_MS, PRISON_CHILL,
+  PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, QUAKE_CUTOFF, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, POWER_FLOOR, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, LOB_PULL_MS, LOB_DMG, LOB_MIN_MS, LOB_FLY, SOAK,
   SIG_HIT, SCORCH_BONUS,
 } from './combat'
-import { COMBO, COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, COMBOS_ON, COUNTER, COUNTERS_ON, MAGIC_ON, ELEMENTS, SIGNATURE } from './spells'
-import { BITE, BLAST, BREATH_CURVE, BREATH_MS, CADENCE_MS, DUST_DMG, DUST_HEAL, DUST_MAX, FADE, GEM_DMG, HIT_LOSS, INTERCEPT_MS, LINK, LIFE_DOT, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, LIFE_RALLY, PACK_MAX, PECK_DRAIN, PECK_HEAL_MULT, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, SWOOP_LOCK_MS, signImg, type FamiliarId } from './classes'
+import { COMBO, COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, COMBOS_ON, COUNTERS_ON, MAGIC_ON, ELEMENTS, SIGNATURE } from './spells'
+import { ENCH, ENCHANTER_CHARGES, ENCHANTER_SHAPE, type EnchanterId, BITE, BLAST, BREATH_CURVE, BREATH_MS, CADENCE_MS, DUST_DMG, DUST_HEAL, DUST_MAX, FADE, GEM_DMG, HIT_LOSS, INTERCEPT_MS, LINK, LIFE_DOT, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, LIFE_RALLY, PACK_MAX, PECK_DRAIN, PECK_HEAL_MULT, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, SWOOP_LOCK_MS, signImg, type FamiliarId } from './classes'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
 import { loadDrawHand } from './settings'
-import { Chevron, PageTop } from './HomeCorner'
+import { PageTop } from './HomeCorner'
 import { iconPath, type RowIcon } from './statusIcons'
 
 const s = (ms: number) => `${ms / 1000} s`
 const ATTACK_ELS = ['F', 'I', 'W', 'E', 'L']
 
-type Page = {
-  ch: string // chapter id
-  title: string
-  color?: string
-  art: ReactNode
-  how: string // how to cast / use it
-  does: string // what it does
-  chips?: string[]
-  spread?: (ch: { name: string; color: string }) => ReactNode // a page that draws both leaves itself (Statuses)
-}
 
-const Sign = ({ l, size = 64 }: { l: string; size?: number }) => <img className="book-sign" src={signImg(l)} alt={SUMMON_SIGN_DESC[l]?.name ?? `ASL ${l}`} style={{ width: size, height: size }} />
 const Shape = ({ shape, color, size = 150 }: { shape: string; color?: string; size?: number }) => (
   <svg className="book-shape" viewBox="-2 -2 44 44" width={size} height={size} style={{ color }} aria-hidden>
     <path d={SHAPE_PATHS[shape]} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
     <circle cx={SHAPE_STARTS[shape][0]} cy={SHAPE_STARTS[shape][1]} r="2.6" fill="#ffd24d" stroke="#1d1b2e" strokeWidth="1" />
   </svg>
-)
-const SignShape = ({ signs, shape, color }: { signs: string[]; shape: string; color?: string }) => (
-  <div className="book-art">
-    <Shape shape={shape} color={color} />
-    <div className="book-signs">
-      {signs.map((l, i) => (
-        <span key={i}>
-          {i > 0 && <b>+</b>}
-          <Sign l={l} size={signs.length > 1 ? 48 : 64} />
-        </span>
-      ))}
-    </div>
-  </div>
 )
 
 const ATTACK_DOES: Record<string, (p: 0 | 1) => string> = {
@@ -91,16 +66,8 @@ const CUTOFF_CHIPS: Record<string, string> = {
   storm: `Fizzles: need ${STATIC_CUTOFF * 100}%+ power`,
   plasma: `Knockdown: needs ${PLASMA.cutoff * 100}%+ power`,
 }
-const cutChip = (key: string) => (CUTOFF_CHIPS[key] ? [CUTOFF_CHIPS[key]] : [])
+const cutStat = (key: string): [string, string][] => (CUTOFF_CHIPS[key] ? [['Needs', CUTOFF_CHIPS[key].replace(/^[^:]*: needs? /i, '')]] : [])
 
-const MAGIC: { el: 'A' | 'U'; shape: string; name: string; does: string; chips: string[] }[] = [
-  { el: 'A', shape: 'star', name: 'Heal', does: `Heals you at once and Blesses you: your next direct hit within ${s(BLESS.ms)} does +${BLESS.bonus * 100}% damage. At 100% Angelic power, it also clears your curses. Under a Grave, it clears the Grave and heals nothing.`, chips: [`+${HEAL} HP`, `Blessed +${BLESS.bonus * 100}%`] },
-  { el: 'A', shape: 'hourglass', name: 'Regen', does: `Heals you over 2.5 s, more than Heal.${COUNTERS_ON ? ' An Unholy counterspell ends it.' : ''}`, chips: [`+${REGEN.amount * REGEN.ticks} HP`, '2.5 s'] },
-  { el: 'A', shape: 'aegis', name: 'Aegis', does: `Takes the damage you take, burns and curses included, so it doesn't hurt you, then fires what it holds back at them after ${s(AEGIS_MS)} (or sooner: push with no spell ready). Hit with ${AEGIS_BREAK} or more in all, it breaks and sends nothing.${COUNTERS_ON ? ' An Unholy counterspell shatters it onto you.' : ''}`, chips: [`Holds up to ${AEGIS_HP}`, `Breaks at ${AEGIS_BREAK}`, s(AEGIS_MS)] },
-  { el: 'U', shape: 'scythe', name: 'Doom', does: `They take ${DOOM_DMG} unless they throw a spell at ${DOOM_LIFT * 100}%+ power within ${s(DOOM_MS)}.`, chips: [`${DOOM_DMG} dmg`, s(DOOM_MS)] },
-  { el: 'U', shape: 'veil', name: 'Shroud', does: "Hides you from them: your charge, drawing, statuses and HP. They still see the spells you throw.", chips: [s(SHROUD_MS)] },
-  { el: 'U', shape: 'blade', name: 'Execute', does: 'Double damage if they have a curse when it lands: burning, chilled, grounded, static, Doomed and more.', chips: [`${EXECUTE.base} dmg`, `${EXECUTE.cursed} cursed`] },
-]
 
 /** ASL "5" (open hand) and "1" (pointing), cut from the public-domain Gallaudet sheet on Wikimedia (public/hands). */
 const Hand = ({ kind, flip, size = 76 }: { kind: 'open' | 'point'; flip?: boolean; size?: number }) => (
@@ -110,30 +77,6 @@ const Hand = ({ kind, flip, size = 76 }: { kind: 'open' | 'point'; flip?: boolea
  *  shows you (mirrored): drawing right, the signing hand is on the left and unflipped. */
 const isDrawRight = () => loadDrawHand() === 'right'
 
-/** Parry: the light-blue circle the camera view flashes around each palm when you push both hands. */
-const parryArt = (
-  <div className="book-parry">
-    <span className="book-parry-hand"><span className="book-pusher"><Hand kind="open" size={92} /></span></span>
-    <span className="book-parry-hand"><span className="book-pusher"><Hand kind="open" flip size={92} /></span></span>
-  </div>
-)
-/** Throw: the signing hand opened to a 5 and pushed at the camera; the drawing hand smaller behind. */
-const ThrowArt = () => {
-  const r = isDrawRight()
-  return (
-    <div className="book-two-hands" style={{ flexDirection: r ? 'row' : 'row-reverse' }}>
-      <div className="book-push-sign" style={{ color: ELEMENTS.F.color }}>
-        <span className="book-pusher">
-          <Hand kind="open" flip={!r} size={110} />
-        </span>
-        <span className="book-push-lines" aria-hidden />
-      </div>
-      <span className="book-back-hand">
-        <Hand kind="point" flip={r} size={80} />
-      </span>
-    </div>
-  )
-}
 /** Super: the open hand pulls back (smaller), holds while a ring fills, then pushes forward. */
 export const SlowArt = () => (
   <div className="book-slow" style={{ color: ELEMENTS.E.color }}>
@@ -145,35 +88,7 @@ export const SlowArt = () => (
     </svg>
   </div>
 )
-/** Power: the same chips a fight shows on your status row (only elements below full power appear). */
-const powerArt = (
-  <div className="book-power-demo">
-    <div className="power-chips">
-      {[['F', 70], ['I', 40], ['W', 85]].map(([e, v]) => (
-        <span key={e as string} style={{ '--el': ELEMENTS[e as string].color } as React.CSSProperties}>
-          {e} {v}
-        </span>
-      ))}
-    </div>
-    <small>Power left, shown under your health bar. Elements at full power don't show.</small>
-  </div>
-)
 
-/** Draw: the pointing hand with its fingertip on the H's yellow start dot. */
-const DrawDemo = () => {
-  const drawRight = isDrawRight()
-  const box = 140
-  const [sx, sy] = SHAPE_STARTS.h
-  const dot = { x: `${((sx + 2) / 44) * 100}%`, y: `${((sy + 2) / 44) * 100}%` } // the drawing's viewBox is 44 wide
-  return (
-    <div className="book-draw-demo" style={{ width: box, height: box }}>
-      <Shape shape="h" color={ELEMENTS.F.color} size={box} />
-      <span className="book-fingertip" style={{ left: dot.x, top: dot.y, transform: drawRight ? 'scaleX(-1)' : undefined }}>
-        <img src="/hands/asl-one.png" alt="" />
-      </span>
-    </div>
-  )
-}
 
 
 /** A status as the fight shows it: its icon (red edge bad, green good), one effect line, then labeled numbers
@@ -308,202 +223,158 @@ const FAMILIAR_DOES: Record<FamiliarId, string> = {
   fairy: `Dusts them, up to ${DUST_MAX} times. Gems, ordered attacks, Golem stone or Dragon blast set it off: more damage, and it heals you. Their parry clears it. Order: adds 1 dust now. Fades ${Math.round((1 - FADE.fairy!) * 100)}% slower than the others. Linked: the other familiar out fades ${Math.round((1 - LINK.fairy) * 100)}% slower, and its attacks set off dust without an order.`,
   raven: `Pecks, draining ${PECK_DRAIN * 100}% of all their power each second and cutting their healing by ${(1 - PECK_HEAL_MULT) * 100}% for ${PECK_TICKS} s. Order: cancels the spell they're drawing or holding, but only once its ring shows. Before that, it just pecks. Linked: each attack from the other familiar out brings its ring back ${s(LINK.raven)} sooner.`,
 }
-const FAMILIAR_CHIPS: Record<FamiliarId, string[]> = {
-  wolf: [`${BITE.join(' / ')} dmg`],
-  dragon: [`${BLAST} dmg`],
-  golem: [`Blocks ${STONE_BLOCK}`, `Throw ${STONE_THROW} dmg`],
-  fairy: [`+${DUST_DMG} dmg each`, `+${DUST_HEAL} HP each`],
-  raven: [`Cancel locks ${s(SWOOP_LOCK_MS)}`, `Ready every ${s(STRIKE_MS)}`],
+const FAMILIAR_STATS: Record<FamiliarId, [string, string][]> = {
+  wolf: [['Bites', `${BITE.join(', then ')}`], ['Every', s(CADENCE_MS.wolf)]],
+  dragon: [['Blast', `Up to ${BLAST}`], ['Breath', s(BREATH_MS)]],
+  golem: [['Stone', `-${STONE_BLOCK} off the next hit`], ['Thrown', `${STONE_THROW} damage`]],
+  fairy: [['Each dust', `+${DUST_DMG} damage, +${DUST_HEAL} HP`], ['Most dust', `${DUST_MAX}`]],
+  raven: [['Cancel lock', s(SWOOP_LOCK_MS)], ['Ready every', s(STRIKE_MS)]],
 }
-const PAGES: Page[] = [
-  { ch: 'basics', title: 'Charge', art: <div className="book-signs wrap">{[...ATTACK_ELS, ...(MAGIC_ON ? ['A', 'U'] : [])].map((l) => <span key={l} className="book-sign-cap" style={{ color: ELEMENTS[l].color }}><Sign l={l} size={68} /><small>{ELEMENTS[l].name}</small></span>)}</div>, how: 'Sign a letter with one hand and hold it.', does: 'Your hand charges with that element. Open all five fingers and hold to drop it.' },
-  { ch: 'basics', title: 'Draw', art: <DrawDemo />, how: "Keep holding the letter. Trace a shape with your other hand's index finger.", does: 'Open your signing hand to finish. The yellow dot is one place to start: any start or direction works.' },
-  { ch: 'basics', title: 'Throw', art: <ThrowArt />, how: 'Open your signing hand to a 5, then push it quickly at the camera.', does: `A slow drift doesn't count. Push within ${s(READY_LIFE_MS)} of drawing, or the spell fizzles.` },
-  { ch: 'basics', title: 'Super', art: <SlowArt />, how: `With a heavy or bigger attack ready, pull your signing hand back, hold, then push.`, does: `Hold ${s(LOB_MIN_MS)} to ${s(LOB_PULL_MS)}: the longer, the harder it hits and the slower it flies. Energy gathers around you while you hold, and they see it too. A parry sends it back without the extra damage. Example: ${MAGIC_ON ? `a super Execute, then an Earth light. The light lands first and grounds them, so Execute hits for ${EXECUTE.cursed * LOB_DMG}, not ${EXECUTE.base * LOB_DMG}.` : 'a super Meteor, then an Ice light. The light lands first and chills them, so Meteor hits harder.'} Can't be a super: lights, ${COUNTERS_ON ? 'counterspells, ' : ''}${MAGIC_ON ? 'Angelic, Shroud, Twilight, ' : ''}Glacier.`, chips: [`Up to ${LOB_DMG}× damage`, `Up to ${LOB_FLY}× slower`, `Parry window up to +${LOB_PARRY_MS} ms`] },
-  ...(!COUNTERS_ON ? [] : [{ ch: 'basics', title: 'What beats what', art: <BeatWheel />, how: 'Each element beats the next one, round the circle. Angelic and Unholy beat each other.', does: 'Counter with the element that beats theirs.' } as Page]),
-  ...ATTACK_ELS.flatMap((el): Page[] => [
-    { ch: 'elements', title: `${ELEMENTS[el].name} light`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="line" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw one line.`, does: ATTACK_DOES[el](0), chips: [`${PUNCH[el][0]} dmg`, 'Fast', ...cutChip(`${el}:line`)] },
-    { ch: 'elements', title: `${ELEMENTS[el].name} heavy`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="h" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw an H.`, does: ATTACK_DOES[el](1), chips: [`${PUNCH[el][1]} dmg`, 'Slower', ...cutChip(`${el}:h`)] },
+/** Dec 16 rebuild: one book in the middle of the page, a category list beside it (across the top on a phone),
+ *  and every spell of the open category as a card: its sign, its drawing, one effect line, then labelled numbers.
+ *  Copies the tutorial's Spellbook look (white sign tiles, title font). Numbers come from the game code. */
+type Card = { name: string; color?: string; signs?: string[]; shape?: string; move?: string; how?: string; does: string; stats?: [string, string][] }
+type Cat = { id: string; name: string; color: string; sign: string; cards: Card[]; extra?: ReactNode }
+
+const drawSide = () => (isDrawRight() ? 'right' : 'left')
+const signSide = () => (isDrawRight() ? 'left' : 'right')
+const ELEM_NAME: Record<string, string> = { F: 'Fire', I: 'Ice', W: 'Water', E: 'Earth', L: 'Lightning' }
+const sec = (ms: number) => `${ms / 1000} s`
+const pct = (x: number) => `${Math.round(x * 100)}%`
+
+const basics = (): Card[] => [
+  { name: 'Your two hands', signs: ['F'], shape: 'line', does: `Your ${signSide()} hand signs, your ${drawSide()} hand draws. Swap them in Settings.`, stats: [['Camera', 'Both hands in view, palms facing it']] },
+  { name: 'Sign', signs: ['F'], does: "Make a spell's hand sign and hold it. Your hand glows in that spell's colour while it's charged.", stats: [['Drop it', 'Open all five fingers and hold']] },
+  { name: 'Draw', shape: 'h', does: "Keep the sign up and trace the spell's shape in the air with your other index finger. Any start and direction works.", stats: [['Yellow dot', 'One place to start']] },
+  { name: 'Cast', signs: ['FIVE'], does: "Open your signing hand to a 5, then move it quickly. A slow drift doesn't count.", stats: [['Push', 'Toward the camera'], ['Pull', 'Back, away from it'], ['Drop', 'Straight down'], ['Lift', 'Straight up'], ['Time to cast', `${s(READY_LIFE_MS)} after drawing, or it fizzles`]] },
+  { name: 'Super', signs: ['FIVE'], move: 'Pull, hold, push', does: 'With a heavy or bigger attack ready, pull back, hold, then push. The longer you hold, the harder and slower it flies.', stats: [['Hold', `${s(LOB_MIN_MS)} to ${s(LOB_PULL_MS)}`], ['Damage', `Up to ${LOB_DMG}×`], ['Flight', `Up to ${LOB_FLY}× slower`], ['Parried', 'Goes back without the extra damage']] },
+  { name: 'Pick a target', signs: ['FIVE'], does: "Against two foes, move your open hand into the left or right part of the camera before you cast. That side's foe gets hit." },
+  { name: 'Power', does: 'Every sign has its own power, and so does your parry. Casting lowers it and it comes back over time. Lower power hits softer and gives weaker effects.', stats: [['Light attack', `-${POWER_STEP * 50}%`], ['Any other cast or a parry', `-${POWER_STEP * 100}%`], ['Lowest', `${POWER_FLOOR * 100}%`], ['Comes back', `+${POWER_STEP * 100}% every ${s(POWER_DECAY_MS)}`]] },
+]
+
+const ELEMENTALIST: Card[] = [
+  ...ATTACK_ELS.flatMap((el): Card[] => [
+    { name: `${ELEM_NAME[el]} light`, color: ELEMENTS[el].color, signs: [el], shape: 'line', does: ATTACK_DOES[el](0), stats: [['Damage', `${PUNCH[el][0]}`], ['Speed', 'Fast'], ...cutStat(`${el}:line`)] },
+    { name: `${ELEM_NAME[el]} heavy`, color: ELEMENTS[el].color, signs: [el], shape: 'h', does: ATTACK_DOES[el](1), stats: [['Damage', `${PUNCH[el][1]}`], ['Speed', 'Slower'], ...cutStat(`${el}:h`)] },
+    { name: SIGS[el].name, color: ELEMENTS[el].color, signs: [el], shape: SIGNATURE[el], does: SIGS[el].does, stats: [['Damage', `${SIGS[el].dmg}`], ...cutStat(`${el}:${SIGNATURE[el]}`)] },
   ]),
-  { ch: 'summoner', title: 'Familiars', art: <div className="book-signs wrap">{Object.entries(SUMMON_CHARGES).map(([id, c]) => <span key={id} className="book-sign-cap" style={{ color: c.color }}><Sign l={id} size={68} /><small>{c.name}</small></span>)}</div>, how: 'Training only for now: pick Summoner in the dummy settings. Sign a familiar and draw its shape to call it. Sign it again and draw a line to give it an order.', does: `Familiars fight beside you on their own timers. Against two opponents, each attacks whoever you aimed at when you called it, until you aim an order at the other. Strength is set by their power when called; life is their health and time left. They lose ${Math.round(LIFE_DRAIN * 100)}% a second, ${LIFE_HIT * 100}% per direct damage you take (${LIFE_DOT * 100}% per burn or Storm tick) and ${LIFE_ORDER * 100}% for each order. An order also restarts its timer. Their power comes back once they're gone. Calling a third replaces the one with the least life. With two out they're linked: each gives the other something, shown by a thread between them.`, chips: [`${PACK_MAX} out at most`, 'Own timers', 'Linked in pairs'] },
-  ...(Object.keys(SUMMON_SHAPE) as FamiliarId[]).map((id): Page => ({ ch: 'summoner', title: SUMMON_CHARGES[id].name, color: SUMMON_CHARGES[id].color, art: <SignShape signs={[id]} shape={SUMMON_SHAPE[id]} color={SUMMON_CHARGES[id].color} />, how: `Make the ${SUMMON_SIGN_DESC[id].name} sign (${SUMMON_SIGN_DESC[id].cue}), then draw this shape.`, does: FAMILIAR_DOES[id], chips: FAMILIAR_CHIPS[id] })),
-  { ch: 'summoner', title: 'Pack', color: SUMMON_CHARGES.pack.color, art: <SignShape signs={['pack']} shape="line" color={SUMMON_CHARGES.pack.color} />, how: `Make the ${SUMMON_SIGN_DESC.pack.name} sign (${SUMMON_SIGN_DESC.pack.cue}), draw a line and open your hand. Then push or pull back that hand.`, does: `Commands every familiar at once. Each costs ${POWER_STEP * 100}% Pack power. Rally: active familiars act now for ${LIFE_RALLY * 100}% of their life each, and empty slots send a ${GEM_DMG}-dmg Gem poke, all weaker at lower Pack power. Intercept: they stand in front of you and take the next direct hit. That lasts less at lower Pack power.`, chips: ['Push: Rally', `Pull back: Intercept ${s(INTERCEPT_MS)}`] },
-  ...ATTACK_ELS.map((el): Page => ({ ch: 'signatures', title: SIGS[el].name, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape={SIGNATURE[el]} color={ELEMENTS[el].color} />, how: `Sign ${el}, draw the ${SIGS[el].name}.`, does: SIGS[el].does, chips: [`${SIGS[el].dmg} dmg`, ...cutChip(`${el}:${SIGNATURE[el]}`)] })),
-  ...(MAGIC_ON ? MAGIC : []).map((m): Page => ({ ch: 'magic', title: m.name, color: ELEMENTS[m.el].color, art: <SignShape signs={[m.el]} shape={m.shape} color={ELEMENTS[m.el].color} />, how: `Sign ${m.el}, draw the ${m.name}.`, does: m.does, chips: [...m.chips, ...cutChip(`${m.el}:${m.shape}`)] })),
+  { name: 'Slow or fast heavy', color: ELEMENTS.F.color, signs: ['F'], shape: 'h', move: 'Lift or drop', does: "Lift your open hand to throw a heavy slowly, or drop it to snap it out fast. Mixing them breaks the foe's parry timing." },
   ...(COMBOS_ON
-    ? Object.keys(COMBO_SHAPE).map((c): Page => ({
-        ch: 'combos',
-        title: COMBO_CHARGES[c].name,
-        color: COMBO_CHARGES[c].color,
-        art: <SignShape signs={[COMBO, ...COMBO_MIX[c]]} shape={COMBO_SHAPE[c]} color={COMBO_CHARGES[c].color} />,
-        how: `Sign C, ${COMBO_MIX[c].map((l) => ELEMENTS[l].name).join(', then ')}. Then draw.`,
-        does: COMBO_DOES[c].does,
-        chips: [...(COMBO_DOES[c].dmg ? [`${COMBO_DOES[c].dmg} dmg`] : []), ...cutChip(c)],
-      }))
+    ? Object.keys(COMBO_SHAPE).map((c): Card => ({ name: COMBO_CHARGES[c].name, color: COMBO_CHARGES[c].color, signs: [COMBO, ...COMBO_MIX[c]], shape: COMBO_SHAPE[c], does: COMBO_DOES[c].does, stats: [...(COMBO_DOES[c].dmg ? [['Damage', `${COMBO_DOES[c].dmg}`] as [string, string]] : []), ...cutStat(c)] }))
     : []),
-  ...(!COUNTERS_ON ? [] : [{ ch: 'defense', title: 'Counterspell', art: <SignShape signs={['W']} shape={COUNTER} color={ELEMENTS.W.color} />, how: 'They charge Fire? Water beats Fire: sign W, draw a circle with a diagonal line through it, push.', does: `If they still hold the element yours beats, they're stunned until your next hit, up to ${s(COUNTER_SILENCE_MS)}, and that element loses ${COUNTER_DRAIN * POWER_STEP * 100}% power. If not, it still hits for ${COUNTER_CHIP}. An Unholy counterspell also stops a heal, even one already ticking.`, chips: [`Stun up to ${s(COUNTER_SILENCE_MS)}`, `Miss: ${COUNTER_CHIP} damage`, `Needs ${COUNTER_CUTOFF * 100}%+ power`, `Power −${POWER_STEP * 50}%`] } as Page]),
-  { ch: 'defense', title: 'Parry', art: parryArt, how: `Push both hands at the camera in the last ${PARRY_WINDOWS.light} ms before a spell hits you (heavies ${PARRY_WINDOWS.heavy} ms, signatures ${PARRY_WINDOWS.signature} ms, combos ${PARRY_WINDOWS.combo} ms).`, does: `Parried spells fly back at the caster. Spells landing together are all caught by one push: a Double parry. Parry timer in the Training dummy shows that moment. Each parry, hit or miss, lowers your parry's power ${POWER_STEP * 100}%: at 70%, 70% goes back and 30% hits you.`, chips: [`Miss: stagger ${s(PARRY_MISS_MS)}`] },
-  { ch: 'status', title: 'Power', art: powerArt, how: 'Each element has its own power, and so does your parry. Casting lowers it, and it comes back over time.', does: `Spells do less at lower power: at 70%, a ${PUNCH.E[1]} damage heavy does ${Math.round(PUNCH.E[1] * 0.7)}. Burns, chills and heals shrink too. Earth hits stop it coming back for a while.`, chips: [`-${POWER_STEP * 50}% from a light${COUNTERS_ON ? ', Angelic spell or counterspell' : MAGIC_ON ? ' or Angelic spell' : ''}`, `-${POWER_STEP * 100}% from any other spell or a parry`, `A combo takes it from both elements`, `Never drops below ${POWER_FLOOR * 100}%`, `+${POWER_STEP * 100}% back every ${s(POWER_DECAY_MS)}`] },
-  { ch: 'status', title: 'Statuses', art: null, spread: (ch) => <StatusSpread ch={ch} />, how: 'Icons under each health bar. Red edge hurts you, green helps.', does: 'The bar under an icon is its time left. A number on it is its strength. Low-power spells give weaker statuses.' + (MAGIC_ON ? ' A Heal at 100% power clears curses.' : '') },
 ]
 
-const CHAPTERS: { id: string; name: string; color: string }[] = [
-  { id: 'basics', name: 'Basics', color: '#ff9f1c' },
-  { id: 'elements', name: 'Elements', color: '#ff5470' },
-  { id: 'signatures', name: 'Signatures', color: '#6c63ff' },
-  ...(MAGIC_ON ? [{ id: 'magic', name: 'Angelic & Unholy', color: '#ffd23f' }] : []),
-  ...(COMBOS_ON ? [{ id: 'combos', name: 'Combos', color: '#2ec4b6' }] : []),
-  { id: 'summoner', name: 'Summoner', color: '#9a86ff' },
-  { id: 'defense', name: 'Defense', color: '#4dabf7' },
-  { id: 'status', name: 'Status', color: '#b197fc' },
+const SUMMONER: Card[] = [
+  { name: 'Familiars', color: SUMMON_CHARGES.wolf.color, signs: ['wolf'], does: 'Sign a familiar and draw its shape to call it. It fights on its own timer. Sign it again and draw a line to give it an order.', stats: [['Out at once', `${PACK_MAX}`], ['Life lost', `${Math.round(LIFE_DRAIN * 100)}% a second`], ['Each hit on you', `-${LIFE_HIT * 100}% life, ${LIFE_DOT * 100}% per tick`], ['Each order', `-${LIFE_ORDER * 100}% life`], ['A third call', 'Replaces the one with the least life'], ['Two out', 'Linked: each helps the other']] },
+  ...(Object.keys(SUMMON_SHAPE) as FamiliarId[]).map((id): Card => ({ name: SUMMON_CHARGES[id].name, color: SUMMON_CHARGES[id].color, signs: [id], shape: SUMMON_SHAPE[id], how: `${SUMMON_SIGN_DESC[id].name} sign, then this shape`, does: FAMILIAR_DOES[id], stats: FAMILIAR_STATS[id] })),
+  { name: 'Rally', color: SUMMON_CHARGES.pack.color, signs: ['pack'], shape: 'line', move: 'Push', does: 'Every familiar out acts now. Each empty slot throws a gem instead.', stats: [['Cost', `${LIFE_RALLY * 100}% life per familiar`], ['Gem', `${GEM_DMG} damage`]] },
+  { name: 'Intercept', color: SUMMON_CHARGES.pack.color, signs: ['pack'], shape: 'line', move: 'Pull', does: 'Your familiars stand in front of you and take the next direct hit instead of you.', stats: [['Lasts', `Up to ${s(INTERCEPT_MS)}, less at lower power`]] },
 ]
 
-/** `inMatch`: opened from the in-match menu, as an overlay over the fight, with Back instead of Home. */
-let lastPage = 0 // the book opens where you left it (this visit)
-let lastCodex = true // phones: the chapter list shows until you open a chapter (this visit)
-const PHONE = '(max-width: 640px)'
-/** Phones (Dec 6, codex mockup): a chapter list, then one chapter's pages. No sideways-scrolling tab strips. */
-function usePhone() {
-  const [phone, setPhone] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(PHONE).matches)
-  useEffect(() => {
-    const m = matchMedia(PHONE)
-    const on = () => setPhone(m.matches)
-    m.addEventListener('change', on)
-    return () => m.removeEventListener('change', on)
-  }, [])
-  return phone
-}
-export function Spellbook({ onHome, inMatch }: { onHome: () => void; inMatch?: boolean }) {
-  const [i, setI] = useState(() => lastPage)
-  const phone = usePhone()
-  const [codex, setCodexState] = useState(() => lastCodex)
-  const setCodex = (v: boolean) => {
-    lastCodex = v
-    setCodexState(v)
-  }
-  const showList = phone && codex
-  const go = (to: number) => {
-    const n = Math.max(0, Math.min(PAGES.length - 1, to))
-    if (n === i) return
-    lastPage = n
-    setI(n)
-  }
-  const goRef = useRef(go)
-  goRef.current = go
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight') goRef.current(iRef.current + 1)
-      if (e.key === 'ArrowLeft') goRef.current(iRef.current - 1)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-  const iRef = useRef(i)
-  iRef.current = i
-  const swipe = useRef<number | null>(null)
-  const p = PAGES[i]
-  const ch = CHAPTERS.find((c) => c.id === p.ch)!
-  const chPages = PAGES.flatMap((q, k) => (q.ch === p.ch ? [k] : []))
-  const inCh = chPages.indexOf(i)
-  // The chapter tabs scroll sideways on a phone: the open chapter's tab slides to the middle (Nov 26: the last
-  // ones were off screen with nothing saying so), so tapping the last visible tab brings the next ones in.
-  const ribbons = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const nav = ribbons.current
-    const tab = nav?.querySelector<HTMLElement>('button.on')
-    if (!nav || !tab) return
-    nav.scrollTo({ left: tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2, behavior: 'smooth' })
-  }, [p.ch])
-  return (
-    <main className={`page info-page book-page ${inMatch ? 'in-match' : ''}`}>
-      {phone && !codex ? (
-        <PageTop low crumb={`Spellbook / ${ch.name}`} color="#bfeaff" onBack={() => setCodex(true)} back="Chapters" onHome={onHome} />
-      ) : (
-        <PageTop low crumb="Spellbook" color="#bfeaff" onBack={onHome} back={inMatch ? 'Back' : 'Home'} />
-      )}
-      {showList ? (
-        <nav className="sb-codex" aria-label="Chapters">
-          <p>Pick a chapter</p>
-          {CHAPTERS.map((c) => (
-            <button
-              key={c.id}
-              className="sb-row"
-              style={{ '--c': c.color } as React.CSSProperties}
-              onClick={() => {
-                if (c.id !== p.ch) go(PAGES.findIndex((q) => q.ch === c.id))
-                setCodex(false)
-              }}
-            >
-              <b>{c.name}</b>
-              <span>{PAGES.filter((q) => q.ch === c.id).length} pages</span>
-              <Chevron dir="right" />
-            </button>
-          ))}
-        </nav>
-      ) : (
-      /* Approved mockup-spellbook (Dec 4): chapters, the chapter's entries, then the open entry. */
-      <div className="sb-cols">
-        <nav className="sb-chaps" aria-label="Chapters" ref={ribbons}>
-          {CHAPTERS.map((c) => (
-            <button key={c.id} className={`sb-chap ${c.id === p.ch ? 'on' : ''}`} style={{ '--c': c.color } as React.CSSProperties} onClick={() => go(PAGES.findIndex((q) => q.ch === c.id))}>
-              <b>{c.name}</b>
-              <span>{PAGES.filter((q) => q.ch === c.id).length}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="sb-list">
-          {PAGES.map((q, k) =>
-            q.ch !== p.ch ? null : (
-              <button key={k} className={`sb-ent ${k === i ? 'on' : ''}`} style={{ '--c': q.color ?? ch.color } as React.CSSProperties} onClick={() => go(k)}>
-                <b>{q.title}</b>
-              </button>
-            ),
-          )}
-        </div>
-        <section
-          className="sb-det"
-          style={{ '--c': p.color ?? ch.color } as React.CSSProperties}
-          key={i}
-          onPointerDown={(e) => (swipe.current = e.pointerType === 'touch' ? e.clientX : null)}
-          onPointerUp={(e) => {
-            if (swipe.current === null) return
-            const dx = e.clientX - swipe.current
-            swipe.current = null
-            if (Math.abs(dx) > 50) go(i + (dx < 0 ? 1 : -1))
-          }}
-        >
-          {phone && <div className="sb-prog" style={{ '--k': `${((inCh + 1) / chPages.length) * 100}%` } as React.CSSProperties} />}
-          {p.spread ? (
-            <div className="sb-spread">{p.spread(ch)}</div>
-          ) : (
-            <>
-              <div className="sb-art">{p.art}</div>
-              <h2>{p.title}</h2>
-              <p className="sb-how">{p.how}</p>
-              <p className="sb-does">{p.does}</p>
-              {!!p.chips?.length && (
-                <div className="sb-stats">
-                  {p.chips.map((c) => (
-                    <span key={c}>{c}</span>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-          <div className="sb-foot">
-            <button onClick={() => go(i - 1)} disabled={i === 0} aria-label="Previous page">
-              <Chevron dir="left" />
-            </button>
-            <span>{phone ? `${inCh + 1} of ${chPages.length}` : `${i + 1} of ${PAGES.length}`}</span>
-            <button onClick={() => go(i + 1)} disabled={i === PAGES.length - 1} aria-label="Next page">
-              <Chevron dir="right" />
-            </button>
-          </div>
-        </section>
+const rune = (id: EnchanterId) => ({ color: ENCHANTER_CHARGES[id].color, signs: [id], shape: ENCHANTER_SHAPE[id] })
+const ENCHANTER: Card[] = [
+  { name: 'Push curses, pull buffs', color: ENCHANTER_CHARGES.veil.color, signs: ['veil'], does: 'Each rune has two spells. Push it at the foe for damage and a curse, or pull it back for a buff on you.', stats: [['Curses', 'Count toward Execute'], ['Their clean parry', 'Shakes off one curse']] },
+  { name: 'Light Hex', color: ENCHANTER_CHARGES.blight.color, signs: ['blight'], shape: 'line', move: 'Push', how: 'Any rune, then a line', does: 'A fast poke. Each one that lands grows a planted Hex Bomb.', stats: [['Damage', `${ENCH.LIGHT_DMG}`], ['Hex Bomb', `+${ENCH.BOMB_PER_HIT}`]] },
+  { name: 'Blight', ...rune('blight'), move: 'Push', does: 'Poisons them and halves their healing.', stats: [['Damage', `${ENCH.BLIGHT_HIT}`], ['Poison', `${ENCH.BLIGHT_TICK * ENCH.BLIGHT_TICKS} over ${sec(ENCH.BLIGHT_MS)}`], ['Healing cut', pct(1 - ENCH.BLIGHT_HEAL)]] },
+  { name: 'Siphon', ...rune('blight'), move: 'Pull', does: 'Your hits heal you for part of their damage.', stats: [['Heals', `${pct(ENCH.SIPHON_PCT)} of damage dealt`], ['Lasts', sec(ENCH.SIPHON_MS)]] },
+  { name: 'Expose', ...rune('ward'), move: 'Push', does: 'They take more damage from everything.', stats: [['Damage', `${ENCH.EXPOSE_HIT}`], ['Damage taken', `+${pct(ENCH.EXPOSE_MULT - 1)}`], ['Lasts', sec(ENCH.EXPOSE_MS)]] },
+  { name: 'Aegis', ...rune('ward'), move: 'Pull', does: 'A shield that soaks the hits you take, then fires them back at the foe.', stats: [['Lasts', sec(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} damage`], ['Again after', sec(ENCH.AEGIS_MS + ENCH.AEGIS_CD)]] },
+  { name: 'Doom', ...rune('time'), move: 'Push', does: 'A clock over them. They take the hit unless they cast a strong spell before it runs out.', stats: [['Damage', `${ENCH.DOOM_DMG}`], ['Clock', sec(ENCH.DOOM_MS)], ['Lifted by', `A cast at ${pct(DOOM_LIFT)}+ power`]] },
+  { name: 'Hasten', ...rune('time'), move: 'Pull', does: 'Moves every timer and poison on them forward at once.', stats: [['Skips', sec(ENCH.HASTEN_MS)]] },
+  { name: 'Hex Bomb', ...rune('fury'), move: 'Push', does: 'Plants a bomb that pops when its time runs out. Every hit you land first makes it bigger. If they parry the pop, it hits you.', stats: [['Damage', `${ENCH.BOMB_HIT}`], ['Bomb', `${ENCH.BOMB_BASE}, +${ENCH.BOMB_PER_HIT} per hit`], ['Pops after', sec(ENCH.BOMB_MS)]] },
+  { name: 'Blood Rage', ...rune('fury'), move: 'Pull', does: 'Pay health to hit harder.', stats: [['Cost', `${ENCH.RAGE_COST} HP`], ['Damage', `+${pct(ENCH.RAGE_MULT - 1)}`], ['Lasts', sec(ENCH.RAGE_MS)]] },
+  { name: 'Jinx', ...rune('veil'), move: 'Push', does: 'Weakens all their hits and drains the charge they hold.', stats: [['Damage', `${ENCH.JINX_HIT}`], ['Their hits', `-${pct(1 - ENCH.JINX_CUT)}`], ['Charge drained', pct(ENCH.JINX_DRAIN)], ['Lasts', sec(ENCH.JINX_MS)]] },
+  { name: 'Shroud', ...rune('veil'), move: 'Pull', does: 'Hides your health, charges and drawings from them.', stats: [['Lasts', sec(ENCH.SHROUD_MS)]] },
+  { name: 'Execute', ...rune('verdict'), move: 'Push', does: 'A finisher that grows with every curse on them, and splashes onto their familiars.', stats: [['Damage', `${ENCH.EXEC_BASE}, +${ENCH.EXEC_PER_CURSE} per curse`], ['Curses', 'Blight, Expose, Jinx, a Hex Bomb, Doom'], ['Familiars', `${pct(ENCH.EXEC_PACK)} of it`]] },
+  { name: 'Purge', ...rune('verdict'), move: 'Pull', does: 'Clears the curses on you and powers up your next hit.', stats: [['Next hit', `+${ENCH.PURGE_BASE}, +${ENCH.PURGE_PER_DEBUFF} per curse cleared`], ['Lasts', sec(ENCH.PURGE_MS)]] },
+  { name: 'Detonate', color: ENCHANTER_CHARGES.verdict.color, signs: ['verdict'], shape: 'line', move: 'Drop', does: 'Sets off your Hex Bomb now, before they can time a parry.' },
+  { name: 'Their familiars', color: ENCHANTER_CHARGES.blight.color, does: 'While you have a curse on them, their familiars fade faster.', stats: [['Fading', `${ENCH.CURSE_PACK_FADE}× faster`]] },
+]
+
+const DEFENSE: Card[] = [
+  { name: 'Parry', signs: ['FIVE', 'FIVE'], move: 'Push both', does: 'Push both open hands at the camera just before a spell hits. It flies back at whoever threw it. Every class can parry.', stats: [['Light', `Last ${PARRY_WINDOWS.light} ms`], ['Heavy', `Last ${PARRY_WINDOWS.heavy} ms`], ['Signature', `Last ${PARRY_WINDOWS.signature} ms`], ['Spells landing together', 'One push catches them all']] },
+  { name: 'Parry costs', signs: ['FIVE', 'FIVE'], does: 'Parrying drops whatever you were casting. Each push, hit or miss, lowers your parry power: a weak parry sends less back and lets the rest hit you.', stats: [['Power', `-${POWER_STEP * 100}% per push`], ['Miss', `Staggered ${s(PARRY_MISS_MS)}`], ['Sent back again', 'Half power, then it breaks']] },
+  { name: 'The ring', does: "A ring shows around a spell flying at you. Just before it lands, the ring around your wizard turns white: that's the moment to push. Training shows a parry timer too." },
+  { name: 'Elementalist', color: ELEMENTS.F.color, signs: ['F'], does: 'Defends with the parry alone, and every parry also deals the damage back. Frozen Prison, Earthquake and Thunderbolt stop their casts.' },
+  { name: 'Summoner', color: SUMMON_CHARGES.golem.color, signs: ['golem'], does: "Familiars defend too. The Golem's stone softens the next hit, and Intercept has the pack take the next hit for you.", stats: [['Golem stone', `-${STONE_BLOCK} damage`], ['Intercept', `Up to ${s(INTERCEPT_MS)}`]] },
+  { name: 'Enchanter', color: ENCHANTER_CHARGES.ward.color, signs: ['ward'], does: 'Aegis soaks the hits you take and fires them back. Purge clears the curses on you.', stats: [['Aegis', `${sec(ENCH.AEGIS_MS)}, breaks at ${ENCH.AEGIS_BREAK}`]] },
+  { name: 'Against a Summoner', color: SUMMON_CHARGES.fairy.color, signs: ['fairy'], does: "Parrying their attacks shakes off Fairy dust and starts a Wolf's bites over. Hitting the Summoner wears all their familiars down." },
+  { name: 'Against an Enchanter', color: ENCHANTER_CHARGES.blight.color, signs: ['blight'], does: 'A clean parry of any Enchanter spell shakes off one curse: Expose first, then Blight, then Jinx. Lift Doom with a strong cast, and parry a Hex Bomb as it pops.' },
+]
+
+const CATS = (): Cat[] => [
+  { id: 'basics', name: 'Basics', color: '#ffd24d', sign: 'FIVE', cards: basics() },
+  { id: 'elementalist', name: 'Elementalist', color: '#ff8a4a', sign: 'F', cards: ELEMENTALIST },
+  { id: 'summoner', name: 'Summoner', color: '#9a86ff', sign: 'wolf', cards: SUMMONER },
+  { id: 'enchanter', name: 'Enchanter', color: '#7be06b', sign: 'blight', cards: ENCHANTER },
+  { id: 'defense', name: 'Defense', color: '#8fd8ff', sign: 'FIVE', cards: DEFENSE },
+  { id: 'status', name: 'Statuses', color: '#b197fc', sign: 'E', cards: [], extra: <StatusSpread ch={{ name: 'Statuses', color: '#b197fc' }} /> },
+]
+
+const picOf = (l: string) => (l === 'FIVE' ? '/hands/asl-five.png' : signImg(l))
+const signLabel = (l: string) => (l === 'FIVE' ? 'Open hand' : SUMMON_SIGN_DESC[l]?.name ?? `ASL ${l}`)
+
+const SpellCard = ({ c, color }: { c: Card; color: string }) => (
+  <article className="sbk-card" style={{ '--c': c.color ?? color } as React.CSSProperties}>
+    {(!!c.signs?.length || c.shape) && (
+      <div className="sbk-pics">
+        {c.signs?.map((l, i) => <img key={i} className="sbk-sign" src={picOf(l)} alt={signLabel(l)} />)}
+        {c.shape && <span className="sbk-shape"><Shape shape={c.shape} color={c.color ?? color} size={58} /></span>}
       </div>
+    )}
+    <div className="sbk-txt">
+      <h3>
+        {c.name}
+        {c.move && <span className="sbk-move">{c.move}</span>}
+      </h3>
+      {c.how && <p className="sbk-how">{c.how}</p>}
+      <p>{c.does}</p>
+      {!!c.stats?.length && (
+        <dl>
+          {c.stats.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
       )}
+    </div>
+  </article>
+)
+
+let lastCat = 'basics' // the book opens where you left it (this visit)
+/** `inMatch`: opened from the in-match menu, as an overlay over the fight, with Back instead of Home. */
+export function Spellbook({ onHome, inMatch }: { onHome: () => void; inMatch?: boolean }) {
+  const [cat, setCatState] = useState(lastCat)
+  const setCat = (id: string) => {
+    lastCat = id
+    setCatState(id)
+  }
+  const cats = CATS()
+  const c = cats.find((x) => x.id === cat) ?? cats[0]
+  const body = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 })
+  }, [cat])
+  return (
+    <main className={`page info-page sbk-page ${inMatch ? 'in-match' : ''}`}>
+      <PageTop low crumb="Spellbook" color="#bfeaff" onBack={onHome} back={inMatch ? 'Back' : 'Home'} />
+      <div className="sbk-box">
+        <nav className="sbk-cats" aria-label="Categories">
+          {cats.map((x) => (
+            <button key={x.id} className={x.id === cat ? 'on' : ''} style={{ '--c': x.color } as React.CSSProperties} onClick={() => setCat(x.id)}>
+              <img src={picOf(x.sign)} alt="" />
+              <b>{x.name}</b>
+            </button>
+          ))}
+        </nav>
+        <div className="sbk-body" ref={body} style={{ '--c': c.color } as React.CSSProperties}>
+          <h2>{c.name}</h2>
+          {c.cards.map((card) => <SpellCard key={card.name} c={card} color={c.color} />)}
+          {c.extra && <div className="sbk-extra">{c.extra}</div>}
+        </div>
+      </div>
     </main>
   )
 }
-
-

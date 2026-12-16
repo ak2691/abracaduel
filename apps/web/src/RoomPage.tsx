@@ -3,7 +3,8 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import { Chevron, PageTop } from './HomeCorner'
 import { RatedCard } from './PlayMenu'
-import { HP_MAX, HP_MIN, MAP_IDS, TEAM_MAX, type MapId, type SeatInfo } from './protocol'
+import { CLASS_META, type ClassId } from './classes'
+import { CLASS_IDS, HP_MAX, HP_MIN, MAP_IDS, TEAM_MAX, type MapId, type SeatInfo } from './protocol'
 import type { LobbyInfo, OnlineArena } from './online'
 import { Still } from './Still'
 import { PRESETS, unpackLook } from './arena3d/wizardLooks'
@@ -59,16 +60,23 @@ function MapPick({ map, onPick }: { map: MapId | null; onPick: ((m: MapId | null
   )
 }
 
+const CLASS_BLURB: Record<ClassId, string> = {
+  elementalist: 'Direct hits, fast combos, and supers',
+  summoner: 'Call a pack of familiars and command them',
+  enchanter: 'Stack curses, buffs, and big detonations',
+}
+
 /** Guests with an older game send no look: one of the presets, by seat. */
 const lookOf = (s: SeatInfo, i: number): Look => unpackLook(s.look) ?? PRESETS[ELEMS[i % ELEMS.length]]
 
-function Seat({ s, i, lobby, arena }: { s: SeatInfo; i: number; lobby: LobbyInfo; arena: OnlineArena | null }) {
+function Seat({ s, i, lobby, arena, onPickClass }: { s: SeatInfo; i: number; lobby: LobbyInfo; arena: OnlineArena | null; onPickClass: () => void }) {
   // Keyed by the look's numbers: every lobby message brings new arrays. Someone who drops out keeps their look.
   const code = s.look?.join() ?? ''
   const kept = useRef<{ code: string; look: Look } | null>(null)
   if (!kept.current || (code && kept.current.code !== code)) kept.current = { code, look: lookOf(s, i) }
   const name = s.name ?? `Player ${i + 1}`
   const mine = i === lobby.you
+  const cls: ClassId = s.cls ?? 'elementalist'
   const state = s.ready ? 'Ready' : s.here ? 'Not ready' : 'Away'
   return (
     <div className={`fo-seat ${mine ? 'mine' : ''} ${s.here ? '' : 'away'}`}>
@@ -78,6 +86,13 @@ function Seat({ s, i, lobby, arena }: { s: SeatInfo; i: number; lobby: LobbyInfo
       </div>
       <div className="fo-plate">
         <b className="fo-name" title={name}>{name}</b>
+        {mine && !lobby.quick ? (
+          <button className="rd-btn fo-cls" onClick={onPickClass} aria-label={`Class: ${CLASS_META[cls].name}. Change class`}>
+            {CLASS_META[cls].name} ▾
+          </button>
+        ) : (
+          <span className="fo-cls-tag">{CLASS_META[cls].name}</span>
+        )}
         <span className={`fo-state ${s.ready ? 'on' : ''}`}>{state}</span>
         {lobby.you === lobby.host && !lobby.quick ? <HpBox hp={s.hp} who={mine ? 'you' : name} onSet={(v) => arena?.setHp(i, v)} /> : <span className="fo-hp">{s.hp} HP</span>}
       </div>
@@ -85,7 +100,7 @@ function Seat({ s, i, lobby, arena }: { s: SeatInfo; i: number; lobby: LobbyInfo
   )
 }
 
-function Team({ t, lobby, arena }: { t: 'player' | 'enemy'; lobby: LobbyInfo; arena: OnlineArena | null }) {
+function Team({ t, lobby, arena, onPickClass }: { t: 'player' | 'enemy'; lobby: LobbyInfo; arena: OnlineArena | null; onPickClass: () => void }) {
   const seats = lobby.seats.map((s, i) => ({ s, i })).filter((x) => x.s.team === t)
   const open = lobby.quick ? 0 : TEAM_MAX - seats.length
   const canJoin = lobby.seats[lobby.you]?.team !== t
@@ -93,7 +108,7 @@ function Team({ t, lobby, arena }: { t: 'player' | 'enemy'; lobby: LobbyInfo; ar
     <div className={`fo-team ${t === 'player' ? 'one' : 'two'}`} role="group" aria-label={t === 'player' ? 'Team 1' : 'Team 2'}>
       <b className="fo-title">{t === 'player' ? 'Team 1' : 'Team 2'}</b>
       {seats.map(({ s, i }) => (
-        <Seat key={i} s={s} i={i} lobby={lobby} arena={arena} />
+        <Seat key={i} s={s} i={i} lobby={lobby} arena={arena} onPickClass={onPickClass} />
       ))}
       {Array.from({ length: open }, (_, k) => (
         <div key={`open${k}`} className="fo-seat open">
@@ -112,7 +127,9 @@ function Team({ t, lobby, arena }: { t: 'player' | 'enemy'; lobby: LobbyInfo; ar
 
 /** Memoized: the fight page behind it redraws all the time, this only when the room changes. */
 export const RoomPage = memo(function RoomPage({ lobby, arena, onHome }: { lobby: LobbyInfo; arena: OnlineArena | null; onHome: () => void }) {
+  const [pickingClass, setPickingClass] = useState(false)
   const me = lobby.seats[lobby.you]
+  const myClass: ClassId = me?.cls ?? 'elementalist'
   const ready = lobby.seats.filter((x) => x.ready).length
   // The room stands on the picked map. Random shows the tower: the real one is a surprise.
   const at = lobby.quick ? lobby.field : lobby.map ?? 'tower'
@@ -138,8 +155,8 @@ export const RoomPage = memo(function RoomPage({ lobby, arena, onHome }: { lobby
         )}
         {lobby.rated && <RatedCard rated={lobby.rated} />}
         <div className="fo-stage">
-          <Team t="player" lobby={lobby} arena={arena} />
-          <Team t="enemy" lobby={lobby} arena={arena} />
+          <Team t="player" lobby={lobby} arena={arena} onPickClass={() => setPickingClass(true)} />
+          <Team t="enemy" lobby={lobby} arena={arena} onPickClass={() => setPickingClass(true)} />
         </div>
         <div className="fo-go">
           {lobby.awayUntil !== null && <span>A player disconnected. Their seat is held 15 s.</span>}
@@ -158,6 +175,31 @@ export const RoomPage = memo(function RoomPage({ lobby, arena, onHome }: { lobby
           )}
         </div>
       </div>
+      {pickingClass && (
+        <div className="fo-modal-bg" onClick={() => setPickingClass(false)}>
+          <div className="fo-modal" role="dialog" aria-modal="true" aria-label="Choose class" onClick={(e) => e.stopPropagation()}>
+            <div className="fo-modal-head">
+              <b>Choose class</b>
+              <button className="rd-btn fo-modal-x" onClick={() => setPickingClass(false)} aria-label="Close">×</button>
+            </div>
+            <div className="fo-cls-list">
+              {CLASS_IDS.map((id) => (
+                <button
+                  key={id}
+                  className={`fo-cls-opt ${myClass === id ? 'on' : ''}`}
+                  onClick={() => {
+                    arena?.setClass(id)
+                    setPickingClass(false)
+                  }}
+                >
+                  <b>{CLASS_META[id].name}</b>
+                  <span>{CLASS_BLURB[id]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 })

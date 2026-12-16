@@ -3,6 +3,7 @@
 import { myLookCode } from './arena3d/wizardLooks'
 import { MAX_HP, POWER_DECAY_MS, POWER_FLOOR, POWER_STEP, LOB_PULL_MS, type CombatView, type Fid } from './combat'
 import { type Arena, type OppCast, type Pt01 } from './battle'
+import type { ClassId } from './classes'
 import { COUNTDOWNS, type ClientMsg, type MapId, type OppEvent, type PartyInfo, type QueueInfo, type SeatInfo, type ServerMsg, type StateFields } from './protocol'
 import type { TeamSnapshot } from './team'
 import { chargeInfo, spellName } from './spells'
@@ -274,6 +275,9 @@ export class OnlineArena implements Arena {
   }
   setMap(map: MapId | null) {
     this.send({ t: 'map', map })
+  }
+  setClass(cls: ClassId) {
+    this.send({ t: 'cls', cls })
   }
   leave() {
     this.send({ t: 'leave' })

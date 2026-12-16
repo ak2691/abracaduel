@@ -22,8 +22,8 @@ const NAME_CHANGE_DAYS = 30
 const TOWER = LADDER.map((l) => l.id as string)
 const DEFAULT_PORTRAIT = 'apprentice'
 /** Portraits a player may use: the Apprentice, and each Tower wizard they've beaten. */
-// A hand sign picked on Edit wizard (Dec 4 redesign), e.g. 'sign:F', is also fine.
-const portraitOk = (p: string, beaten: string[]) => p === DEFAULT_PORTRAIT || beaten.includes(p) || /^sign:[FIWELAU]$/.test(p)
+// A hand sign picked on Edit profile (Dec 4 redesign), e.g. 'sign:F', is also fine. Dec 16: A and U gone, class signs added.
+const portraitOk = (p: string, beaten: string[]) => p === DEFAULT_PORTRAIT || beaten.includes(p) || /^sign:[FIWELKHSTVNYD]$/.test(p)
 const MAX_BODY = 2048
 /** Deleting an account needs a sign-in this recent (a device left signed in can't delete it). */
 const RECENT_SIGNIN_MIN = 10

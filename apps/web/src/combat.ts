@@ -21,9 +21,6 @@ const bump = (r: Record<string, number>, k: string) => (r[k] = (r[k] ?? 0) + 1)
 // shown, so a new fight starting over at 0 had its first spells skipped as already shown (Dec 12, the tutorial).
 let nextId = 0
 
-/** Dec 16: in lessons a familiar keeps at least this much life, so new players can't lose it while learning. */
-const AGELESS_FLOOR = 0.3
-
 export class Combat {
   /** Per-fighter match stats (online results). */
   stats: Record<Fid, FighterStats> = {}
@@ -92,7 +89,7 @@ export class Combat {
   private aegisReadyAt: Record<Fid, number> = {} // Dec 15: Enchanter Aegis cooldown
   private stanceOf: Record<Fid, Partial<Record<FamiliarId, Stance>>> = {} // Dec 15: each familiar's last stance; the next call keeps it
   private lastCastEl: Record<Fid, string | null> = {} // the last charge each fighter cast
-  ageless = false // lessons and the tutorial: familiars don't tire with time and never drop below AGELESS_FLOOR
+  ageless = false // lessons and the tutorial: familiars lose no life (time, orders, hits); only a third call replaces one
   private packTick = 0 // when the packs were last advanced
   private dust: Record<Fid, { n: number; power: number; until: number; by: Fid } | null> = {} // power: each dust's strength, added up
   private pecked: Record<Fid, { left: number; next: number; power: number } | null> = {}
@@ -208,6 +205,24 @@ export class Combat {
   /** The power `side`'s next spell of `el` would have (1 = fresh). */
   powerOf(side: Fid, el: string, now: number) {
     return Math.max(POWER_FLOOR, 1 - POWER_STEP * this.lossOf(side, el, now))
+  }
+  /** Dec 16, the tutorial's Verdict steps: keeps a Hex Bomb planted on `target`. */
+  lessonBomb(target: Fid, by: Fid, now: number) {
+    if (this.hexBomb[target] && this.hexBomb[target]!.until > now) return
+    this.hexBomb[target] = { until: now + ENCH.BOMB_MS, dmg: ENCH.BOMB_BASE, by }
+    this.float(target, 'Hex Bomb!', ENCHANTER_CHARGES.fury.color, now)
+  }
+  /** Dec 16, the tutorial: full power on every element and full life on every familiar again. */
+  refill(side: Fid) {
+    this.loss[side] = {}
+    for (const f of this.pack[side]) f.life = 1
+  }
+  /** Dec 16, the tutorial's Hasten step: keeps `target` poisoned by `by` (a fresh Blight whenever the last runs out). */
+  lessonPoison(target: Fid, by: Fid, now: number) {
+    if (this.blightUntil[target] > now) return
+    this.blightUntil[target] = now + ENCH.BLIGHT_MS
+    this.ticking.push({ side: target, by, amount: -ENCH.BLIGHT_TICK, color: ENCHANTER_CHARGES.blight.color, left: ENCH.BLIGHT_TICKS, next: now + TICK_MS })
+    this.float(target, 'Blighted!', ENCHANTER_CHARGES.blight.color, now)
   }
   /** Currently readied spell for `side`, or null. */
   readyOf(side: Fid): { el: string; shape: string } | null {
@@ -419,8 +434,8 @@ export class Combat {
     return this.mate(side, f)?.id === 'golem' ? LINK.golem : 1
   }
   private spend(side: Fid, f: Familiar, life: number, now: number) {
+    if (this.ageless) return // lessons and the tutorial: nothing uses a familiar up (its chip stays at 100)
     f.life -= life
-    if (this.ageless) f.life = Math.max(AGELESS_FLOOR, f.life) // lessons: orders and hits can't use a familiar up
     if (f.life > 0 || !this.pack[side].includes(f)) return
     this.dismiss(side, f, now)
     this.float(side, `${SUMMON_CHARGES[f.id].name} gone`, SUMMON_CHARGES[f.id].color, now)
@@ -1430,7 +1445,7 @@ export class Combat {
         }
       }
       this.hit(target, dmg, color, now)
-      if (shape === 'pierced_tri' && el === 'blight') {
+      if (shape === 'tri_down' && el === 'blight') {
         this.blightUntil[target] = now + ENCH.BLIGHT_MS
         this.ticking.push({ side: target, by: caster, amount: -ENCH.BLIGHT_TICK * this.landScale, color, left: ENCH.BLIGHT_TICKS, next: now + TICK_MS })
         this.float(target, 'Blighted!', color, now)
@@ -2010,7 +2025,7 @@ export class Combat {
               const v = Math.floor(this.powerOf(s, e, now) * 100)
               if (v < 100) p[e] = v
             }
-            for (const f of this.pack[s]) p[f.id] = Math.ceil(f.life * 100) // out: its life instead
+            for (const f of this.pack[s]) p[f.id] = Math.max(0, Math.ceil(f.life * 100)) // out: its life instead
             return p
           }),
       ...(this.ids.some((s) => this.classOf(s) === 'summoner') && {

@@ -516,7 +516,7 @@ html[data-theme] .book-overlay .info-page::before { display: none; }
 /* Setting slabs (Nov 25, reference: TETR.IO config, drawn in the cartoon style). Phone first: name + value on top,
    the control full width under them; 560px+ puts name | control | value on one row. */
 .slab-section { display: flex; flex-direction: column; gap: 6px; }
-.slab-section h3 { margin: 6px 0 0; padding-left: 10px; border-left: 5px solid #ffd24d; font-family: var(--title, inherit); font-weight: normal;
+.slab-section h3 { margin: 6px 0 0; padding-left: 0; color: #ffd24d; font-family: var(--title, inherit); font-weight: normal;
   font-size: 15px; letter-spacing: 0.02em; color: #ffd24d; }
 .slab { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'label value' 'ctrl ctrl' 'hint hint'; align-items: center; gap: 4px 10px;
   padding: 8px 10px 8px 12px; background: #24213a; border: 3px solid #1d1b2e; border-radius: 12px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
@@ -554,7 +554,7 @@ html[data-theme] .slab-choice button.on { background: #ffd24d; color: #1d1b2e; }
   -webkit-text-stroke: 4px #1d1b2e; paint-order: stroke fill; }
 @media (min-width: 900px) { .menu-card.pause-menu.dm { max-width: 540px; } }
 /* Dummy settings: same section headers as the slab menus; the light/heavy times sit under the cast time slider. */
-html[data-theme] .dm .dm-section { margin: 10px 0 2px; padding-left: 10px; border-left: 5px solid #ffd24d; font-family: var(--title, inherit); font-weight: normal;
+html[data-theme] .dm .dm-section { margin: 10px 0 2px; padding-left: 0; color: #ffd24d; font-family: var(--title, inherit); font-weight: normal;
   font-size: 15px; letter-spacing: 0.02em; color: #ffd24d; }
 .dm .dm-rows.slab-section { gap: 6px; }
 html[data-theme] .dm .dm-section { border-left: none; padding-left: 0; }
@@ -567,7 +567,7 @@ html[data-theme] .dm .dm-section { border-left: none; padding-left: 0; }
 /* Settings groups open and close (Nov 30): the whole header is the button (44px tall), a caret turns when open. */
 .slab-section h3 { margin: 4px 0 0; padding-left: 0; border-left: none; }
 html[data-theme] .slab-section .slab-head, .slab-section .slab-head { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; margin: 0;
-  padding: 6px 12px 6px 12px; font: inherit; color: inherit; text-align: left; background: #24213a; border: 3px solid #1d1b2e; border-left: 6px solid #ffd24d;
+  padding: 6px 12px 6px 12px; font: inherit; color: inherit; text-align: left; background: #24213a; border: 3px solid #1d1b2e;
   border-radius: 10px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); transform: none; cursor: pointer; }
 .slab-caret { width: 22px; height: 22px; flex: none; transition: transform 0.15s; }
 .slab-section.open .slab-caret { transform: rotate(180deg); }
@@ -927,7 +927,7 @@ html[data-theme] .duel.three .charge3d { flex: none; display: inline-flex; align
 html[data-theme] .duel.three .charge3d .hp-charge { position: static !important; inset: auto !important; padding: 0 !important; background: none !important; font-size: 14px !important; line-height: 1.2 !important; color: var(--c, #fff); text-shadow: 0 1px 3px rgba(0, 0, 0, .85); }
 html[data-theme] .duel.three .charge3d .hp-charge > .lab { display: none !important; }
 html[data-theme] .duel.three .fighter > .hp-bar,
-html[data-theme] .duel.three .foes3d .hp-bar { grid-area: bar; height: 22px !important; border-radius: 5px !important; overflow: hidden !important; background: rgba(20, 19, 31, .88) !important; margin: 0 !important; }
+html[data-theme] .duel.three .foes3d .hp-bar { grid-area: bar; height: 22px !important; border-radius: 5px !important; overflow: visible !important; /* Dec 16: hidden clipped the damage numbers floating out of the bar */ background: rgba(20, 19, 31, .88) !important; margin: 0 !important; }
 html[data-theme] .duel.three .fighter > .hp-bar::before { border-radius: 5px !important; }
 html[data-theme] .duel.three .fighter > .hp-bar .hp-fill { border-radius: 4px !important; }
 html[data-theme] .duel.three .duel-side.opp .hp-bar > .hp-fill { inset: 0 0 0 auto; }
@@ -949,7 +949,7 @@ html[data-theme] .duel.three .duel-side.opp .status-slot3d > .status-row { justi
 .duel.three .duel-side.you > .camera video, .duel.three .duel-side.you > .camera canvas { width: 100%; height: 100%; object-fit: cover; }
 
 /* Built-in graphics notice (gpu.ts): home page, and once over the top of the fight screen. */
-html[data-theme] .gpu-notice, .gpu-notice { display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: rgba(20, 18, 32, 0.94); border-left: 3px solid #ffb27a; color: #f1ecff; font: 500 15px Rubik, sans-serif; line-height: 1.35; }
+html[data-theme] .gpu-notice, .gpu-notice { display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: rgba(20, 18, 32, 0.94); border: 1.5px solid #ffb27a; color: #f1ecff; font: 500 15px Rubik, sans-serif; line-height: 1.35; }
 .gpu-notice p { margin: 0; }
 html[data-theme] .gpu-notice button, .gpu-notice button { flex: none; padding: 7px 14px; border: 0; background: #ffb27a; color: #1a1530; font: 700 15px var(--title, inherit); cursor: pointer; transition: background 0.15s, transform 0.15s; }
 html[data-theme] .gpu-notice button:hover, .gpu-notice button:hover { background: #ffd0a8; transform: translateY(-1px); }
@@ -1234,7 +1234,7 @@ html[data-theme] .coach button:disabled { opacity: .35; cursor: default; }
 html[data-theme] .coach .gd-back, html[data-theme] .coach .gd-next { padding: 0; }
 .coach.end .gd-text { min-height: 0; }
 .gd-list { display: flex; flex-direction: column; gap: 4px; max-height: calc(100vh - var(--cam-w) * .75 - 190px); overflow-y: auto; overscroll-behavior: contain; contain: paint; will-change: scroll-position; }
-html[data-theme] .coach .gd-list button { flex: none; justify-content: space-between; gap: 10px; border-left: 4px solid var(--el); text-align: left; }
+html[data-theme] .coach .gd-list button { flex: none; justify-content: space-between; gap: 10px; text-align: left; }
 .gd-list small { font-size: 15px; color: #b5b3c2; }
 /* Dec 16: All lessons window. Own layer for its scroller (smooth over a running arena). */
 .gd-modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(6, 6, 12, .6); }
@@ -1243,7 +1243,7 @@ html[data-theme] .coach .gd-list button { flex: none; justify-content: space-bet
 html[data-theme] .gd-modal-head button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: #a9a7b6; font: 400 28px/1 sans-serif; cursor: pointer; }
 html[data-theme] .gd-modal-head button:hover { color: #fff; }
 .gd-modal-list { display: flex; flex-direction: column; gap: 4px; padding: 0 8px 8px; overflow-y: auto; overscroll-behavior: contain; contain: paint; will-change: scroll-position; }
-html[data-theme] .gd-modal-list button { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 0 14px; border: 0; border-left: 4px solid var(--el); border-radius: 0; box-shadow: none; background: #22243a; color: #f3f1ea; font: 700 18px/1.2 var(--title, inherit); text-align: left; cursor: pointer; }
+html[data-theme] .gd-modal-list button { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 0 14px; border: 0; border-radius: 0; box-shadow: none; background: #22243a; color: #f3f1ea; font: 700 18px/1.2 var(--title, inherit); text-align: left; cursor: pointer; }
 html[data-theme] .gd-modal-list button:hover { background: #33364f; }
 html[data-theme] .gd-modal-list button.on { background: #2e3150; }
 .gd-modal-list small { font-size: 15px; color: #b5b3c2; }
@@ -1329,3 +1329,160 @@ html[data-theme] .gh-foot button:hover { background: #444863; }
   html[data-theme] .coach .gd-list button { min-height: 44px; padding: 0 8px; font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .gd-pic .push { animation: none; } .gd-pic .push.flip { transform: scaleX(-1); } }
+
+/* Dec 16: the tutorial wisp (Wisp.tsx): a shadow head like the wizards' faces, trailing sparks. It flies between spots
+   (left/top transition) and bobs. Its words have no card behind them, only an outline, so the fight shows through. */
+.wisp-layer { position: fixed; left: var(--x); top: var(--y); z-index: 5; width: 0; height: 0; pointer-events: none; transition: left .7s cubic-bezier(.5, 0, .2, 1), top .7s cubic-bezier(.5, 0, .2, 1); }
+.wisp { position: absolute; left: -22px; top: -26px; width: 44px; height: 48px; animation: wisp-bob 2.4s ease-in-out infinite; }
+.wisp > i { position: absolute; display: block; }
+.wisp-glow { left: -18px; top: -14px; width: 80px; height: 80px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--el) 50%, transparent) 0%, transparent 66%); animation: wisp-pulse 2s ease-in-out infinite; }
+.wisp-head { left: 4px; top: 4px; width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #2a2438 0%, #0b0912 70%); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--el) 60%, transparent), 0 0 12px color-mix(in srgb, var(--el) 70%, transparent); }
+.wisp-spark { width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px var(--el), 0 0 2px #fff; opacity: 0; animation: wisp-spark 2.4s ease-out infinite; }
+.wisp-spark:nth-of-type(3) { left: 8px; top: 34px; }
+.wisp-spark:nth-of-type(4) { left: 30px; top: 32px; animation-delay: .6s; }
+.wisp-spark:nth-of-type(5) { left: 19px; top: 38px; animation-delay: 1.2s; }
+.wisp-spark:nth-of-type(6) { left: 2px; top: 20px; animation-delay: 1.8s; }
+@keyframes wisp-spark { 0% { opacity: 0; transform: translate(0, 0) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), 22px) scale(.2); } }
+.wisp-spark:nth-of-type(odd) { --dx: -6px; }
+.wisp-spark:nth-of-type(even) { --dx: 6px; }
+.wisp-eye { position: absolute; top: 13px; width: 7px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff, 0 0 10px var(--el); animation: wisp-blink 4.5s infinite; }
+.wisp-eye:first-child { left: 8px; }
+.wisp-eye:last-child { left: 21px; }
+@keyframes wisp-bob { 0%, 100% { transform: translateY(-4px); } 50% { transform: translateY(4px); } }
+@keyframes wisp-pulse { 0%, 100% { opacity: .65; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.06); } }
+@keyframes wisp-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.wisp-words { position: absolute; top: 40px; width: min(320px, 70vw); color: #fff; pointer-events: none; transform-origin: 50% 0;
+  transition: transform .18s ease-in, opacity .18s ease-in;
+  -webkit-text-stroke: 4px #0b0912; paint-order: stroke fill; text-shadow: 0 2px 6px rgba(0, 0, 0, .85), 0 0 14px rgba(0, 0, 0, .6); }
+.wisp-layer.c .wisp-words { left: 0; transform: translateX(-50%); text-align: center; }
+.wisp-layer.r .wisp-words { right: -10px; text-align: right; }
+.wisp-layer.l .wisp-words { left: -10px; text-align: left; }
+.wisp-layer.up .wisp-words { top: auto; bottom: 34px; }
+/* Between steps the wisp swallows its words, flies, then spits the next ones out and they grow to size. */
+.wisp-layer.l .wisp-words { transform-origin: 10px 0; }
+.wisp-layer.r .wisp-words { transform-origin: calc(100% - 10px) 0; }
+.wisp-layer.up.l .wisp-words { transform-origin: 10px 100%; }
+.wisp-layer.up.r .wisp-words { transform-origin: calc(100% - 10px) 100%; }
+.wisp-layer.up.c .wisp-words { transform-origin: 50% 100%; }
+.wisp-layer.gone .wisp-words { transform: scale(0); opacity: 0; }
+.wisp-layer.c.gone .wisp-words { transform: translateX(-50%) scale(0); }
+.wisp-layer.spit .wisp-words { animation: wb-spit .34s cubic-bezier(.3, 1.5, .55, 1); }
+.wisp-layer.c.spit .wisp-words { animation-name: wb-spit-c; }
+@keyframes wb-spit { from { transform: scale(0); opacity: 0; } 30% { opacity: 1; } }
+@keyframes wb-spit-c { from { transform: translateX(-50%) scale(0); opacity: 0; } 30% { opacity: 1; } }
+.wb-say { margin: 0 0 6px; font: 400 19px/1.25 var(--title, inherit); }
+.wb-do { display: flex; gap: 10px; align-items: center; padding: 2px 0; }
+.wisp-layer.r .wb-do { flex-direction: row-reverse; }
+.wisp-layer.c .wb-do { justify-content: center; }
+.wb-do .gd-pic { flex: none; height: 58px; gap: 4px; }
+.wb-do .gd-pic img, .wb-do .gd-pic svg { height: 58px; max-height: 58px; max-width: 58px; }
+.wb-do .gd-pic svg { filter: drop-shadow(0 0 3px #000); }
+.wb-do b { display: block; font: 700 17px/1.25 Rubik, sans-serif; color: color-mix(in srgb, var(--el) 70%, #fff); }
+.wb-do small { display: block; margin-top: 2px; font-size: 14px; color: #e6e3f0; }
+.wb-do small.wb-miss { color: #ffb0a2; }
+.wb-do.passed b { color: #7cf09a; }
+.wb-foot { display: flex; gap: 6px; align-items: center; margin-top: 6px; pointer-events: auto; }
+.wisp-layer.r .wb-foot { justify-content: flex-end; }
+.wisp-layer.c .wb-foot { justify-content: center; }
+.wb-more { font-size: 14px; color: #e6e3f0; }
+html[data-theme] .wb-foot button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: rgba(11, 9, 18, .7); color: #fff; font: 700 16px/1 Rubik, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+html[data-theme] .wb-foot button:hover { background: var(--el); color: #14151f; }
+@media (max-width: 519px) {
+  .wisp-words { width: min(260px, 74vw); }
+  .wb-say { font-size: 16px; }
+  .wb-do .gd-pic, .wb-do .gd-pic img, .wb-do .gd-pic svg { height: 44px; max-height: 44px; max-width: 44px; }
+  .wb-do b { font-size: 14px; }
+  .wb-do small, .wb-more { font-size: 13px; }
+}
+
+/* Dec 16: the Spellbook (was All lessons): a tile per class with its sign, then the basics to replay. */
+.sb-box { width: min(520px, 100%); }
+.sb-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+html[data-theme] .gd-modal-list button.sb-book { flex-direction: column; justify-content: center; gap: 4px; min-height: 150px; padding: 12px 8px; text-align: center;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--el) 34%, #1a1b2c) 0%, #1a1b2c 78%); border: 2px solid color-mix(in srgb, var(--el) 50%, transparent); }
+.sb-book img { width: 64px; height: 72px; object-fit: contain; padding: 4px; box-sizing: border-box; background: #fff; transition: transform .15s; }
+html[data-theme] .gd-modal-list button.sb-book:hover { background: linear-gradient(180deg, color-mix(in srgb, var(--el) 52%, #1a1b2c) 0%, #22243a 80%); border-color: var(--el); }
+.sb-book:hover img { transform: scale(1.08) rotate(-4deg); }
+.sb-book b { font: 400 22px/1.1 var(--title, inherit); }
+html[data-theme] .gd-modal-list button.sb-book.on { border-color: #fff; }
+.sb-head { grid-column: 1 / -1; margin: 8px 0 0; font: 400 18px/1.2 var(--title, inherit); color: #ffd24d; }
+html[data-theme] .gd-modal-list button.sb-basic { min-height: 44px; justify-content: center; font-size: 16px; }
+@media (max-width: 519px) {
+  html[data-theme] .gd-modal-list button.sb-book { min-height: 120px; }
+  .sb-book img { width: 48px; height: 54px; }
+  .sb-book b { font-size: 18px; }
+}
+
+/* Dec 16: the tutorial's fixed buttons on the right: "?" for the current step, the book for the Spellbook. */
+.tut-side { position: fixed; right: 12px; top: 62%; z-index: 5; display: flex; flex-direction: column; gap: 8px; transform: translateY(-50%); }
+html[data-theme] .tut-side button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: rgba(11, 9, 18, .78); color: #fff; font: 700 22px/1 Rubik, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+html[data-theme] .tut-side button:hover { background: #8fd3ff; color: #14151f; }
+.tut-side svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+@media (max-width: 519px) {
+  .tut-side { right: 6px; top: 46%; }
+  html[data-theme] .tut-side button { width: 40px; height: 40px; }
+}
+html[data-theme] .wb-foot button:disabled { opacity: .35; cursor: default; background: rgba(11, 9, 18, .7); color: #fff; }
+/* Dec 16: damage numbers smaller, and a foe's sit at the left end of its bar (across from its HP number, clear of its status icons). */
+html[data-theme] .duel.three .float.hp-num { font-size: 20px; top: -6px; }
+html[data-theme] .duel.three .duel-side.opp .float { right: auto; left: 8px; }
+/* ===== Dec 16: the Spellbook page, in the tutorial Spellbook's look. One book in the middle: categories on the
+   left (across the top on a phone), the open category's spells as cards on the right. */
+html[data-theme] .sbk-page { min-height: 100dvh; box-sizing: border-box; padding: 72px 16px 24px; display: flex; justify-content: center; max-width: none; }
+.sbk-box { width: min(980px, 100%); height: calc(100dvh - 96px); display: grid; grid-template-columns: 210px 1fr; background: #12131c; color: #f3f1ea; border: 2px solid #23243a; }
+.sbk-cats { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: #0d0e16; overflow-y: auto; }
+html[data-theme] .sbk-cats button { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; border: 2px solid #23243a; border-radius: 0; background: #181a28; color: #f3f1ea; box-shadow: none; text-align: left; cursor: pointer; font: 400 20px/1.1 var(--title, inherit); transform: none; }
+html[data-theme] .sbk-cats button:hover { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, #181a28); }
+html[data-theme] .sbk-cats button.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 30%, #181a28); }
+.sbk-cats img { width: 36px; height: 40px; object-fit: contain; padding: 2px; box-sizing: border-box; background: #fff; flex: none; }
+.sbk-body { overflow-y: auto; padding: 14px 18px 24px; will-change: scroll-position; overscroll-behavior: contain; }
+.sbk-body h2 { margin: 0 0 10px; font: 800 32px/1 var(--title, inherit); color: var(--c); }
+.sbk-card { display: grid; grid-template-columns: auto 1fr; gap: 14px; padding: 12px 0; border-top: 1px solid #23243a; }
+.sbk-card:first-of-type { border-top: none; }
+.sbk-pics { display: flex; gap: 6px; align-items: flex-start; }
+.sbk-sign { width: 58px; height: 64px; object-fit: contain; padding: 4px; box-sizing: border-box; background: #fff; }
+.sbk-shape { display: grid; place-items: center; width: 64px; height: 64px; background: #0b0c13; border: 2px solid #23243a; }
+.sbk-shape svg { width: 52px; height: 52px; }
+.sbk-txt h3 { margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font: 400 24px/1.1 var(--title, inherit); color: var(--c); }
+.sbk-move { font: 400 16px/1 var(--title, inherit); color: #a9a7b6; }
+.sbk-txt p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; color: #dcdae6; }
+.sbk-txt p.sbk-how { color: #a9a7b6; font-size: 14px; }
+.sbk-txt dl { margin: 8px 0 0; display: grid; gap: 2px; }
+.sbk-txt dl div { display: flex; gap: 8px; font-size: 14px; }
+.sbk-txt dt { color: #a9a7b6; min-width: 120px; }
+.sbk-txt dd { margin: 0; color: #fff; font-weight: 600; }
+.sbk-extra { margin-top: 6px; }
+@media (max-width: 640px) {
+  html[data-theme] .sbk-page { padding: 62px 8px 10px; }
+  .sbk-box { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: calc(100dvh - 72px); }
+  .sbk-cats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; }
+  html[data-theme] .sbk-cats button { min-height: 40px; padding: 4px 6px; gap: 6px; font-size: 16px; }
+  .sbk-cats img { width: 24px; height: 28px; }
+  .sbk-body { padding: 10px 12px 18px; }
+  .sbk-body h2 { font-size: 26px; }
+  .sbk-card { grid-template-columns: 1fr; gap: 8px; }
+  .sbk-sign { width: 48px; height: 54px; } .sbk-shape { width: 54px; height: 54px; } .sbk-shape svg { width: 44px; height: 44px; }
+  .sbk-txt dt { min-width: 104px; }
+}
+@media (max-width: 640px) {
+  .sbk-cats img { display: none; }
+  html[data-theme] .sbk-cats button { justify-content: center; text-align: center; font-size: 16px; padding: 4px 2px; }
+  html[data-theme] .sbk-page { padding-bottom: 64px; }
+  .sbk-box { height: calc(100dvh - 126px); }
+}
+/* Dec 16: hits landing together sit side by side instead of on top of each other. */
+html[data-theme] .duel .hp-bar .float { translate: calc(var(--i, 0) * 40px) 0; }
+html[data-theme] .duel .duel-side.you .hp-bar .float, html[data-theme] .duel .allies3d .hp-bar .float { translate: calc(var(--i, 0) * -40px) 0; }
+/* Dec 16: the teammate card (TeamInk.tsx). Desktop: a small box under their bar. Phone: bottom left, above the menu button. */
+.team-ink { position: relative; width: 150px; height: 84px; margin-top: 6px; background: rgba(12, 13, 20, .55); border: 2px solid color-mix(in srgb, var(--c) 55%, transparent); box-sizing: border-box; pointer-events: none; transition: border-color .15s; }
+.team-ink svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.team-ink b { position: absolute; left: 5px; bottom: 2px; font: 400 14px/1.1 var(--title, inherit); color: var(--c); text-shadow: 0 1px 3px #000; white-space: nowrap; max-width: calc(100% - 10px); overflow: hidden; text-overflow: ellipsis; }
+.team-ink.hit { border-color: #ff4d5a; box-shadow: 0 0 0 2px #ff4d5a, 0 0 14px #ff4d5a88; }
+@media (max-width: 640px) {
+  .team-ink { position: fixed; left: 8px; bottom: 76px; width: 96px; height: 60px; margin: 0; z-index: 3; opacity: .85; }
+  .team-ink b { font-size: 12px; }
+}
+/* Dec 16: the teammate card sits right above your camera, the camera's width (phone and desktop alike). */
+html[data-theme] .duel.three .duel-side.you > .team-ink { position: absolute; right: var(--cam-r); bottom: calc(var(--cam-b) + var(--cam-w) * .75 + 6px); left: auto; width: var(--cam-w); height: auto; aspect-ratio: 16 / 9; margin: 0; z-index: 3; opacity: .9; }
+/* Dec 16: the teammate card is for small screens only. */
+@media (min-width: 901px) { html[data-theme] .duel.three .duel-side.you > .team-ink { display: none; } }

@@ -1265,6 +1265,12 @@ Ench vs Elem unaffected (no pack). Beginner 72 and Average 30 are swingy; rechec
 Playtest (tutorial): a lone familiar was half gone before its partner arrived. A familiar out on its own now fades at ALONE_FADE 0.75 of the normal rate (about 13 s instead of 10 s); two out fade as before.
 Summ vs Elem, average, 2 rounds x 200 (rough): base 40%, 0.6 gave 55% (too strong), 0.75 gave 40%. Kept 0.75.
 Ench vs Summ at these short settings came out 0% with or without the change (the short run is broken for this matchup, not this change); recheck with the full run.
-Tutorial and lessons: familiars don't fade and never drop below 30% life (orders and hits can't use them up), so new players have time to try each order.
+Tutorial and lessons: familiars lose no life at all (time, orders, hits), so new players have time to try each order; only a third call replaces one.
 Full run, seed 2, after fixing the sim (its drawing-time table lacked the Enchanter's new drawings, so the sim Enchanter only cast Light Hex and lost every fight):
 Ench vs Summ (beginner to expert): 44 45 38 58. Ench vs Elem: 51 52 60 59. Close to even overall; the Enchanter edges the Elementalist at skilled and expert. Most Enchanter buffs (Pull casts) are under 3% and Detonate is unused: the sim's weights rarely pick them, so they may be weak or just under-scripted.
+
+## Dec 16: Blight's drawing is a plain triangle (built)
+
+The line through the triangle is gone, so Blight draws a little faster (sim draw time 2000 → 1500 ms). Blight is a short
+poison curse, not a burst, so drawing it a bit faster shouldn't upset balance. If the Enchanter starts pressuring too
+hard, Blight is the first thing to look at. No sim run.

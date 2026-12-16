@@ -1,7 +1,7 @@
 // Training dummy settings menu (memoized: the arena keeps running behind it).
 import { memo, useState, type ReactNode } from 'react'
 import { LADDER, dummyTimes, wizardCastMs, type Difficulty } from './battle'
-import { CLASS_META, type ClassId } from './classes'
+import type { ClassId } from './classes'
 import { LOB_MIN_MS, LOB_PULL_MS } from './combat'
 import { DummySpells } from './DummySpells'
 import { ALL_DUMMY_SPELLS, CAST_PCT, GAP_MS, SPELL_PCT, type DummyAids, type DummyPace } from './settings'
@@ -14,7 +14,6 @@ const CLASS_TILES: { id: ClassId; name: string; icon: ReactNode }[] = [
 ]
 
 export const DummyMenu = memo(function DummyMenu(props: {
-  onLearn: () => void
   cls: ClassId
   setCls: (c: ClassId) => void
   twoFoes: boolean
@@ -29,7 +28,7 @@ export const DummyMenu = memo(function DummyMenu(props: {
   setAids: (a: DummyAids) => void
   onDone: () => void
 }) {
-  const { onLearn, cls, setCls, twoFoes, setTwoFoes, allyOn, setAlly, pools, setPool, pace, setPace, aids, setAids, onDone } = props
+  const { cls, setCls, twoFoes, setTwoFoes, allyOn, setAlly, pools, setPool, pace, setPace, aids, setAids, onDone } = props
   const total = (el: string, shape: string, pct = pace.castPct) => {
     const sp = dummyTimes(el, shape, pct / 100)
     return (sp.chargeMs + sp.drawMs + sp.readyMs) / 1000
@@ -71,12 +70,6 @@ export const DummyMenu = memo(function DummyMenu(props: {
                 <span>{t.name}</span>
               </button>
             ))}
-          </div>
-          <div className="dz-r">
-            <span className="dz-n">{CLASS_META[cls].lessonLabel}</span>
-            <span className="dz-seg">
-              <button className="on" onClick={onLearn}>Start</button>
-            </span>
           </div>
         </div>
         <h3 className="dz-h">Behavior</h3>

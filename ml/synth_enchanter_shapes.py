@@ -2,7 +2,7 @@
 
 Classes:
   none             explicit near-misses (missing lines, half-lines, wrong segment counts, tiny stubs, open arcs) + scribbles
-  pierced_tri      Blight: inverted triangle with a full vertical line straight through its center
+  tri_down         Blight: plain inverted triangle, point down (Dec 16: the line through it was dropped)
   arch             Ward: rounded dome arch with a flat bottom base
   fig8             Time: continuous vertical figure-8 (two closed loops)
   spike_bolt       Fury: crisp 3-segment zigzag bolt (either way round for camera mirror)
@@ -16,7 +16,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d
 from synth_shapes import N_FEATURES, features
 
-CLASSES = ["none", "pierced_tri", "arch", "fig8", "spike_bolt", "closed_moon", "pierced_diamond"]
+CLASSES = ["none", "tri_down", "arch", "fig8", "spike_bolt", "closed_moon", "pierced_diamond"]
 
 
 def _poly(pts, rng, n_per_seg=14, wobble=0.016, flip_rev=True):
@@ -44,16 +44,12 @@ def _poly(pts, rng, n_per_seg=14, wobble=0.016, flip_rev=True):
     return p
 
 
-def gen_pierced_tri(rng):
-    """Blight: inverted triangle + full vertical line straight through center."""
-    over = rng.uniform(0.05, 0.18)
-    tri = [[0.0, 0.15], [1.0, 0.15], [0.5, 0.90], [0.0, 0.15]]
-    line = [[0.5, 0.15 - over], [0.5, 0.90 + over]]
-    if rng.random() < 0.5:
-        pts = tri + line
-    else:
-        pts = line + tri
-    return _poly(pts, rng, n_per_seg=14)
+def gen_tri_down(rng):
+    """Blight: a plain inverted triangle, started from any corner, either way round."""
+    c = [[0.0, 0.15], [1.0, 0.15], [0.5, 0.90]]
+    k = int(rng.integers(3))
+    pts = c[k:] + c[:k]
+    return _poly(pts + [pts[0]], rng, n_per_seg=14)
 
 
 def gen_arch(rng):
@@ -145,8 +141,10 @@ def gen_none(rng):
         if rng.random() < 0.5:
             pts[:, 0] = 1.0 - pts[:, 0]
         return _poly(pts, rng)
-    if kind == 5:  # Blight near-miss: plain inverted triangle MISSING vertical line
-        return _poly([[0.0, 0.15], [1.0, 0.15], [0.5, 0.90], [0.0, 0.15]], rng)
+    if kind == 5:  # Blight near-miss: an open triangle (last side missing) or the old pierced one (an extra line)
+        if rng.random() < 0.5:
+            return _poly([[0.0, 0.15], [1.0, 0.15], [0.5, 0.90]], rng)
+        return _poly([[0.0, 0.15], [1.0, 0.15], [0.5, 0.90], [0.0, 0.15], [0.5, 0.05], [0.5, 1.0]], rng)
     if kind == 6:  # Blight near-miss: inverted triangle with vertical line only HALFWAY
         tri = [[0.0, 0.15], [1.0, 0.15], [0.5, 0.90], [0.0, 0.15]]
         return _poly(tri + [[0.5, 0.15], [0.5, rng.uniform(0.38, 0.56)]], rng)
@@ -191,7 +189,7 @@ def gen_none(rng):
 
 GENS = {
     "none": gen_none,
-    "pierced_tri": gen_pierced_tri,
+    "tri_down": gen_tri_down,
     "arch": gen_arch,
     "fig8": gen_fig8,
     "spike_bolt": gen_spike_bolt,

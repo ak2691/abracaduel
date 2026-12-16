@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { PageTop } from './HomeCorner'
 import { ProfileView } from './ProfilePage'
 import { deleteAccount, devSignIn, saveProfile, signOut, useMe } from './account'
-import { Avatar, SIGNS, signOf } from './Avatar'
+import { Avatar } from './Avatar'
+import { SIGNS, SIGN_NAME, signOf } from './avatarSigns'
 
 const NAME_RE = /^[A-Za-z0-9_]{3,16}$/
 
@@ -22,9 +23,9 @@ export function AccountPage({ onHome }: { onHome: () => void }) {
   const [editing, setEditing] = useState(back === 'delete')
   const [viewing, setViewing] = useState<string | null>(null)
   const ready = !!account?.username
-  const title = !account ? 'Sign in' : !ready ? 'Make your wizard' : viewing ? 'Profile' : editing ? 'Edit wizard' : 'Your profile'
+  const title = !account ? 'Sign in' : !ready ? 'Make your wizard' : viewing ? 'Profile' : editing ? 'Edit profile' : 'Your profile'
   const crumbColor = !account ? '#6be38a' : !ready || editing ? '#6be38a' : '#ff6a3d'
-  const crumb = !account ? 'Sign in' : !ready ? 'Make your wizard' : editing ? 'Edit wizard' : 'Profile'
+  const crumb = !account ? 'Sign in' : !ready ? 'Make your wizard' : editing ? 'Edit profile' : 'Profile'
   void title
   return (
     <main className="page info-page account-page rd-page">
@@ -43,7 +44,7 @@ export function AccountPage({ onHome }: { onHome: () => void }) {
             viewing ? (
               <button className="rd-btn" onClick={() => setViewing(null)}>Your profile</button>
             ) : (
-              <button className="rd-btn" onClick={() => setEditing(true)}>Edit wizard</button>
+              <button className="rd-btn" onClick={() => setEditing(true)}>Edit profile</button>
             )
           }
         />
@@ -109,7 +110,7 @@ function WizardForm({ first, onDone, deleteOpen, onDeleted }: { first: boolean; 
         <span className="sec">Your sign</span>
         <div className="signs" role="radiogroup" aria-label="Your sign">
           {SIGNS.map((s) => (
-            <button key={s} role="radio" aria-checked={s === sign} className={s === sign ? 'on' : ''} onClick={() => setSign(s)} aria-label={`Sign ${s}`}>
+            <button key={s} role="radio" aria-checked={s === sign} className={s === sign ? 'on' : ''} onClick={() => setSign(s)} aria-label={SIGN_NAME[s]} title={SIGN_NAME[s]}>
               <Avatar name={null} sign={s} />
             </button>
           ))}

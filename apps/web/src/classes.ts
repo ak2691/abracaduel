@@ -31,11 +31,11 @@ export const SUMMON_SIGN_DESC: Record<string, { name: string; img: string; cue: 
   raven: { name: 'L', img: '/hands/sign-l.png', cue: 'Index finger up, thumb out to the side, the rest folded' },
   pack: { name: 'V', img: '/hands/sign-v.png', cue: 'Index and middle fingers up in a V, the other two folded' },
   // Dec 15: the Enchanter's own signs (ml/synth_enchanter_signs.py). Their ENCHANTER_CHARGES letters are only internal codes.
-  blight: { name: 'Twin Hook', img: '/hands/sign-hook.png', cue: 'Index and middle fingers hooked forward like fangs, ring and pinky curled' },
-  ward: { name: 'Pinch', img: '/hands/sign-pinch.png', cue: 'Thumb, index and middle tips pinched to a point, ring and pinky curled' },
+  blight: { name: 'Fangs', img: '/hands/sign-fangs.png', cue: 'Index and middle fingers hooked forward like fangs, thumb out, ring and pinky curled' }, // Dec 16: snake fangs; Veil moved to E so the two don't overlap
+  ward: { name: 'I Love You', img: '/hands/sign-ily.png', cue: 'Thumb, index and pinky out, middle and ring folded down' }, // Dec 16: was the Pinch, too close to Blight and Veil
   time: { name: 'F', img: '/asl/F.png', cue: 'Thumb and index in a circle, the other three fingers up' },
   fury: { name: 'W', img: '/asl/W.png', cue: 'Index, middle and ring fingers straight up' },
-  veil: { name: 'U Thumb', img: '/hands/sign-uthumb.png', cue: 'Index and middle up and pressed together, thumb straight out to the side' },
+  veil: { name: 'E', img: '/asl/E.png', cue: 'Fingertips curled down to rest on your tucked thumb' }, // Dec 16: was U Thumb
   verdict: { name: 'One', img: '/hands/asl-one.png', cue: 'Index finger straight up, thumb held against the curled fingers' },
 }
 /** The picture of a sign: a Summoner charge's own hand, an Enchanter charge's ASL letter, or an ASL letter. */
@@ -151,7 +151,7 @@ export const ENCHANTER_CHARGES: Record<EnchanterId, SummonCharge> = {
 }
 
 export const ENCHANTER_SHAPE: Record<EnchanterId, string> = {
-  blight: 'pierced_tri',
+  blight: 'tri_down',
   ward: 'arch',
   time: 'fig8',
   fury: 'spike_bolt',
@@ -230,8 +230,8 @@ export interface FamiliarView {
 }
 
 /** Per-class metadata so UI and menus don't switch on class id strings. */
-export const CLASS_META: Record<ClassId, { name: string; lessonLabel: string }> = {
-  elementalist: { name: 'Elementalist', lessonLabel: 'Learn Elementalist moves' },
-  summoner: { name: 'Summoner', lessonLabel: 'Learn the Summoner' },
-  enchanter: { name: 'Enchanter', lessonLabel: 'Learn the Enchanter' },
+export const CLASS_META: Record<ClassId, { name: string }> = {
+  elementalist: { name: 'Elementalist' },
+  summoner: { name: 'Summoner' },
+  enchanter: { name: 'Enchanter' },
 }

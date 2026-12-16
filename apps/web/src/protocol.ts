@@ -1,5 +1,8 @@
 // Messages between the browser and the game server (one WebSocket per player, JSON).
+import type { ClassId } from './classes'
 import type { CombatView, Fid, Side } from './combat'
+
+export const CLASS_IDS: readonly ClassId[] = ['elementalist', 'summoner', 'enchanter']
 
 export const ROOM_MAX = 4 // up to 2 per team
 export const TEAM_MAX = 2
@@ -26,6 +29,7 @@ export type ClientMsg =
   | { t: 'team' } // switch to the other team (lobby only)
   | { t: 'hp'; seat: number; hp: number } // host only: a player's max HP for the next match
   | { t: 'map'; map: MapId | null } // host only: the next match's map (null = random each time)
+  | { t: 'cls'; cls: ClassId } // your class for the next match (lobby only)
   // What your browser recognized. The server decides what it does (charge, ready, throw, fizzle)
   // and relays the results to the others so they can read you:
   | { t: 'sign'; el: string } // a held letter that is an element
@@ -94,6 +98,7 @@ export interface SeatInfo {
   name?: string // signed in: their wizard name (guests have none)
   portrait?: string
   look?: LookCode // their Wardrobe look
+  cls?: ClassId // their chosen wizard class
 }
 
 export type ServerMsg =

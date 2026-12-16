@@ -51,7 +51,7 @@ export const SHAPE_PATHS: Record<string, string> = {
   bowtie: 'M8 10 L32 30 L32 10 L8 30 Z',
   zed: 'M7 7 L33 7 L7 33 L33 33',
   // Enchanter signature-tier drawings (ml/synth_enchanter_shapes.py)
-  pierced_tri: 'M6 9 L34 9 L20 34 Z M20 4 L20 37',
+  tri_down: 'M6 9 L34 9 L20 34 Z', // Dec 16: Blight, a plain triangle point down (was pierced by a line)
   arch: 'M7 34 L7 18 A13 13 0 0 1 33 18 L33 34 Z',
   fig8: 'M20 20 C10 17 10 6 20 6 C30 6 30 17 20 20 C10 23 10 34 20 34 C30 34 30 23 20 20 Z',
   spike_bolt: 'M26 5 L12 20 L28 20 L14 35',
@@ -88,7 +88,7 @@ export const SHAPE_STARTS: Record<string, [number, number]> = {
   diamond: [20, 5],
   bowtie: [8, 10],
   zed: [7, 7],
-  pierced_tri: [6, 9],
+  tri_down: [6, 9],
   arch: [7, 34],
   fig8: [20, 6],
   spike_bolt: [26, 5],

@@ -1799,7 +1799,16 @@ export class DummyArena implements Arena {
   parry() {
     this.combat.parry('player', performance.now())
   }
+  poison = false // Dec 16: the tutorial's Hasten step keeps the dummy poisoned
+  bomb = false // ...and its Verdict steps keep a Hex Bomb on it
+  /** Dec 16, the tutorial: `on` = power and familiar life really drain (steps about them); off = they hold, refilled. */
+  drain(on: boolean) {
+    this.combat.ageless = !on && this.lesson
+    if (!on) this.combat.refill('player')
+  }
   update(now: number): Snapshot {
+    if (this.poison) this.combat.lessonPoison('enemy', 'player', now)
+    if (this.bomb) this.combat.lessonBomb('enemy', 'player', now)
     this.combat.update(now)
     dummyParry(this.combat, ['enemy'], this.parryPct, this.parrySeen, now)
     if (this.attacking) {

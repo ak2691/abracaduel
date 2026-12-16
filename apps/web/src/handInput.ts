@@ -72,6 +72,11 @@ function thumbOut(lm: NormalizedLandmark[]) {
 
 /** Pen-up: an open hand. Default: all five fingers up (a "5" is no letter, so it can't be mistaken
  *  for a sign). (`easy`, any second finger up, is no longer offered.) */
+/** Dec 16: a closed fist, every fingertip curled in closer to the wrist than its middle joint (the thumb doesn't matter). */
+export function isFist(lm: NormalizedLandmark[]) {
+  const w = lm[0]
+  return [8, 12, 16, 20].every((tip) => dist(w, lm[tip]) < dist(w, lm[tip - 2]))
+}
 export function isOpen(lm: NormalizedLandmark[], easy: boolean) {
   const w = lm[0]
   const up = (tip: number) => dist(w, lm[tip]) > dist(w, lm[tip - 2]) * 1.15

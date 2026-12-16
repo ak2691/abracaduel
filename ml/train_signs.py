@@ -22,7 +22,7 @@ import train_letters as tl
 
 CONFIGS = {
     "summoner": dict(mod="synth_summon_signs", out="../apps/web/public/models/summon_signs.json", per=4000, te_per=500, te_tr=400, tilt=50, check_extra="EOYBCLDVWUGX"),
-    "enchanter": dict(mod="synth_enchanter_signs", out="../apps/web/public/models/enchanter_signs.json", per=3000, te_per=400, te_tr=300, tilt=45, check_letters="FWDLUVBSO"),
+    "enchanter": dict(mod="synth_enchanter_signs", out="../apps/web/public/models/enchanter_signs.json", per=3000, te_per=400, te_tr=300, tilt=45, check_letters="FWDLUVBSOYIEA"),
 }
 
 

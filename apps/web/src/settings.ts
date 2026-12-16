@@ -246,3 +246,20 @@ export function saveDummyAlly(on: boolean) {
     /* not saved */
   }
 }
+
+// Dec 16: the guided basics are done, so the tutorial opens on the Spellbook.
+const GUIDE_DONE_KEY = 'spells-guide-done'
+export function loadGuideDone() {
+  try {
+    return localStorage.getItem(GUIDE_DONE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+export function saveGuideDone() {
+  try {
+    localStorage.setItem(GUIDE_DONE_KEY, '1')
+  } catch {
+    /* not saved */
+  }
+}

@@ -28,7 +28,7 @@ export const SKILLS: Record<string, Skill> = {
 }
 const SIGN = 700, MIX_SIGN = 400, PUSH = 500
 // Base drawing times: battle.ts DRAW_MS for the Elementalist; the Summoner's go by the same pace per line and corner.
-const DRAW: W = { line: 800, h: 2400, flame: 2500, cage: 2000, zigzag7: 2200, battlements: 2400, spiral: 2200, volcano: 5200, cloud: 5200, iceberg: 5200, puff: 5600, thermo: 5300, plasma: 6800, fangs: 1600, wings: 1600, diamond: 1600, bowtie: 1700, zed: 1400, star: 2000, aegis: 1800, hourglass: 2000, veil: 1600, blade: 1400, pierced_tri: 2000, arch: 1400, fig8: 1800, spike_bolt: 1800, closed_moon: 1600, pierced_diamond: 2000 } // Dec 16: the Enchanter's new drawings (missing ones never finished, so the sim Enchanter only cast Light Hex)
+const DRAW: W = { line: 800, h: 2400, flame: 2500, cage: 2000, zigzag7: 2200, battlements: 2400, spiral: 2200, volcano: 5200, cloud: 5200, iceberg: 5200, puff: 5600, thermo: 5300, plasma: 6800, fangs: 1600, wings: 1600, diamond: 1600, bowtie: 1700, zed: 1400, star: 2000, aegis: 1800, hourglass: 2000, veil: 1600, blade: 1400, tri_down: 1500, arch: 1400, fig8: 1800, spike_bolt: 1800, closed_moon: 1600, pierced_diamond: 2000 } // Dec 16: the Enchanter's new drawings (missing ones never finished, so the sim Enchanter only cast Light Hex)
 const ELS = ['F', 'I', 'W', 'E', 'L']
 const BAN = (process.env.BAN ?? '').split(',') // leave these spells out, e.g. BAN=glacier,wolf
 const FAMS = (['wolf', 'dragon', 'golem', 'fairy', 'raven'] as FamiliarId[]).filter((f) => !BAN.includes(f))
