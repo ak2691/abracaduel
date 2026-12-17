@@ -24,6 +24,8 @@
   html[data-theme] body .home2 .band .glyph { width: clamp(70px, 19vh, 96px); margin-left: 10px; }
   html[data-theme] body .home2 .band .knock { width: clamp(36px, 11vh, 54px); height: clamp(36px, 11vh, 54px); }
   html[data-theme] body .home2 .band .glyph svg { width: clamp(34px, 10vh, 48px); height: clamp(34px, 10vh, 48px); }
+  html[data-theme] body .home2 .band .art.art-sign { right: 18px; width: clamp(40px, 11vh, 60px); }
+  html[data-theme] body .home2 .art-sign i { width: clamp(32px, 9.5vh, 48px); height: clamp(32px, 9.5vh, 48px); }
   html[data-theme] body .home2 .gpu-notice.gpu-home { top: 52px; width: min(360px, 34vw); }
 
   /* ---------- Spellbook: categories stay a column on the left, both sides scroll ---------- */
