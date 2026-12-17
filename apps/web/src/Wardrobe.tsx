@@ -91,9 +91,11 @@ function Stage({ look, pose }: { look: Look; pose: Pose }) {
       renderer.setSize(w, h, false)
       camera.aspect = w / h
       // Shift the projection smoothly into the open space beside (desktop) or above (mobile) the floating drawer.
-      if (w >= 900) {
-        camera.fov = 34
-        const drawer = Math.min(440, w * 0.36)
+      // Phones sideways get the desktop layout too: the drawer down the right side (landscape.css).
+      const sideways = h <= 500 && w > h
+      if (w >= 900 || sideways) {
+        camera.fov = sideways ? 40 : 34
+        const drawer = sideways ? Math.min(440, w * 0.54) : Math.min(440, w * 0.36)
         camera.setViewOffset(w, h, drawer * 0.5, -18, w, h)
       } else {
         camera.fov = 62

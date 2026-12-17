@@ -1,0 +1,87 @@
+/* Dec 16: phones held sideways (the main way to play on a phone). Every selector starts with html[data-theme] body,
+   so these win over each page's own sizes whatever order the files load in. Short screens get a thinner top bar and tighter pages; nothing is clipped or covered. */
+@media (max-height: 500px) and (orientation: landscape) {
+  /* ---------- Top bars ---------- */
+  html[data-theme] body .rd-top, html[data-theme] body .home2 .h2-top { height: 44px; padding-left: max(12px, env(safe-area-inset-left)); }
+  html[data-theme] body .rd-logo, html[data-theme] body .home2 .h2-logo { width: 38px; height: 30px; margin-right: 8px; }
+  html[data-theme] body .rd-top h1, html[data-theme] body .h2-top h1 { font-size: 24px; }
+  html[data-theme] body .rd-crumb { margin-left: 10px; font-size: 21px; }
+  html[data-theme] body .rd-top .rd-back { padding: 0 max(16px, env(safe-area-inset-right)) 0 16px; font-size: 18px; }
+  html[data-theme] body .home2 .h2-right { padding-right: env(safe-area-inset-right); }
+  html[data-theme] body .home2 .h2-icon { width: 50px; }
+  html[data-theme] body .home2 .h2-acct { padding: 0 12px; }
+  html[data-theme] body .home2 .h2-acct b { font-size: 18px; }
+  html[data-theme] body .home2 .h2-acct small { font-size: 12px; }
+  html[data-theme] body .home2 .h2-acct .avatar { width: 32px !important; height: 32px !important; }
+
+  /* ---------- Home: five bands share the height between the bars, name and line both visible ---------- */
+  html[data-theme] body .home2 .h2-bot { height: 34px; padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); font-size: 16px; }
+  html[data-theme] body .home2 .h2-priv { font-size: 12px; }
+  html[data-theme] body .home2 .h2-bands { width: min(560px, 56vw); height: 100dvh; padding: 52px 0 42px; gap: 6px; }
+  html[data-theme] body .home2 .band { padding-left: max(12px, env(safe-area-inset-left)); max-height: 72px; }
+  html[data-theme] body .home2 .band b { font-size: clamp(22px, 7vh, 30px); }
+  html[data-theme] body .home2 .band small { font-size: clamp(12px, 3.6vh, 15px); line-height: 1.15; }
+  html[data-theme] body .home2 .band .glyph { width: clamp(70px, 19vh, 96px); margin-left: 10px; }
+  html[data-theme] body .home2 .band .knock { width: clamp(36px, 11vh, 54px); height: clamp(36px, 11vh, 54px); }
+  html[data-theme] body .home2 .band .glyph svg { width: clamp(34px, 10vh, 48px); height: clamp(34px, 10vh, 48px); }
+  html[data-theme] body .home2 .gpu-notice.gpu-home { top: 52px; width: min(360px, 34vw); }
+
+  /* ---------- Spellbook: categories stay a column on the left, both sides scroll ---------- */
+  html[data-theme] body .sbk-page.info-page:not(.in-match) { padding: 50px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left)); }
+  html[data-theme] body .sbk-box { height: calc(100dvh - 56px); grid-template-columns: 168px 1fr; grid-template-rows: none; }
+  html[data-theme] body .sbk-cats { display: flex; flex-direction: column; gap: 4px; padding: 6px; }
+  html[data-theme] body .sbk-cats button { flex: none; min-height: 40px; padding: 4px 8px; gap: 8px; font-size: 17px; justify-content: flex-start; text-align: left; }
+  html[data-theme] body .sbk-cats img { display: block; width: 26px; height: 30px; }
+  html[data-theme] body .sbk-body { padding: 8px 14px 16px; }
+  html[data-theme] body .sbk-body h2 { font-size: 24px; margin-bottom: 6px; }
+  html[data-theme] body .sbk-card { grid-template-columns: auto 1fr; gap: 10px; padding: 8px 0; }
+  html[data-theme] body .sbk-sign { width: 46px; height: 52px; } html[data-theme] body .sbk-shape { width: 52px; height: 52px; } html[data-theme] body .sbk-shape svg { width: 42px; height: 42px; }
+  html[data-theme] body .sbk-txt h3 { font-size: 20px; }
+  html[data-theme] body .sbk-txt p { font-size: 14px; line-height: 1.35; }
+  html[data-theme] body .sbk-txt dt { min-width: 100px; }
+
+  /* ---------- Settings ---------- */
+  html[data-theme] body .settings-page.info-page:not(.in-match) { padding-top: 52px; padding-bottom: 16px; }
+
+  /* ---------- Privacy ---------- */
+  html[data-theme] body .privacy-page .pv { top: 44px; padding: 10px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+
+  /* ---------- Wardrobe: wizard on the left, the drawer down the right side ---------- */
+  html[data-theme] body .wd-drawer { left: auto; top: 44px; right: 0; bottom: 0; height: auto; width: min(440px, 54vw); padding: 10px max(10px, env(safe-area-inset-right)) 16px 10px; gap: 10px; border-top: 0; border-left: 2px solid #2c2d3a; }
+  html[data-theme] body .wd-stage-hud { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); left: calc((100vw - min(440px, 54vw)) / 2); }
+  html[data-theme] body .wardrobe-page .wd-head { font-size: 16px; }
+  html[data-theme] body .wardrobe-page .wd-btn { min-height: 40px; font-size: 15px; }
+  html[data-theme] body .wardrobe-page .wd-pose .wd-btn { width: 76px; }
+  html[data-theme] body .wd-opts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html[data-theme] body .wd-swatches { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  html[data-theme] body .wd-sw i { min-height: 24px; }
+
+  /* ---------- Play: the tiles fit between the bar and the bottom, titles on one line ---------- */
+  html[data-theme] body .play3 .p3-pg { padding: 52px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); gap: 8px; justify-content: flex-start; }
+  html[data-theme] body .play3 .p3-tiles { gap: 10px; }
+  html[data-theme] body .play3 .p3-tiles.two { grid-template-columns: repeat(2, minmax(0, 290px)); }
+  html[data-theme] body .p3-tile { min-height: min(300px, calc(100dvh - 64px)); padding: 16px 18px; gap: 6px; }
+  html[data-theme] body .p3-tile h2 { font-size: 30px; line-height: 1.05; white-space: nowrap; }
+  html[data-theme] body .p3-tile .what { font-size: 13px; }
+
+  /* ---------- Profile and account pages: the page scrolls instead of squeezing the panels ---------- */
+  html[data-theme] body .rd-page.info-page { padding: 54px max(16px, env(safe-area-inset-right)) 46px max(16px, env(safe-area-inset-left)); }
+  html[data-theme] body .rd-page.info-page:has(.pf) { height: auto; min-height: 100dvh; overflow: visible; padding-bottom: 46px; }
+  html[data-theme] body .pf { height: auto; min-height: 0 !important; gap: 14px; }
+  html[data-theme] body .pf-main > .perf { flex: none; }
+  html[data-theme] body .pf-side > .box:first-child { overflow: visible; }
+  html[data-theme] body .pf-hero { gap: 12px; padding-bottom: 10px; }
+  html[data-theme] body .pf-hero .avatar { width: 64px; height: 64px; }
+  html[data-theme] body .pf-hero h2 { font-size: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html[data-theme] body .pf-hero span { font-size: 16px; }
+  html[data-theme] body .perf { padding: 8px 12px 10px; }
+  html[data-theme] body .perf .hd { font-size: 20px; margin-bottom: 8px; }
+  html[data-theme] body .pgrid { gap: 8px; }
+  html[data-theme] body .pgrid span { font-size: 15px; }
+  html[data-theme] body .pgrid b { font-size: 26px; }
+  html[data-theme] body .rate b { font-size: 36px; }
+  html[data-theme] body .rate span { font-size: 16px; }
+  html[data-theme] body .rd-page .box h3 { font-size: 19px; }
+  html[data-theme] body .rd-bot { height: 34px; }
+  html[data-theme] body .pf-sign { min-height: calc(100dvh - 110px); gap: 10px; }
+}

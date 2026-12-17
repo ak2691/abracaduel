@@ -27,6 +27,7 @@ import './redesign.css'
 import './redesign-play.css'
 import './redesign-pages.css'
 import './redesign-profile.css'
+import './landscape.css'
 import App from './App.tsx'
 import { LADDER } from './battle'
 
