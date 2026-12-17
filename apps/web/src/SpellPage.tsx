@@ -689,6 +689,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         // After a short stretch of empty frames, back off to ~10 Hz until a hand reappears.
         const IDLE_AFTER = 10
         const IDLE_DETECT_MS = 100
+        const PHONE_TRACK = window.matchMedia('(pointer: coarse)').matches
+        const PHONE_TRACK_MS = 25 // 60 fps frames are 16.7 ms apart: every other one passes
         let idleFrames = 0
         let lastDetectAt = 0
         const loop = async () => {
@@ -714,6 +716,9 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           lastVideoTime = video.currentTime
           const now = performance.now()
           if (idleFrames >= IDLE_AFTER && !fade && now - lastDetectAt < IDLE_DETECT_MS) return
+          // Dec 17: phones read hands at most 30 times a second (every other frame of a 60 fps camera), so tracking
+          // and the arena aren't both asking the one graphics chip for every frame.
+          if (PHONE_TRACK && now - lastDetectAt < PHONE_TRACK_MS) return
           lastDetectAt = now
           // The signing hand is whichever one doesn't draw (the letter model reads it as that hand).
           const signHand: Hand = drawHandRef.current === 'right' ? 'left' : 'right'

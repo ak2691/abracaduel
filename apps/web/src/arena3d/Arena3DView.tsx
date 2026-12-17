@@ -9,6 +9,7 @@ import type { Look } from './wizardModel'
 import { Arena3D, type HeadState, type MyInk } from './view'
 import type { FromRender, ToRender } from './renderWorker'
 import { PERF_ON as SHOW_FPS, PERF_FULL, perf, resetPerf } from '../perfStats'
+import { getFrameCap } from '../settings'
 
 type Dev = { __camPx?: number; __box?: MyInk['box']; zones3d?: () => unknown }
 const dev = () => window as unknown as Dev
@@ -136,8 +137,7 @@ export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef
       const w = new Worker(new URL('./renderWorker.ts', import.meta.url), { type: 'module' })
       const send = (m: ToRender, transfer: Transferable[] = []) => w.postMessage(m, transfer)
       const off = canvas.transferControlToOffscreen()
-      const mobile = window.matchMedia('(pointer: coarse)').matches
-      send({ type: 'init', canvas: off, team, ally, map, looks, bot, dpr: devicePixelRatio, ...size(), origin: performance.timeOrigin, stats: SHOW_FPS, mobile }, [off])
+      send({ type: 'init', canvas: off, team, ally, map, looks, bot, dpr: devicePixelRatio, ...size(), origin: performance.timeOrigin, stats: SHOW_FPS }, [off])
       send({ type: 'cue', on: cueRef.current })
       setCue.current = (on) => send({ type: 'cue', on })
       send({ type: 'hints', hints: hintsRef.current ?? {} })
@@ -187,8 +187,7 @@ export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef
     }
 
     // On the page thread.
-    const mobile = window.matchMedia('(pointer: coarse)').matches
-    const v = new Arena3D(canvas, team, devicePixelRatio, { bot, ally, map, looks, mobile })
+    const v = new Arena3D(canvas, team, devicePixelRatio, { bot, ally, map, looks })
     v.parryCue = cueRef.current
     setCue.current = (on) => {
       v.parryCue = on
@@ -203,9 +202,15 @@ export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef
     ro.observe(host)
     fit()
     let lastHeadsVer = -1
+    let drawnAt = 0
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
       if (asleepRef.current) return
+      // The 30 fps setting: draw every other 60 Hz frame (a few ms of slack for uneven frame times).
+      if (getFrameCap() === 30) {
+        if (now - drawnAt < 1000 / 30 - 4) return
+        drawnAt = now
+      }
       if (SHOW_FPS) readout(now)
       if (import.meta.env.DEV) {
         v.devCamPx = dev().__camPx ?? 0

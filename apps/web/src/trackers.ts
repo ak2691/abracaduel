@@ -69,6 +69,8 @@ async function createWorkerTracker(numHands: number): Promise<HandTracker | null
     return null
   }
   let nextId = 0
+  // Dec 17: phones send a 480-wide copy (MediaPipe shrinks to ~224 px inside anyway), a smaller copy every frame.
+  const SEND_W = window.matchMedia('(pointer: coarse)').matches ? 480 : 640
   const detectAll = async (frame: HTMLVideoElement | HTMLCanvasElement, now: number): Promise<All> => {
     // A VideoFrame wraps the camera's current frame without copying it (no wait); older browsers copy to a bitmap.
     // How the frame travels (?workerhands=<mode>), Dec 7 trial: a real webcam's VideoFrame read ~100 ms per frame in
@@ -79,7 +81,7 @@ async function createWorkerTracker(numHands: number): Promise<HandTracker | null
         ? new VideoFrame(frame, { timestamp: Math.round(now * 1000) })
         : SEND === 'full'
           ? await createImageBitmap(frame)
-          : await createImageBitmap(frame, { resizeWidth: 640, resizeHeight: Math.round((640 * ((frame as HTMLVideoElement).videoHeight || frame.height || 360)) / ((frame as HTMLVideoElement).videoWidth || frame.width || 640)), resizeQuality: 'low' })
+          : await createImageBitmap(frame, { resizeWidth: SEND_W, resizeHeight: Math.round((SEND_W * ((frame as HTMLVideoElement).videoHeight || frame.height || 360)) / ((frame as HTMLVideoElement).videoWidth || frame.width || 640)), resizeQuality: 'low' })
     const id = nextId++
     return new Promise<All>((resolve) => {
       pending.set(id, resolve)

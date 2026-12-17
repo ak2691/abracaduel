@@ -2,7 +2,8 @@
 // the left in the title font, a full-width control in the middle (end words under a slider), and the exact
 // value in a box on the right. Used by the in-match menu and home Settings.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getTrailSetting, getParticleSetting, setParticleSetting, setTrailSetting, getPushGrowth, getSignDelay, setPushGrowth, setSignDelay } from './settings'
+import { PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getTrailSetting, getParticleSetting, setParticleSetting, setTrailSetting, getPushGrowth, getSignDelay, setPushGrowth, setSignDelay, loadFpsSetting, getFrameCap, setFrameCap } from './settings'
+import { setFpsSetting } from './perfStats'
 import { getVolume, play, setVolume } from './sfx'
 
 export function SlabSlider(p: { label: string; min: number; max: number; value: number; lo: string; hi: string; unit?: string; step?: number; show?: string; onChange: (v: number) => void; onRelease?: () => void; hint?: string; children?: ReactNode }) {
@@ -82,6 +83,41 @@ export function EffectParticlesSlab() {
       onChange={(v) => {
         setLevel(v)
         setParticleSetting(v)
+      }}
+    />
+  )
+}
+
+/** Dec 17: an on-screen frame counter in fights (perfStats.ts). Applies from the next fight. */
+export function FpsCounterSlab() {
+  const [mode, setMode] = useState(loadFpsSetting)
+  return (
+    <SlabChoice
+      label="Frame counter"
+      value={mode}
+      options={[{ v: 'off', name: 'Off' }, { v: 'fps', name: 'FPS' }, { v: 'full', name: 'Details' }]}
+      hint="Shows the frame rate during fights, above your camera. Details also shows what is using the time. Applies from the next fight."
+      onChange={(v) => {
+        setMode(v)
+        setFpsSetting(v)
+      }}
+    />
+  )
+}
+
+/** Dec 17: 30 fps draws the arena half as often, leaving more of a phone's graphics chip to hand tracking. */
+export function FrameCapSlab() {
+  const [cap, setCap] = useState(getFrameCap)
+  return (
+    <SlabChoice
+      label="Arena frame rate"
+      value={String(cap) as '60' | '30'}
+      options={[{ v: '60', name: '60' }, { v: '30', name: '30' }]}
+      hint="30 draws the arena half as often, so hand tracking gets more of the graphics chip. Try it if your hands feel laggy on a phone."
+      onChange={(v) => {
+        const n = v === '30' ? 30 : 60
+        setCap(n)
+        setFrameCap(n)
       }}
     />
   )
@@ -218,6 +254,8 @@ export function SettingsSections({ drawHand, onDrawHand, soundExtra }: { drawHan
       <SlabSection title="Display">
         <SpellTrailsSlab />
         <EffectParticlesSlab />
+        <FrameCapSlab />
+        <FpsCounterSlab />
         <GpuTipSlab />
       </SlabSection>
       <SlabSection title="Sound">

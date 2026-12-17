@@ -105,6 +105,47 @@ export function setParticleSetting(v: ParticleSetting) {
   }
 }
 
+// Dec 17: an on-screen frame counter in fights. 'fps': just the frame rate; 'full': where the time goes
+// (3D, page, hand tracking). ?fps in the address still forces 'full' (perfStats.ts).
+export type FpsSetting = 'off' | 'fps' | 'full'
+export const FPS_KEY = 'spells-fps'
+export function loadFpsSetting(): FpsSetting {
+  try {
+    const v = localStorage.getItem(FPS_KEY)
+    return v === 'fps' || v === 'full' ? v : 'off'
+  } catch {
+    return 'off'
+  }
+}
+export function saveFpsSetting(v: FpsSetting) {
+  try {
+    localStorage.setItem(FPS_KEY, v)
+  } catch {
+    /* not saved */
+  }
+}
+
+// Dec 17: the arena's frame rate. 60 is the full rate; 30 draws every other screen frame, leaving the GPU to hand
+// tracking (phones share one chip between the two). Read live every frame.
+export type FrameCap = 60 | 30
+const FRAME_CAP_KEY = 'spells-frame-cap'
+let frameCap: FrameCap = (() => {
+  try {
+    return localStorage.getItem(FRAME_CAP_KEY) === '30' ? 30 : 60
+  } catch {
+    return 60
+  }
+})()
+export const getFrameCap = () => frameCap
+export function setFrameCap(v: FrameCap) {
+  frameCap = v
+  try {
+    localStorage.setItem(FRAME_CAP_KEY, String(v))
+  } catch {
+    /* not saved */
+  }
+}
+
 // Training dummy: which spells it may throw when attacking, as "element:shape" ("F:line", "A:star", ...).
 export const DUMMY_POOL_KEY = 'spells-dummy-pool'
 export const DUMMY_ELEMENTS = ['F', 'I', 'W', 'E', 'L', 'A', 'U'].filter(elementOn)
