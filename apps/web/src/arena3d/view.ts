@@ -1465,7 +1465,8 @@ export class Arena3D {
       w.g.position.y = 0.45 * fall
       // Dimmed, not hidden: hiding its light would make three.js rebuild every lit shader (a hitch mid-fight).
       ;(w.rune.material as THREE.MeshBasicMaterial).opacity = 1 - w.out
-      ;(w.rune.children[0] as THREE.PointLight).intensity = 3 * (1 - w.out)
+      const glow = w.rune.children[0] as THREE.PointLight | undefined
+      if (glow) glow.intensity = 3 * (1 - w.out)
       if (ko) w.mark.visible = false
       w.g.rotation.x = -w.fwd * 1.5 * fall - w.fwd * 0.28 * (hit > 0.8 ? (1 - hit) / 0.2 : hit / 0.8) // snap back fast, ease forward
       // Robe tint: chill pales it icy, Soaked darkens it wet-blue.

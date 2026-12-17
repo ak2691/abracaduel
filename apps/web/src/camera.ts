@@ -20,10 +20,26 @@ export interface CameraInfo {
 }
 
 export async function openCamera(): Promise<{ stream: MediaStream; info: () => CameraInfo }> {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    // Front camera on phones. Turned sideways, the browser rotates the frames itself.
-    video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
-  })
+  // Front camera on phones. Older Mac webcams can reject facingMode or ideal constraints with NotFoundError,
+  // so fall back to unconstrained video if needed.
+  const tries: MediaTrackConstraints[] | (MediaTrackConstraints | true)[] = [
+    { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
+    { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
+    true,
+  ]
+  let stream: MediaStream | null = null
+  let lastErr: unknown
+  for (const video of tries) {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video })
+      break
+    } catch (e) {
+      lastErr = e
+      const name = e instanceof DOMException ? e.name : ''
+      if (name !== 'NotFoundError' && name !== 'OverconstrainedError') throw e
+    }
+  }
+  if (!stream) throw lastErr
   const track = stream.getVideoTracks()[0]
   const fps = () => track.getSettings().frameRate ?? 0
   const maxFps = track.getCapabilities?.().frameRate?.max ?? 60
