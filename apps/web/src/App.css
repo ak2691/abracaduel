@@ -148,7 +148,7 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 @keyframes fall { 0% { opacity: 1; transform: translateY(0) rotate(0deg); } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(105vh) rotate(var(--rot)); } }
 @keyframes rise { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-55vh); } }
 @keyframes ripple { 0% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(var(--end)); } }
-@keyframes fizzle { 0% { opacity: 1; filter: blur(0); } 100% { opacity: 0; filter: blur(6px); transform: translate(-50%, -50%) scale(1.3); } }
+@keyframes fizzle { 0% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.3); } }
 
 @keyframes dark { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
 
@@ -1060,9 +1060,9 @@ html[data-theme] .controls3d button.btn-stop { background: #2a1f22 !important; b
 
 @media (max-width: 959px) {
   .duel.three { --pw: 208px; --cam-w: min(calc(50vw - var(--pw) / 2 - 18px), 210px, 50vh); }
-  .power-bar3d { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: var(--pw); }
+  .power-bar3d { display: flex; flex-wrap: wrap; justify-content: center; width: var(--pw); }
   /* Dec 16: picture above the number, so neither spills into the coloured edge on narrow chips. */
-  .power-bar3d > span { flex-direction: column; height: 50px; padding: 3px 0 2px; gap: 1px; }
+  .power-bar3d > span { flex-direction: column; width: calc((100% - 12px) / 4); height: 50px; padding: 3px 0 2px; gap: 1px; }
   .power-bar3d .power-sign { width: 28px; height: 28px; margin: 0; }
   .power-bar3d .power-shield { width: 20px; height: 20px; margin: 4px 0; }
   .dealt3d { display: none; }
@@ -1077,7 +1077,7 @@ html[data-theme] .controls3d button.btn-stop { background: #2a1f22 !important; b
   .power-dock { bottom: max(8px, env(safe-area-inset-bottom)); }
   .controls3d { left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); }
   .power-bar3d { gap: 3px; }
-  .power-bar3d > span { height: 44px; border-left-width: 3px; }
+  .power-bar3d > span { width: calc((100% - 9px) / 4); height: 44px; border-left-width: 3px; }
   .power-bar3d > span b { font-size: 12px; }
   .power-bar3d > span .pv { font-size: 14px; }
   .power-bar3d .power-shield { width: 18px; height: 18px; margin: 3px 0; }
@@ -1093,7 +1093,7 @@ html[data-theme] .controls3d button.btn-stop { background: #2a1f22 !important; b
   .duel.three { --pw: 300px; --cam-w: min(calc(50vw - var(--pw) / 2 - 14px), 170px, 44vh); }
   .power-dock { bottom: max(6px, env(safe-area-inset-bottom)); }
   .power-bar3d { display: flex; flex-wrap: nowrap; width: auto; gap: 3px; }
-  .power-bar3d > span { flex-direction: row; height: 24px; padding: 0 5px; gap: 3px; border-left-width: 3px; }
+  .power-bar3d > span { flex-direction: row; width: auto; height: 24px; padding: 0 5px; gap: 3px; border-left-width: 3px; }
   .power-bar3d > span b { font-size: 12px; }
   .power-bar3d > span .pv { font-size: 13px; }
   .power-bar3d .power-sign { width: 18px; height: 18px; margin: -2px 0; }
@@ -1342,31 +1342,31 @@ html[data-theme] .gh-foot button:hover { background: #444863; }
 /* Dec 16: the tutorial wisp (Wisp.tsx): a shadow head like the wizards' faces, trailing sparks. It flies between spots
    (left/top transition) and bobs. Its words have no card behind them, only an outline, so the fight shows through. */
 .wisp-layer { position: fixed; left: var(--x); top: var(--y); z-index: 5; width: 0; height: 0; pointer-events: none; transition: left .7s cubic-bezier(.5, 0, .2, 1), top .7s cubic-bezier(.5, 0, .2, 1); }
-.wisp { position: absolute; left: -22px; top: -26px; width: 44px; height: 48px; animation: wisp-bob 2.4s ease-in-out infinite; }
+.wisp { position: absolute; left: -15px; top: -18px; width: 30px; height: 34px; animation: wisp-bob 2.4s ease-in-out infinite; }
 .wisp > i { position: absolute; display: block; }
-.wisp-glow { left: -18px; top: -14px; width: 80px; height: 80px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--el) 50%, transparent) 0%, transparent 66%); animation: wisp-pulse 2s ease-in-out infinite; }
-.wisp-head { left: 4px; top: 4px; width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #2a2438 0%, #0b0912 70%); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--el) 60%, transparent), 0 0 12px color-mix(in srgb, var(--el) 70%, transparent); }
-.wisp-spark { width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px var(--el), 0 0 2px #fff; opacity: 0; animation: wisp-spark 2.4s ease-out infinite; }
-.wisp-spark:nth-of-type(3) { left: 8px; top: 34px; }
-.wisp-spark:nth-of-type(4) { left: 30px; top: 32px; animation-delay: .6s; }
-.wisp-spark:nth-of-type(5) { left: 19px; top: 38px; animation-delay: 1.2s; }
-.wisp-spark:nth-of-type(6) { left: 2px; top: 20px; animation-delay: 1.8s; }
-@keyframes wisp-spark { 0% { opacity: 0; transform: translate(0, 0) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), 22px) scale(.2); } }
-.wisp-spark:nth-of-type(odd) { --dx: -6px; }
-.wisp-spark:nth-of-type(even) { --dx: 6px; }
-.wisp-eye { position: absolute; top: 13px; width: 7px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff, 0 0 10px var(--el); animation: wisp-blink 4.5s infinite; }
-.wisp-eye:first-child { left: 8px; }
-.wisp-eye:last-child { left: 21px; }
-@keyframes wisp-bob { 0%, 100% { transform: translateY(-4px); } 50% { transform: translateY(4px); } }
+.wisp-glow { left: -13px; top: -10px; width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--el) 50%, transparent) 0%, transparent 66%); animation: wisp-pulse 2s ease-in-out infinite; }
+.wisp-head { left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #2a2438 0%, #0b0912 70%); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--el) 60%, transparent), 0 0 10px color-mix(in srgb, var(--el) 70%, transparent); }
+.wisp-spark { width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 5px var(--el), 0 0 2px #fff; opacity: 0; animation: wisp-spark 2.4s ease-out infinite; }
+.wisp-spark:nth-of-type(3) { left: 5px; top: 23px; }
+.wisp-spark:nth-of-type(4) { left: 21px; top: 22px; animation-delay: .6s; }
+.wisp-spark:nth-of-type(5) { left: 13px; top: 26px; animation-delay: 1.2s; }
+.wisp-spark:nth-of-type(6) { left: 1px; top: 14px; animation-delay: 1.8s; }
+@keyframes wisp-spark { 0% { opacity: 0; transform: translate(0, 0) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), 16px) scale(.2); } }
+.wisp-spark:nth-of-type(odd) { --dx: -5px; }
+.wisp-spark:nth-of-type(even) { --dx: 5px; }
+.wisp-eye { position: absolute; top: 8px; width: 5px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 5px #fff, 0 0 8px var(--el); animation: wisp-blink 4.5s infinite; }
+.wisp-eye:first-child { left: 5px; }
+.wisp-eye:last-child { left: 14px; }
+@keyframes wisp-bob { 0%, 100% { transform: translateY(-3px); } 50% { transform: translateY(3px); } }
 @keyframes wisp-pulse { 0%, 100% { opacity: .65; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.06); } }
 @keyframes wisp-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-.wisp-words { position: absolute; top: 40px; width: min(320px, 70vw); color: #fff; pointer-events: none; transform-origin: 50% 0;
+.wisp-words { position: absolute; top: 24px; width: min(320px, 70vw); color: #fff; pointer-events: none; transform-origin: 50% 0;
   transition: transform .18s ease-in, opacity .18s ease-in;
   -webkit-text-stroke: 4px #0b0912; paint-order: stroke fill; text-shadow: 0 2px 6px rgba(0, 0, 0, .85), 0 0 14px rgba(0, 0, 0, .6); }
 .wisp-layer.c .wisp-words { left: 0; transform: translateX(-50%); text-align: center; }
 .wisp-layer.r .wisp-words { right: -10px; text-align: right; }
 .wisp-layer.l .wisp-words { left: -10px; text-align: left; }
-.wisp-layer.up .wisp-words { top: auto; bottom: 34px; }
+.wisp-layer.up .wisp-words { top: auto; bottom: 22px; }
 /* Between steps the wisp swallows its words, flies, then spits the next ones out and they grow to size. */
 .wisp-layer.l .wisp-words { transform-origin: 10px 0; }
 .wisp-layer.r .wisp-words { transform-origin: calc(100% - 10px) 0; }
@@ -1380,11 +1380,11 @@ html[data-theme] .gh-foot button:hover { background: #444863; }
 @keyframes wb-spit { from { transform: scale(0); opacity: 0; } 30% { opacity: 1; } }
 @keyframes wb-spit-c { from { transform: translateX(-50%) scale(0); opacity: 0; } 30% { opacity: 1; } }
 .wb-say { margin: 0 0 6px; font: 400 19px/1.25 var(--title, inherit); }
-.wb-do { display: flex; gap: 10px; align-items: center; padding: 2px 0; }
+.wb-do { display: flex; gap: 12px; align-items: center; padding: 2px 0; }
 .wisp-layer.r .wb-do { flex-direction: row-reverse; }
 .wisp-layer.c .wb-do { justify-content: center; }
-.wb-do .gd-pic { flex: none; height: 58px; gap: 4px; }
-.wb-do .gd-pic img, .wb-do .gd-pic svg { height: 58px; max-height: 58px; max-width: 58px; }
+.wb-do .gd-pic { display: flex; align-items: center; flex: none; height: 54px; gap: 4px; }
+.wb-do .gd-pic img, .wb-do .gd-pic svg { height: 54px; max-height: 54px; max-width: 54px; }
 .wb-do .gd-pic svg { filter: drop-shadow(0 0 3px #000); }
 .wb-do b { display: block; font: 700 17px/1.25 Rubik, sans-serif; color: color-mix(in srgb, var(--el) 70%, #fff); }
 .wb-do small { display: block; margin-top: 2px; font-size: 14px; color: #e6e3f0; }
@@ -1399,7 +1399,8 @@ html[data-theme] .wb-foot button:hover { background: var(--el); color: #14151f; 
 @media (max-width: 519px) {
   .wisp-words { width: min(260px, 74vw); }
   .wb-say { font-size: 16px; }
-  .wb-do .gd-pic, .wb-do .gd-pic img, .wb-do .gd-pic svg { height: 44px; max-height: 44px; max-width: 44px; }
+  .wb-do .gd-pic { height: 42px; }
+  .wb-do .gd-pic img, .wb-do .gd-pic svg { height: 42px; max-height: 42px; max-width: 42px; }
   .wb-do b { font-size: 14px; }
   .wb-do small, .wb-more { font-size: 13px; }
 }
@@ -1407,7 +1408,8 @@ html[data-theme] .wb-foot button:hover { background: var(--el); color: #14151f; 
 @media (max-height: 500px) and (min-width: 520px) {
   .wisp-words { width: min(300px, 38vw); }
   .wb-say { margin-bottom: 4px; font-size: 15px; line-height: 1.2; }
-  .wb-do .gd-pic, .wb-do .gd-pic img, .wb-do .gd-pic svg { height: 44px; max-height: 44px; max-width: 44px; }
+  .wb-do .gd-pic { height: 40px; }
+  .wb-do .gd-pic img, .wb-do .gd-pic svg { height: 40px; max-height: 40px; max-width: 40px; }
   .wb-do b { font-size: 14px; line-height: 1.2; }
   .wb-do small, .wb-more { font-size: 12px; }
   .wb-foot { margin-top: 4px; }
@@ -1431,19 +1433,16 @@ html[data-theme] .gd-modal-list button.sb-basic { min-height: 44px; justify-cont
   .sb-book b { font-size: 18px; }
 }
 
-/* Dec 16: the tutorial's fixed buttons on the right: "?" for the current step, the book for the Spellbook. */
-.tut-side { position: fixed; right: 12px; top: 62%; z-index: 5; display: flex; flex-direction: column; gap: 8px; transform: translateY(-50%); }
+/* Dec 16: the tutorial's fixed buttons ("?" for the current step, book for Spellbook) grouped on the bottom-left with Home and Menu. */
+.tut-side { position: fixed; left: max(10px, env(safe-area-inset-left)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 50px); z-index: 5; display: flex; flex-direction: row; gap: 6px; }
 html[data-theme] .tut-side button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: rgba(11, 9, 18, .78); color: #fff; font: 700 22px/1 Rubik, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 html[data-theme] .tut-side button:hover { background: #8fd3ff; color: #14151f; }
 .tut-side svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 @media (max-width: 519px) {
-  .tut-side { right: 6px; top: 46%; }
-  html[data-theme] .tut-side button { width: 40px; height: 40px; }
+  .tut-side { left: max(8px, env(safe-area-inset-left)); bottom: calc(max(8px, env(safe-area-inset-bottom)) + 98px); flex-direction: column; gap: 5px; }
 }
-/* Phones sideways: just left of the camera, off its picture. */
 @media (max-height: 500px) and (min-width: 520px) {
-  .tut-side { top: auto; right: calc(var(--cam-r) + var(--cam-w) + 8px); bottom: var(--cam-b); transform: none; gap: 6px; }
-  html[data-theme] .tut-side button { width: 40px; height: 40px; }
+  .tut-side { left: max(10px, env(safe-area-inset-left)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 50px); gap: 6px; }
 }
 html[data-theme] .wb-foot button:disabled { opacity: .35; cursor: default; background: rgba(11, 9, 18, .7); color: #fff; }
 /* Dec 16: damage numbers smaller, and a foe's sit at the left end of its bar (across from its HP number, clear of its status icons). */

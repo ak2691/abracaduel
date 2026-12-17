@@ -578,9 +578,9 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
       case 'hands':
         return { text: 'Sit back and hold both hands up', hint: `Your ${signHand} hand signs, your ${drawHand} hand draws`, pic: { hands: 'both' } }
       case 'parry':
-        return { text: 'When the Earth rock is about to hit you, the ring around your wizard turns white. Push both open hands at the camera then', hint: `You have ${PARRY_WINDOWS.heavy} ms for a heavy. Too early or too late and it hits you. A parry sends it back at them`, pic: { hands: 'parry' } }
+        return { text: 'When your ring turns white, push both open hands to parry', hint: `Sends the rock back (${PARRY_WINDOWS.heavy} ms window)`, pic: { hands: 'parry' } }
       case 'power':
-        return { text: `Cast any ${POWER_CASTS} spells`, hint: 'Each cast drains that element at the bottom of the screen. Low power hits softer', pic: { sign: 'F' }, color: chargeInfo('F').color }
+        return { text: `Cast any ${POWER_CASTS} spells`, hint: 'Casting drains that element; low power hits softer', pic: { sign: 'F' }, color: chargeInfo('F').color }
       case 'lob':
         return ready && canLob(ready.el, ready.shape)
           ? { text: 'Pull your hand back, hold, then push', hint: `A full 2 second hold hits ${LOB_DMG}× as hard`, pic: { hands: 'open' }, at: 2, color: chargeInfo(ready.el).color }
@@ -589,7 +589,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
         // The sides are parts of your own camera picture, so this points you at it and draws where your hand goes.
         const side = count ? 'right' : 'left'
         return ready
-          ? { text: `Look at your camera. Move your ${signHand} hand into the ${side} part, then push`, pic: { aim: side }, at: 2, color: chargeInfo(ready.el).color }
+          ? { text: `Move your ${signHand} hand to the ${side} side of your camera, then push`, pic: { aim: side }, at: 2, color: chargeInfo(ready.el).color }
           : { ...casting('F', 'line'), hint: `This one is for the ${side} dummy` }
       }
     }
@@ -661,7 +661,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
               <button onClick={back} disabled={i === 0 && BASICS.indexOf(ch) === 0} aria-label="Back a step">
                 <Chevron dir="left" />
               </button>
-              {step.kind === 'talk' && <span className="wb-more">Close both fists to move on to the next step</span>}
+              {step.kind === 'talk' && <span className="wb-more">Close both fists to continue</span>}
               <button onClick={next} aria-label={step.kind === 'talk' ? 'Next' : 'Skip this step'}>
                 <Chevron dir="right" />
               </button>

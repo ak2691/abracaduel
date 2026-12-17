@@ -34,11 +34,11 @@ function place(at: Spot): { x: number; y: number } {
     return { x: Math.min(W - 40, Math.max(40, r.left + r.width / 2)), y: below ? r.bottom + 38 : r.top - 38 }
   }
   // Phones: everything in the arena is talked about from the top right, under the health bars, so the fight stays clear.
-  if (W < PHONE) return { x: W - 34, y: view.top + Math.max(78, view.height * 0.1) }
+  if (W < PHONE) return { x: W - 28, y: view.top + Math.max(66, view.height * 0.08) }
   // Phones sideways: the camera fills the bottom right, so 'side' is the open sky on the left, under your bar.
-  if (H <= 500 && at === 'side') return { x: 34, y: Math.max(view.top + 96, 96) }
+  if (H <= 500 && at === 'side') return { x: 28, y: Math.max(view.top + 68, 68) }
   // ...and over your wizard's head, so the words end above the spell chips.
-  if (H <= 500 && at === 'wizard') return { x: view.left + 0.2 * view.width, y: view.top + 0.28 * view.height }
+  if (H <= 500 && at === 'wizard') return { x: view.left + 0.2 * view.width, y: view.top + 0.22 * view.height }
   const [fx, fy] = ARENA[at] ?? ARENA.wizard!
   return { x: view.left + fx * view.width, y: view.top + fy * view.height }
 }

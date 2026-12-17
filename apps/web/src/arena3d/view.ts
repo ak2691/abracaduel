@@ -380,12 +380,14 @@ export class Arena3D {
   hints: Partial<Record<Fid, { text: string; color: string }>> = {}
 
   private arena: Arena
+  private mobile = false
   /** Fight options: wizard looks per fighter (else yours from this device, foes a school preset) and the map
    *  (else a random one). */
-  constructor(canvas: HTMLCanvasElement | OffscreenCanvas, team: boolean, dpr: number, opts: { looks?: Partial<Record<Fid, Look>>; map?: MapId; bot?: ModelId; ally?: boolean } = {}) {
+  constructor(canvas: HTMLCanvasElement | OffscreenCanvas, team: boolean, dpr: number, opts: { looks?: Partial<Record<Fid, Look>>; map?: MapId; bot?: ModelId; ally?: boolean; mobile?: boolean } = {}) {
+    this.mobile = !!opts.mobile
     // Asks for the dedicated GPU on two-GPU machines, for this page only (Dec 8). Browsers may ignore it.
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-    this.renderer.setPixelRatio(Math.min(dpr, 1.5))
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !this.mobile, powerPreference: 'high-performance' })
+    this.renderer.setPixelRatio(Math.min(dpr, this.mobile ? 1 : 1.5))
     const s = this.scene
     // Static duel camera (Dec 12): set once here so we don't recompute lookAt/basis vectors every frame.
     this.camera.position.set(-0.8, 4.6, 15.6)
@@ -410,7 +412,7 @@ export class Arena3D {
       .setLength(MY_DIST)
       .applyQuaternion(this.camera.quaternion)
       .add(this.camera.position)
-    this.panels.player = this.makePanel(this.wiz.player.panelAt, 2.8, 4 / 3, 512) // placed and sized every frame
+    this.panels.player = this.makePanel(this.wiz.player.panelAt, 2.8, 4 / 3, this.mobile ? 256 : 512) // placed and sized every frame
     this.scene.add(this.pointer)
     const foes: [Fid, number, number, string][] = team
       ? [['enemy', 0, -4.6, '#ff7f6a'], ['enemy2', 1, 4.8, '#ffb35a']]
@@ -430,10 +432,13 @@ export class Arena3D {
     for (const [id, w] of this.wizList) this.packs[id] = new PackView(this.scene, w.g.position, isFoe(id), runeTexture())
     this.panelList = Object.entries(this.panels) as [Fid, Panel][]
     // Pre-create fixed bolt lights BEFORE prewarm() so lit shaders compile once with the final light count.
-    for (let i = 0; i < BOLT_LIGHTS; i++) {
-      const l = new THREE.PointLight(0xffffff, 0, 1)
-      s.add(l)
-      this.boltLights.push(l)
+    // On mobile, skip dynamic point lights so fragment shaders don't evaluate 4-8 extra lights per pixel.
+    if (!this.mobile) {
+      for (let i = 0; i < BOLT_LIGHTS; i++) {
+        const l = new THREE.PointLight(0xffffff, 0, 1)
+        s.add(l)
+        this.boltLights.push(l)
+      }
     }
     s.add(this.fxRoot)
     initFx(this.fxRoot, this.camera)
@@ -536,9 +541,11 @@ export class Arena3D {
     rune.rotation.x = -Math.PI / 2
     rune.position.set(x, 0.03, z)
     this.scene.add(rune)
-    const glow = new THREE.PointLight(ringColor, 3, 5)
-    glow.position.set(0, 0.4, 0.4)
-    rune.add(glow) // the circle lies flat, so its z is up
+    if (!this.mobile) {
+      const glow = new THREE.PointLight(ringColor, 3, 5)
+      glow.position.set(0, 0.4, 0.4)
+      rune.add(glow) // the circle lies flat, so its z is up
+    }
     const mark = new THREE.Group()
     g.add(mark)
     const ki = makeKi(this.scene, burstTexture())

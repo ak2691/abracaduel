@@ -381,9 +381,10 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       const snap = arena.current.update(t)
       fightRef.current = snap
       kick3d.current?.()
-      // A menu covers the arena (Nov 26): the fight goes on, but the page redraws only MENU_REDRAW_MS apart, so
-      // scrolling the menu isn't interrupted by a whole-page re-render every tick.
-      const redraw = !menuRef.current || t - drawnAt >= MENU_REDRAW_MS
+      // A menu covers the arena (Nov 26): redraw only MENU_REDRAW_MS apart. During a fight, throttle React HUD
+      // redraws to ~80 ms (~12.5 Hz) while keeping arena updates + 3D kicks at 25 ms, and flush immediately on end.
+      const redrawMs = menuRef.current ? MENU_REDRAW_MS : 80
+      const redraw = (snap.over && !wasOver) || t - drawnAt >= redrawMs
       if (redraw) drawnAt = t
       if (redraw) setFight(snap)
       // Practice: the result screen turns on in the same render that ends the fight (a render later, the
@@ -927,9 +928,10 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
               ctx.font = `bold ${Math.round(0.04 * W)}px sans-serif`
               ctx.textAlign = 'center'
               ctx.textBaseline = 'middle'
+              ctx.lineWidth = 4 * overlayK
+              ctx.strokeStyle = '#000000'
+              ctx.strokeText(flash, 0, 0)
               ctx.fillStyle = '#ffffff'
-              ctx.shadowColor = '#000'
-              ctx.shadowBlur = 8 * overlayK
               ctx.fillText(flash, 0, 0)
               ctx.restore()
             }
@@ -1074,10 +1076,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
                 arena.current.parry() // the fight logs what it did (reflected, missed, or nothing while staggered)
               }
             }
-            // Flash both palms while the parry shows.
+            // Flash both palms while the parry shows (2-pass glow stroke instead of shadowBlur).
             if (now - parryAt < 300) {
-              ctx.lineWidth = 6
-              ctx.strokeStyle = '#ffffff'; ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 18 * overlayK
               for (const [h, sp] of [
                 [lm, signPalm],
                 [dLm, drawPalm],
@@ -1086,9 +1086,13 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
                 const s = sp ? sp.s : palmSample(h, W, H, now).s
                 ctx.beginPath()
                 ctx.arc(h[9].x * W, h[9].y * H, s * 1.2, 0, 2 * Math.PI)
+                ctx.lineWidth = 14
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
+                ctx.stroke()
+                ctx.lineWidth = 6
+                ctx.strokeStyle = '#ffffff'
                 ctx.stroke()
               }
-              ctx.shadowBlur = 0
             }
           }
 

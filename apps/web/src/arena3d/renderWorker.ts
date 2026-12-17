@@ -10,7 +10,7 @@ import type { Fid } from '../combat'
 import type { ModelId } from './botModels'
 
 export type ToRender =
-  | { type: 'init'; canvas: OffscreenCanvas; team: boolean; ally?: boolean; map?: MapId; looks?: Partial<Record<Fid, Look>>; bot?: ModelId; dpr: number; w: number; h: number; origin: number; stats: boolean }
+  | { type: 'init'; canvas: OffscreenCanvas; team: boolean; ally?: boolean; map?: MapId; looks?: Partial<Record<Fid, Look>>; bot?: ModelId; dpr: number; w: number; h: number; origin: number; stats: boolean; mobile?: boolean }
   | { type: 'resize'; w: number; h: number }
   | { type: 'state'; snap?: Snapshot; ink?: MyInk | null; aim: Fid | null }
   | { type: 'cue'; on: boolean }
@@ -74,7 +74,7 @@ self.onmessage = (e: MessageEvent<ToRender>) => {
   const m = e.data
   switch (m.type) {
     case 'init':
-      view = new Arena3D(m.canvas, m.team, m.dpr, { bot: m.bot, ally: m.ally, map: m.map, looks: m.looks })
+      view = new Arena3D(m.canvas, m.team, m.dpr, { bot: m.bot, ally: m.ally, map: m.map, looks: m.looks, mobile: m.mobile })
       view.resize(m.w, m.h)
       offset = performance.timeOrigin - m.origin
       stats = m.stats

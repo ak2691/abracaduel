@@ -136,7 +136,8 @@ export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef
       const w = new Worker(new URL('./renderWorker.ts', import.meta.url), { type: 'module' })
       const send = (m: ToRender, transfer: Transferable[] = []) => w.postMessage(m, transfer)
       const off = canvas.transferControlToOffscreen()
-      send({ type: 'init', canvas: off, team, ally, map, looks, bot, dpr: devicePixelRatio, ...size(), origin: performance.timeOrigin, stats: SHOW_FPS }, [off])
+      const mobile = window.matchMedia('(pointer: coarse)').matches
+      send({ type: 'init', canvas: off, team, ally, map, looks, bot, dpr: devicePixelRatio, ...size(), origin: performance.timeOrigin, stats: SHOW_FPS, mobile }, [off])
       send({ type: 'cue', on: cueRef.current })
       setCue.current = (on) => send({ type: 'cue', on })
       send({ type: 'hints', hints: hintsRef.current ?? {} })
@@ -186,7 +187,8 @@ export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef
     }
 
     // On the page thread.
-    const v = new Arena3D(canvas, team, devicePixelRatio, { bot, ally, map, looks })
+    const mobile = window.matchMedia('(pointer: coarse)').matches
+    const v = new Arena3D(canvas, team, devicePixelRatio, { bot, ally, map, looks, mobile })
     v.parryCue = cueRef.current
     setCue.current = (on) => {
       v.parryCue = on
