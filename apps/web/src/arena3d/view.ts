@@ -932,7 +932,7 @@ export class Arena3D {
       l.distance = d.d
       l.position.copy(m.position)
     }
-    for (; li < BOLT_LIGHTS; li++) this.boltLights[li].intensity = 0
+    for (; li < this.boltLights.length; li++) this.boltLights[li].intensity = 0
   }
 
   /** A Summoner's attack. A familiar's: it moves, its own effect flies, and that effect lands. */
