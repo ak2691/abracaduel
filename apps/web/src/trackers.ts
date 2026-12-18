@@ -18,7 +18,8 @@ export interface Handed {
 // Self-hosted (public/mediapipe) so no third party sees players' IPs. The wasm folder is named by the
 // @mediapipe/tasks-vision version: when upgrading the package, copy its wasm/ into a new folder and change it here.
 const TASKS_WASM = `${import.meta.env.BASE_URL}mediapipe/0.10.14`
-const TASKS_MODEL = `${import.meta.env.BASE_URL}mediapipe/hand_landmarker-f16-v1.task`
+const LITE_HANDS = new URLSearchParams(location.search).has('litehands')
+const TASKS_MODEL = `${import.meta.env.BASE_URL}mediapipe/${LITE_HANDS ? 'hand_landmarker-lite.task' : 'hand_landmarker-f16-v1.task'}`
 
 const OPTIONS = {
   // Finding a hand from scratch needs a visible palm, so once we have a hand we want to keep it.
@@ -69,8 +70,8 @@ async function createWorkerTracker(numHands: number): Promise<HandTracker | null
     return null
   }
   let nextId = 0
-  // Dec 17: phones send a 480-wide copy (MediaPipe shrinks to ~224 px inside anyway), a smaller copy every frame.
-  const SEND_W = window.matchMedia('(pointer: coarse)').matches ? 480 : 640
+  // Default to 320px wide (MediaPipe shrinks to ~224px inside anyway), cutting frame upload cost.
+  const SEND_W = TRACK_W || 320
   const detectAll = async (frame: HTMLVideoElement | HTMLCanvasElement, now: number): Promise<All> => {
     // A VideoFrame wraps the camera's current frame without copying it (no wait); older browsers copy to a bitmap.
     // How the frame travels (?workerhands=<mode>), Dec 7 trial: a real webcam's VideoFrame read ~100 ms per frame in
@@ -96,7 +97,7 @@ async function createWorkerTracker(numHands: number): Promise<HandTracker | null
 // stays GPU on the full frame. ?cpuhands and ?track=<px wide> remain for testing.
 const Q = new URLSearchParams(location.search)
 const DELEGATE: 'CPU' | 'GPU' = Q.has('cpuhands') ? 'CPU' : 'GPU'
-const TRACK_W = Number(Q.get('track')) || 0
+const TRACK_W = Q.has('track') ? Number(Q.get('track')) || 0 : 320
 
 let small: OffscreenCanvas | HTMLCanvasElement | null = null
 let smallCtx: CanvasRenderingContext2D | null = null

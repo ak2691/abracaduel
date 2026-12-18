@@ -30,6 +30,28 @@ export function onBuiltInGpu(): boolean {
   return cached
 }
 
+let weakCached: boolean | null = null
+/** True on phones/tablets or weak integrated GPUs (including older Intel Macs) where 3D should skip MSAA,
+ *  high DPR and dynamic point lights so MediaPipe hand tracking keeps GPU headroom. */
+export function isWeakGpu(): boolean {
+  if (weakCached !== null) return weakCached
+  const q = new URLSearchParams(location.search)
+  if (q.has('lowgpu')) return (weakCached = true)
+  if (q.has('highgpu')) return (weakCached = false)
+  if (window.matchMedia('(pointer: coarse)').matches) return (weakCached = true)
+  try {
+    const gl = document.createElement('canvas').getContext('webgl')
+    const info = gl?.getExtension('WEBGL_debug_renderer_info')
+    const name = info && gl ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    if (/NVIDIA|GeForce|Quadro|RTX|Radeon RX|Radeon Pro|Apple M\d|Arc\(TM\) [AB]\d|Arc [AB]\d/i.test(name)) return (weakCached = false)
+    weakCached = /Intel|UHD|Iris|HD Graphics|Radeon\(TM\) Graphics|Radeon Graphics|Vega \d+ Graphics/i.test(name)
+  } catch {
+    weakCached = false
+  }
+  return weakCached
+}
+
 const seen = (k: string) => {
   try {
     return localStorage.getItem(k) === '1'

@@ -1,5 +1,5 @@
 // Spellcasting prototype: sign an element letter to charge, then pinch (or point) and draw a shape.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { HandLandmarker, type NormalizedLandmark } from '@mediapipe/tasks-vision'
 import { allowCamera, browserProblem, camAllowed, openCamera, type CameraInfo } from './camera'
 import { classify, loadEnchanterRecognizer, loadRecognizer, loadSummonRecognizer, trueShape, type Hand } from './recognition'
@@ -24,8 +24,9 @@ import { TeamArena, type TeamSnapshot } from './team'
 import { ENCHANTER_CHARGES, PACK, SUMMON_CHARGES, isEnchanterCharge, type ClassId } from './classes'
 import { pencil, play, useFightSfx } from './sfx'
 import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, GAP_MS, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, DUMMY_POOL2_KEY, loadDummyTwo, saveDummyTwo, loadDummyAlly, saveDummyAlly, loadDummyPace, saveDummyPace, loadDummyClass, saveDummyClass, loadDummyAids, saveDummyAids, type DummyAids, type DummyPace as Pace, loadChatter, saveChatter } from './settings'
-import { PERF_ON, addPerf } from './perfStats'
+import { PERF_ON, addPerf, perf, resetPerf } from './perfStats'
 import { Arena3DView } from './arena3d/Arena3DView'
+import { drawArena2D } from './arena2d'
 import { MAP_IDS, QUICK_CHAT, type MapId } from './protocol'
 import type { Podium, Standing } from './ResultStage'
 import { PRESETS, loadMyLook, unpackLook } from './arena3d/wizardLooks'
@@ -689,8 +690,11 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         // After a short stretch of empty frames, back off to ~10 Hz until a hand reappears.
         const IDLE_AFTER = 10
         const IDLE_DETECT_MS = 100
-        const PHONE_TRACK = window.matchMedia('(pointer: coarse)').matches
-        const PHONE_TRACK_MS = 25 // 60 fps frames are 16.7 ms apart: every other one passes
+        // Decouple main-thread hand detection from the 60 Hz 3D render loop (~30 Hz cap) so Three.js always gets
+        // breathing room; when MediaPipe is in a worker (?workerhands) or in ?2d mode, let it run uncapped.
+        const qs = new URLSearchParams(location.search)
+        const detectQ = qs.get('detectms')
+        const DETECT_CAP_MS = detectQ !== null ? Number(detectQ) || 0 : qs.has('workerhands') || qs.has('2d') ? 0 : 33
         let idleFrames = 0
         let lastDetectAt = 0
         const loop = async () => {
@@ -716,9 +720,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           lastVideoTime = video.currentTime
           const now = performance.now()
           if (idleFrames >= IDLE_AFTER && !fade && now - lastDetectAt < IDLE_DETECT_MS) return
-          // Dec 17: phones read hands at most 30 times a second (every other frame of a 60 fps camera), so tracking
-          // and the arena aren't both asking the one graphics chip for every frame.
-          if (PHONE_TRACK && now - lastDetectAt < PHONE_TRACK_MS) return
+          if (DETECT_CAP_MS > 0 && now - lastDetectAt < DETECT_CAP_MS) return
           lastDetectAt = now
           // The signing hand is whichever one doesn't draw (the letter model reads it as that hand).
           const signHand: Hand = drawHandRef.current === 'right' ? 'left' : 'right'
@@ -1190,6 +1192,30 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             }
           }
           // Your stroke and readied spell show only in the arena, not on your camera (Dec 7: one place to look): it reads this on its own frame.
+          // In ?2d mode there is no 3D arena, so draw the live stroke and fade right on the camera canvas.
+          if (qs.has('2d')) {
+            const drawPts = stroke.length ? stroke : fade ? fade.pts : null
+            if (drawPts && drawPts.length > 1) {
+              const col = stroke.length ? (myCharge ? chargeInfo(myCharge).color : '#ffffff') : fade!.color
+              const alpha = stroke.length ? 1 : Math.max(0, 1 - (now - fade!.t) / 1200)
+              ctx.save()
+              ctx.globalAlpha = alpha
+              ctx.lineCap = 'round'
+              ctx.lineJoin = 'round'
+              ctx.beginPath()
+              ctx.moveTo(drawPts[0].x, drawPts[0].y)
+              for (let i = 1; i < drawPts.length; i++) ctx.lineTo(drawPts[i].x, drawPts[i].y)
+              ctx.lineWidth = Math.max(10, 0.022 * W)
+              ctx.strokeStyle = col
+              ctx.globalAlpha = alpha * 0.35
+              ctx.stroke()
+              ctx.lineWidth = Math.max(4, 0.009 * W)
+              ctx.strokeStyle = '#ffffff'
+              ctx.globalAlpha = alpha
+              ctx.stroke()
+              ctx.restore()
+            }
+          }
           // How big the camera frame shows on screen (object-fit: cover): your 3D drawing is drawn at this size, 1:1.
           const camPx = Math.max(W, H) * boxK
           // The part of the frame your camera box shows (frame pixels): the 3D frame shows exactly this, at this size.
@@ -1264,7 +1290,9 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   // A bot fight's map: a new random one each time you come from the Bots page (the results show it too).
   const solo = useRef<{ on: boolean; map: MapId }>({ on: false, map: 'tower' })
   if (botFight !== solo.current.on) solo.current = { on: botFight, map: botFight ? MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] : solo.current.map }
-  const three = mode === 'dummy' || mode === 'tutorial' || botFight || netFight
+  const force2d = new URLSearchParams(location.search).has('2d')
+  const inFight = mode === 'dummy' || mode === 'tutorial' || botFight || netFight
+  const three = !force2d && inFight
   const armorOf = (side: Fid) => (fxOn ? fight.shield[side] : 0)
   /** What a fighter has charged, for the badge and the glow on their bar: '?' while Shrouded (yours always shows). */
   const chargeOf = (side: Fid): { el: string | null; mix: string[] } => {
@@ -1480,7 +1508,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
 
   return (
     <main className="page duel-page">
-      {!three && (
+      {!inFight && (
         <div className="corner-bar">
           {/* Home in plain sight whenever leaving costs nothing (between bot fights), so a first-time
               player never has to guess that the menu is the way out. Mid-fight it stays inside the menu. */}
@@ -1527,9 +1555,11 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         </section>
       )}
 
-      <section className="duel three">
+      <section className={three ? 'duel three' : 'duel'}>
         <GpuNotice storeKey={FIGHT_KEY} className="gpu-fight" />
         {netFight && lobby && <OnlineNotice lobby={lobby} clock={clock} />}
+        {!three && PERF_ON && <Fps2D />}
+        {!three && inFight && <Arena2D fightRef={fightRef} />}
         {three && <Arena3DView fightRef={fightRef} inkRef={ink3d} kickRef={kick3d} aimRef={aim3d} key={netFight ? `net${match.current.n}` : allyOn && isTeam ? 'solo-ally' : 'solo'} team={netFight ? match.current.foes > 1 : isTeam} ally={netFight ? match.current.ally : allyOn && isTeam} map={netFight ? match.current.map : mode === 'practice' ? solo.current.map : mode === 'tutorial' ? 'tower' : undefined} asleep={covered} looks={netFight ? match.current.looks : undefined} bot={mode === 'practice' ? difficulty : mode === 'dummy' || mode === 'tutorial' ? 'dummy' : undefined} parryCue={parryTimer} hints={hints3d} />}
         <div className="duel-side you" ref={youRef} data-fid="player">
           <div className="camera">
@@ -1596,8 +1626,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
               </div>
             </div>
           )}
-          {/* 3D power bar: compact single row docked at the bottom, away from the health bars so both sides stay consistent. */}
-          {three && fxOn && (
+          {/* Power bar: bottom dock in 3D, left-side vertical rail in 2D. */}
+          {inFight && fxOn && (
             <div className="power-dock">
               {mode === 'dummy' && (
                 <span className="dealt-line dealt3d-mob" title="Total damage you've dealt since the last reset">
@@ -1607,9 +1637,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
               <PowerChips cls={cls} out={fight.familiars.player} power={fight.power?.player ?? {}} charging={fight.ready.player?.el ?? fight.charge.player ?? null} shape={fight.ready.player?.shape ?? null} />
             </div>
           )}
-          {/* 3D controls: all buttons grouped in the bottom-right corner with Your damage on top; folds behind
-              one button when narrow, which stays in the corner and opens the list above it. */}
-          {three && (
+          {/* Fight controls: grouped in the bottom-left corner with Your damage on top. */}
+          {inFight && (
             <div className={`controls3d${dockOpen ? ' open' : ''}${mode === 'dummy' ? '' : ' solo'}`}>
               {mode === 'dummy' && (
                 <span className="dealt-line dealt3d" title="Total damage you've dealt since the last reset">
@@ -1847,3 +1876,59 @@ const CHAT_MUTE_KEY = 'quick-chat-muted'
 
 /** Quick chat lines to pick from (memoized: the fight keeps redrawing the page behind it). */
 const MENU_REDRAW_MS = 250 // while a menu is open, the page behind it redraws at most this often
+
+/** Minimal FPS + hand-tracking readout for ?2d&fps testing (mirrors Arena3DView's .a3d-fps). */
+const Fps2D = memo(function Fps2D() {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let raf = 0
+    let frames = 0
+    let since = performance.now()
+    resetPerf()
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick)
+      frames++
+      const span = now - since
+      if (span < 500) return
+      const fps = Math.round((frames * 1000) / span)
+      const pct = (ms: number) => Math.round((ms / span) * 100)
+      const reads = Math.round((perf.track.n * 1000) / span)
+      const delay = perf.lag.n ? Math.round(perf.lag.ms / perf.lag.n) : 0
+      if (ref.current) {
+        ref.current.textContent = `2D ${fps} fps\npage ${pct(perf.page.ms)}%  worst ${perf.page.worst.toFixed(1)} ms\nhands ${pct(perf.hands.ms)}%  worst ${perf.hands.worst.toFixed(1)} ms\n  tracker ${pct(perf.track.ms)}%  worst ${perf.track.worst.toFixed(1)} ms\nhand reads ${reads}/s\nhand delay ${delay} ms  worst ${Math.round(perf.lag.worst)} ms`
+      }
+      frames = 0
+      since = now
+      resetPerf()
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  return <div ref={ref} className="a3d-fps" />
+})
+
+/** Lightweight 2D spell, familiar, and aura overlay for ?2d fights: adapts to desktop (left/right) and portrait phone (bottom/top). */
+const Arena2D = memo(function Arena2D({ fightRef }: { fightRef: React.RefObject<Snapshot> }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    let raf = 0
+    const draw = () => {
+      raf = requestAnimationFrame(draw)
+      const c = ref.current
+      if (!c) return
+      const w = c.clientWidth
+      const h = c.clientHeight
+      if (!w || !h) return
+      if (c.width !== w || c.height !== h) {
+        c.width = w
+        c.height = h
+      }
+      const ctx = c.getContext('2d')
+      if (!ctx) return
+      drawArena2D(ctx, w, h, fightRef.current, performance.now())
+    }
+    raf = requestAnimationFrame(draw)
+    return () => cancelAnimationFrame(raf)
+  }, [fightRef])
+  return <canvas ref={ref} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 2 }} />
+})

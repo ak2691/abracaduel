@@ -1,6 +1,5 @@
 // Fight HUD pieces & online match overlays extracted from SpellPage.tsx.
 import { memo, useCallback, useRef, useState, type ReactNode } from 'react'
-import { effectCut } from './arena3d/view'
 import { ENCHANTER_CHARGES, SUMMON_CHARGES, signImg, type ClassId, type FamiliarView } from './classes'
 import { LOB_PULL_MS, PARRY_POWER } from './combat'
 import { HomeButton } from './HomeCorner'
@@ -56,31 +55,55 @@ const POWER_ORDERS: Record<ClassId, string[]> = {
   enchanter: [...Object.keys(ENCHANTER_CHARGES), PARRY_POWER],
 }
 
-/** 3D power bar: compact single row of chips with three white sparks when an element is over its effect cutoff. */
-export const PowerChips = memo(function PowerChips({ cls, out, power, charging, shape }: { cls: ClassId; out: FamiliarView[]; power: Record<string, number> | undefined; charging: string | null; shape: string | null }) {
+// Rounded-square perimeter (clockwise from top-center 24,4; 40x40 with r=9), pathLength=100 -> 4 quarters of 25 units.
+const SQUIRCLE_D = 'M 24 4 L 35 4 A 9 9 0 0 1 44 13 L 44 35 A 9 9 0 0 1 35 44 L 13 44 A 9 9 0 0 1 4 35 L 4 13 A 9 9 0 0 1 13 4 Z'
+const PIP_GAP = 3.2
+const PIP_SEG = 25 - PIP_GAP
+
+/** 4-pip power bar: rounded-square chips with 4 clockwise quarter-pips (half-quarter = 0.5 pip) around each sign. */
+export const PowerChips = memo(function PowerChips({ cls, out, power, charging }: { cls: ClassId; out: FamiliarView[]; power: Record<string, number> | undefined; charging: string | null; shape: string | null }) {
   if (!power) return null
   return (
     <div className="power-bar3d" aria-label="Element power">
       {POWER_ORDERS[cls].map((e) => {
-        const v = Math.round(power[e] ?? 100)
+        const v = power[e] ?? 100
+        const pips = Math.min(4, Math.max(0, Math.floor((v + 0.5) / 12.5) * 0.5))
         const cur = e === charging
-        const cut = cur ? (shape ? effectCut(e, shape) : 0.7) * 100 : 100
+        const activeOut = !!out?.some((f) => f.id === e)
+        const low = pips < 1
+        const color = e === PARRY_POWER ? '#e8f2ff' : chargeInfo(e).color
+        const bgFill = activeOut ? `color-mix(in srgb, ${color} 32%, #110e1d)` : 'rgba(15, 13, 26, 0.9)'
         return (
-          <span key={e} className={`${cur ? 'cur' : ''} ${out?.some((f) => f.id === e) ? 'out' : ''}`} title={e === PARRY_POWER ? 'Parry' : chargeInfo(e).name} style={{ '--el': e === PARRY_POWER ? '#e8f2ff' : chargeInfo(e).color } as React.CSSProperties}>
+          <span
+            key={e}
+            className={`pchip${cur ? ' cur' : ''}${activeOut ? ' out' : ''}${low ? ' low' : ''}`}
+            title={`${e === PARRY_POWER ? 'Parry' : chargeInfo(e).name} (${pips} / 4)`}
+            style={{ '--el': color } as React.CSSProperties}
+          >
+            <svg className="pchip-ring" viewBox="0 0 48 48" aria-hidden="true">
+              <path d={SQUIRCLE_D} fill={bgFill} stroke="none" />
+              {[0, 1, 2, 3].map((i) => {
+                const start = i * 25 + PIP_GAP / 2
+                const rem = Math.max(0, Math.min(1, pips - i))
+                const fillLen = rem >= 1 ? PIP_SEG : rem >= 0.5 ? PIP_SEG * 0.5 : 0
+                return (
+                  <g key={i}>
+                    <path d={SQUIRCLE_D} pathLength={100} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth={4.2} strokeDasharray={`${PIP_SEG} ${100 - PIP_SEG}`} strokeDashoffset={-start} />
+                    {fillLen > 0 && <path d={SQUIRCLE_D} pathLength={100} fill="none" stroke={color} strokeWidth={4.6} strokeDasharray={`${fillLen} ${100 - fillLen}`} strokeDashoffset={-start} />}
+                  </g>
+                )
+              })}
+            </svg>
             {e === PARRY_POWER ? (
-              <svg className="power-shield" viewBox="0 0 24 24" aria-label="Parry">
-                <path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z" />
-              </svg>
+              <span className="pchip-in pchip-shield">
+                <svg className="power-shield" viewBox="0 0 24 24" aria-label="Parry">
+                  <path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z" />
+                </svg>
+              </span>
             ) : (
-              <img className="power-sign" src={signImg(e)} alt={chargeInfo(e).name} />
-            )}
-            <i className="pv">{v}</i>
-            {v >= cut - 0.5 && (
-              <em aria-label="Full effect">
-                <q />
-                <q />
-                <q />
-              </em>
+              <span className="pchip-in">
+                <img className="power-sign" src={signImg(e)} alt={chargeInfo(e).name} />
+              </span>
             )}
           </span>
         )

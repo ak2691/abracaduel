@@ -48,16 +48,6 @@
   /* ---------- Privacy ---------- */
   html[data-theme] body .privacy-page .pv { top: 44px; padding: 10px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
 
-  /* ---------- Wardrobe: wizard on the left, the drawer down the right side ---------- */
-  html[data-theme] body .wd-drawer { left: auto; top: 44px; right: 0; bottom: 0; height: auto; width: min(440px, 54vw); padding: 10px max(10px, env(safe-area-inset-right)) 16px 10px; gap: 10px; border-top: 0; border-left: 2px solid #2c2d3a; }
-  html[data-theme] body .wd-stage-hud { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); left: calc((100vw - min(440px, 54vw)) / 2); }
-  html[data-theme] body .wardrobe-page .wd-head { font-size: 16px; }
-  html[data-theme] body .wardrobe-page .wd-btn { min-height: 40px; font-size: 15px; }
-  html[data-theme] body .wardrobe-page .wd-pose .wd-btn { width: 76px; }
-  html[data-theme] body .wd-opts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  html[data-theme] body .wd-swatches { grid-template-columns: repeat(8, minmax(0, 1fr)); }
-  html[data-theme] body .wd-sw i { min-height: 24px; }
-
   /* ---------- Play: the tiles fit between the bar and the bottom, titles on one line ---------- */
   html[data-theme] body .play3 .p3-pg { padding: 52px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); gap: 8px; justify-content: flex-start; }
   html[data-theme] body .play3 .p3-tiles { gap: 10px; }

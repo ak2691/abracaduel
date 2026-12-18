@@ -10,6 +10,7 @@ import { Arena3D, type HeadState, type MyInk } from './view'
 import type { FromRender, ToRender } from './renderWorker'
 import { PERF_ON as SHOW_FPS, PERF_FULL, perf, resetPerf } from '../perfStats'
 import { getFrameCap } from '../settings'
+import { isWeakGpu } from '../gpu'
 
 type Dev = { __camPx?: number; __box?: MyInk['box']; zones3d?: () => unknown }
 const dev = () => window as unknown as Dev
@@ -137,7 +138,8 @@ export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef
       const w = new Worker(new URL('./renderWorker.ts', import.meta.url), { type: 'module' })
       const send = (m: ToRender, transfer: Transferable[] = []) => w.postMessage(m, transfer)
       const off = canvas.transferControlToOffscreen()
-      send({ type: 'init', canvas: off, team, ally, map, looks, bot, dpr: devicePixelRatio, ...size(), origin: performance.timeOrigin, stats: SHOW_FPS }, [off])
+      const lowGpu = isWeakGpu()
+      send({ type: 'init', canvas: off, team, ally, map, looks, bot, dpr: devicePixelRatio, ...size(), origin: performance.timeOrigin, stats: SHOW_FPS, lowGpu }, [off])
       send({ type: 'cue', on: cueRef.current })
       setCue.current = (on) => send({ type: 'cue', on })
       send({ type: 'hints', hints: hintsRef.current ?? {} })
@@ -187,7 +189,8 @@ export const Arena3DView = memo(function Arena3DView({ fightRef, inkRef, kickRef
     }
 
     // On the page thread.
-    const v = new Arena3D(canvas, team, devicePixelRatio, { bot, ally, map, looks })
+    const lowGpu = isWeakGpu()
+    const v = new Arena3D(canvas, team, devicePixelRatio, { bot, ally, map, looks, lowGpu })
     v.parryCue = cueRef.current
     setCue.current = (on) => {
       v.parryCue = on

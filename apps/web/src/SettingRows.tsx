@@ -2,7 +2,7 @@
 // the left in the title font, a full-width control in the middle (end words under a slider), and the exact
 // value in a box on the right. Used by the in-match menu and home Settings.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getTrailSetting, getParticleSetting, setParticleSetting, setTrailSetting, getPushGrowth, getSignDelay, setPushGrowth, setSignDelay, loadFpsSetting, getFrameCap, setFrameCap } from './settings'
+import { PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getTrailSetting, getParticleSetting, setParticleSetting, setTrailSetting, getPushGrowth, getSignDelay, setPushGrowth, setSignDelay, loadFpsSetting, getFrameCap, setFrameCap, getPowerPos, setPowerPos, type PowerPos } from './settings'
 import { setFpsSetting } from './perfStats'
 import { getVolume, play, setVolume } from './sfx'
 
@@ -100,6 +100,23 @@ export function FpsCounterSlab() {
       onChange={(v) => {
         setMode(v)
         setFpsSetting(v)
+      }}
+    />
+  )
+}
+
+/** Dec 18: where the 4-pip power chips sit in fights. */
+export function PowerPosSlab() {
+  const [pos, setPos] = useState<PowerPos>(getPowerPos)
+  return (
+    <SlabChoice
+      label="Power bar"
+      value={pos}
+      options={[{ v: 'left', name: 'Left' }, { v: 'bottom', name: 'Bottom' }, { v: 'right', name: 'Right' }]}
+      hint="Moves your power chips to the left side, bottom center, or right side of your view."
+      onChange={(v) => {
+        setPos(v)
+        setPowerPos(v)
       }}
     />
   )
@@ -252,6 +269,7 @@ export function SettingsSections({ drawHand, onDrawHand, soundExtra }: { drawHan
         <SignDelaySlab />
       </SlabSection>
       <SlabSection title="Display">
+        <PowerPosSlab />
         <SpellTrailsSlab />
         <EffectParticlesSlab />
         <FrameCapSlab />

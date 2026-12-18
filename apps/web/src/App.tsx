@@ -4,7 +4,6 @@ import type { Hand } from './recognition'
 import { SpellPage, type Mode } from './SpellPage'
 import { getOnlineFlag } from './online'
 import { Spellbook } from './Spellbook'
-import { Wardrobe } from './Wardrobe'
 import { PrivacyPage } from './PrivacyPage'
 import { browserProblem } from './camera'
 import { SettingsPage } from './SettingsPage'
@@ -61,8 +60,6 @@ export default function App() {
         <Spellbook onHome={() => slideTo(null)} />
       ) : mode === 'privacy' ? (
         <PrivacyPage onHome={() => slideTo(null)} />
-      ) : mode === 'wardrobe' ? (
-        <Wardrobe onHome={() => slideTo(null)} />
       ) : mode === 'settings' ? (
         <SettingsPage onHome={() => slideTo(null)} />
       ) : mode === 'friends' ? (
@@ -78,7 +75,7 @@ export default function App() {
   )
 }
 
-type Page = Mode | 'guide' | 'privacy' | 'account' | 'friends' | 'settings' | 'wardrobe'
+type Page = Mode | 'guide' | 'privacy' | 'account' | 'friends' | 'settings'
 
 function Home({ slideTo }: { slideTo: (m: Page) => void }) {
   const me = useMe()
@@ -94,14 +91,6 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
         </button>
         <div className="h2-right">
           <FriendsChip onOpen={() => slideTo('friends')} />
-          <button className="friends-chip" onClick={() => slideTo('wardrobe')} aria-label="Wardrobe" title="Wardrobe">
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
-              <path d="M12 2.5 6.5 16h11z" />
-              <path d="M3 17.5c2.5 1.8 15.5 1.8 18 0" />
-              <path d="m11 8 2-1" />
-            </svg>
-            <span>Wardrobe</span>
-          </button>
           <button className="h2-icon" onClick={() => slideTo('settings')} aria-label="Settings" title="Settings">
             <Icon d={GEAR} />
           </button>

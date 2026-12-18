@@ -146,6 +146,29 @@ export function setFrameCap(v: FrameCap) {
   }
 }
 
+// Dec 18: where the power chips sit during a fight (left rail, right rail, or bottom center).
+export type PowerPos = 'left' | 'right' | 'bottom'
+const POWER_POS_KEY = 'spells-power-pos'
+let powerPos: PowerPos = (() => {
+  try {
+    const v = localStorage.getItem(POWER_POS_KEY)
+    return v === 'left' || v === 'right' || v === 'bottom' ? v : 'bottom'
+  } catch {
+    return 'bottom'
+  }
+})()
+if (typeof document !== 'undefined') document.documentElement.dataset.powerPos = powerPos
+export const getPowerPos = () => powerPos
+export function setPowerPos(v: PowerPos) {
+  powerPos = v
+  if (typeof document !== 'undefined') document.documentElement.dataset.powerPos = v
+  try {
+    localStorage.setItem(POWER_POS_KEY, v)
+  } catch {
+    /* not saved */
+  }
+}
+
 // Training dummy: which spells it may throw when attacking, as "element:shape" ("F:line", "A:star", ...).
 export const DUMMY_POOL_KEY = 'spells-dummy-pool'
 export const DUMMY_ELEMENTS = ['F', 'I', 'W', 'E', 'L', 'A', 'U'].filter(elementOn)

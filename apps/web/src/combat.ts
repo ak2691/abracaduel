@@ -202,6 +202,11 @@ export class Combat {
     }
     return out
   }
+  /** True if `side` has at least `steps` pips available on every element in `els`. */
+  private hasPower(side: Fid, els: string[], steps: number, now: number) {
+    const need = steps * POWER_STEP - 1e-6
+    return els.every((e) => this.powerOf(side, e, now) >= need)
+  }
   /** The power `side`'s next spell of `el` would have (1 = fresh). */
   powerOf(side: Fid, el: string, now: number) {
     return Math.max(POWER_FLOOR, 1 - POWER_STEP * this.lossOf(side, el, now))
@@ -917,6 +922,11 @@ export class Combat {
     }
     // Dec 14: every Light Hex shares one power ('hex'), so rotating charges doesn't dodge the drop. Detonate uses Verdict's.
     const pk = shape === 'line' && dir === 'push' ? 'hex' : el
+    if (!this.hasPower(side, [pk], 1, now)) {
+      this.float(side, 'Low power', '#ff6b6b', now)
+      this.update(now)
+      return 'fizzled'
+    }
     const castPower = this.powerOf(side, pk, now)
     this.loss[side][pk] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(side, pk, now) + 1), at: now }
     this.charge[side] = null
@@ -1120,6 +1130,31 @@ export class Combat {
       this.note(caster, 'Fizzle', block, '#888', false, now)
       return 'invalid'
     }
+    // Dec 18: 4-pip cost gate. Summoner can call a familiar at any >= 0.5 pip (scales life); all other casts need full cost.
+    const isCnt = shape === COUNTER || shape === QUICK
+    const costEls = isFamiliar(el)
+      ? this.familiar(caster, el)
+        ? []
+        : [el]
+      : el === PACK
+        ? [PACK]
+        : isCnt
+          ? isMixCounter(el)
+            ? [el[1], el[2]]
+            : el in ELEMENTS
+              ? [el]
+              : []
+          : el in COMBO_MIX
+            ? COMBO_MIX[el]
+            : el in ELEMENTS
+              ? [el]
+              : []
+    const costSteps = isFamiliar(el) ? 0.5 : el === PACK ? 1 : isCnt ? 0.5 : (shape === 'line' || el === 'A' ? 0.5 : 1) + (snap ? SNAP_WEAR : 0)
+    if (costEls.length && !this.hasPower(caster, costEls, costSteps, now)) {
+      this.float(caster, 'Low power', '#ff6b6b', now)
+      this.update(now)
+      return 'invalid'
+    }
     const st = this.stats[caster]
     const since = this.charge[caster]?.since
     if (st) {
@@ -1262,6 +1297,10 @@ export class Combat {
       this.strokeStart[side] = null
     }
     // Every parryable spell flying at `side` that's inside its window right now (Nov 26: two foes' spells
+    if (!this.hasPower(side, [PARRY_POWER], 1, now)) {
+      this.float(side, 'Low power', '#ff6b6b', now)
+      return null
+    }
     // arriving together are both parried by one push). One outside its window just lands as usual.
     const caught = this.flying
       .filter((x) => x.target === side && x.caster !== side && x.bolt.parryable && x.landAt >= at && x.landAt - at <= parryMs(x.bolt))
