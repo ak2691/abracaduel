@@ -8,6 +8,7 @@ import { PlayMenu } from './PlayMenu'
 import { QUICK_CHAT } from './protocol'
 import { RoomPage } from './RoomPage'
 import { ELEMENTS, chargeInfo, elementOn } from './spells'
+import { FamiliarFace } from './classFx2d'
 
 export const QuickChat = memo(function QuickChat({ muted, say, setMuted, onBack }: { muted: boolean; say: (line: number) => void; setMuted: (on: boolean) => void; onBack: () => void }) {
   return (
@@ -69,14 +70,15 @@ export const PowerChips = memo(function PowerChips({ cls, out, power, charging }
         const v = power[e] ?? 100
         const pips = Math.min(4, Math.max(0, Math.floor((v + 0.5) / 12.5) * 0.5))
         const cur = e === charging
-        const activeOut = !!out?.some((f) => f.id === e)
+        const fam = out?.find((f) => f.id === e)
+        if (fam) return <FamChip key={e} f={fam} />
         const low = pips < 1
         const color = e === PARRY_POWER ? '#e8f2ff' : chargeInfo(e).color
-        const bgFill = activeOut ? `color-mix(in srgb, ${color} 32%, #110e1d)` : 'rgba(15, 13, 26, 0.9)'
+        const bgFill = 'rgba(15, 13, 26, 0.9)'
         return (
           <span
             key={e}
-            className={`pchip${cur ? ' cur' : ''}${activeOut ? ' out' : ''}${low ? ' low' : ''}`}
+            className={`pchip${cur ? ' cur' : ''}${low ? ' low' : ''}`}
             title={`${e === PARRY_POWER ? 'Parry' : chargeInfo(e).name} (${pips} / 4)`}
             style={{ '--el': color } as React.CSSProperties}
           >
@@ -108,6 +110,44 @@ export const PowerChips = memo(function PowerChips({ cls, out, power, charging }
           </span>
         )
       })}
+    </div>
+  )
+})
+
+/** Dec 18: a familiar that's out takes over its chip. Its face replaces the hand sign, the ring drains with its
+ *  life, a slow glow says it's on, and a small cue says what it does next (Slay the Spire intents): the Wolf's
+ *  bite count, the Dragon's breath filling the chip, the Raven's eye flashing when its strike is ready, the
+ *  Golem's stone up, the Fairy's sparkle. Nothing grows past the chip. */
+function FamChip({ f }: { f: FamiliarView }) {
+  const color = SUMMON_CHARGES[f.id].color
+  const life = Math.max(0, Math.min(1, f.life))
+  const cls = `pchip fam fam-${f.id}${f.strike ? ' ready' : ''}${f.breath >= 0.9 ? ' hot' : ''}${life < 0.25 ? ' fading' : ''}`
+  return (
+    <span className={cls} title={`${SUMMON_CHARGES[f.id].name} (${Math.round(life * 100)}% life)`} style={{ '--el': color, '--breath': f.breath } as React.CSSProperties}>
+      <svg className="pchip-ring" viewBox="0 0 48 48" aria-hidden="true">
+        <path d={SQUIRCLE_D} fill={`color-mix(in srgb, ${color} 22%, #110e1d)`} stroke="none" />
+        <path d={SQUIRCLE_D} pathLength={100} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth={4.2} />
+        {life > 0 && <path d={SQUIRCLE_D} pathLength={100} fill="none" stroke={color} strokeWidth={4.6} strokeDasharray={`${life * 100} 100`} />}
+      </svg>
+      <span className="pchip-in pchip-face">
+        {f.id === 'dragon' && !f.b && <i className="fam-breath" />}
+        <FamiliarFace id={f.id} />
+      </span>
+      {f.id === 'wolf' && !f.b && <span className="fam-step" aria-hidden="true">{[0, 1, 2].map((k) => <i key={k} className={k <= f.step ? 'on' : ''} />)}</span>}
+      {f.id === 'golem' && f.stone && <span className="fam-stone" aria-hidden="true" />}
+      {f.id === 'fairy' && <span className="fam-spark" aria-hidden="true" />}
+    </span>
+  )
+}
+
+/** The other side's familiars, on their half where your chips sit on yours (only familiars: no pools). */
+export const FoeFamiliars = memo(function FoeFamiliars({ out }: { out: FamiliarView[] | undefined }) {
+  if (!out?.length) return null
+  return (
+    <div className="power-dock foe-fams">
+      <div className="power-bar3d" aria-label="Their familiars">
+        {out.map((f, k) => <FamChip key={`${f.id}${k}`} f={f} />)}
+      </div>
     </div>
   )
 })

@@ -19,3 +19,8 @@ Replace the live 3D fight canvas with a lightweight 2D `<canvas>` (`Arena2D`) ov
 3. **Summoner 2D Visuals:** familiars perched in an arc on their owner's half with HP rings, attack pulses, stance badges, Raven link tether, and Pack Rally/Intercept waves.
 4. **Enchanter 2D Visuals:** Hex Bomb countdown ring, Blight/Jinx/Siphon/Rage auras, Verdict drop & detonation, Aegis barrier + stored counter.
 5. **Default Switch & Cleanup:** make 2D the default fight renderer (keep `?3d` as an opt-in dev flag if needed).
+
+## Dec 18 (built)
+- Elementalist: the old SVG art from `d84e493` (`effects2d.tsx`, `fx2d.css`). 2D is the default; `?3d` opts into 3D.
+- Familiars never appear in the arena. While one is out, its power chip shows its face, the ring shows its life, and a small cue shows what's next (Wolf bite count, Dragon breath fill, Raven strike flash, Golem stone, Fairy spark). The foe's familiars show the same way on their half, at the same chip position.
+- Familiar and Enchanter spells have their own art (`classFx2d.tsx`): a bite clamps fangs shut, Dragon flame washes in, Golem rocks fall, fairy glitter drifts, Raven feathers and talon rakes. Statuses live on the frame (Hearthstone-style): Blight drips, Expose cracked corners, Jinx chains, Doom border clock, Hex Bomb fuse, Rage side flames, Siphon inner glow, dust glitter, Intercept stone rim.

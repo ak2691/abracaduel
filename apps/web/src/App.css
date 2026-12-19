@@ -1486,3 +1486,30 @@ html[data-theme] .sbk-cats button.on { border-color: var(--c); background: color
 html[data-theme] .duel.three .duel-side.you > .team-ink { position: absolute; right: var(--cam-r); bottom: calc(var(--cam-b) + var(--cam-w) * .75 + 6px); left: auto; width: var(--cam-w); height: auto; aspect-ratio: 16 / 9; margin: 0; z-index: 3; opacity: .9; }
 /* Dec 16: the teammate card is for small screens only. */
 @media (min-width: 901px) { html[data-theme] .duel.three .duel-side.you > .team-ink { display: none; } }
+
+/* Dec 18: a familiar that's out takes over its power chip (FamChip in SpellHud.tsx). Cheap: opacity/transform only. */
+.power-bar3d > span.pchip.fam::before { content: ""; position: absolute; inset: -3px; border-radius: 11px; box-shadow: 0 0 10px 1px var(--el); opacity: 0.25; pointer-events: none; animation: fam-on 2.4s ease-in-out infinite alternate; will-change: opacity; }
+@keyframes fam-on { to { opacity: 0.8; } }
+.power-bar3d .pchip-in.pchip-face { background: rgba(14, 12, 24, 0.92); position: relative; }
+.power-bar3d .pchip-face svg { position: relative; width: 92%; height: 92%; }
+.power-bar3d > span.pchip.fam.fading { opacity: 0.7; }
+.power-bar3d > span.pchip.fam.fading::before { animation-duration: 0.7s; }
+/* Dragon: its breath fills the chip from the bottom; near a full breath it flickers hot. */
+.pchip-face .fam-breath { position: absolute; inset: 0; background: linear-gradient(to top, rgba(255, 106, 31, 0.85), rgba(255, 208, 106, 0.5) 60%, transparent); transform-origin: bottom; transform: scaleY(var(--breath)); }
+.pchip.fam.hot .fam-breath { animation: fam-hot 0.18s steps(2) infinite alternate; }
+@keyframes fam-hot { to { opacity: 0.6; } }
+/* Raven: the eye-flash when its strike is ready (a cancel is coming). */
+.power-bar3d > span.pchip.fam.ready::before { opacity: 1; box-shadow: 0 0 0 2px #fff, 0 0 12px 2px var(--el); animation: fam-ready 0.6s steps(2) infinite alternate; }
+@keyframes fam-ready { to { opacity: 0.35; } }
+/* Wolf: three fang ticks under the face, lit for how hard the next bite is. */
+.fam-step { position: absolute; bottom: -2px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; z-index: 2; }
+.fam-step i { width: 5px; height: 6px; background: rgba(255, 255, 255, 0.25); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.fam-step i.on { background: #fff; }
+/* Golem: a stone slab badge while its stone is up. */
+.fam-stone { position: absolute; top: -3px; right: -3px; width: 12px; height: 10px; z-index: 2; background: #c49a5c; border: 1.5px solid #120c1c; clip-path: polygon(15% 0, 100% 10%, 90% 100%, 0 85%); }
+/* Fairy: a spark circling the chip. */
+.fam-spark { position: absolute; inset: 0; z-index: 2; animation: fam-orbit 3s linear infinite; pointer-events: none; }
+.fam-spark::after { content: ""; position: absolute; top: -2px; left: 50%; width: 6px; height: 6px; margin-left: -3px; background: #fff; box-shadow: 0 0 6px #ff9ad5; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+@keyframes fam-orbit { to { transform: rotate(360deg); } }
+/* Their familiars: the same chips on their half, a bit smaller. */
+.duel-side.opp .power-dock.foe-fams .power-bar3d > span.pchip { width: 34px; height: 34px; }

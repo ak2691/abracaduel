@@ -19,7 +19,7 @@ import { markBeaten } from './account'
 import { DummyArena, LADDER, PracticeArena, shapePoints, type Arena, type Difficulty, type Snapshot } from './battle'
 import { HAND_ICONS, HAND_WORDS } from './statusIcons'
 import { StatusRow, canActState, useShake } from './effects'
-import { LOB_PULL_MS, lobDmg, LOB_MIN_MS, lobK, INTERRUPT_LOCK_MS, canLob, canSnap, type Fid } from './combat'
+import { LOB_PULL_MS, lobDmg, LOB_MIN_MS, lobK, INTERRUPT_LOCK_MS, PARRY_WINDOW_MS, canLob, canSnap, type Fid } from './combat'
 import { TeamArena, type TeamSnapshot } from './team'
 import { ENCHANTER_CHARGES, PACK, SUMMON_CHARGES, isEnchanterCharge, type ClassId } from './classes'
 import { pencil, play, useFightSfx } from './sfx'
@@ -27,6 +27,8 @@ import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, GAP_MS, getPushGrowth, getSignDelay, l
 import { PERF_ON, addPerf, perf, resetPerf } from './perfStats'
 import { Arena3DView } from './arena3d/Arena3DView'
 import { drawArena2D } from './arena2d'
+import { BoltLayer, Impacts, ParryRings, PreBake, StatusFx, setLocalBoltClock } from './effects2d'
+import './fx2d.css'
 import { MAP_IDS, QUICK_CHAT, type MapId } from './protocol'
 import type { Podium, Standing } from './ResultStage'
 import { PRESETS, loadMyLook, unpackLook } from './arena3d/wizardLooks'
@@ -35,7 +37,7 @@ import type { MyInk } from './arena3d/view'
 import { growth, handOpen, isDropDown, isLiftUp, isFist, isOpen, isPull, isPush, isUpPush, palmSample, splitHands, type PalmSample, type Wrist } from './handInput'
 import { BOOK, GEAR, Icon } from './HomeCorner'
 import { DummyMenu } from './DummyMenu'
-import { ArmorBar, ForfeitButton, LobbyScreen, OnlineNotice, PowerChips, QuickChat, SlowFill } from './SpellHud'
+import { ArmorBar, FoeFamiliars, ForfeitButton, LobbyScreen, OnlineNotice, PowerChips, QuickChat, SlowFill } from './SpellHud'
 import { counterHint } from './hudHelpers'
 
 const RESET = 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5'
@@ -363,6 +365,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const oppRef = useRef<HTMLDivElement>(null)
   const sideRefs = useRef({ player: youRef, enemy: oppRef }).current
   useShake(fight.running && !fight.over ? fight.bolts : NO_BOLTS, sideRefs, !net)
+  setLocalBoltClock(!net)
   useFightSfx(fight, 'player', mode === 'practice' || net)
   const [lobby, setLobby] = useState<LobbyInfo | null>(null)
   const [clock, setClock] = useState(0)
@@ -694,7 +697,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         // breathing room; when MediaPipe is in a worker (?workerhands) or in ?2d mode, let it run uncapped.
         const qs = new URLSearchParams(location.search)
         const detectQ = qs.get('detectms')
-        const DETECT_CAP_MS = detectQ !== null ? Number(detectQ) || 0 : qs.has('workerhands') || qs.has('2d') ? 0 : 33
+        const DETECT_CAP_MS = detectQ !== null ? Number(detectQ) || 0 : qs.has('workerhands') || !qs.has('3d') ? 0 : 33
         let idleFrames = 0
         let lastDetectAt = 0
         const loop = async () => {
@@ -1193,7 +1196,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           }
           // Your stroke and readied spell show only in the arena, not on your camera (Dec 7: one place to look): it reads this on its own frame.
           // In ?2d mode there is no 3D arena, so draw the live stroke and fade right on the camera canvas.
-          if (qs.has('2d')) {
+          if (!qs.has('3d')) {
             const drawPts = stroke.length ? stroke : fade ? fade.pts : null
             if (drawPts && drawPts.length > 1) {
               const col = stroke.length ? (myCharge ? chargeInfo(myCharge).color : '#ffffff') : fade!.color
@@ -1290,9 +1293,11 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   // A bot fight's map: a new random one each time you come from the Bots page (the results show it too).
   const solo = useRef<{ on: boolean; map: MapId }>({ on: false, map: 'tower' })
   if (botFight !== solo.current.on) solo.current = { on: botFight, map: botFight ? MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] : solo.current.map }
-  const force2d = new URLSearchParams(location.search).has('2d')
+  // Dec 18: 2D is the default fight view; ?3d opts back into the 3D arena.
+  const force2d = !new URLSearchParams(location.search).has('3d')
   const inFight = mode === 'dummy' || mode === 'tutorial' || botFight || netFight
   const three = !force2d && inFight
+  const fx2d = fxOn && !three
   const armorOf = (side: Fid) => (fxOn ? fight.shield[side] : 0)
   /** What a fighter has charged, for the badge and the glow on their bar: '?' while Shrouded (yours always shows). */
   const chargeOf = (side: Fid): { el: string | null; mix: string[] } => {
@@ -1555,13 +1560,17 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         </section>
       )}
 
-      <section className={three ? 'duel three' : 'duel'}>
+      <section className={three ? 'duel three' : 'duel fx2d'}>
         <GpuNotice storeKey={FIGHT_KEY} className="gpu-fight" />
         {netFight && lobby && <OnlineNotice lobby={lobby} clock={clock} />}
         {!three && PERF_ON && <Fps2D />}
         {!three && inFight && <Arena2D fightRef={fightRef} />}
         {three && <Arena3DView fightRef={fightRef} inkRef={ink3d} kickRef={kick3d} aimRef={aim3d} key={netFight ? `net${match.current.n}` : allyOn && isTeam ? 'solo-ally' : 'solo'} team={netFight ? match.current.foes > 1 : isTeam} ally={netFight ? match.current.ally : allyOn && isTeam} map={netFight ? match.current.map : mode === 'practice' ? solo.current.map : mode === 'tutorial' ? 'tower' : undefined} asleep={covered} looks={netFight ? match.current.looks : undefined} bot={mode === 'practice' ? difficulty : mode === 'dummy' || mode === 'tutorial' ? 'dummy' : undefined} parryCue={parryTimer} hints={hints3d} />}
         <div className="duel-side you" ref={youRef} data-fid="player">
+          {/* Dec 18: 2D fights use the old SVG spell art (effects2d.tsx) for spells, impacts and status glows. */}
+          {fx2d && <StatusFx side="player" view={fight} />}
+          {fx2d && <Impacts side="player" bolts={isTeam ? fight.bolts.filter((b) => b.to === 'player') : fight.bolts} />}
+          {fx2d && parryTimer && <ParryRings side="player" bolts={isTeam ? fight.bolts.filter((b) => b.to === 'player') : fight.bolts} windowMs={PARRY_WINDOW_MS} />}
           <div className="camera">
             <video ref={videoRef} playsInline muted />
             {/* Dec 4: while the camera starts, a dark filler with the L sign (no flash of the old background). */}
@@ -1691,6 +1700,10 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         </div>
 
         <div className="duel-side opp" ref={oppRef}>
+          {!isTeam && fx2d && <StatusFx side="enemy" view={fight} />}
+          {!isTeam && fx2d && <Impacts side="enemy" bolts={fight.bolts} />}
+          {/* Dec 18: their familiars sit on their half where your chips sit on yours. */}
+          {!isTeam && fx2d && <FoeFamiliars out={fight.familiars.enemy} />}
           {/* 3D team fights (Dec 12): every foe's frame stacked top-right, matching your frame's layout. */}
           {isTeam && (
             <div className="foes3d">
@@ -1711,6 +1724,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           </div>}
         </div>
 
+        {fx2d && <BoltLayer bolts={fight.bolts} team={isTeam} />}
+        {!three && inFight && <PreBake />}
         {/* The tutorial's card, above your camera; it waits for the camera, which every step uses. */}
         {mode === 'tutorial' && camOn && <Tutorial fight={fight} drawHand={drawHand} onTry={tutorialTry} onClass={menuApi.setCls} handsRef={handsSeen} fistsRef={fistsSeen} />}
         {/* Between bot fights: the Bots page over the whole screen (your camera warms up behind it). */}
@@ -1925,7 +1940,7 @@ const Arena2D = memo(function Arena2D({ fightRef }: { fightRef: React.RefObject<
       }
       const ctx = c.getContext('2d')
       if (!ctx) return
-      drawArena2D(ctx, w, h, fightRef.current, performance.now())
+      drawArena2D(ctx, w, h, fightRef.current, performance.now(), false)
     }
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)

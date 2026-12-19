@@ -1525,7 +1525,9 @@ function drawEnemyDrawing(
 }
 
 /** Draw the full 2D Cel-Inked Facets fight overlay for one animation frame. */
-export function drawArena2D(ctx: CanvasRenderingContext2D, w: number, h: number, v: Snapshot, now: number) {
+/** `bolts`: false when the SVG art (effects2d.tsx, classFx2d.tsx) draws the spells, impacts and statuses instead:
+ *  then only the opponent's drawing and your readied spell come from here (familiars live on the power chips). */
+export function drawArena2D(ctx: CanvasRenderingContext2D, w: number, h: number, v: Snapshot, now: number, bolts = true) {
   ctx.clearRect(0, 0, w, h)
   const portrait = h > w && w <= 720
   // 1.0 W = wizard height, sized generously so spells & familiars match 3D presence on desktop and phone
@@ -1546,11 +1548,13 @@ export function drawArena2D(ctx: CanvasRenderingContext2D, w: number, h: number,
   // Shields, Enchanter hexes/statuses, Summoner familiars, and Player readied spell crest
   for (const side of ['player', 'enemy'] as const) {
     const a = anchor(side)
-    drawHexAndStatuses(ctx, v, side, a, W, now)
-    drawShields(ctx, v, side, a, W, portrait)
+    if (bolts) {
+      drawHexAndStatuses(ctx, v, side, a, W, now)
+      drawShields(ctx, v, side, a, W, portrait)
+    }
 
     // Summoner familiars (0.44 W scale, with Raven tether)
-    const fams = v.familiars[side] ?? []
+    const fams = bolts ? v.familiars[side] ?? [] : []
     if (fams.length > 0) {
       fams.forEach((f, idx) => {
         const spread = (idx - (fams.length - 1) / 2) * (portrait ? w * 0.44 : h * 0.38)
@@ -1595,7 +1599,7 @@ export function drawArena2D(ctx: CanvasRenderingContext2D, w: number, h: number,
   }
 
   // Straight-flying bolts & crisp faceted impact bursts (NO arcing!)
-  for (const b of v.bolts) {
+  for (const b of bolts ? v.bolts : []) {
     if (!b.fly) continue
     const p = (now - b.t) / b.fly
     if (p < 0 || p > 1.35) continue
