@@ -1,6 +1,6 @@
 # Abracaduel: web app
 
-The game (React + TypeScript + Vite + Three.js). How it fits together: `Tech Stack.md` at the repo root.
+The game (React + TypeScript + Vite). How it fits together: `Tech Stack.md` at the repo root.
 
 ```
 npm install

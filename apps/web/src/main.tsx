@@ -1,4 +1,3 @@
-import { loadMyLook } from './arena3d/wizardLooks'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource/barlow-condensed/500.css'
@@ -17,7 +16,6 @@ document.documentElement.dataset.theme = 'cartoon'
 const PRELOAD = [...'ACEFHILUW'].map((l) => `/asl/${l}.png`).concat(['claw', 'horns', 'fist', 'tips', 'l', 'v'].map((s) => `/hands/sign-${s}.png`), ['/hands/asl-five.png', '/hands/asl-one.png'])
 const preload = () => {
   PRELOAD.forEach((src) => (new Image().src = src))
-  loadMyLook() // a new player's wizard is picked on their first visit, and kept
   LADDER.forEach((b) => (new Image().src = `/bots/${b.id}.webp`)) // bot portraits: ready before the Bots page opens
 }
 if ('requestIdleCallback' in window) requestIdleCallback(preload, { timeout: 3000 })

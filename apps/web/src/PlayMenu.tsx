@@ -2,16 +2,16 @@
 // (plans/accounts.md "Matchmaking", mockup 4). Memoized: the page behind redraws every UI tick.
 import { memo, useEffect, useRef, useState } from 'react'
 import type { OnlineArena, Queue } from './online'
-import type { PartyInfo } from './protocol'
+import { CLASS_IDS, type Look, type PartyInfo } from './protocol'
+import { CLASS_META } from './classes'
+import { loadOnlineClass, loadMyLook } from './settings'
 import { dismissInvite, useFriends } from './friends'
 import { loadProfile, useMe } from './account'
 import { PLACEMENTS, TIERS, rankOf } from './ranks'
 import { Avatar } from './Avatar'
 import { PageTop } from './HomeCorner'
 import { Still } from './Still'
-import { TURN, wizardStill } from './arena3d/wizardStill'
-import { PRESETS, loadMyLook } from './arena3d/wizardLooks'
-import type { Look } from './arena3d/wizardModel'
+import { stillSrc } from './stillSrc'
 
 export type PlayTab = 'casual' | 'ranked' | 'custom'
 /** Ranked is off for now (Nov 30): the rules are still changing. The server refuses Ranked queues too. */
@@ -32,13 +32,12 @@ export const PlayMenu = memo(function PlayMenu(props: {
 }) {
   const { arena, joinCode, setJoinCode, queue, onFind, party, onHome } = props
   const [look] = useState(loadMyLook)
+  const [cls, setCls] = useState(loadOnlineClass)
   const queueing = queue.state !== 'off'
   useEffect(() => {
     if (!queueing) return
-    // Drawn while you wait, so Match found comes up whole.
-    void wizardStill(look, TURN.left)
-    void wizardStill(PRESETS.W, TURN.right)
-    new Image().src = '/backdrops/room-tower.webp'
+    // Fetched while you wait, so Match found comes up whole.
+    for (const src of [stillSrc(look), stillSrc('W'), '/backdrops/room-tower.webp']) new Image().src = src
   }, [queueing, look])
   const [, tick] = useState(0)
   // A match that fell through says why on the Match found screen itself, for a moment, then closes.
@@ -115,6 +114,23 @@ export const PlayMenu = memo(function PlayMenu(props: {
               <h2>Custom</h2>
               <div className="what">Play friends with a room code. Up to 4, you set the HP.</div>
             </button>
+          </div>
+        )}
+        {(view === 'casual' || view === 'ranked') && (
+          <div className="p3-cls" role="group" aria-label="Your class">
+            {CLASS_IDS.map((id) => (
+              <button
+                key={id}
+                className={cls === id ? 'on' : ''}
+                aria-pressed={cls === id}
+                onClick={() => {
+                  setCls(id)
+                  arena?.setClass(id)
+                }}
+              >
+                {CLASS_META[id].name}
+              </button>
+            ))}
           </div>
         )}
         {(view === 'casual' || view === 'ranked') && (
@@ -219,7 +235,7 @@ function MatchFound({ queue, missed, arena, look }: { queue: Extract<Queue, { st
     <div key={key} className={`fo-seat ${mine ? 'mine' : 'shadow'} ${ok ? 'ok' : ''}`}>
       <div className="fo-wiz">
         <i className="fo-ring" />
-        <Still who={mine ? look : PRESETS.W} side={side} />
+        <Still who={mine ? look : 'W'} side={side} />
         {!mine && <b className="mf-q">?</b>}
       </div>
       <b className="fo-name">{name}</b>

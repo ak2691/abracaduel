@@ -1,7 +1,7 @@
 import { PageTop } from './HomeCorner'
 // Privacy policy. Must match what the app and server actually do: see "Privacy" in the repo CLAUDE.md.
 // Any change to data handling updates this page and UPDATED in the same change.
-const UPDATED = 'December 16, 2026'
+const UPDATED = 'December 19, 2026'
 const CONTACT = <a href="mailto:support@abracaduel.com">support@abracaduel.com</a>
 
 export function PrivacyPage({ onHome }: { onHome: () => void }) {
@@ -29,7 +29,7 @@ export function PrivacyPage({ onHome }: { onHome: () => void }) {
           <li>The game needs your camera to see your hand signs and drawings.</li>
           <li>Hand tracking runs inside your browser, on your device. We don't save any hand-tracking data.</li>
           <li>Your video is never recorded, saved or uploaded. Nobody else sees it, including us and your opponent.</li>
-          <li>In online matches, other players only see your name, portrait, wizard look, element, drawn lines and spells.</li>
+          <li>In online matches, other players only see your name, portrait, wizard look, class, element, drawn lines and spells.</li>
           <li>The camera turns off when you leave a match or close the page.</li>
         </ul>
       </section>
@@ -37,7 +37,7 @@ export function PrivacyPage({ onHome }: { onHome: () => void }) {
       <section className="pv-sec" id="pv-what-stays-on-your-device">
         <h3>What stays on your device</h3>
         <ul className="info-list">
-          <li>Your settings, theme, chosen background, wizard look, bot progress and tutorial progress are kept in your browser's storage.</li>
+          <li>Your settings, chosen class, theme, chosen background, wizard look, bot progress and tutorial progress are kept in your browser's storage.</li>
           <li>Clearing this site's data in your browser erases them.</li>
         </ul>
       </section>

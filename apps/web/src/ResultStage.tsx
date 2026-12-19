@@ -2,10 +2,10 @@
 // their knees. Your team is on the left. Still pictures only.
 import { memo } from 'react'
 import { Still } from './Still'
-import type { Look } from './arena3d/wizardModel'
-import type { ModelId } from './arena3d/botModels'
+import type { Difficulty } from './battle'
+import type { Look } from './protocol'
 
-export type Standing = { id: string; name: string; who: Look | ModelId }
+export type Standing = { id: string; name: string; who: Look | Difficulty }
 /** Who fought, taken once when the fight ends (someone leaving afterwards stays in the picture). */
 export type Podium = { map: string; won: boolean; you: Standing[]; foes: Standing[] }
 

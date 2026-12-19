@@ -2,7 +2,7 @@ import { memo, useEffect, useRef } from 'react'
 import { LADDER, type Bark, type Difficulty } from './battle'
 import { favColor } from './botColors'
 import { MAGIC_ON } from './spells'
-import { BotStage } from './BotStage'
+import { Still } from './Still'
 import { PaintPortrait } from './paintPortraits'
 
 /** What each practice opponent says (text only): at the start (also its line on the tower), now and then
@@ -135,12 +135,14 @@ export const Tower = memo(function Tower({ value, onPick, start, onStart, help }
     if (box.current) ro.observe(box.current)
     return () => ro.disconnect()
   }, [value])
-  // Bots (Dec 12): the whole page. The picked bot stands in the arena as its own 3D model; beside it (below it on a
+  // Bots (Dec 12): the whole page. The picked bot stands on the tower; beside it (below it on a
   // phone) its name and line, every bot's face, easiest first, and Start battle.
   const pick = LADDER.find((b) => b.id === value)!
   return (
-    <div className="bots3d" style={{ '--fav': favColor(pick.id) } as React.CSSProperties}>
-      <BotStage id={pick.id} />
+    <div className="bots-page" style={{ '--fav': favColor(pick.id) } as React.CSSProperties}>
+      <div className="bots-stage fo-wiz" aria-hidden="true">
+        <Still who={pick.id} side="left" />
+      </div>
       <div className="bots-panel">
         <div className="bot-pick">
           <h2>{pick.name}</h2>

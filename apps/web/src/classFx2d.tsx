@@ -2,10 +2,11 @@
 // Elementalist art in effects2d.tsx (noise-warped glows, grainy solids, thin white highlights, a wispy trail).
 // References: Pokémon's Bite/Crunch (two rows of fangs clamp shut on the target), Hearthstone (statuses live on the
 // card's frame: frozen crust, poison drips), Slay the Spire intents (small animated icons say what's coming next).
-import type { ReactElement } from 'react'
+import { memo, useState, type ReactElement } from 'react'
 import type { Bolt, CombatView, Fid } from './combat'
-import type { FamiliarId } from './classes'
-import { ENCH } from './classes'
+import type { EnchanterId, FamiliarId } from './classes'
+import { DUST_MAX, ENCH, ENCHANTER_CHARGES, ENCHANTER_SHAPE, SUMMON_CHARGES } from './classes'
+import { DOOM_MS } from './combatTypes'
 
 type Vars = React.CSSProperties & Record<`--${string}`, string | number>
 type Stop = [number, string, number?]
@@ -53,50 +54,42 @@ export function classArt(b: Bolt): ReactElement | null {
   let art: ReactElement | null = null
 
   if (el === 'wolf')
-    // Bite: a spectral wolf's open jaws, fangs bared, a cold grey-blue ghost trail (Pokémon's Bite, but flying).
+    // Bite: a ghost wolf's head in profile, ears back, jaws open (the silhouette says wolf before any detail does).
     art = (
       <>
-        <Defs id={id} c="#8fa3c8" mid="#d6e0f2" />
-        <defs>
-          <linearGradient id={`${id}1`} x1="0" y1="0" x2="0" y2="1">{stops([[0, '#eef3fb'], [0.55, '#a9b8d4'], [1, '#5d6c8c']])}</linearGradient>
-          <radialGradient id={`${id}2`} cx="0.7" cy="0.5" r="0.6">{stops([[0, '#6a1a2a'], [0.6, '#2a0c18'], [1, '#12060c']])}</radialGradient>
-        </defs>
-        <path d="M0 50 Q24 28 46 34 L46 66 Q24 72 0 50 Z" fill={trail} opacity="0.7" filter={warp} />
-        {wisps(['#d6e0f2', '#a9b8d4', '#ffffff'])}
-        <path d="M30 32 Q56 16 84 28 Q96 34 95 44 L86 46 Q60 40 34 47 Z M32 54 Q60 60 86 56 L93 58 Q91 70 78 72 Q52 78 30 67 Z" fill="#b9c6de" opacity="0.55" filter={blur} />
-        <path d="M34 46 Q60 40 87 44 L86 57 Q60 61 34 54 Z" fill={u(2)} />
-        <g filter={grain}>
-          <path d="M30 32 Q56 16 84 28 Q96 34 95 44 L86 46 Q60 40 34 47 Z" fill={u(1)} />
-          <path d="M32 54 Q60 60 86 56 L93 58 Q91 70 78 72 Q52 78 30 67 Z" fill={u(1)} />
+        <Defs id={id} c="#5d6c8c" mid="#b9c6de" />
+        <defs><linearGradient id={`${id}1`} x1="0.2" y1="0" x2="0.6" y2="1">{stops([[0, '#f2f6fd'], [0.45, '#a3b2d0'], [1, '#46536f']])}</linearGradient></defs>
+        <path d="M0 48 Q16 30 36 34 L36 70 Q16 70 0 48 Z" fill={trail} opacity="0.6" filter={warp} />
+        <path d="M58 50 L91 46 L87 67 L58 60 Z" fill="#2a0c18" />
+        <path d={WOLF_HEAD} fill={u(1)} filter={grain} />
+        <path d="M37 12 L48 29 L40 33 Z" fill="#39425c" opacity="0.75" />
+        <path d="M51 27 Q62 27 68 33 L91 39" fill="none" stroke="#fff" strokeWidth="0.9" opacity="0.8" />
+        <path d="M44 34 L34 46 L42 48 L32 60 L44 62" fill="none" stroke="#46536f" strokeWidth="1.2" opacity="0.6" strokeLinejoin="round" />
+        <path d="M59 36 L69 40 L60 42 Z" fill="#ffe39a" /><path d="M88 38.5 L95 41 L92 45 Z" fill="#141a2a" />
+        <g fill="#fbfdff">
+          <path d="M82 47.6 L86 60 L89.5 47 Z M74 48.8 L76 55.5 L78.5 48 Z M67 50 L69 54.5 L71 49.2 Z" />
+          <path d="M79 64 L82 53 L85 65.6 Z M71 61.6 L73.4 56 L75.6 63 Z" />
         </g>
-        <g fill="#fbfdff" stroke="#3a4258" strokeWidth="0.4" strokeLinejoin="round">
-          <path d="M80 44 L83.5 56 L87 45 Z" />
-          <path d="M70 42.6 L72 49 L74 42.4 Z" /><path d="M61 42.8 L62.8 48 L64.6 42.6 Z" /><path d="M52 43.6 L53.6 47.6 L55.2 43.4 Z" />
-          <path d="M76 57.6 L79.5 46.5 L83 57 Z" />
-          <path d="M65 58.4 L67 53 L69 58.2 Z" /><path d="M56 58.8 L57.8 54.4 L59.6 58.8 Z" /><path d="M47 58 L48.4 54.6 L49.8 58 Z" />
-        </g>
-        <path d="M40 27 Q58 19 78 25" fill="none" stroke="#fff" strokeWidth="0.6" opacity="0.7" />
-        <circle cx="62" cy="30" r="1.6" fill="#e9f4ff" filter={blur} /><circle cx="62" cy="30" r="0.8" fill="#fff" />
       </>
     )
   else if (el === 'dragon' && b.tier === 'signature')
-    // Dragon blast: a roaring dragon's head made of fire (Spyro / Dragon Rage), horns swept back, a long flame mane.
+    // Dragon blast: a dragon's head in profile, horns swept back, fire boiling out of its open jaws.
     art = (
       <>
         <Defs id={id} c="#a01e06" mid="#ff6a1f" />
         <defs>
-          <radialGradient id={`${id}1`} cx="0.75" cy="0.5" r="0.65">{stops([[0, '#fff4c8'], [0.2, '#ffd06a'], [0.5, '#ff6a1f'], [0.8, '#c8241a', 0.85], [1, '#5a0a08', 0]])}</radialGradient>
+          <linearGradient id={`${id}1`} x1="0.2" y1="0" x2="0.5" y2="1">{stops([[0, '#ff9a52'], [0.4, '#d8361c'], [1, '#5a0a08']])}</linearGradient>
+          <radialGradient id={`${id}2`} cx="0.6" cy="0.5" r="0.55">{stops([[0, '#fff4c8'], [0.3, '#ffd06a'], [0.65, '#ff6a1f', 0.9], [1, '#a01e06', 0]])}</radialGradient>
         </defs>
-        <g filter={warp}>
-          <path d="M0 50 Q20 22 52 28 L52 72 Q20 78 0 50 Z" fill={trail} opacity="0.75" />
-          <path d="M36 50 Q44 28 66 30 L80 20 L77 33 Q94 40 96 50 Q94 60 80 64 L84 76 L68 68 Q44 70 36 50 Z" fill={u(1)} />
-        </g>
+        <path d="M0 52 Q16 20 52 26 L52 78 Q16 84 0 52 Z" fill={trail} opacity="0.8" filter={warp} />
         {wisps(['#ffb347', '#ff6a1f', '#ffd06a'])}
-        <path d="M62 32 Q70 18 86 12 Q76 22 74 34 Z M62 68 Q70 82 86 88 Q76 78 74 66 Z" fill="#ffcf7a" stroke="#c8541a" strokeWidth="0.6" opacity="0.95" />
-        <path d="M72 40 Q78 38 82 41" fill="none" stroke="#fff6d0" strokeWidth="2.2" strokeLinecap="round" filter={blur} />
-        <path d="M72 40 Q78 38 82 41" fill="none" stroke="#2a0602" strokeWidth="0.9" strokeLinecap="round" />
-        <path d="M80 54 Q88 54 94 51" fill="none" stroke="#5a0a08" strokeWidth="0.8" opacity="0.7" />
-        <g fill="#ffb347"><circle cx="16" cy="36" r="0.8" /><circle cx="10" cy="62" r="0.6" /><circle cx="28" cy="70" r="0.7" /><circle cx="26" cy="30" r="0.5" /></g>
+        <path d="M40 37 Q26 28 24 10 Q36 20 52 30 Z M52 31 Q42 20 44 5 Q54 14 62 30 Z" fill="#f0cf9a" stroke="#6a2410" strokeWidth="0.8" />
+        <path d="M18 58 Q26 40 40 35 Q56 26 72 34 L90 36 Q98 39 95 46 L90 49 L66 52 L60 57 L66 61 L86 66 Q90 70 83 74 L62 75 Q44 78 34 70 L30 78 L27 66 Z" fill={u(1)} filter={grain} />
+        <path d="M56 57 Q66 46 90 47 Q104 56 88 67 Q68 66 56 57 Z" fill={u(2)} filter={warp} />
+        <path d="M64 38 L76 41 L65 43.5 Z" fill="#ffe98a" /><path d="M60 35 L78 39" stroke="#5a0a08" strokeWidth="1.6" strokeLinecap="round" />
+        <circle cx="90" cy="40.5" r="1.1" fill="#3a0604" />
+        <path d="M44 42 L52 50 M36 48 L46 57 M32 58 L44 64" stroke="#ffb36a" strokeWidth="1" opacity="0.55" strokeLinecap="round" />
+        <path d="M80 48.6 L82.5 55 L85 48.2 Z M72 49.8 L74 54.6 L76 49.2 Z M78 64.4 L80.6 58 L83 65.6 Z" fill="#fff3dc" />
       </>
     )
   else if (el === 'dragon')
@@ -152,40 +145,42 @@ export function classArt(b: Bolt): ReactElement | null {
       </>
     )
   else if (el === 'raven') {
-    // Peck: a raven folded into a dive, beak first. Swoop: wings flung wide, talons out.
-    const swoop = b.name === 'Swoop'
-    art = (
-      <>
-        <Defs id={id} c="#3a2a6a" mid="#9a86ff" />
-        <defs><linearGradient id={`${id}1`} x1="0" y1="0" x2="0" y2="1">{stops([[0, '#4a3c74'], [0.5, '#221a3a'], [1, '#0e0a1a']])}</linearGradient></defs>
-        <path d="M0 50 Q24 34 50 42 L50 58 Q24 66 0 50 Z" fill={trail} opacity="0.55" filter={warp} />
-        {wisps(['#9a86ff', '#6a58c8', '#c8bcff'])}
-        {swoop ? (
-          <>
-            <path d="M30 50 Q46 12 62 30 Q70 40 74 46 Q70 60 62 70 Q46 88 30 50 Z" fill="#9a86ff" opacity="0.4" filter={blur} />
-            <g filter={grain}>
-              <path d="M58 44 Q44 10 22 16 Q34 26 36 34 Q26 32 18 36 Q32 42 42 46 Z" fill={u(1)} />
-              <path d="M58 56 Q44 90 22 84 Q34 74 36 66 Q26 68 18 64 Q32 58 42 54 Z" fill={u(1)} />
-              <path d="M40 50 Q50 40 66 42 Q78 44 82 50 Q78 56 66 58 Q50 60 40 50 Z" fill={u(1)} />
+    // Two moves, two silhouettes. Peck is small and horizontal: one long beak, dragging stolen sparks of power.
+    // Swoop is tall and wide: the whole bird, wings open, gold talons first. Never mistake one for the other.
+    const claws = 'M66 41 Q80 26 97 35 Q84 35 75 45 Z M66 43 Q82 39 97 47 Q83 46 74 48.5 Z'
+    const wing = 'M54 46 Q46 26 60 3 L51 14 L48 2 L43 15 L36 5 L35 19 L26 11 L28 25 L18 21 L25 34 L14 36 Q30 44 40 50 Z'
+    const flip = 'matrix(1 0 0 -1 0 100)'
+    art =
+      b.name === 'Swoop' ? (
+        <>
+          <Defs id={id} c="#3a2a6a" mid="#9a86ff" />
+          <defs><linearGradient id={`${id}1`} x1="0" y1="0" x2="0.8" y2="1">{stops([[0, '#6f5cc0'], [0.5, '#3a2e66'], [1, '#17112a']])}</linearGradient></defs>
+          {[undefined, flip].map((t, k) => (
+            <g key={k} transform={t}>
+              <path d={wing} fill="#9a86ff" opacity="0.5" filter={blur} />
+              <path d={wing} fill={u(1)} />
+              <path d="M54 46 Q46 26 60 3 M43 15 L46 34 M35 19 L40 38 M28 25 L35 42" fill="none" stroke="#d6ccff" strokeWidth="0.9" opacity="0.75" strokeLinecap="round" />
+              <path d={claws} fill="#f0cf6a" stroke="#5a4416" strokeWidth="0.7" strokeLinejoin="round" />
             </g>
-            <path d="M80 47 L94 50 L80 53 Z" fill="#d6c27a" />
-            <path d="M58 60 L62 68 M64 59 L69 66" stroke="#d6c27a" strokeWidth="1" strokeLinecap="round" />
-          </>
-        ) : (
-          <>
-            <path d="M34 50 Q50 36 72 42 L92 50 L72 58 Q50 64 34 50 Z" fill="#9a86ff" opacity="0.45" filter={blur} />
-            <g filter={grain}>
-              <path d="M28 44 Q46 36 66 42 Q74 46 76 50 Q74 54 66 58 Q46 64 28 56 L36 50 Z" fill={u(1)} />
-              <path d="M30 40 Q44 30 58 40 L44 46 Z" fill={u(1)} />
-            </g>
-            <path d="M75 46.5 L94 50 L75 53.5 Z" fill="#d6c27a" stroke="#6a5a2a" strokeWidth="0.4" />
-          </>
-        )}
-        <circle cx={swoop ? 72 : 69} cy="47.5" r="1.8" fill="#c8bcff" filter={blur} />
-        <circle cx={swoop ? 72 : 69} cy="47.5" r="0.8" fill="#fff" />
-        <path d={swoop ? 'M46 44 Q58 40 70 43' : 'M40 45 Q54 39 66 43'} fill="none" stroke="#c8bcff" strokeWidth="0.5" opacity="0.7" />
-      </>
-    )
+          ))}
+          <path d="M8 43 L34 48 L34 52 L8 57 L14 50 Z" fill="#2a2148" />
+          <path d="M30 50 Q44 39 62 43 L72 50 L62 57 Q44 61 30 50 Z" fill="#2a2148" stroke="#9a86ff" strokeWidth="0.7" />
+        </>
+      ) : (
+        <>
+          <Defs id={id} c="#3a2a6a" mid="#9a86ff" />
+          <defs><linearGradient id={`${id}1`} x1="0.3" y1="0" x2="0.6" y2="1">{stops([[0, '#5a4c96'], [0.4, '#2c2350'], [1, '#120d22']])}</linearGradient></defs>
+          <g fill="#d6ccff">
+            {[[10, 44, 2.4], [20, 58, 1.8], [4, 55, 1.4]].map(([x, y, r], k) => <path key={k} d={`M${x} ${y - r * 2} L${x + r} ${y} L${x} ${y + r * 2} L${x - r} ${y} Z`} />)}
+          </g>
+          <path d="M22 62 L15 54 L25 52 L18 43 L31 42 Q38 31 51 32 Q62 34 65 44 L64 53 Q58 61 50 62 L50 70 L43 65 L38 73 L35 66 L26 70 Z" fill={u(1)} filter={grain} />
+          <path d="M62 38 Q80 41 97 51 L80 54 Q70 57 60 56 Q66 47 62 38 Z" fill="#5b6072" stroke="#0e0a1a" strokeWidth="0.8" />
+          <path d="M63 39 Q80 42 97 51" fill="none" stroke="#c9d0e4" strokeWidth="1" opacity="0.9" /><path d="M64 49 L97 51" stroke="#0e0a1a" strokeWidth="0.9" />
+          <path d="M30 43 Q40 33 54 34" fill="none" stroke="#b3a4ff" strokeWidth="1.4" opacity="0.9" strokeLinecap="round" />
+          <path d="M34 50 L42 53 L37 58 M44 54 L50 58 L46 63" fill="none" stroke="#7d6bd0" strokeWidth="1" opacity="0.7" />
+          <circle cx="56" cy="43" r="2.6" fill="#c8bcff" filter={blur} /><circle cx="56" cy="43" r="1.9" fill="#f2eeff" />
+        </>
+      )
   } else if (b.shape === 'bomb_pop' || el === 'fury')
     // Hex Bomb: a riveted iron bomb with a red hex rune and a spitting fuse (the classic cartoon bomb).
     art = (
@@ -206,21 +201,6 @@ export function classArt(b: Bolt): ReactElement | null {
         </g>
       </>
     )
-  else if (b.shape === 'line')
-    // Light Hex (and Detonate): a small spinning hexagon rune around a hot core, in the charge's colour.
-    art = (
-      <>
-        <Defs id={id} c={b.color} mid={b.color} />
-        <path d="M2 50 Q28 40 54 44 L54 56 Q28 60 2 50 Z" fill={trail} opacity="0.6" filter={warp} />
-        <circle cx="64" cy="50" r="20" fill={b.color} opacity="0.4" filter={blur} />
-        <g className="spin" style={{ transformOrigin: '64px 50px' }}>
-          <path d="M64 32 L79.6 41 L79.6 59 L64 68 L48.4 59 L48.4 41 Z" fill="none" stroke={b.color} strokeWidth="2" filter={fine} />
-          <path d="M64 38 L74.4 44 L74.4 56 L64 62 L53.6 56 L53.6 44 Z" fill="none" stroke="#fff" strokeWidth="0.5" opacity="0.7" />
-          <path d="M64 32 V38 M79.6 41 L74.4 44 M79.6 59 L74.4 56 M64 68 V62 M48.4 59 L53.6 56 M48.4 41 L53.6 44" stroke={b.color} strokeWidth="0.8" />
-        </g>
-        <circle cx="64" cy="50" r="3.2" fill="#fff" />
-      </>
-    )
   else if (el === 'blight')
     // Blight: a quivering glob of poison, bubbles rising in it, drips flung off behind.
     art = (
@@ -237,45 +217,27 @@ export function classArt(b: Bolt): ReactElement | null {
       </>
     )
   else if (el === 'ward')
-    // Expose: a long faceted cyan crystal spear, a hard white edge down its spine.
+    // Expose: a scope's sight picture. (Only flies at teammates in team fights; on you or a lone foe it settles in place.)
     art = (
-      <>
-        <Defs id={id} c="#1a5a8a" mid="#63d2ff" />
-        <defs><linearGradient id={`${id}1`} x1="0" y1="0" x2="0" y2="1">{stops([[0, '#e6f9ff'], [0.5, '#63d2ff'], [1, '#1a5a8a']])}</linearGradient></defs>
-        <path d="M0 50 Q24 42 46 46 L46 54 Q24 58 0 50 Z" fill={trail} opacity="0.6" filter={warp} />
-        <path d="M20 50 L44 40 L96 50 L44 60 Z" fill="#63d2ff" opacity="0.45" filter={blur} />
-        <path d="M20 50 L44 41 L96 50 L44 59 Z" fill={u(1)} filter={grain} />
-        <path d="M20 50 L96 50 M44 41 L52 50 L44 59" fill="none" stroke="#f4fcff" strokeWidth="0.6" opacity="0.85" />
-        <path d="M28 50 L44 44 L70 50" fill="none" stroke="#fff" strokeWidth="0.4" opacity="0.6" />
-      </>
+      <g className="upright">
+        <circle cx="50" cy="50" r="34" fill="#0b0f16" opacity="0.35" />
+        <path d={SCOPE} fill="none" stroke="#0b0f16" strokeWidth="5" strokeLinecap="round" />
+        <path d={SCOPE} fill="none" stroke="#f2f5fb" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="50" cy="50" r="3" fill="#ff4a3d" stroke="#0b0f16" strokeWidth="0.8" />
+      </g>
     )
   else if (el === 'veil')
-    // Jinx: a spinning violet crescent dragging two loose chain links.
+    // Jinx: a shackle of moonlight, open and about to snap shut, its chain dragging behind.
     art = (
       <>
         <Defs id={id} c="#4a2a8a" mid="#b58cff" />
-        <path d="M0 50 Q24 38 48 42 L48 58 Q24 62 0 50 Z" fill={trail} opacity="0.55" filter={warp} />
-        <g fill="none" stroke="#8a7aa8" strokeWidth="1.4"><ellipse cx="26" cy="50" rx="5" ry="3" /><ellipse cx="34" cy="50" rx="3" ry="5" /></g>
-        <circle cx="64" cy="50" r="22" fill="#b58cff" opacity="0.35" filter={blur} />
-        <g className="spin" style={{ transformOrigin: '64px 50px' }}>
-          <path d="M64 28 A22 22 0 1 1 46 62 A16 16 0 1 0 64 28 Z" fill="#c8a8ff" filter={fine} />
-          <path d="M64 28 A22 22 0 0 1 86 50" fill="none" stroke="#fff" strokeWidth="0.6" opacity="0.8" />
-        </g>
-      </>
-    )
-  else if (el === 'time')
-    // Doom: a gold hourglass, sand pouring, ticking upright as it flies.
-    art = (
-      <>
-        <Defs id={id} c="#8a6a1a" mid="#ffd166" />
-        <path d="M0 50 Q24 38 48 42 L48 58 Q24 62 0 50 Z" fill={trail} opacity="0.5" filter={warp} />
-        <g className="upright">
-          <rect x="44" y="22" width="36" height="56" rx="6" fill="#ffd166" opacity="0.35" filter={blur} />
-          <path d="M48 28 H76 Q76 42 64 50 Q76 58 76 72 H48 Q48 58 60 50 Q48 42 48 28 Z" fill="#fff3d0" opacity="0.35" stroke="#ffe7a0" strokeWidth="0.6" />
-          <path d="M52 34 H72 Q70 42 62 48 Q54 42 52 34 Z M62 52 L62 62 M52 70 Q56 62 62 62 Q68 62 72 70 Z" fill="#ffc94a" stroke="#ffc94a" strokeWidth="0.8" />
-          <rect x="44" y="24" width="36" height="4" rx="1.5" fill="#b88a2a" />
-          <rect x="44" y="72" width="36" height="4" rx="1.5" fill="#b88a2a" />
-        </g>
+        <defs><linearGradient id={`${id}1`} x1="0" y1="0" x2="0.3" y2="1">{stops([[0, '#f0e6ff'], [0.4, '#b58cff'], [1, '#4a2a8a']])}</linearGradient></defs>
+        <path d="M0 50 Q20 42 38 45 L38 55 Q20 58 0 50 Z" fill={trail} opacity="0.5" filter={warp} />
+        <g fill="none" stroke="#2c1a50" strokeWidth="4.4"><ellipse cx="11" cy="53" rx="7" ry="4" /><ellipse cx="33" cy="51" rx="7" ry="4" /><path d="M16 52.6 H28" strokeLinecap="round" /></g>
+        <g fill="none" stroke="#c8a8ff" strokeWidth="2.4"><ellipse cx="11" cy="53" rx="7" ry="4" /><ellipse cx="33" cy="51" rx="7" ry="4" /><path d="M16 52.6 H28" strokeLinecap="round" /></g>
+        <path d="M88 30 A27 27 0 1 0 88 70 L80 63 A17 17 0 1 1 80 37 Z" fill="#b58cff" opacity="0.5" filter={blur} />
+        <path d="M88 30 A27 27 0 1 0 88 70 L80 63 A17 17 0 1 1 80 37 Z" fill={u(1)} filter={grain} stroke="#2c1a50" strokeWidth="0.9" strokeLinejoin="round" />
+        <path d="M84 31 A23 23 0 0 0 48 41" fill="none" stroke="#fff" strokeWidth="1" opacity="0.75" strokeLinecap="round" />
       </>
     )
   else if (el === 'verdict')
@@ -286,10 +248,10 @@ export function classArt(b: Bolt): ReactElement | null {
         <defs><linearGradient id={`${id}1`} x1="0" y1="0" x2="1" y2="1">{stops([[0, '#f2eef8'], [0.5, '#a8a2b8'], [1, '#4a4458']])}</linearGradient></defs>
         <path d="M0 50 Q24 36 48 40 L48 60 Q24 64 0 50 Z" fill={trail} opacity="0.55" filter={warp} />
         <g className="spin" style={{ transformOrigin: '64px 50px' }}>
-          <rect x="62" y="22" width="4" height="56" rx="1.5" fill="#6a4a2a" />
-          <path d="M66 28 Q88 30 90 50 Q88 70 66 72 Q72 50 66 28 Z" fill={u(1)} filter={grain} />
-          <path d="M66 28 Q88 30 90 50 Q88 70 66 72" fill="none" stroke="#ff8a3d" strokeWidth="3" opacity="0.7" filter={blur} />
-          <path d="M66 28 Q88 30 90 50 Q88 70 66 72" fill="none" stroke="#ffd0a0" strokeWidth="0.8" />
+          <path d="M50 8 H56 V94 H50 Z" fill="#6a4426" stroke="#2a180a" strokeWidth="0.8" /><path d="M50 74 H56 M50 79 H56 M50 84 H56" stroke="#d6b07a" strokeWidth="1.4" />
+          <path d="M56 18 L68 21 Q82 18 91 8 Q103 38 89 70 Q82 54 68 47 L56 46 Z" fill={u(1)} filter={grain} stroke="#2c2836" strokeWidth="0.8" strokeLinejoin="round" />
+          <path d="M91 8 Q103 38 89 70" fill="none" stroke="#ff8a3d" strokeWidth="4" opacity="0.8" filter={blur} /><path d="M91 8 Q103 38 89 70" fill="none" stroke="#ffe0bd" strokeWidth="1.4" />
+          <path d="M44 24 L50 27 V39 L44 42 Z" fill="#5a5468" />
         </g>
       </>
     )
@@ -301,8 +263,13 @@ export function classArt(b: Bolt): ReactElement | null {
   )
 }
 
+const WOLF_HEAD = 'M22 62 L13 55 L22 50 L11 42 L24 40 L19 27 L34 32 L37 9 L51 27 Q62 27 68 33 L91 39 Q97 41 94 46 L90 48 L62 51 L58 55 L64 59 L86 65 Q90 68 85 72 L66 74 Q52 76 44 70 L36 79 L34 68 L24 73 Z'
+
+/** Expose's scope: the ring, four hairs that stop short of the middle, and range ticks on the lower one. */
+const SCOPE = 'M84 50 A34 34 0 1 1 16 50 A34 34 0 1 1 84 50 M50 8 V41 M50 59 V92 M8 50 H41 M59 50 H92 M46 66 H54 M47 73 H53 M46 80 H54'
+
 /** Fangs for the bite's clamp: one row, pointing down (the lower row is the same flipped). */
-const FANG_ROW = 'M0 0 H200 V8 L192 8 L184 40 L176 8 L150 8 L144 26 L138 8 L112 8 L106 22 L100 8 L94 22 L88 8 L62 8 L56 26 L50 8 L24 8 L16 40 L8 8 L0 8 Z'
+const FANG_ROW = 'M12 4 L27 40 L36 2 Z M44 1 L54 22 L62 0 Z M68 0 L76 16 L84 0 Z M90 0 L100 14 L110 0 Z M116 0 L124 16 L132 0 Z M138 0 L146 22 L156 1 Z M164 2 L173 40 L188 4 Z'
 
 /** What a familiar's attack or an Enchanter spell adds when it lands (on top of the shared hit flash and lines). */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -334,18 +301,30 @@ export function classImpact(b: Bolt, r: () => number, add: (cls: string, v: Vars
     }
   } else if (el === 'fairy') {
     for (let i = 0; i < 16; i++) add('p glitter', { '--x': `${(r() - 0.5) * 80}%`, '--s': `${4 + r() * 6}px`, '--rot': `${r() * 360}deg`, '--d': d(r() * 300), '--t': `${1000 + r() * 600}ms` })
+  } else if (el === 'raven' && b.name === 'Swoop') {
+    // Swoop: the wings' shadow drops over the frame and the talons tear three gashes through it.
+    add('wing-shade', { '--d': d(), '--t': '520ms' })
+    parts.push(
+      <svg key={parts.length} className="gash" viewBox="0 0 100 100" style={{ '--d': d(), '--t': '560ms' } as Vars} aria-hidden="true">
+        <path d="M30 2 Q34 46 10 96 Q24 48 24 4 Z M56 0 Q60 48 34 100 Q50 50 49 1 Z M82 4 Q84 50 60 96 Q75 50 75 5 Z" />
+      </svg>,
+    )
+    for (let i = 0; i < 6; i++)
+      add('p feather', { '--x': `${(r() - 0.5) * 70}%`, '--s': `${12 + r() * 10}px`, '--rot': `${r() * 360}deg`, '--d': d(r() * 120), '--t': `${900 + r() * 500}ms` })
   } else if (el === 'raven') {
-    if (b.name === 'Swoop')
-      // Talon rake: three slashes torn diagonally across the frame.
-      for (let i = 0; i < 3; i++) add('rake', { '--i': i, '--d': d(i * 50), '--t': '520ms' })
-    for (let i = 0; i < (b.name === 'Swoop' ? 7 : 4); i++)
-      add('p feather', { '--x': `${(r() - 0.5) * 70}%`, '--s': `${10 + r() * 10}px`, '--rot': `${r() * 360}deg`, '--d': d(r() * 120), '--t': `${1100 + r() * 700}ms` })
+    // Peck: three quick jabs, and sparks of power pulled out toward the raven.
+    for (let i = 0; i < 3; i++) add('p jab', { '--x': `${(i - 1) * 34}px`, '--y': `${i % 2 ? -22 : 14}px`, '--d': d(i * 70), '--t': '300ms' })
+    for (let i = 0; i < 6; i++)
+      add('p stolen', { '--x': `${(r() - 0.5) * 80}px`, '--y': `${(r() - 0.5) * 70}px`, '--s': `${8 + r() * 6}px`, '--d': d(90 + r() * 200), '--t': `${500 + r() * 200}ms`, '--go': b.from === 'player' ? '-45cqw' : '45cqw' })
   } else if (b.shape === 'bomb_pop') {
-    add('bomb-blast', { '--d': d(), '--t': '700ms' })
-    for (let i = 0; i < 18; i++) {
+    // Hex Bomb going off: no bomb flies. The red rim surges inward for exactly the parry time, then it blows.
+    add('bomb-rush', { '--d': '0ms', '--t': d() })
+    add('bomb-blast', { '--d': d(), '--t': '460ms' })
+    add('bomb-blast core', { '--d': d(30), '--t': '380ms' })
+    for (let i = 0; i < 12; i++) {
       const a = r() * Math.PI * 2
-      const dist = 80 + r() * 300
-      add('p ember', { '--dx': `${Math.cos(a) * dist}px`, '--dy': `${Math.sin(a) * dist}px`, '--s': `${5 + r() * 10}px`, '--d': d(r() * 40), '--t': `${500 + r() * 400}ms` })
+      const dist = 80 + r() * 260
+      add('p ember', { '--dx': `${Math.cos(a) * dist}px`, '--dy': `${Math.sin(a) * dist}px`, '--s': `${8 + r() * 12}px`, '--d': d(r() * 40), '--t': `${500 + r() * 400}ms` })
     }
   } else if (el === 'blight' && b.shape !== 'line') {
     for (let i = 0; i < n; i++) {
@@ -354,35 +333,78 @@ export function classImpact(b: Bolt, r: () => number, add: (cls: string, v: Vars
       add('p goo', { '--dx': `${Math.cos(a) * dist}px`, '--dy': `${Math.sin(a) * dist}px`, '--s': `${6 + r() * 9}px`, '--d': d(r() * 60), '--t': `${600 + r() * 300}ms` })
     }
   } else if (el === 'ward' && b.shape !== 'line') {
-    for (let i = 0; i < n; i++) {
-      const a = r() * Math.PI * 2
-      const dist = 70 + r() * 180
-      add('p shard', { '--dx': `${Math.cos(a) * dist}px`, '--dy': `${Math.sin(a) * dist}px`, '--rot': `${(a * 180) / Math.PI}deg`, '--s': `${10 + r() * 14}px`, '--d': d(r() * 40), '--t': `${500 + r() * 300}ms` })
-    }
-  } else if (el === 'veil' && b.shape !== 'line') {
+    // Expose: a scope drifts over them and steadies for exactly the flight time, then locks: the ring clamps in and the
+    // dot goes hot on the weak spot. Thin lines only, so a drawing under it still shows.
+    parts.push(
+      <svg key={parts.length} className="scope" viewBox="0 0 100 100" style={{ '--d': '0ms', '--t': d() } as Vars} aria-hidden="true">
+        <path className="edge" d={SCOPE} />
+        <path className="line" d={SCOPE} />
+        <circle cx="50" cy="50" r="1.8" />
+      </svg>,
+      <svg key={parts.length + 1} className="scope-lock" viewBox="0 0 100 100" style={{ '--d': d(), '--t': '620ms' } as Vars} aria-hidden="true">
+        <path d="M30 40 V30 H40 M60 30 H70 V40 M70 60 V70 H60 M40 70 H30 V60" />
+        <circle cx="50" cy="50" r="3.4" />
+      </svg>,
+    )
+  } else if (el === 'veil' || el === 'time') {
     for (let i = 0; i < n; i++) {
       const a = -Math.PI * (0.1 + r() * 0.8)
       const dist = 60 + r() * 200
-      add('p wisp', { '--dx': `${Math.cos(a) * dist}px`, '--dy': `${Math.sin(a) * dist}px`, '--s': `${8 + r() * 12}px`, '--d': d(r() * 150), '--t': `${900 + r() * 500}ms` })
+      add(el === 'time' ? 'p wisp gold' : 'p wisp', { '--dx': `${Math.cos(a) * dist}px`, '--dy': `${Math.sin(a) * dist}px`, '--s': `${8 + r() * 12}px`, '--d': d(r() * 150), '--t': `${900 + r() * 500}ms` })
     }
   } else if (el === 'verdict' && b.shape !== 'line') {
     add('slash', { '--d': d(), '--t': '600ms' })
-  } else if (el === 'time' && b.shape !== 'line') {
-    for (let i = 0; i < 12; i++) add('p mote', { '--x': `${(r() - 0.5) * 70}%`, '--s': `${4 + r() * 6}px`, '--d': d(r() * 300), '--t': `${800 + r() * 400}ms` })
   }
 }
 
+/** Every look above, so PreBake can draw them before the fight needs them. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const CLASS_LOOKS: Pick<Bolt, 'el' | 'shape' | 'tier' | 'name' | 'color'>[] = [
+  ...(
+    [['wolf', 'light', 'Bite'], ['dragon', 'signature', 'Dragon blast'], ['dragon', 'light', 'Spray'], ['golem', 'heavy', 'Stone'], ['fairy', 'light', 'Fairy dust'], ['raven', 'light', 'Peck'], ['raven', 'light', 'Swoop']] as const
+  ).map(([el, tier, name]) => ({ el, tier, name, shape: '', color: SUMMON_CHARGES[el].color })),
+  ...Object.entries(ENCHANTER_CHARGES).flatMap(([el, c]) => [
+    { el, tier: 'signature' as const, name: '', shape: ENCHANTER_SHAPE[el as EnchanterId] as string, color: c.color },
+  ]),
+]
+
+/** A spell's glow. Expose is a pale scope (Ward's cyan read as ice). */
+// eslint-disable-next-line react-refresh/only-export-components
+export const fxColor = (b: Pick<Bolt, 'el' | 'shape' | 'color'>) => (b.el === 'ward' ? '#cfd6e4' : b.color)
+
+const CORNERS = ['tl', 'tr', 'bl', 'br']
+/** One corner of Aegis's armour on the frame. */
+const PLATE = 'M0 0 H58 L49 11 H19 Q11 11 11 19 V49 L0 58 Z'
+
+/** A warning that builds (Doom, Hex Bomb): no bar, no number. The rim's glow deepens and grows inward as `p` goes 0 to 1.
+ *  Painted once; only its opacity and scale change. */
+const Dread = ({ kind, p, late }: { kind: 'doom' | 'bomb'; p: number; late: boolean }) => (
+  <div className={`st-dread ${kind}${late ? ' late' : ''}`} style={{ '--p': Math.max(0, Math.min(1, p)).toFixed(3) } as Vars}>
+    <b />
+    <i />
+  </div>
+)
+
+/** Fixed spots for fairy dust around the edges (x%, y%, size), so it looks scattered, not tiled. */
+const DUST_SPOTS = [[3, 12, 13], [84, 5, 12], [39, 97, 9], [97, 58, 13], [22, 3, 11], [3, 70, 9], [72, 96, 12], [96, 22, 9], [8, 4, 8], [14, 95, 12], [61, 4, 9], [93, 88, 9], [4, 40, 10], [47, 3, 7], [96, 40, 7]]
+
 /** The Summoner's and Enchanter's statuses, on the frame of the half (never a shape in the middle, so nothing
- *  covers the drawing): Blight drips from the top edge, Expose cracks the corners, Jinx chains the top and bottom,
- *  Doom's clock drains around the border, a Hex Bomb's fuse burns along the top toward the bomb, Blood Rage flares
- *  from the sides, Siphon pulls life in, fairy dust glitters on the edges, and Intercept walls the frame in stone. */
+ *  covers the drawing). Each has its own place and shape, so colour is never the only difference:
+ *  Blight drips from the top, Jinx chains the top and bottom, Siphon roots the bottom corners, Blood Rage flames up
+ *  the sides, Aegis plates the corners, Expose sights in from the middle of each edge, dust sparkles around the edge, Intercept bricks it
+ *  in. Doom (smoke) and Hex Bomb (hot corners) close in from the rim as their time runs out. */
 export function ClassStatusFx({ side, view }: { side: Fid; view: CombatView }) {
   const hx = view.hex?.[side]
-  const doom = Math.max(hx?.doom ?? 0, view.doom[side] ?? 0)
+  const hexDoom = hx?.doom ?? 0
+  const doom = Math.max(hexDoom, view.doom[side] ?? 0)
   const dust = view.dust?.[side] ?? 0
   const bomb = hx?.bomb ?? 0
+  const aegis = view.aegisMs?.[side] ?? 0
+  const stored = view.aegisStored?.[side] ?? 0
   return (
     <div className="status-fx class-fx">
+      {doom > 0 && <Dread kind="doom" p={1 - doom / (hexDoom ? ENCH.DOOM_MS : DOOM_MS)} late={doom < 900} />}
+      {bomb > 0 && <Dread kind="bomb" p={1 - bomb / ENCH.BOMB_MS} late={bomb < 900} />}
       {(hx?.blight ?? 0) > 0 && (
         <div className="st-blight">
           <svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
@@ -392,85 +414,161 @@ export function ClassStatusFx({ side, view }: { side: Fid; view: CombatView }) {
         </div>
       )}
       {(view.exposed[side] ?? 0) > 0 && (
-        <div className="st-expose">
-          {['tl', 'tr', 'bl', 'br'].map((c) => (
+        // Under the scope: its hairs reach in from the middle of each edge and its ring cuts the corners, so the whole
+        // half reads as the sight picture while the middle stays clear.
+        <div className="st-scope">
+          {CORNERS.map((c) => (
             <svg key={c} className={c} viewBox="0 0 60 60" aria-hidden="true">
-              <path d="M0 2 L18 10 L24 4 L34 16 M18 10 L14 24 L22 30 M14 24 L2 30 M34 16 L48 14 M24 4 L30 0" />
+              <path className="dark" d="M0 0 H60 Q8 8 0 60 Z" />
+              <path className="rim" d="M60 1 Q9 9 1 60" />
+            </svg>
+          ))}
+          {['t', 'r', 'b', 'l'].map((c) => <b key={c} className={c}><i /><i /></b>)}
+        </div>
+      )}
+      {aegis > 0 && (
+        // What it has stored shows as light in the metal, and it burns brightest just before it fires back by itself.
+        <div className="st-plates whole" style={{ '--p': Math.max(1 - Math.exp(-stored / 6), stored ? 1 - aegis / 1200 : 0).toFixed(2) } as Vars}>
+          <u />
+          {stored > 0 && <em key={stored} />}
+          {CORNERS.map((c) => (
+            <svg key={c} className={c} viewBox="0 0 60 60" aria-hidden="true">
+              <path className="metal" d={PLATE} />
+              <path className="trim" d="M4 49 V14 Q4 4 14 4 H49" />
+              <circle cx="17" cy="17" r="2.6" />
             </svg>
           ))}
         </div>
       )}
       {hx?.jinxed && <div className="st-jinx"><b /><b /></div>}
-      {doom > 0 && <div className={`st-clock${doom < 1000 ? ' late' : ''}`} style={{ '--p': Math.min(1, doom / ENCH.DOOM_MS) } as Vars} />}
-      {bomb > 0 && (
-        <div className={`st-fuse${bomb < 1500 ? ' late' : ''}`} style={{ '--p': Math.min(1, bomb / ENCH.BOMB_MS), '--k': 1 + Math.min(0.25, (hx?.bombDmg ?? 0) / 200) } as Vars}>
-          <span className="fuse" />
-          <svg className="fuse-bomb" viewBox="0 0 40 40" aria-hidden="true">
-            <circle cx="20" cy="23" r="14" fill="#25212e" stroke="#ff5f6d" strokeWidth="1.5" />
-            <rect x="16" y="6" width="8" height="5" rx="1" fill="#4a4456" />
-            <path d="M20 16 L25 19 L25 26 L20 29 L15 26 L15 19 Z" fill="none" stroke="#ff8a94" strokeWidth="1.4" />
-          </svg>
+      {(hx?.rage ?? 0) > 0 && (
+        <div className="st-rage">
+          {['l', 'r'].map((c) => (
+            <svg key={c} className={c} viewBox="0 0 20 100" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 100 V2 Q5 10 4 18 Q10 12 9 4 Q15 18 9 30 Q8 34 11 34 Q15 32 15 26 Q20 42 12 54 Q10 58 13 58 Q17 57 18 51 Q21 72 11 84 Q8 92 9 100 Z" />
+              <path className="hot" d="M0 100 V24 Q5 32 4 42 Q9 46 5 58 Q10 66 6 78 Q4 90 5 100 Z" />
+            </svg>
+          ))}
         </div>
       )}
-      {(hx?.rage ?? 0) > 0 && <div className="st-rage" />}
-      {(hx?.siphon ?? 0) > 0 && <div className="st-siphon" />}
+      {(hx?.siphon ?? 0) > 0 && (
+        <div className="st-siphon">
+          {['bl', 'br'].map((c) => (
+            <svg key={c} className={c} viewBox="0 0 100 100" aria-hidden="true">
+              <path d="M0 100 Q18 92 22 74 Q25 56 14 40 M22 74 Q34 66 36 52 M0 92 Q10 78 8 60 Q7 44 2 34 M0 100 Q26 98 44 88 Q60 80 78 88 M44 88 Q50 76 62 72 M20 97 Q50 99 92 97" />
+            </svg>
+          ))}
+        </div>
+      )}
       {(hx?.purge ?? 0) > 0 && <div className="st-purge" />}
-      {dust > 0 && <div className={`st-dust n${Math.min(3, dust)}`} />}
+      {dust > 0 && (
+        <div className="st-dust">
+          {DUST_SPOTS.slice(0, Math.round((DUST_SPOTS.length * Math.min(dust, DUST_MAX)) / DUST_MAX)).map(([x, y, s], k) => (
+            <i key={k} style={{ left: `${x}%`, top: `${y}%`, '--s': `${s}px`, '--d': `${-(k % 5) * 0.35}s` } as Vars} />
+          ))}
+        </div>
+      )}
       {(view.intercept?.[side] ?? 0) > 0 && <div className="st-wall" />}
     </div>
   )
 }
 
-/** A familiar's face for its power chip while it's out (big simple shapes, like the 3D models). */
+/** The words the fight floats over you when you cast something on yourself. */
+const SELF_CAST = /^(Siphon!|Aegis!|Blood Rage!|Hasten!|Shroud!|Purge)/
+
+/** What you do to yourself, shown the moment it happens (read off the fight's own "+12" and "Aegis!" floats, so it can
+ *  only show when it really applied). A self-cast closes a ring of its colour on the frame; a heal lifts green sparks up
+ *  the sides, more for more HP; lifesteal first drags red drops across from their side, then the green comes up. */
+export function SelfFx({ side, view }: { side: Fid; view: CombatView }) {
+  const leeching = (view.hex?.[side]?.siphon ?? 0) > 0
+  return (
+    <div className="self-fx">
+      {view.floats.map((f) => {
+        if (f.side !== side) return null
+        const hp = /^\+(\d+)/.exec(f.text)
+        if (hp) return <Heal key={f.id} id={f.id} amount={+hp[1]} leech={leeching && f.color === ENCHANTER_CHARGES.blight.color} mine={side === 'player'} />
+        if (SELF_CAST.test(f.text)) return <i key={f.id} className="self-ring" style={{ color: f.text === 'Aegis!' ? '#ffd98a' : f.color }} />
+        if (f.text === 'Doom popped!') return <i key={f.id} className="doom-snap" />
+        return null
+      })}
+      {view.notes.map((n) => (n.side === side && n.name === 'Doom!' ? <i key={n.id} className="doom-snap" /> : null))}
+    </div>
+  )
+}
+
+/** Memoized: the fight redraws 40 times a second, a heal's sparks only need laying out once. `leech` is fixed when it
+ *  starts, so a Siphon running out mid-effect doesn't change it. */
+const Heal = memo(function Heal({ id, amount, leech, mine }: { id: number; amount: number; leech: boolean; mine: boolean }) {
+  const [steal] = useState(leech)
+  const n = Math.max(2, Math.min(10, Math.round(amount / 2.5)))
+  const at = (k: number, m: number) => (((id * 37 + k * 61) % 97) / 97) * m
+  return (
+    <div className={`heal-fx${steal ? ' steal' : ''}`} style={{ '--big': Math.min(1, 0.45 + amount / 40) } as Vars}>
+      <b />
+      {steal && Array.from({ length: Math.min(6, n) }, (_, k) => <i key={`d${k}`} className="drop" style={{ '--y': `${18 + at(k, 46)}%`, '--from': mine ? '100cqw' : '-18px', '--go': `${(mine ? -1 : 1) * (52 + at(k + 3, 30))}cqw`, '--d': `${k * 45}ms` } as Vars} />)}
+      {Array.from({ length: n }, (_, k) => <i key={k} className="spark" style={{ [k % 2 ? 'right' : 'left']: `${1 + at(k, 9)}%`, '--s': `${9 + at(k + 5, 9)}px`, '--d': `${(steal ? 300 : 0) + at(k + 9, 260)}ms` } as Vars} />)}
+    </div>
+  )
+})
+
+/** A familiar's emblem for its power chip. Five different outlines that still read at 34px: a wolf mask head-on, a horned
+ *  dragon in profile, a golem's shoulders, a winged fairy, a raven's beak. Flat facets in a few tones, like the models. */
 export function FamiliarFace({ id }: { id: FamiliarId }) {
-  switch (id) {
-    case 'wolf':
-      return (
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M5 4 L12 11 L20 11 L27 4 L27 16 Q27 23 16 29 Q5 23 5 16 Z" fill="#b9c6de" />
-          <path d="M8 8 L11 12 M24 8 L21 12" stroke="#6a7896" strokeWidth="1.4" />
-          <path d="M11 22 Q16 30 21 22 Q16 25 11 22 Z" fill="#e9eef8" />
-          <path d="M8 15 L13 17 L8 18 Z M24 15 L19 17 L24 18 Z" fill="#1c2236" />
-          <path d="M14 22 L16 25 L18 22 Z" fill="#1c2236" />
-        </svg>
-      )
-    case 'dragon':
-      return (
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M6 3 L11 12 M26 3 L21 12" stroke="#ffd0a0" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M7 12 Q16 6 25 12 L26 20 Q22 29 16 29 Q10 29 6 20 Z" fill="#ff5f57" />
-          <path d="M9 16 L14 18 L10 19 Z M23 16 L18 18 L22 19 Z" fill="#ffe14d" />
-          <circle cx="13.5" cy="25" r="1.1" fill="#5a0a08" /><circle cx="18.5" cy="25" r="1.1" fill="#5a0a08" />
-        </svg>
-      )
-    case 'golem':
-      return (
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M6 6 L26 5 L28 25 L16 29 L4 25 Z" fill="#c49a5c" />
-          <path d="M6 13 H26" stroke="#7a5a33" strokeWidth="2.6" />
-          <rect x="9" y="15" width="5" height="3" fill="#ffb347" /><rect x="18" y="15" width="5" height="3" fill="#ffb347" />
-          <path d="M11 23 H21" stroke="#5a4020" strokeWidth="1.6" />
-          <path d="M18 6 L16 10 L19 12" fill="none" stroke="#7a5a33" strokeWidth="1" />
-        </svg>
-      )
-    case 'fairy':
-      return (
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M16 15 Q5 2 2 9 Q3 17 16 17 Z M16 15 Q27 2 30 9 Q29 17 16 17 Z" fill="#ffe0f3" opacity="0.9" />
-          <circle cx="16" cy="19" r="8" fill="#ff9ad5" />
-          <circle cx="13" cy="18.5" r="1.4" fill="#3a1030" /><circle cx="19" cy="18.5" r="1.4" fill="#3a1030" />
-          <path d="M13.5 22.5 Q16 24.5 18.5 22.5" fill="none" stroke="#3a1030" strokeWidth="1.1" strokeLinecap="round" />
-          <path d="M16 7 L16.8 9.6 L19 10 L16.8 10.6 L16 13 L15.2 10.6 L13 10 L15.2 9.6 Z" fill="#fff" />
-        </svg>
-      )
-    case 'raven':
-      return (
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M4 18 Q4 6 15 5 Q24 5 25 13 L31 16 L25 18 Q22 27 13 27 Q4 26 4 18 Z" fill="#3a2e5e" />
-          <path d="M25 13 L31 16 L25 18 Z" fill="#d6c27a" />
-          <circle cx="18" cy="13" r="2.4" fill="#c8bcff" /><circle cx="18.4" cy="12.8" r="1" fill="#120c1c" />
-          <path d="M6 12 Q10 7 15 7" fill="none" stroke="#9a86ff" strokeWidth="1" />
-        </svg>
-      )
-  }
+  return <svg viewBox="0 0 32 32" aria-hidden="true">{FACES[id]}</svg>
+}
+const FACES: Record<FamiliarId, ReactElement> = {
+  wolf: (
+    <>
+      <path d="M4 2 L12 8.5 H20 L28 2 L28.5 14 L31.5 20 L25 23 L16 31 L7 23 L0.5 20 L3.5 14 Z" fill="#7585a8" />
+      <path d="M12 8.5 H20 L22 15 L16 19 L10 15 Z" fill="#a9b8d6" />
+      <path d="M6 6.5 L10.6 10.3 L6.4 13 Z M26 6.5 L21.4 10.3 L25.6 13 Z" fill="#2c3550" />
+      <path d="M16 15 L20.5 21 L16 30 L11.5 21 Z" fill="#eef3fc" />
+      <path d="M5.8 14.6 L13 18 L8.6 19.4 Z M26.2 14.6 L19 18 L23.4 19.4 Z" fill="#ffd45e" />
+      <path d="M13 21 H19 L16 24.6 Z" fill="#141a2a" />
+    </>
+  ),
+  dragon: (
+    <>
+      <path d="M19 9.5 L11 6.5 L1 7.5 L9.5 10.5 L14 13.5 Z M23 9.5 L18 3.5 L9 1 L14.5 6 L18 10.5 Z" fill="#ffdba8" />
+      <path d="M14 13.5 L9.5 10.5 L1 7.5 L10 8.6 L18 10.5 Z M18 10.5 L14.5 6 L9 1 L16 5.2 L21 9.8 Z" fill="#d99a5c" />
+      <path d="M1 30 Q2 14 12 10 Q20 7 25 11 L31 15 Q32 19 28 20 L20 20.5 L18 23 L27 25 Q26 29 20 29 L12 27 L11 31 Z" fill="#c9302c" />
+      <path d="M12 10 Q20 7 25 11 L31 15 L17 14.5 L8 20 Q8 13 12 10 Z" fill="#ff6f5c" />
+      <path d="M17.5 13 L24 15.2 L18.5 17.4 Z" fill="#ffe96b" />
+      <path d="M21 20.4 L22.6 23.4 L24.2 20.2 Z M26 20.2 L27 22.6 L28.4 19.9 Z" fill="#fff" />
+    </>
+  ),
+  golem: (
+    <>
+      <path d="M0.5 31 L1.5 19 L8 14 H24 L30.5 19 L31.5 31 Z" fill="#86653c" />
+      <path d="M1.5 19 L8 14 L11 20 L6 25 Z M30.5 19 L24 14 L21 20 L26 25 Z" fill="#c79e62" />
+      <path d="M9 4 L14 1.5 L21 2 L25 7.5 L24 15 L19.5 18.5 L11.5 18 L7.5 13 Z" fill="#dcb67c" />
+      <path d="M7.5 13 L8.2 8.4 L14.5 9.8 L16 7.6 L17.8 9.6 L24.8 7.6 L24 15 L19.5 18.5 L11.5 18 Z" fill="#b48a50" />
+      <path d="M9.4 9.4 L14.8 10.8 L14 13.6 L10 13 Z M23.4 9 L17.8 10.6 L18.4 13.4 L22.8 12.6 Z" fill="#2a1c0c" />
+      <path d="M10.8 10.8 L13.6 11.4 L13.1 12.7 L11 12.4 Z M22 10.4 L19 11.2 L19.3 12.6 L21.6 12.2 Z" fill="#ffc24d" />
+      <path d="M12 15.6 H20.4 L19 16.9 H13.2 Z" fill="#5a4022" />
+      <path d="M9 4 L14 1.5 L17 1.7 L13.6 4.6 L10.4 6.4 Z" fill="#7fa650" />
+      <path d="M16 20 L20 24.5 L16 29 L12 24.5 Z" fill="#ffb63d" />
+    </>
+  ),
+  fairy: (
+    <>
+      <path d="M15 16 Q8 0 1 4 Q-1 14 14 19 Z M17 16 Q24 0 31 4 Q33 14 18 19 Z" fill="#ffe1f2" />
+      <path d="M14 18 Q4 17 4 25 Q8 30 15 21 Z M18 18 Q28 17 28 25 Q24 30 17 21 Z" fill="#ff9ad5" />
+      <path d="M16 13 L20.5 25 L16 31 L11.5 25 Z" fill="#c23c86" />
+      <circle cx="16" cy="10" r="4.2" fill="#ffe9d2" />
+      <path d="M14 9.6 H15 V11.6 H14 Z M17 9.6 H18 V11.6 H17 Z" fill="#5c1240" />
+      <path d="M11.6 10.5 Q11 4.6 16 3 Q21 4.6 20.4 10.5 Q18.6 7.6 16 7.6 Q13.4 7.6 11.6 10.5 Z" fill="#c23c86" />
+    </>
+  ),
+  raven: (
+    <>
+      <path d="M1 31 L2 18 Q3 4 14 3 Q22 3 24 10 L22.5 17 L18 19.5 L20 24 L15.5 23 L16 28 L12 26 L11 31 Z" fill="#463a82" />
+      <path d="M2 18 Q3 4 14 3 Q19 3 21.5 5.5 Q10 6 7 18 L3.6 23 Z" fill="#8371e0" />
+      <path d="M13 3.2 L5 0.6 L7.6 4.4 L1.4 4.8 L5.4 7.8 L0.4 11 L4 12 Q6 5.4 13 3.2 Z" fill="#5d4fb0" />
+      <path d="M22 6.5 L31.8 14.6 L25 17 L20.5 17.4 Q24 12 22 6.5 Z" fill="#aab2c8" />
+      <path d="M23 13 L31.8 14.6 L25 17 L20.5 17.4 Q22.4 15.4 23 13 Z" fill="#6c748c" />
+      <path d="M14.5 9.6 L20 10.2 L17 12.8 Z" fill="#fff" />
+      <path d="M8 18 L12 20 L9.5 23.5 M13 17.5 L15.5 19" fill="none" stroke="#8371e0" strokeWidth="1.2" />
+    </>
+  ),
 }

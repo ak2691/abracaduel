@@ -6,7 +6,7 @@ import { type Bolt, type CombatView, type Fid, type Side } from './combat'
 import { COMBO_CHARGES, COMBO_MIX, COUNTER, ELEMENTS, PUNCHES, QUICK, chargeInfo, isMixCounter, shapesFor } from './spells'
 import { bake } from './raster'
 import { loadFxTextures } from './fxTextures'
-import { ClassStatusFx, classArt, classImpact } from './classFx2d'
+import { CLASS_LOOKS, ClassStatusFx, SelfFx, classArt, classImpact, fxColor } from './classFx2d'
 
 const COUNT = { light: 6, heavy: 14, signature: 30 }
 /** A combo's impact uses both of its elements' particles. */
@@ -25,11 +25,18 @@ function rng(seed: number) {
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>
 
+/** A Hex Bomb going off isn't a projectile: the target's own rim warns them (classImpact, bomb-rush). In team fights
+ *  the other fighters have no rim on your screen, so there it still flies. */
+const rimOnly = (b: Bolt, team: boolean) => b.shape === 'bomb_pop' && (!team || b.to === 'player')
+
+/** Expose doesn't fly either: a scope settles on the target over its flight time and locks as it hits (classImpact). */
+const inPlace = (b: Bolt, team: boolean) => rimOnly(b, team) || (b.el === 'ward' && b.kind === 'hit' && (!team || b.to === 'player'))
+
 /** The flying spells, over both halves: an element projectile from your half to theirs. */
 export function BoltLayer({ bolts, team = false }: { bolts: Bolt[]; team?: boolean }) {
   return (
     <div className="bolt-layer">
-      {bolts.filter((b) => !b.parried).map((b) => (
+      {bolts.filter((b) => !b.parried && !inPlace(b, team)).map((b) => (
         b.shape === 'battlements' && b.kind === 'hit' ? (
           <QuakeRun key={b.id} b={b} team={team} />
         ) : (
@@ -126,7 +133,7 @@ function FlyingBolt({ b, team }: { b: Bolt; team: boolean }) {
   }, [team, b.by, b.to])
   const aside = path && b.to !== 'player' && b.by !== 'player' // not yours, not at you: smaller, out of the way
   return (
-    <div ref={ref} className={`bolt from-${b.from} ${b.kind} tier-${b.tier} el-${b.el} ${path ? 'path' : ''} ${aside ? 'aside' : ''}`} style={{ color: b.color, '--fly': `${b.fly}ms`, animationDelay: `-${since}ms`, ...path } as Vars}>
+    <div ref={ref} className={`bolt from-${b.from} ${b.kind} tier-${b.tier} el-${b.el} ${path ? 'path' : ''} ${aside ? 'aside' : ''} ${b.el === 'raven' ? (b.name === 'Swoop' ? 'swoop' : 'peck') : ''}`} style={{ color: fxColor(b), '--fly': `${b.fly}ms`, animationDelay: `-${since}ms`, ...path } as Vars}>
       <i className="speedlines" aria-hidden="true" />
       <Projectile b={b} />
     </div>
@@ -511,6 +518,31 @@ function projectileArt(b: Bolt): ReactElement | null {
         <path d="M44 60 L80 54 M48 30 L70 28" fill="none" stroke="#3a3450" strokeWidth="0.35" opacity="0.6" />
       </>
     )
+  else if (el === 'time')
+    // Doom: a grainy pale skull, in the Time charge's yellow (Dec 19): old gold bone, burnt sockets with hot glints, amber smoke.
+    art = (
+      <>
+        {defs('#b8780e', '#ffd166')}
+        <defs>
+          <radialGradient id={`${id}1`} cx="0.4" cy="0.3" r="0.75">{stops([[0, '#fff0c2'], [0.55, '#d9a83c'], [1, '#5c3a0c']])}</radialGradient>
+          <radialGradient id={`${id}2`} cx="0.5" cy="0.7" r="0.6">{stops([[0, '#ffc64a'], [0.6, '#a8640a', 0.8], [1, '#3a1c00', 0]])}</radialGradient>
+        </defs>
+        <path d="M0 50 Q26 26 50 32 L50 68 Q26 74 0 50 Z" fill={trail} opacity="0.6" filter={warp} />
+        <g className="upright">
+          <ellipse cx="64" cy="42" rx="30" ry="34" fill={g(2)} filter={warp} />
+          <path d="M64 16 Q90 16 92 42 Q93 55 83 59 L82 72 Q74 80 64 80 Q54 80 46 72 L45 59 Q35 55 36 42 Q38 16 64 16 Z" fill={g(1)} filter={grain} />
+          <ellipse cx="54" cy="45" rx="7.5" ry="8.5" fill="#1a0e02" filter={fine} />
+          <ellipse cx="74" cy="45" rx="7.5" ry="8.5" fill="#1a0e02" filter={fine} />
+          <circle cx="55" cy="46" r="2.4" fill="#ffb31a" filter={blur} />
+          <circle cx="75" cy="46" r="2.4" fill="#ffb31a" filter={blur} />
+          <circle cx="55" cy="46" r="0.9" fill="#fff3c4" />
+          <circle cx="75" cy="46" r="0.9" fill="#fff3c4" />
+          <path d="M61 59 L64 52.6 L67 59 Z" fill="#241302" />
+          <path d="M53 68.4 h22 M58 65 v7 M63 65 v7 M68 65 v7 M73 65 v7" fill="none" stroke="#3a2206" strokeWidth="0.5" />
+          <path d="M44 28 Q50 20 60 18" fill="none" stroke="#ffffff" strokeWidth="0.4" opacity="0.6" />
+        </g>
+      </>
+    )
   else if (el === 'U')
     // Doom: a grainy pale skull, deep shadow sockets with violet glints, ghost fire licking up behind it.
     art = (
@@ -605,7 +637,8 @@ async function bakeLayers(key: string, svg: SVGSVGElement, color: string): Promi
   return layers
 }
 
-const lookKey = (b: Pick<Bolt, 'kind' | 'el' | 'tier' | 'shape' | 'color'>) => `${b.kind}|${b.el}|${b.tier}|${b.shape ?? ''}|${b.color}`
+// Swoop is in the key: it matches Peck in everything else, and the two used to show the same cached picture.
+const lookKey = (b: Pick<Bolt, 'kind' | 'el' | 'tier' | 'shape' | 'color' | 'name'>) => `${b.kind}|${b.el}|${b.tier}|${b.shape ?? ''}|${b.color}|${b.name === 'Swoop' ? 'swoop' : ''}`
 /** Every spell look a fight can throw (the same kind, tier and color rules as combat.ts). */
 function allLooks(): Bolt[] {
   const out: Bolt[] = []
@@ -617,6 +650,8 @@ function allLooks(): Bolt[] {
       const tier: Bolt['tier'] = p === 0 || shape === QUICK ? 'light' : p === 1 || shape === COUNTER || el === 'A' ? 'heavy' : 'signature'
       out.push({ id: -1 - out.length, from: 'player', by: 'player', to: 'enemy', name: '', color: chargeInfo(el).color, kind, el, shape, tier, fly: 0, t: 0 })
     }
+  // Dec 19: the Summoner's and Enchanter's looks too (their first throw used to bake mid-fight).
+  for (const l of CLASS_LOOKS) out.push({ id: -1 - out.length, from: 'player', by: 'player', to: 'enemy', kind: 'hit', fly: 0, t: 0, ...l })
   return out.filter((b, i, a) => a.findIndex((x) => lookKey(x) === lookKey(b)) === i)
 }
 /** Bakes every spell look in the background, one at a time, as soon as the fight page opens (Dec 5): a look's first
@@ -650,16 +685,17 @@ function Projectile({ b }: { b: Bolt }) {
   const key = lookKey(b)
   const [layers, setLayers] = useState(() => LAYERS.get(key))
   const ref = useRef<HTMLDivElement>(null)
+  const glow = fxColor(b)
   useLayoutEffect(() => {
     if (layers) return
     const svg = ref.current?.querySelector('svg')
     if (!svg) return
     let live = true
-    bakeLayers(key, svg, b.color).then((l) => live && setLayers(l))
+    bakeLayers(key, svg, glow).then((l) => live && setLayers(l))
     return () => {
       live = false
     }
-  }, [key, layers, b.color])
+  }, [key, layers, glow])
   if (layers)
     return (
       <div className="projectile baked" aria-hidden="true">
@@ -825,7 +861,7 @@ function Impact({ b, landed = false }: { b: Bolt; landed?: boolean }) {
 
   return (
     // A Lob lands: "Slow" before its name, same size as a normal hit (Dec 3).
-    <div className={`impact ${b.kind} tier-${b.tier}`} style={{ color: b.color, '--d': d(), '--fly': d() } as Vars}>
+    <div className={`impact ${b.kind} tier-${b.tier}`} style={{ color: fxColor(b), '--d': d(), '--fly': d() } as Vars}>
       <div className="impact-flash" />
       {parts}
       <span className="impact-name">{b.kind === 'counter' ? 'Countered!' : b.lobK ? `Slow ${b.name}` : b.name}</span>
@@ -852,7 +888,6 @@ export function StatusFx({ side, view }: { side: Fid; view: CombatView }) {
       {view.burning[side] && <div className="st-burn" />}
       {view.regen[side] && <div className="st-regen" />}
       {view.chill[side] > 0 && <div className="st-chill" />}
-      {(view.aegisMs?.[side] ?? 0) > 0 && <div className="st-aegis" />}
       {view.shroud[side] > 0 && <div className="st-shroud" />}
       {view.fog[side] > 0 && <div className="st-steam" />}
       {view.storm[side] && (
@@ -883,6 +918,7 @@ export function StatusFx({ side, view }: { side: Fid; view: CombatView }) {
         </div>
       )}
       <ClassStatusFx side={side} view={view} />
+      <SelfFx side={side} view={view} />
     </div>
   )
 }
@@ -967,9 +1003,6 @@ function special(b: Bolt, r: () => number, parts: ReactElement[], delay: number)
   const k = () => parts.length
   const d = (extra = 0) => `${delay + extra}ms`
   switch (b.shape) {
-    case 'aegis': // a dome of light settles over the caster
-      parts.push(<div key={k()} className="fx-aegis" style={{ '--d': d() } as Vars} />)
-      break
     case 'mirror': // a glassy sheen sweeps across
       parts.push(<div key={k()} className="fx-mirror" style={{ '--d': d() } as Vars} />)
       break

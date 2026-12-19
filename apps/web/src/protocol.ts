@@ -1,6 +1,6 @@
 // Messages between the browser and the game server (one WebSocket per player, JSON).
 import type { ClassId } from './classes'
-import type { CombatView, Fid, Side } from './combat'
+import type { CombatView, Fid, HexView, Side } from './combat'
 
 export const CLASS_IDS: readonly ClassId[] = ['elementalist', 'summoner', 'enchanter']
 
@@ -9,17 +9,19 @@ export const TEAM_MAX = 2
 export const HP_MIN = 50 // Nov 25: was 100; custom games set any whole number in range
 export const HP_MAX = 700 // Nov 25: was 600
 
-/** A Wardrobe look on the wire: which option of each list (arena3d/wizardLooks.ts packLook), so nothing free-form
- *  can be sent to other players. Never saved or logged. */
-export type LookCode = number[]
-/** The arenas a match can be played in (names and looks: arena3d/arenaMaps.ts). */
+/** A wizard's look: which school it wears (public/wizards). A new player gets one at random and keeps it. */
+export const LOOKS = ['F', 'I', 'W', 'E', 'L', 'A', 'U'] as const
+export type Look = (typeof LOOKS)[number]
+export const isLook = (x: unknown): x is Look => LOOKS.includes(x as Look)
+/** The places a match can be set in: the picture behind the room and the results. */
 export const MAP_IDS = ['tower', 'lake', 'ember', 'grave'] as const
 export type MapId = (typeof MAP_IDS)[number]
-export const LOOK_PARTS = 8
-export const isLookCode = (x: unknown): x is LookCode => Array.isArray(x) && x.length === LOOK_PARTS && x.every((n) => Number.isInteger(n) && n >= 0 && n < 32)
+
+/** Enchanter: Push = Curse, Pull = Buff, Drop = Detonate. Summoner's Pack: Rally or Intercept. */
+export type HandCmd = 'push' | 'pull' | 'drop' | 'rally' | 'intercept'
 
 export type ClientMsg =
-  | { t: 'hello'; token: string; look?: LookCode } // first message: who you are (kept across refreshes, so you can rejoin); look = your Wardrobe look
+  | { t: 'hello'; token: string; look?: Look; cls?: ClassId } // first message: who you are (kept across refreshes, so you can rejoin)
   | { t: 'create' }
   | { t: 'join'; code: string }
   | { t: 'ready' }
@@ -29,7 +31,7 @@ export type ClientMsg =
   | { t: 'team' } // switch to the other team (lobby only)
   | { t: 'hp'; seat: number; hp: number } // host only: a player's max HP for the next match
   | { t: 'map'; map: MapId | null } // host only: the next match's map (null = random each time)
-  | { t: 'cls'; cls: ClassId } // your class for the next match (lobby only)
+  | { t: 'cls'; cls: ClassId } // your class from now on: queued matches, new rooms, and your seat if you're in a lobby
   // What your browser recognized. The server decides what it does (charge, ready, throw, fizzle)
   // and relays the results to the others so they can read you:
   | { t: 'sign'; el: string } // a held letter that is an element
@@ -38,7 +40,8 @@ export type ClientMsg =
   | { t: 'cleared' } // a stroke too short to count (just settling the hand)
   | { t: 'aim'; target: Fid | null } // team fights: who your next throw goes to, as you see them ('enemy', 'enemy2', 'ally'; null = default)
   | { t: 'pull' } // a super's pull back started (the server times it)
-  | { t: 'push' } // a push toward the camera (a super's hold is timed on the server, from its 'pulled')
+  | { t: 'push'; snap?: boolean; arc?: boolean } // a push toward the camera (a super's hold is timed on the server, from its 'pulled'); snap = thrown with a drop, arc = with a lift
+  | { t: 'cmd'; cmd: HandCmd } // Dec 19: a class's own hand move on its readied spell
   | { t: 'parry' } // both hands pushed at once
   | { t: 'uncharge' } // an open hand held while charged (nothing drawn): drop the charge
   // Quick match: join or leave the queue; answer "Match found". In a party of 2, only the leader queues (2v2).
@@ -97,7 +100,7 @@ export interface SeatInfo {
   here: boolean // connected
   name?: string // signed in: their wizard name (guests have none)
   portrait?: string
-  look?: LookCode // their Wardrobe look
+  look?: Look
   cls?: ClassId // their chosen wizard class
 }
 
@@ -134,4 +137,6 @@ export interface StateFields extends CombatView {
 /** Fields that count down (ms left). On the wire they're end times on the server's clock (0 = none), so they
  *  stay the same between events and aren't resent; the browser counts them down itself. */
 // `power` is sent the same way: for each weakened element, the time it's back to full power (POWER_DECAY_MS per 30%).
-export const COUNTDOWNS = ['silenced', 'chillMs', 'fizzled', 'staggered', 'locked', 'recover', 'doom', 'shroud', 'guard', 'exposed', 'soaked', 'grounded', 'aegisMs', 'blessed', 'fog', 'noHeal', 'glacier'] as const satisfies readonly (keyof CombatView)[]
+export const COUNTDOWNS = ['silenced', 'chillMs', 'fizzled', 'staggered', 'locked', 'recover', 'doom', 'shroud', 'guard', 'exposed', 'soaked', 'grounded', 'aegisMs', 'blessed', 'fog', 'noHeal', 'glacier', 'intercept'] as const satisfies readonly (keyof CombatView)[]
+/** The Enchanter's clocks inside `hex`, sent as end times too. */
+export const HEX_COUNTDOWNS = ['bomb', 'blight', 'siphon', 'rage', 'doom', 'purge'] as const satisfies readonly (keyof HexView)[]

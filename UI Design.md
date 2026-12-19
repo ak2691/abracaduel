@@ -25,7 +25,7 @@ How the game looks and reads on screen (updated Dec 16, 2026). Recognition notes
 ## Clean HUD rules
 - **Nothing appearing ever moves the HUD:** every HUD row has fixed height and fixed slots.
 - **Only must-have info**, nothing hidden behind "+N", never rely on color alone.
-- **Corners layout (3D):** you top-left, foe top-right (mirrored), status icons (`statusIcons.ts`, custom line icons) on each name row, your power chips under your bar, no foe power meters.
+- **Fight layout:** you top-left, foe top-right (mirrored), status icons (`statusIcons.ts`, custom line icons) on each name row, your power chips under your bar, no foe power meters.
 - **Static things keep their size:** health bars never shrink when icons or chips appear.
 - **"Can't act" goes on your hand** (draining ring + short word).
 - **The camera turns off on the results page** and back on for the next fight.

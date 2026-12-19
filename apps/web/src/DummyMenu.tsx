@@ -5,7 +5,6 @@ import type { ClassId } from './classes'
 import { LOB_MIN_MS, LOB_PULL_MS } from './combat'
 import { DummySpells } from './DummySpells'
 import { ALL_DUMMY_SPELLS, CAST_PCT, GAP_MS, SPELL_PCT, type DummyAids, type DummyPace } from './settings'
-import { COUNTERS_ON } from './spells'
 
 const CLASS_TILES: { id: ClassId; name: string; icon: ReactNode }[] = [
   { id: 'elementalist', name: 'Elementalist', icon: <path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z" /> },
@@ -95,7 +94,6 @@ export const DummyMenu = memo(function DummyMenu(props: {
         </div>
         <h3 className="dz-h">Help</h3>
         <div className="dz-rows">
-          {COUNTERS_ON && <SwitchRow label="Counter hint" on={aids.hint} onChange={(on) => setAids({ ...aids, hint: on })} />}
           <SwitchRow label="Parry timer" on={aids.parryTimer} onChange={(on) => setAids({ ...aids, parryTimer: on })} />
         </div>
         <h3 className="dz-h">Dummies</h3>

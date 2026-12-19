@@ -1,4 +1,5 @@
 // Player settings saved between visits (home Settings panel and the in-game Esc menu).
+import { LOOKS, isLook, type Look } from './protocol'
 import type { ClassId } from './classes'
 import type { Hand } from './recognition'
 import { COMBOS_ON, COMBO_SHAPE, elementOn, SIGNATURE, shapesFor } from './spells'
@@ -63,50 +64,8 @@ export function setPushGrowth(v: number) {
 }
 
 
-// 3D spell flight trails: Clean (default, low clutter for 2v2/3v3), Full (dense particles), or Off (no flight trails).
-export type TrailSetting = 'clean' | 'full' | 'off'
-const TRAILS_KEY = 'spells-trails'
-let trailSetting: TrailSetting = (() => {
-  try {
-    const v = localStorage.getItem(TRAILS_KEY)
-    return v === 'full' || v === 'off' ? v : 'clean'
-  } catch {
-    return 'clean'
-  }
-})()
-export const getTrailSetting = () => trailSetting
-export function setTrailSetting(v: TrailSetting) {
-  trailSetting = v
-  try {
-    localStorage.setItem(TRAILS_KEY, v)
-  } catch {
-    /* not saved */
-  }
-}
-// 3D effect particles (Dec 12): how many particles every spell effect draws. High is the full look; Low thins
-// them for slower devices or calmer fights.
-export type ParticleSetting = 'low' | 'medium' | 'high'
-const PARTICLES_KEY = 'spells-particles'
-let particleSetting: ParticleSetting = (() => {
-  try {
-    const v = localStorage.getItem(PARTICLES_KEY)
-    return v === 'low' || v === 'medium' ? v : 'high'
-  } catch {
-    return 'high'
-  }
-})()
-export const getParticleSetting = () => particleSetting
-export function setParticleSetting(v: ParticleSetting) {
-  particleSetting = v
-  try {
-    localStorage.setItem(PARTICLES_KEY, v)
-  } catch {
-    /* not saved */
-  }
-}
-
 // Dec 17: an on-screen frame counter in fights. 'fps': just the frame rate; 'full': where the time goes
-// (3D, page, hand tracking). ?fps in the address still forces 'full' (perfStats.ts).
+// (page, hand tracking). ?fps in the address still forces 'full' (perfStats.ts).
 export type FpsSetting = 'off' | 'fps' | 'full'
 export const FPS_KEY = 'spells-fps'
 export function loadFpsSetting(): FpsSetting {
@@ -120,27 +79,6 @@ export function loadFpsSetting(): FpsSetting {
 export function saveFpsSetting(v: FpsSetting) {
   try {
     localStorage.setItem(FPS_KEY, v)
-  } catch {
-    /* not saved */
-  }
-}
-
-// Dec 17: the arena's frame rate. 60 is the full rate; 30 draws every other screen frame, leaving the GPU to hand
-// tracking (phones share one chip between the two). Read live every frame.
-export type FrameCap = 60 | 30
-const FRAME_CAP_KEY = 'spells-frame-cap'
-let frameCap: FrameCap = (() => {
-  try {
-    return localStorage.getItem(FRAME_CAP_KEY) === '30' ? 30 : 60
-  } catch {
-    return 60
-  }
-})()
-export const getFrameCap = () => frameCap
-export function setFrameCap(v: FrameCap) {
-  frameCap = v
-  try {
-    localStorage.setItem(FRAME_CAP_KEY, String(v))
   } catch {
     /* not saved */
   }
@@ -233,6 +171,23 @@ export function saveDummyClass(cls: ClassId) {
   }
 }
 
+const ONLINE_CLASS_KEY = 'spells-online-class' // the class you queue and join rooms with
+export function loadOnlineClass(): ClassId {
+  try {
+    const v = localStorage.getItem(ONLINE_CLASS_KEY)
+    return v === 'summoner' || v === 'enchanter' ? v : 'elementalist'
+  } catch {
+    return 'elementalist'
+  }
+}
+export function saveOnlineClass(cls: ClassId) {
+  try {
+    localStorage.setItem(ONLINE_CLASS_KEY, cls)
+  } catch {
+    /* not saved */
+  }
+}
+
 const DUMMY_PACE_KEY = 'spells-dummy-pace'
 export const CAST_PCT = { min: 50, max: 200 }
 export const GAP_MS = { min: 500, max: 8000, def: 2600 }
@@ -260,14 +215,14 @@ export function saveDummyPace(p: DummyPace) {
   }
 }
 
-// Training dummy aids: show the element that counters its charge, and the parry timing rings.
+// Training dummy aid: the parry timing rings.
 const DUMMY_AIDS_KEY = 'spells-dummy-aids'
-export type DummyAids = { hint: boolean; parryTimer: boolean }
+export type DummyAids = { parryTimer: boolean }
 export function loadDummyAids(): DummyAids {
   try {
-    return { hint: false, parryTimer: true, ...JSON.parse(localStorage.getItem(DUMMY_AIDS_KEY) ?? '{}') }
+    return { parryTimer: true, ...JSON.parse(localStorage.getItem(DUMMY_AIDS_KEY) ?? '{}') }
   } catch {
-    return { hint: false, parryTimer: true }
+    return { parryTimer: true }
   }
 }
 export function saveDummyAids(a: DummyAids) {
@@ -326,4 +281,20 @@ export function saveGuideDone() {
   } catch {
     /* not saved */
   }
+}
+
+// Your wizard: a random school the first time, then always the same one.
+const LOOK_KEY = 'spells-wizard-look'
+let myLook: Look | null = null // also kept here, so it holds for the visit where storage is off
+export function loadMyLook(): Look {
+  if (myLook) return myLook
+  try {
+    const v = localStorage.getItem(LOOK_KEY)
+    if (isLook(v)) return (myLook = v)
+    myLook = LOOKS[Math.floor(Math.random() * LOOKS.length)]
+    localStorage.setItem(LOOK_KEY, myLook)
+  } catch {
+    myLook ??= LOOKS[Math.floor(Math.random() * LOOKS.length)]
+  }
+  return myLook
 }

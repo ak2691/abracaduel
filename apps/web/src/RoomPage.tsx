@@ -1,15 +1,12 @@
 // A room (Dec 12, "Face-off"): everyone in it stands in the arena, team against team, with empty rings for open seats.
-// Nothing here is live 3D: the arena is a saved image and each wizard a picture drawn once (wizardStill.ts).
+// The arena and every wizard are still pictures.
 import { memo, useEffect, useRef, useState } from 'react'
 import { Chevron, PageTop } from './HomeCorner'
 import { RatedCard } from './PlayMenu'
 import { CLASS_META, type ClassId } from './classes'
-import { CLASS_IDS, HP_MAX, HP_MIN, MAP_IDS, TEAM_MAX, type MapId, type SeatInfo } from './protocol'
+import { CLASS_IDS, HP_MAX, HP_MIN, LOOKS, MAP_IDS, TEAM_MAX, type Look, type MapId, type SeatInfo } from './protocol'
 import type { LobbyInfo, OnlineArena } from './online'
 import { Still } from './Still'
-import { PRESETS, unpackLook } from './arena3d/wizardLooks'
-import { ELEMS, type Look } from './arena3d/wizardModel'
-import { MAPS } from './arena3d/arenaMaps'
 
 /** The host's HP box: type any whole number from HP_MIN to HP_MAX (kept in range); set on Enter or leaving the box. */
 function HpBox({ hp, who, onSet }: { hp: number; who: string; onSet: (v: number) => void }) {
@@ -47,10 +44,11 @@ function CopyCode({ code }: { code: string }) {
 }
 
 /** The next match's map: the host steps through them (Random first), and the room moves there. Everyone else just sees it. */
+const MAP_NAMES: Record<MapId, string> = { tower: 'Skyreach Tower', lake: 'Frozen Lake', ember: 'Ember Ledge', grave: 'Moonlit Graveyard' }
 const CHOICES: (MapId | null)[] = [null, ...MAP_IDS]
 function MapPick({ map, onPick }: { map: MapId | null; onPick: ((m: MapId | null) => void) | null }) {
   const step = (d: number) => onPick?.(CHOICES[(CHOICES.indexOf(map) + d + CHOICES.length) % CHOICES.length])
-  const name = MAPS.find((m) => m.id === map)?.name ?? 'Random map'
+  const name = map ? MAP_NAMES[map] : 'Random map'
   return (
     <div className={`fo-map ${onPick ? 'pick' : ''}`} role="group" aria-label="Map">
       {onPick && <button className="rd-btn" aria-label="Previous map" onClick={() => step(-1)}><Chevron dir="left" /></button>}
@@ -66,14 +64,10 @@ const CLASS_BLURB: Record<ClassId, string> = {
   enchanter: 'Stack curses, buffs, and big detonations',
 }
 
-/** Guests with an older game send no look: one of the presets, by seat. */
-const lookOf = (s: SeatInfo, i: number): Look => unpackLook(s.look) ?? PRESETS[ELEMS[i % ELEMS.length]]
-
 function Seat({ s, i, lobby, arena, onPickClass }: { s: SeatInfo; i: number; lobby: LobbyInfo; arena: OnlineArena | null; onPickClass: () => void }) {
-  // Keyed by the look's numbers: every lobby message brings new arrays. Someone who drops out keeps their look.
-  const code = s.look?.join() ?? ''
-  const kept = useRef<{ code: string; look: Look } | null>(null)
-  if (!kept.current || (code && kept.current.code !== code)) kept.current = { code, look: lookOf(s, i) }
+  // Someone who drops out keeps their look. Nobody sent one yet: a school by seat.
+  const look = useRef<Look>(LOOKS[i % LOOKS.length])
+  if (s.look) look.current = s.look
   const name = s.name ?? `Player ${i + 1}`
   const mine = i === lobby.you
   const cls: ClassId = s.cls ?? 'elementalist'
@@ -82,7 +76,7 @@ function Seat({ s, i, lobby, arena, onPickClass }: { s: SeatInfo; i: number; lob
     <div className={`fo-seat ${mine ? 'mine' : ''} ${s.here ? '' : 'away'}`}>
       <div className="fo-wiz">
         <i className="fo-ring" />
-        <Still who={kept.current.look} side={s.team === 'player' ? 'left' : 'right'} />
+        <Still who={look.current} side={s.team === 'player' ? 'left' : 'right'} />
       </div>
       <div className="fo-plate">
         <b className="fo-name" title={name}>{name}</b>
@@ -163,6 +157,11 @@ export const RoomPage = memo(function RoomPage({ lobby, arena, onHome }: { lobby
           {lobby.note && <span>{lobby.note}</span>}
           {lobby.ranked ? (
             <span>Ranked matches don't rematch. Find another from Play.</span>
+          ) : lobby.quick && lobby.seats.length < 2 ? (
+            <>
+              <span>Your opponent left</span>
+              <button className="rd-btn go" onClick={() => arena?.leave()}>Back to Play</button>
+            </>
           ) : lobby.seats.length < 2 ? (
             <span className="fo-wait">Send the code to a friend</span>
           ) : (

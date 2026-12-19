@@ -1,7 +1,6 @@
 /* Dec 4 redesign: Profile, Friends, Sign in, Edit wizard (approved mockup-profile.html, classes copied). */
 html[data-theme] .rd-page.info-page { max-width: none; min-height: 100dvh; box-sizing: border-box; padding: 78px 40px 62px; font-family: var(--title); }
 html[data-theme] .rd-page > :not(.rd-top) { animation: rd-in 180ms var(--ease) backwards; }
-.rd-bot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; height: 40px; display: flex; align-items: center; padding: 0 18px; background: rgba(20, 21, 28, .94); border-top: 2px solid var(--line); font: 13px Rubik, sans-serif; color: #8d8ba0; }
 .pf { display: flex; gap: 24px; max-width: 1180px; }
 .pf-main { flex: 1.5; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .pf-side { flex: .75; display: flex; flex-direction: column; gap: 10px; min-width: 0; }

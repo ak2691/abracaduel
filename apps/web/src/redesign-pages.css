@@ -35,9 +35,8 @@ html[data-theme] :is(.info-page, .lobby-screen, .dm-panel, .match-menu) button:n
 html[data-theme] :is(.info-page, .lobby-screen, .dm-panel, .match-menu) button:not(.rd-back):not(.rd-back-low):not(.sb-row):not(.rd-btn):active:not(:disabled) { transform: scale(.97); filter: brightness(1.28); box-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
 html[data-theme] :is(.info-page, .lobby-screen, .dm-panel, .match-menu) button:is(.on, .active, [aria-selected='true'], [aria-checked='true'], [aria-pressed='true']) {
   background: color-mix(in srgb, #ff8a4a 26%, #1b1d27); border-color: #ff8a4a; color: #fff; }
-html[data-theme] :is(.info-page, .lobby-screen) button:is(.cta, .friends-yes, .play-find, .match-accept), html[data-theme] .lobby-screen .ready-wrap button {
+html[data-theme] :is(.info-page, .lobby-screen) button:is(.cta, .friends-yes, .play-find, .match-accept) {
   background: color-mix(in srgb, #ff8a4a 32%, #13141b); border-color: #ff8a4a; color: #fff; font-size: 24px; min-height: 52px; }
-html[data-theme] :is(.info-page, .lobby-screen) button.cta.is-ready { background: color-mix(in srgb, #8fd8ff 28%, #13141b); border-color: #8fd8ff; }
 html[data-theme] :is(.info-page, .lobby-screen) button:is(.account-out, .danger, .match-decline) { border-color: #e0566b; }
 html[data-theme] :is(.info-page, .lobby-screen, .dm-panel) button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
@@ -60,65 +59,21 @@ html[data-theme] .lobby-card .portrait, html[data-theme] .lobby-card .avatar { b
 }
 
 /* ---------- Spellbook (mockup-spellbook): chapters | entries | detail ---------- */
-html[data-theme] .book-page:not(.in-match) { max-width: none; padding: 56px 0 0; height: 100dvh; box-sizing: border-box; }
-.sb-cols { display: grid; grid-template-columns: 200px 300px 1fr; height: 100%; min-height: 0; }
-.book-page.in-match .sb-cols { height: calc(100% - 56px); }
-.sb-chaps { padding: 14px 0 14px 14px; display: flex; flex-direction: column; gap: 4px; }
-html[data-theme] .sb-chaps .sb-chap { display: flex; align-items: baseline; justify-content: flex-start; padding: 8px 12px; min-height: 0; font-size: 20px; color: #a9a7b6; background: rgba(19, 20, 27, .92); border-top: 0; border-left: 3px solid transparent; box-shadow: none; }
-html[data-theme] .sb-chaps .sb-chap.on { color: #fff; background: #1d1f28; border-left-color: var(--c); }
-.sb-chap span { margin-left: auto; font-size: 15px; color: #77758a; }
 .sb-list { padding: 14px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; will-change: scroll-position; overscroll-behavior: contain; contain: paint; }
-html[data-theme] .sb-list .sb-ent { flex: none; display: flex; align-items: center; justify-content: flex-start; min-height: 54px; padding: 0 14px; text-align: left; background: rgba(19, 20, 27, .92); border: 1px solid #22232c; box-shadow: none; }
-html[data-theme] .sb-list .sb-ent b { font-size: 21px; color: var(--c); }
-html[data-theme] .sb-list .sb-ent.on { background: color-mix(in srgb, var(--c) 16%, #13141b); border-color: var(--c); }
-html[data-theme] .sb-det { display: flex; flex-direction: column; padding: 18px 26px; background: rgba(15, 16, 21, .9); border-top: 0; border-left: 2px solid #1d1e27; box-shadow: none; overflow-y: auto; animation: rd-in 180ms var(--ease) backwards; }
-.sb-art { flex-shrink: 0; min-height: 150px; display: flex; align-items: center; color: var(--c); }
-html[data-theme] .sb-det h2 { margin: 8px 0 4px; font-size: 40px; line-height: 1; color: var(--c); }
-.sb-how { margin: 0 0 10px; font: 500 20px var(--title); color: #e8e6f0 !important; }
-.sb-does { margin: 0 0 14px; font-size: 15px; color: #a9a7b6 !important; }
-.sb-stats { display: flex; flex-direction: column; }
-.sb-stats span { padding: 6px 0; border-top: 1px solid #22232c; font: 500 19px var(--title); color: #e8e6f0; }
-.sb-spread { color: #e8e6f0; }
-.sb-foot { margin-top: auto; padding-top: 14px; display: flex; align-items: center; justify-content: space-between; font: 500 17px var(--title); color: #8d8ba0; }
-html[data-theme] .sb-foot button { width: 46px; height: 38px; min-height: 0; padding: 0; display: grid; place-items: center; }
-.sb-foot .chevron { width: 20px; height: 20px; }
 @media (max-width: 760px) {
-  .sb-cols { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; }
-  .sb-chaps { flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: 10px; }
-  html[data-theme] .sb-chaps .sb-chap { white-space: nowrap; font-size: 17px; border-left: 0; border-bottom: 3px solid transparent; }
-  html[data-theme] .sb-chaps .sb-chap.on { border-bottom-color: var(--c); }
-  .sb-chap span { display: none; }
   .sb-list { flex-direction: row; overflow-x: auto; padding: 0 10px 10px; }
-  html[data-theme] .sb-list .sb-ent { min-height: 44px; white-space: nowrap; }
-  html[data-theme] .sb-det { border-left: 0; padding: 14px; }
 }
 
 /* ---------- Custom room (mockup-play "Custom room") ---------- */
 html[data-theme] .room-ready svg { width: 24px; height: 24px; fill: none; stroke: #55576e; stroke-width: 2; }
 html[data-theme] .room-ready.on svg { stroke: #6be38a; }
-html[data-theme] .lobby-code { display: flex; flex-direction: column; align-items: flex-start; }
-html[data-theme] .lobby-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-html[data-theme] .lobby-actions .ready-wrap { flex: 1; } html[data-theme] .lobby-actions .ready-wrap button { width: 100%; }
 html[data-theme] .lobby-home { display: none; }
 
 /* ---------- Results: big Victory / Defeat, rank card, buttons 1fr 1.6fr 1fr ---------- */
-html[data-theme] .result-banner { font: 800 clamp(56px, 11vw, 120px)/1 var(--title); letter-spacing: .01em; color: #fff; background: none; border: 0; box-shadow: none;
-  text-shadow: 0 4px 24px rgba(0, 0, 0, .8); -webkit-text-stroke: 0; animation: p2-pop 320ms cubic-bezier(.3, 1.6, .5, 1) both; }
-html[data-theme] .result-banner.won { color: #ffe9a8; } html[data-theme] .result-banner.lost { color: #ff8f8f; }
-html[data-theme] .result-actions { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 8px; width: min(620px, 92vw); }
-html[data-theme] .result-actions button { height: 58px; border-radius: 0 !important; border: 0; border: 1px solid #c9c7d6; background: #2a2d3a; color: #fff; box-shadow: none;
-  font: 700 24px var(--title); text-shadow: none; -webkit-text-stroke: 0; animation: rd-in 220ms var(--ease) 300ms backwards; }
-html[data-theme] .result-actions button.cta { background: #c9562a; border-color: #ff9a63; }
-html[data-theme] .result-actions button:last-child:not(.cta) { background: #1f4a7a; border-color: #8fd8ff; }
-html[data-theme] .result-actions button:active { transform: scale(.97); filter: brightness(1.2); }
 html[data-theme] .rated-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; background: #1b1d27; border-top: 2px solid #ffd23f; animation: p2-pop 320ms cubic-bezier(.3, 1.6, .5, 1) 150ms both; }
 html[data-theme] .rated-tier { display: flex; align-items: center; gap: 10px; }
 html[data-theme] .rated-title { font: 700 28px var(--title); color: #ffd23f; }
 html[data-theme] .rated-diff { font: 800 40px var(--title); } html[data-theme] .rated-diff.up { color: #fff; } html[data-theme] .rated-diff.down { color: #ff6b6b; }
-@media (max-width: 640px) {
-  html[data-theme] .result-actions { grid-template-columns: 1fr 1fr; }
-  html[data-theme] .result-actions button:first-child:is(.cta), html[data-theme] .result-actions button.cta { grid-column: 1 / -1; grid-row: 1; }
-}
 
 /* ---------- In-fight menus and the Training dummy panel (mockup-menus, mockup-dummy) ---------- */
 html[data-theme] .menu-overlay { background: rgba(6, 7, 10, .6); backdrop-filter: none; }
@@ -127,16 +82,12 @@ html[data-theme] .menu-card :is(h2, h3, b.menu-title) { font-family: var(--title
 html[data-theme] .menu-card button { border-radius: 0 !important; border: 0; border: 1px solid #44465c; background: #252836; color: #e8e6f0; box-shadow: none; font: 700 20px var(--title); text-shadow: none; -webkit-text-stroke: 0; }
 html[data-theme] .menu-card button:hover { filter: brightness(1.18); transform: none; }
 html[data-theme] .menu-card button:active { transform: scale(.97); }
-html[data-theme] .menu-card button.cta { background: color-mix(in srgb, #ff8a4a 32%, #13141b); border-color: #ff8a4a; }
 /* Dummy panel: a side panel from the right (from the bottom on phones), header and footer bands, rows on #252836 */
 html[data-theme] .menu-overlay:has(.dm-card) { display: flex; justify-content: flex-end; align-items: stretch; padding: 0; }
 html[data-theme] .menu-card.dm-card { width: min(440px, 100vw); max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border-top: 0; border-left: 3px solid #ff8a4a; display: flex; flex-direction: column; animation: dm-in 240ms var(--ease) both; }
 @keyframes dm-in { from { transform: translateX(40px); opacity: 0; } }
 html[data-theme] .dm-head, html[data-theme] .dm-foot { background: #13141b; border-bottom: 2px solid #2c2d3a; padding: 12px 16px; }
 html[data-theme] .dm-foot { border-bottom: 0; border-top: 2px solid #2c2d3a; }
-html[data-theme] .dm-section { font: 700 20px var(--title); color: #ffc29a; margin: 14px 0 6px; }
-html[data-theme] .dm-rows { background: transparent !important; border: 0 !important; box-shadow: none !important; display: flex; flex-direction: column; gap: 4px; }
-html[data-theme] .dm-row { background: #252836; border-radius: 0; padding: 8px 12px; }
 html[data-theme] .dm-done { background: color-mix(in srgb, #ff8a4a 32%, #13141b) !important; border-color: #ff8a4a !important; }
 @media (max-width: 640px) {
   html[data-theme] .menu-overlay:has(.dm-card) { align-items: flex-end; }
@@ -147,15 +98,13 @@ html[data-theme] .dm-done { background: color-mix(in srgb, #ff8a4a 32%, #13141b)
 /* ---------- Arena chrome (mockup-arena2): flat bars, title font; the drawings stay untouched ---------- */
 html[data-theme] .duel-page :is(.hp-name, .fighter-name, .hud-name) { font-family: var(--title); font-weight: 700; text-shadow: 0 1px 3px #000; -webkit-text-stroke: 0; }
 html[data-theme] .duel-page :is(.hp-bar, .hp-track) { border-radius: 0 !important; }
-html[data-theme] .dummy-bar .icon-btn, html[data-theme] .duel-page .icon-btn { border-radius: 0 !important; border: 0; border: 1px solid #44465c; background: #252836; color: #e8e6f0; box-shadow: none; }
+html[data-theme] .duel-page .icon-btn { border-radius: 0 !important; border: 0; border: 1px solid #44465c; background: #252836; color: #e8e6f0; box-shadow: none; }
 html[data-theme] body:has(.play2) .duel-page .icon-btn { display: none; }
 
 /* ---------- Tower and tutorial panels ---------- */
 html[data-theme] :is(.ladder) { font-family: Rubik, sans-serif; }
 html[data-theme] :is(.ladder) :is(h2, h3, b) { font-family: var(--title); text-shadow: none; -webkit-text-stroke: 0; }
 html[data-theme] :is(.ladder) button { border-radius: 0 !important; border: 0; border: 1px solid #44465c; background: #252836; color: #e8e6f0; box-shadow: none; font: 700 20px var(--title); text-shadow: none; -webkit-text-stroke: 0; }
-html[data-theme] :is(.ladder) button.cta { background: #c9562a; border-color: #ff9a63; color: #fff3ea; }
-html[data-theme] .floor-name { font: 700 22px var(--title); }
 html[data-theme] .trait { font: 500 15px Rubik, sans-serif; color: #a9a7b6; }
 
 /* ---------- Arena (mockup-arena2): near-black halves with a faint grid, flat HP bars, square buttons ---------- */
@@ -163,7 +112,7 @@ html[data-theme] .duel { background: #25262f; gap: 2px; }
 html[data-theme] .duel-side { background-color: #0b0c11 !important; background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px) !important; background-size: 40px 40px !important; }
 html[data-theme] .duel-side.opp { background-color: #0d0e14 !important; }
 html[data-theme] .fighter-name, html[data-theme] .fighter-label { font: 700 22px/1 var(--title); color: #e8e6f0; text-shadow: none; -webkit-text-stroke: 0; letter-spacing: 0; text-transform: none; }
-html[data-theme] .hp-box, html[data-theme] .hp-out { border-radius: 0 !important; background: #16171e; border: 2px solid #2c2d37; box-shadow: none; }
+html[data-theme] .hp-out { border-radius: 0 !important; background: #16171e; border: 2px solid #2c2d37; box-shadow: none; }
 html[data-theme] .hp-fill { border-radius: 0 !important; background: #6be38a; box-shadow: none; }
 html[data-theme] .duel-side.opp .hp-fill { background: #e0566b; }
 html[data-theme] .duel-page :is(button.small, .dummy-bar button, .corner-bar button, .cam-gate button, .setup-btn) { border-radius: 0 !important; border: 0; border: 1px solid #44465c; background: #252836; color: #e8e6f0; box-shadow: none; font-family: var(--title); font-weight: 700; text-shadow: none; -webkit-text-stroke: 0; }
@@ -234,19 +183,12 @@ html[data-theme] .duel .hp-bar.charged { box-shadow: none; outline: 0; }
 html[data-theme] .duel .hp-fill { border-radius: 0 !important; }
 html[data-theme] .duel .hp-charge { position: absolute; left: 0; top: calc(100% + 6px); display: flex; align-items: baseline; gap: 6px; white-space: nowrap; background: none !important; border: 0 !important; padding: 0 !important; transform: none !important;
   font: 700 20px var(--title); color: var(--c, #e8e6f0); text-shadow: 0 1px 2px #000, 0 0 6px #000; }
-html[data-theme] .duel .hp-charge .lab { font: 500 15px var(--title); color: #a9a7b6; }
 html[data-theme] .duel .hp-charge :is(.w-short, .w-tiny) { display: none !important; } html[data-theme] .duel .hp-charge .w-full { display: inline !important; }
 html[data-theme] .duel .fighter { padding-bottom: 26px; }
 html[data-theme] .duel .chat-bubble { grid-column: 1 / -1; }
 html[data-theme] .duel .fighter { grid-template-columns: auto 1fr; grid-template-areas: "name name" "hp bar" "ch ch"; }
 html[data-theme] .duel .hp-bar { justify-self: start; }
 html[data-theme] .duel .side-hud { background: none !important; box-shadow: none !important; }
-
-/* ---------- Dummy bar (mockup-dummy) ---------- */
-html[data-theme] .rd-dock { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 6px; align-items: center; z-index: 5; }
-html[data-theme] .rd-dock button { height: 44px; min-width: 44px; padding: 0 14px; border-radius: 0 !important; border: 0; border: 1px solid #34364a; background: #1d1f28; color: #e8e6f0; font: 700 18px var(--title); box-shadow: none; display: grid; place-items: center; }
-html[data-theme] .rd-dock button.btn-go { background: #1d3a26; border-color: #6be38a; }
-html[data-theme] .rd-dock .dealt-line { font: 500 16px var(--title); color: #a9a7b6; }
 
 /* ---------- In-fight menu (mockup-menus): a full-height panel on the right; the fight runs beside it ---------- */
 html[data-theme] .menu-overlay:has(.pause-menu) { background: rgba(5, 6, 9, .55) !important; backdrop-filter: none !important; display: block !important; padding: 0 !important; }
@@ -265,82 +207,24 @@ html[data-theme] .pause-menu .pm-tiles .pm-tile { outline: none !important; box-
   html[data-theme] .menu-card.pause-menu { top: 140px; width: auto; left: 0; border-left: 0 !important; border-top: 2px solid #25262f !important; }
 }
 
-/* ---------- Tower floors (mockup-tower): stone ledges, the chosen one lit amber ---------- */
-@keyframes rdglow { 50% { box-shadow: 0 0 28px rgba(255,180,90,.7), inset 0 -2px 0 rgba(0,0,0,.35); } }
-
 /* ---------- Custom room (mockup-play): team columns, seats with a colored edge, open seat dashed ---------- */
 html[data-theme] .lobby-card { border-radius: 0 !important; background: rgba(16,17,23,.94) !important; border: 0 !important; border-top: 3px solid #8fd8ff !important; box-shadow: 0 20px 60px rgba(0,0,0,.7) !important; font-family: var(--title); text-align: left; }
 html[data-theme] .lobby-title { font: 700 32px var(--title) !important; color: #fff !important; text-shadow: none !important; }
-html[data-theme] .lobby-code { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; background: #13141b; border-top: 2px solid #22232c; }
-html[data-theme] .lobby-code .sub-line { font: 700 20px var(--title); color: #a9a7b6; }
 html[data-theme] .room-code { font: 700 46px/1 var(--title) !important; color: #ffc29a !important; letter-spacing: .08em; }
 html[data-theme] .room-ready.on svg { stroke: #6be38a; }
-html[data-theme] .ready-wrap { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; }
-html[data-theme] .ready-count { text-align: right; font: 500 18px var(--title); color: #c9c7d6; }
-html[data-theme] .lobby-actions .cta { all: unset; box-sizing: border-box; cursor: pointer; height: 48px; display: grid; place-items: center; font: 700 22px var(--title); color: #fff; background: color-mix(in srgb, #8fd8ff 30%, #13141b); border: 1px solid #8fd8ff; }
-html[data-theme] .lobby-actions .cta.is-ready { background: #1d1f28; border-color: #34364a; }
-html[data-theme] .lobby-actions .small { all: unset; cursor: pointer; height: 40px; padding: 0 16px; display: grid; place-items: center; background: #3a1c22; border: 1px solid #8a3a48; color: #ffb3bf; font: 700 18px var(--title); }
-html[data-theme] .lobby-code { border: 0 !important; border-top: 2px solid #22232c !important; border-radius: 0 !important; align-items: flex-start; }
-html[data-theme] .lobby-actions .sub-line { font: 500 18px var(--title); color: #c9c7d6; }
-html[data-theme] .lobby-actions > .small { background: #3a1c22 !important; border: 0 !important; border: 1px solid #8a3a48 !important; border-radius: 0 !important; color: #ffb3bf !important; box-shadow: none !important; }
 /* Dec 4: logo and name are plain clickable text, never a boxed button */
 html[data-theme] .rd-home, html[data-theme] .h2-home { all: unset !important; cursor: pointer !important; display: flex !important; align-items: center !important; height: 100% !important; gap: 0; background: none !important; border: 0 !important; box-shadow: none !important; }
 html[data-theme] .rd-home::before, html[data-theme] .rd-home::after { display: none !important; }
 html[data-theme] .h2-home:hover h1, html[data-theme] .rd-home:hover h1 { color: #fff !important; }
 
-/* ---------- Tower v2 (mockup-tower, Dec 4) ---------- */
-html[data-theme] .rd-tw { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; }
-html[data-theme] .rd-tw .rd-floors { flex: 1; min-height: 0; overflow-y: auto; display: flex !important; flex-direction: column; align-items: center; gap: 2px; padding: 0 !important; margin: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; scrollbar-width: none; overscroll-behavior: contain; contain: paint; will-change: scroll-position; }
-html[data-theme] .rd-tw .rd-floors::-webkit-scrollbar { display: none; }
-html[data-theme] .rd-tw .fl { all: unset; box-sizing: border-box; cursor: pointer; position: relative; flex: none; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; background: linear-gradient(#3a3026, #2a221b); border-top: 1px solid #54473a; color: #e8d9c4; box-shadow: inset 0 -2px 0 rgba(0,0,0,.35); font: 500 19px var(--title); }
-html[data-theme] .rd-tw .fl::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 46px, rgba(0,0,0,.22) 46px 48px); }
-html[data-theme] .rd-tw .fl em { font-style: normal; width: 26px; font-weight: 700; color: #a8957c; text-align: right; }
-html[data-theme] .rd-tw .fl b { font-weight: 700; }
-html[data-theme] .rd-tw .fl .st { margin-left: auto; font-size: 15px; color: #9fe0a8; }
-html[data-theme] .rd-tw .fl:hover { filter: brightness(1.15); }
-html[data-theme] .rd-tw .fl.on { background: linear-gradient(#6b4a26, #4a331b); border-top-color: #ffcf8a; color: #fff; box-shadow: 0 0 18px rgba(255,180,90,.45), inset 0 -2px 0 rgba(0,0,0,.35); animation: rdglow 2.4s ease-in-out infinite; }
-html[data-theme] .rd-tw .fl.on em { color: #ffcf8a; }
-html[data-theme] .rd-tw .crown { flex: none; width: 66%; height: 14px; background: linear-gradient(90deg, #2a2730 0 14%, transparent 14% 28%, #2a2730 28% 43%, transparent 43% 57%, #2a2730 57% 72%, transparent 72% 86%, #2a2730 86%); }
-html[data-theme] .rd-tw .base { flex: none; width: 100%; height: 6px; background: #54473a; }
-html[data-theme] .rd-tw .pick { flex: none; padding-top: 8px; }
-html[data-theme] .rd-tw .pick h2 { margin: 0; font: 700 32px/1 var(--title); color: #f0cf9e; text-shadow: none; }
-html[data-theme] .rd-tw .pick h2 small { font-weight: 500; font-size: 18px; color: #b9ab98; margin-left: 8px; }
-html[data-theme] .rd-tw .quote { margin: 6px 0 0; padding: 6px 10px; background: rgba(10,9,12,.6); border-left: 3px solid #e0b07a; font: 500 17px/1.35 var(--title); color: #d8ccbb; }
-@media (max-width: 640px) { html[data-theme] .rd-tw .fl { height: 34px; font-size: 17px; } html[data-theme] .rd-tw .pick h2 { font-size: 26px; } }
-html[data-theme] .rd-tw .rd-floors { max-height: none !important; height: auto !important; flex: 1 1 0 !important; }
-html[data-theme] .rd-tw .rd-floors > .crown { margin-top: auto; }
-html[data-theme] .rd-tw .fl b, html[data-theme] .rd-tw .fl .st { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-
 /* Dec 4: no bouncing scroll arrows; the edge fade alone says there's more */
 :is(.dm-body, .menu-card, .book-leaf.right, .lobby-screen, .rd-floors)::before { background: linear-gradient(rgba(10, 11, 16, .7), transparent) !important; filter: none !important; animation: none !important; }
 :is(.dm-body, .menu-card, .book-leaf.right, .lobby-screen, .rd-floors)::after { background: linear-gradient(transparent, rgba(10, 11, 16, .7)) !important; filter: none !important; animation: none !important; }
-.rd-tw .fl::after { background: repeating-linear-gradient(90deg, transparent 0 46px, rgba(0,0,0,.22) 46px 48px) !important; }
 
-/* Dec 4: dummy bar in muted colours */
-html[data-theme] .rd-dock button.btn-go { background: #1f2a23 !important; border-color: #4a7a58 !important; color: #cfe6d5 !important; }
-html[data-theme] .rd-dock button.btn-stop { background: #2a1f22 !important; border-color: #7a4a54 !important; color: #e6cfd4 !important; }
-html[data-theme] .rd-dock button { background: #252836 !important; border: 0 !important; border: 1px solid #44465c !important; border-radius: 0 !important; color: #e8e6f0 !important; box-shadow: none !important; } /* Dec 6: same as the corner Home/Menu buttons */
-html[data-theme] .rd-dock button svg { width: 22px; height: 22px; }
+/* Dec 4: dummy bar in muted colours */ /* Dec 6: same as the corner Home/Menu buttons */
 html[data-theme] .duel .fighter { column-gap: 6px !important; }
 html[data-theme] .duel .duel-side > .side-hud > .fighter > .hp-bar { max-width: none !important; width: auto !important; justify-self: stretch !important; }
 html[data-theme] .duel .duel-side > .side-hud > .fighter { column-gap: 8px !important; }
-
-/* Dec 4: Statuses page without the old book look */
-html[data-theme] .sb-det .book-leaf { all: unset; display: flex; flex-direction: column; gap: 10px; color: #c9c7d6; font-family: var(--title); }
-html[data-theme] .sb-det .book-leaf::before, html[data-theme] .sb-det .book-leaf::after { display: none !important; }
-html[data-theme] .sb-det .book-chapter { display: none !important; }
-html[data-theme] .sb-det .book-status-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
-html[data-theme] .sb-det .book-status-grid button { all: unset; cursor: pointer; display: grid; place-items: center; height: 52px; background: #13141b; border: 1px solid #22232c; }
-html[data-theme] .sb-det .book-status-grid button.on { background: color-mix(in srgb, var(--c) 18%, #13141b); border-color: var(--c); }
-html[data-theme] .sb-det .book-status-note, html[data-theme] .sb-det .book-status-group { font: 500 16px var(--title); color: #a9a7b6; }
-html[data-theme] .sb-det .book-how { font: 500 20px/1.35 var(--title); color: #d6d4e0; margin: 0; }
-html[data-theme] .sb-det .book-chips span, html[data-theme] .sb-det .book-chips > * { border-radius: 0 !important; background: #1d1f28 !important; border: 0 !important; border-top: 2px solid #34364a !important; color: #e8e6f0 !important; font: 700 17px var(--title) !important; box-shadow: none !important; padding: 4px 10px; }
-html[data-theme] .sb-det .book-lockouts { font: 500 17px var(--title); color: #c9c7d6; }
-html[data-theme] .sb-det .status-right h2, html[data-theme] .sb-det .status-right h3 { font: 700 30px var(--title); color: var(--c); text-shadow: none; }
-/* Dec 4: the chosen chapter and entry are obvious */
-html[data-theme] .sb-chap.on { background: #2a2c38 !important; color: #fff !important; border-left: 4px solid #8fd8ff !important; }
-html[data-theme] .sb-ent.on { background: color-mix(in srgb, var(--c, #8fd8ff) 22%, #13141b) !important; border: 1px solid var(--c, #8fd8ff) !important; color: #fff !important; }
-html[data-theme] .sb-ent.on b, html[data-theme] .sb-ent.on span { color: #fff !important; }
 
 /* ---------- Settings controls (mockup-menus, Dec 4) ---------- */
 html[data-theme] .slab-section { border-radius: 0 !important; background: #191a22 !important; border: 0 !important; border-top: 2px solid #2c2d3a !important; box-shadow: none !important; }
@@ -367,14 +251,14 @@ html[data-theme] .slab .slab-choice button.on { background: #34364a !important; 
 
 /* Dec 4: pages scale up on big desktop windows (capped) */
 @media (min-width: 1500px) and (min-height: 820px) {
-  :is(.rd-page, .settings-page, .play2, .lobby-screen, .sb-page) > :not(.rd-top):not(.rd-bot):not(.home-backdrop), .sb-cols { zoom: 1.15; }
+  :is(.rd-page, .settings-page, .play2, .lobby-screen, .sb-page) > :not(.rd-top):not(.rd-bot):not(.home-backdrop) { zoom: 1.15; }
 }
 @media (min-width: 1800px) and (min-height: 950px) {
-  :is(.rd-page, .settings-page, .play2, .lobby-screen, .sb-page) > :not(.rd-top):not(.rd-bot):not(.home-backdrop), .sb-cols { zoom: 1.3; }
+  :is(.rd-page, .settings-page, .play2, .lobby-screen, .sb-page) > :not(.rd-top):not(.rd-bot):not(.home-backdrop) { zoom: 1.3; }
   .rd-top { zoom: 1.15; }
 }
 @media (min-width: 2300px) and (min-height: 1200px) {
-  :is(.rd-page, .settings-page, .play2, .lobby-screen, .sb-page) > :not(.rd-top):not(.rd-bot):not(.home-backdrop), .sb-cols { zoom: 1.5; }
+  :is(.rd-page, .settings-page, .play2, .lobby-screen, .sb-page) > :not(.rd-top):not(.rd-bot):not(.home-backdrop) { zoom: 1.5; }
   .rd-top { zoom: 1.3; }
 }
 
@@ -398,6 +282,9 @@ html[data-theme] .fo .fo-map .rd-btn { align-self: stretch; height: auto; width:
 .fo-seat { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .fo-seat + .fo-seat { padding-bottom: 26px; } /* partners stand a step back */
 .fo-wiz { position: relative; flex: 1; min-height: 0; container-type: size; }
+/* The pictures face left; the left team's are mirrored. */
+.fo-still { position: absolute; inset: 0; }
+.fo-still.left { transform: scaleX(-1); }
 .fo-wiz img { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); height: min(100cqh, 180cqw); aspect-ratio: 3 / 4; max-width: none; animation: fo-in 260ms ease-out; }
 /* The ring sits where the picture's feet are. Its size follows the picture's. */
 .fo-ring { --h: min(100cqh, 180cqw); position: absolute; left: 50%; bottom: calc(var(--h) * -.012); width: calc(var(--h) * .45); height: calc(var(--h) * .13); transform: translateX(-50%); border: 4px solid var(--t); border-radius: 50%; box-sizing: border-box; background: #0000002e; }
@@ -415,7 +302,7 @@ html[data-theme] .fo .rd-btn.fo-cls:hover { background: rgba(34, 44, 68, .96); b
 .fo-modal { width: min(360px, 100%); background: #12141e; border: 1px solid #3c4058; padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 16px 40px rgba(0, 0, 0, .6); }
 .fo-modal-head { display: flex; align-items: center; justify-content: space-between; }
 .fo-modal-head b { font: 700 24px/1 var(--title); color: #fff; }
-html[data-theme] .fo-modal .rd-btn.fo-modal-x { width: 34px; height: 34px; padding: 0; font-size: 22px; line-height: 1; }
+html[data-theme] .fo-modal .rd-btn.fo-modal-x { width: 44px; height: 44px; padding: 0; font-size: 22px; line-height: 1; }
 .fo-cls-list { display: flex; flex-direction: column; gap: 8px; }
 .fo-cls-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 12px; background: #1a1d2a; border: 1px solid #34384e; color: #f4f6fa; text-align: left; cursor: pointer; }
 .fo-cls-opt:hover { background: #24293d; border-color: #7c85a6; }
@@ -428,7 +315,7 @@ html[data-theme] .fo-modal .rd-btn.fo-modal-x { width: 34px; height: 34px; paddi
 .fo-hp { font-weight: 700; }
 html[data-theme] .fo-hp.edit { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 9px; box-sizing: border-box; background: #0b0c11; border: 1px solid #454860; cursor: text; text-shadow: none; }
 html[data-theme] .fo-hp.edit:hover, html[data-theme] .fo-hp.edit:focus-within { border-color: #a9a7b6; }
-html[data-theme] .fo-hp.edit input.fo-hp-in, html[data-theme] .fo-hp.edit input, html[data-theme] .fo-hp.edit input:focus { all: unset; width: 3ch; text-align: right; font: 700 20px var(--title) !important; color: #fff; border: 0 !important; box-shadow: none !important; background: none !important; -moz-appearance: textfield; }
+html[data-theme] .fo-hp.edit input, html[data-theme] .fo-hp.edit input:focus { all: unset; width: 3ch; text-align: right; font: 700 20px var(--title) !important; color: #fff; border: 0 !important; box-shadow: none !important; background: none !important; -moz-appearance: textfield; }
 .fo-hp.edit input::-webkit-outer-spin-button, .fo-hp.edit input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .fo-go { flex: none; min-height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; text-shadow: 0 1px 4px #000; }
 .fo-wait { font-size: 22px; padding-bottom: 20px; }
@@ -453,9 +340,10 @@ html[data-theme] .fo .rd-btn.go.is-ready { background: #1d1f28; border-color: #3
   .fo-title { font-size: 20px; }
   .fo-seat { max-width: 50%; }
   .fo-seat + .fo-seat { padding-bottom: 0; }
-  .fo-plate { height: 108px; padding-top: 4px; gap: 2px; }
+  .fo-plate { height: 140px; padding-top: 4px; gap: 3px; }
   .fo-name { font-size: 21px; }
-  html[data-theme] .fo .rd-btn.fo-cls { height: 26px; padding: 0 8px; font-size: 15px; }
+  html[data-theme] .fo .rd-btn.fo-cls { height: 40px; padding: 0 10px; font-size: 17px; }
+  html[data-theme] .fo .fo-hp.edit { height: 40px; }
   .fo-go { min-height: 78px; }
   html[data-theme] .fo .rd-btn.go { height: 52px; font-size: 26px; }
 }
@@ -484,9 +372,7 @@ html[data-theme] .fo .rd-btn.go.is-ready { background: #1d1f28; border-color: #3
 .cam-loading { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 60%, #1d1e25, #0b0c11 70%); }
 .cam-loading .cam-sign { width: 96px; height: 96px; opacity: .55; animation: cam-pulse 1.4s ease-in-out infinite; }
 @keyframes cam-pulse { 50% { opacity: .2; } }
-html[data-theme] .duel-side video, html[data-theme] .cam-wrap { background: #0b0c11 !important; }
-
-/* ---------- Bots (Dec 4, chess.com-style grid; plain background) ---------- */
+html[data-theme] .duel-side video { background: #0b0c11 !important; }
 
 /* Dec 4: selected choice gets an even outline on all four sides */
 html[data-theme] .slab .slab-choice button { border: 2px solid transparent !important; box-shadow: none !important; }
@@ -495,10 +381,6 @@ html[data-theme] .slab .slab-choice button.on { border: 2px solid #8fd8ff !impor
 /* ---------- Privacy (mockup-privacy, Dec 4) ---------- */
 html[data-theme] .privacy-page { position: fixed; inset: 0; padding: 0 !important; max-width: none !important; background: #0b0c11 !important; font-family: var(--title); }
 html[data-theme] .privacy-page .pv { position: absolute; top: 56px; bottom: 0; left: 0; right: 0; display: flex; gap: 24px; padding: 22px 40px 0; }
-.pv-toc { width: 240px; flex: none; display: flex; flex-direction: column; gap: 2px; }
-html[data-theme] .pv-toc button { all: unset; cursor: pointer; padding: 6px 10px; font: 500 19px var(--title); color: #a9a7b6; border-left: 3px solid transparent; }
-html[data-theme] .pv-toc button:hover { color: #fff; }
-html[data-theme] .pv-toc button.on { color: #fff; border-left-color: #6be38a; background: #13141b; }
 .pv-doc { flex: 1; max-width: 760px; overflow-y: auto; padding: 0 10px 40px 0; scrollbar-width: thin; overscroll-behavior: contain; }
 html[data-theme] .pv-doc h2 { margin: 0 0 4px; font: 700 40px var(--title); color: #fff; text-shadow: none; }
 .pv-note { margin: 0; font: 15px Rubik, sans-serif; color: #8d8ba0; }
@@ -508,23 +390,15 @@ html[data-theme] .pv-sec ul { margin: 0; padding-left: 20px; }
 html[data-theme] .pv-sec li { font: 16px/1.6 Rubik, sans-serif; color: #c9c7d6; margin: 0 0 8px; }
 html[data-theme] .pv-sec a { color: #8fd8ff; }
 html[data-theme] .pv-sec.short ul { padding: 12px 14px 12px 32px; background: #13141b; border-left: 3px solid #6be38a; }
-@media (max-width: 640px) { .pv-toc { display: none; } html[data-theme] .privacy-page .pv { padding: 14px 14px 0; } }
-html[data-theme] .pv-toc button { background: none !important; border: 0 !important; border-left: 3px solid transparent !important; border-radius: 0 !important; box-shadow: none !important; color: #a9a7b6 !important; font: 500 19px var(--title) !important; text-align: left !important; justify-content: flex-start !important; min-height: 0 !important; height: auto !important; }
-html[data-theme] .pv-toc button.on { color: #fff !important; border-left-color: #6be38a !important; background: #13141b !important; }
+@media (max-width: 640px) { html[data-theme] .privacy-page .pv { padding: 14px 14px 0; } }
 /* Dec 4: no contents list, no scrollbar; one centred column that scrolls */
-html[data-theme] .privacy-page .pv-toc { display: none !important; }
 html[data-theme] .privacy-page .pv { justify-content: center; padding: 22px 20px 0; }
 html[data-theme] .privacy-page .pv-doc { max-width: 720px; width: 100%; scrollbar-width: none; padding-right: 0; }
 html[data-theme] .privacy-page .pv-doc::-webkit-scrollbar { display: none; }
 /* Dec 4: the menu button sits in the same corner on every fight screen: bottom right of your camera side */
 @media (min-width: 641px) { html[data-theme] body:has(.duel-page) .corner-bar { right: calc(50% + 8px) !important; } }
 /* Dec 4 (v2): menu in the bottom-left screen corner on every fight screen, phone and desktop (your side, never mid-screen) */
-html[data-theme] body:has(.duel-page) .corner-bar { right: auto !important; left: 8px !important; }
-html[data-theme] .rd-dock { left: 62px !important; }
-@media (min-width: 641px) { html[data-theme] body:has(.corner-bar .home-btn) .rd-dock { left: 114px !important; } html[data-theme] .rd-dock { bottom: max(8px, env(safe-area-inset-bottom)); } } /* same row as the corner buttons */ /* Dec 6: Home sits beside the menu (desktop: same row as the dock) */
-
-/* Dec 4: Start battle flush with the half's edges and bottom; a calm hover */
-html[data-theme] button.cta:hover:not(:disabled) { filter: brightness(1.12); }
+html[data-theme] body:has(.duel-page) .corner-bar { right: auto !important; left: 8px !important; } /* same row as the corner buttons */
 /* Dec 4: the plain grey arena, no blue dots */
 html[data-theme] :is(.duel-side.opp) { background: #14151c !important; }
 /* Dec 4 (v4): thinner, rounded health bar; charge names never shrink; neutral grey drawing side */
@@ -536,25 +410,12 @@ html[data-theme] .duel .hp-bar > .hp-fill { position: absolute; inset: 0 auto 0 
 html[data-theme] .duel .hp-bar::before { content: ''; position: absolute; inset: 0; border-radius: 999px; box-shadow: inset 0 0 0 1px #3a3b44; pointer-events: none; }
 html[data-theme] .duel .hp-charge.hp-charge.hp-charge { font-size: clamp(16px, 2.4vmin, 24px) !important; }
 html[data-theme] .duel .hp-charge.hp-charge.hp-charge > :is(.w-short, .w-tiny) { display: none !important; }
-html[data-theme] .duel .hp-charge.hp-charge.hp-charge > .w-full, html[data-theme] .duel .hp-charge.hp-charge.hp-charge > .lab { display: inline !important; }
+html[data-theme] .duel .hp-charge.hp-charge.hp-charge > .w-full { display: inline !important; }
 html[data-theme] :is(.duel-side.opp) { background: #34353b !important; background-image: none !important; }
 
 /* Dec 4: text boxes focus with a quiet neutral edge, never yellow */
 html[data-theme] :is(input, textarea, select):focus, html[data-theme] :is(input, textarea, select):focus-visible { outline: none !important; border-color: #6a6c80 !important; box-shadow: inset 0 0 0 1px #6a6c80 !important; }
-
-/* What beats what (shared) */
-.beat-wheel { display: flex; justify-content: center; }
-.beat-wheel svg { width: min(220px, 34cqh, 60vw); height: auto; }
-.bw-arrow { stroke: #a9a7b6; stroke-width: 2; }
-.bw-letter { fill: #15132e; font: 900 10px var(--title); text-anchor: middle; dominant-baseline: central; }
 /* Super: hand pulls back (shrinks), holds while the ring fills, then pushes (grows) */
-.book-slow { position: relative; width: 170px; height: 150px; display: grid; place-items: center; margin: 0 auto; }
-.book-slow-hand { display: grid; place-items: center; animation: slow-pull 2.6s ease-in-out infinite; }
-.book-slow-ring { position: absolute; inset: 0; margin: auto; width: 150px; height: 150px; transform: rotate(-90deg); }
-.book-slow-ring circle { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: butt; stroke-dasharray: 1; stroke-dashoffset: 1; animation: slow-ring 2.6s linear infinite; }
-@keyframes slow-pull { 0% { transform: scale(1); } 20% { transform: scale(.6); } 70% { transform: scale(.6); } 82% { transform: scale(1.12); } 100% { transform: scale(1); } }
-@keyframes slow-ring { 0%, 20% { stroke-dashoffset: 1; opacity: 0; } 20.01% { stroke-dashoffset: 1; opacity: 1; } 70% { stroke-dashoffset: 0; opacity: 1; } 82%, 100% { stroke-dashoffset: 0; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .book-slow-hand, .book-slow-ring circle { animation: none; } .book-slow-hand { transform: scale(.6); } .book-slow-ring circle { stroke-dashoffset: .3; } }
 .rr-copied { position: absolute; left: 50%; top: -8px; transform: translate(-50%, -100%); padding: 4px 10px; background: #2a4a33; border-top: 2px solid #6be38a; font: 700 16px var(--title); color: #c8f5d3; white-space: nowrap; pointer-events: none; animation: rd-in 160ms var(--ease); }
 /* Dec 4: line-height 1 plus overflow:hidden (ellipsis) cut off descenders (the g in Training dummy). */
 html[data-theme] .fighter-label { line-height: 1.3 !important; padding-bottom: 1px; }
@@ -563,11 +424,6 @@ html[data-theme] :is(.duel-side.opp) { background: #27282e !important; backgroun
 /* Dec 4: menu sections separated like the Settings page. */
 html[data-theme] .pause-menu .slab-section { margin-top: 8px; }
 html[data-theme] .pause-menu .pm-tiles + .slab-section { margin-top: 14px; }
-.wave-loader { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; animation: wl-in .2s .4s forwards; }
-.wave-loader svg { width: 72px; height: 72px; animation: wl-rock 1.1s ease-in-out infinite alternate; transform-origin: 50% 90%; }
-@keyframes wl-in { to { opacity: 1; } }
-@keyframes wl-rock { from { transform: rotate(-8deg) translateX(-4px); } to { transform: rotate(8deg) translateX(4px); } }
-@media (prefers-reduced-motion: reduce) { .wave-loader svg { animation: none; } }
 /* Dec 4 arena readability. The old cartoon --ink is light in the redesign, which gave hit text and the opponent's
    drawing white outlines. Dark outline + soft shadow reads on any camera background and on the grey side. */
 html[data-theme] .float { -webkit-text-stroke: 6px #0b0c11 !important; paint-order: stroke fill; text-shadow: 0 2px 8px rgba(0, 0, 0, .7) !important; }
@@ -576,7 +432,6 @@ html[data-theme] .float[style*="rgb(255, 255, 255)"] { color: #ffe08a !important
 html[data-theme] .duel .hp-bar::before { box-shadow: 0 0 0 2px #0b0c11, inset 0 0 0 1px rgba(255, 255, 255, .28) !important; }
 /* Dec 4: bigger charge words (still one line under the bar); the label in normal case, not spaced caps. */
 html[data-theme] .duel .hp-charge.hp-charge.hp-charge { font-size: clamp(19px, 2.9vmin, 28px) !important; }
-html[data-theme] .duel .hp-charge.hp-charge.hp-charge > .lab { font-size: .7em !important; text-transform: none !important; letter-spacing: 0 !important; }
 /* Slowing (Dec 4): the foe's slow-spell hold, under its bar where the charge words go. Faint until it counts. */
 html[data-theme] .duel .hp-charge { bottom: auto !important; } /* a real row under the bar (an old rule pinned it to 0 height) */
 html[data-theme] .duel .hp-charge.slowing { align-items: center; gap: 8px; }
@@ -598,10 +453,6 @@ html[data-theme] .duel .duel-side > .side-hud > .fighter { max-width: none !impo
 html[data-theme] .duel .name-row { grid-area: name; display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%; }
 html[data-theme] .duel .name-row .fighter-label { flex: 1 1 auto; min-width: 0; }
 html[data-theme] .duel .name-row .st-icon { width: 22px !important; height: 22px !important; }
-/* Dec 4: the dummy dock is icon buttons, with your damage pushed to the far right. */
-html[data-theme] .dummy-bar { width: 100%; }
-html[data-theme] .dummy-bar .dealt-line { margin-left: auto; }
-html[data-theme] .dummy-dock.rd-dock { right: 10px; }
 /* Dec 4: arena colour "Night sky" (approved mockup-arena-colour, option A): deep indigo instead of grey. */
 html[data-theme] :is(.duel-side.opp) { background: linear-gradient(#1b1d36, #141528) !important; }
 /* Dec 4: every HUD row has a fixed height, so icons or power chips showing up never move anything. */
@@ -609,7 +460,6 @@ html[data-theme] .duel .name-row { height: 22px; overflow: visible; }
 html[data-theme] .duel .name-row .status-row { height: 22px; align-items: center; }
 html[data-theme] .duel .name-row .st-icon { width: 20px !important; height: 20px !important; }
 /* Dec 4: on a phone the menu button is at the screen's bottom, not beside the dock, so the dock starts at the edge. */
-@media (max-width: 640px) { html[data-theme] .rd-dock { left: 8px !important; right: 8px !important; } }
 html[data-theme] .duel .name-row .st-icon { width: 22px !important; height: 22px !important; }
 /* Dec 4: damage/heal numbers start just under the bar's right end and drift down, away from the status icons
    on the name row above. */
@@ -617,11 +467,8 @@ html[data-theme] .duel .hp-bar .float { top: calc(100% + 2px) !important; bottom
 @keyframes float-down { from { transform: translateY(0); opacity: 1; } 70% { opacity: 1; } to { transform: translateY(24px); opacity: 0; } }
 /* Dec 4: Privacy on the same lighter grey as the panels, not near-black. */
 html[data-theme] .privacy-page, html[data-theme] body:has(.privacy-page) { background: #1d1e24 !important; }
-/* Dec 4: Start battle lives in the picked bot's card, on its right. */
 /* The countdown: big, in the middle of the screen. */
 html[data-theme] .duel-page .countdown { position: fixed !important; left: 50% !important; top: 50% !important; transform: translate(-50%, -50%) !important; margin: 0 !important; z-index: 30; font: 700 clamp(90px, 18vmin, 180px)/1 var(--title) !important; color: #fff; -webkit-text-stroke: 0 !important; text-shadow: 0 6px 30px rgba(0, 0, 0, .7) !important; pointer-events: none; }
-@media (max-width: 640px) {
-}
 /* Dec 4: the end of a fight eases in. The last hit stays in view for a moment, then your home background fades
    in behind the results, dimmed, and the results rise in. Buttons get a clear hover. */
 html[data-theme] .res-bg { position: absolute; inset: 0; z-index: -1; background: var(--room) center bottom / cover no-repeat; }
@@ -637,11 +484,9 @@ html[data-theme] .res .btn:hover { filter: brightness(1.3) !important; transform
 /* Menu buttons: same clear hover. */
 html[data-theme] .pause-menu .pm-tiles .pm-tile:hover { filter: brightness(1.3) !important; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .18); }
 html[data-theme] .pause-menu .slab-head:hover { filter: brightness(1.25); }
-/* Start battle: a plain brown button, no outline effects. */
 /* The countdown: centred in the right (opponent) half on wide screens, the screen centre on phones. */
 @media (min-width: 641px) { html[data-theme] .duel-page .countdown { left: 75% !important; } }
 @media (max-width: 640px) { html[data-theme] .duel-page .countdown { top: 75% !important; } }
-/* Bots page fades out as the fight starts (Dec 4: no countdown). */
 
 /* ---------- Hover groups (Dec 4) ----------
    1. Home bands: their own slide (redesign.css), untouched here.
@@ -709,7 +554,6 @@ html[data-theme] body :is(button, [role="button"]):not(.band):not(:disabled):act
 .dm.dz .dm-foot .dm-seg button:hover { background: #2a2c3a; color: #fff; }
 .dm.dz .dz-el { min-height: 0; height: auto; }
 html[data-theme] .dm.dz .dz-t input, html[data-theme] .dm.dz .dz-t input:focus, html[data-theme] .dm.dz .dz-t input:focus-visible { box-shadow: none !important; border: 0 !important; outline: none !important; border-radius: 0; } /* the theme rings every focused input; this box shows focus by its background */
-/* Start battle (Dec 5): a deep green, not lime. */
 /* Settings hints (Dec 4 menus mockup): one line above the sections, filled by the setting under the pointer. */
 .hint-line { position: sticky; top: 0; z-index: 1; margin: 6px 0 8px; padding: 6px 4px; min-height: 2.6em; display: flex; align-items: center; justify-content: center; text-align: center;
   background: #101117; font: 500 15px/1.3 var(--title, inherit); color: #77758a; }
@@ -720,11 +564,6 @@ html[data-theme] .pause-menu .pm-tiles .pm-tile { order: 2; min-width: 0; }
 html[data-theme] .pause-menu .pm-tiles .pm-tile.go { order: 0; }
 html[data-theme] .pause-menu .pm-tiles .pm-tile.stop { order: 1; }
 html[data-theme] .pause-menu .pm-tiles .pm-tile.stop ~ .pm-tile.stop { order: 3; }
-/* Dec 5: a small picture left of each name (bot portrait, or a hand sign for players), the name row's height. */
-html[data-theme] .duel .name-ico { flex: none; width: 22px; height: 22px; border-radius: 5px; overflow: hidden; display: block; background: #1d1e26; box-shadow: 0 0 0 1px #3a3b44; }
-html[data-theme] .duel .name-ico img, html[data-theme] .duel .name-ico .portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
-html[data-theme] .duel .name-ico.hand { background: #e8e6f0; }
-html[data-theme] .duel .name-ico.hand img { object-fit: contain; padding: 2px; box-sizing: border-box; }
 /* Dec 6: one-thumb reach. On phones, pages also get Back in the bottom-left corner (the top bar's Back stays). */
 html[data-theme] .rd-back-low, .rd-back-low { display: none; }
 @media (max-width: 640px) {
@@ -733,27 +572,7 @@ html[data-theme] .rd-back-low, .rd-back-low { display: none; }
   html[data-theme] .rd-back-low:active { transform: scale(.97); }
   html[data-theme] .rd-back-low .chevron { width: 22px; height: 22px; }
   html[data-theme] body:has(.rd-back-low) .info-page { padding-bottom: 68px; }
-  html[data-theme] .book-page .sb-foot button { min-width: 44px; min-height: 44px; }
 }
-/* Dec 6: phone Spellbook as a codex (mockup approved): a chapter list, then one chapter's pages. No tab strips. */
-@media (max-width: 640px) {
-  html[data-theme] .book-page .sb-chaps, html[data-theme] .book-page .sb-list { display: none !important; }
-  html[data-theme] .sb-codex { display: flex; flex-direction: column; gap: 8px; padding: 64px 12px 0; }
-  html[data-theme] .sb-codex > p { margin: 0 0 4px; font: 500 16px var(--title); color: #8d8ba0; }
-  html[data-theme] .sb-codex > .sb-row { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 14px; background: #1d1f28; border-left: 5px solid var(--c); color: #e8e6f0; }
-  html[data-theme] .sb-codex > .sb-row:hover { background: #252836; }
-  html[data-theme] .sb-codex > .sb-row:active { transform: scale(.98); }
-  html[data-theme] .sb-codex > .sb-row b { font: 700 22px var(--title); }
-  html[data-theme] .sb-codex > .sb-row span { margin-left: auto; font: 500 15px var(--title); color: #8d8ba0; }
-  html[data-theme] .sb-codex > .sb-row .chevron { width: 18px; height: 18px; margin: 0; flex: none; color: #8d8ba0; }
-  html[data-theme] body:has(.sb-prog) .rd-top .rd-back { display: none; }
-  html[data-theme] body:has(.sb-prog) .rd-top .rd-crumb { margin-right: auto; } /* inside a chapter: "Chapters" is at the bottom */
-  html[data-theme] .book-page .sb-prog { height: 4px; background: #2a2c38; margin: 0 0 12px; position: relative; }
-  html[data-theme] .book-page .sb-prog::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--k); background: var(--c); transition: width 160ms var(--ease); }
-}
-/* 3D arena (Training): the arena shows through your side and the camera prompt (App.css .duel.three). */
-html[data-theme] .duel.three > .duel-side.you { background: transparent !important; }
-html[data-theme] .duel.three .cam-gate { background: rgba(11, 12, 17, .55) !important; }
 
 /* ---------- Results, Dec 12: winners and losers standing on the map they fought on (.fo-* from the room page) ---------- */
 html[data-theme] .res { padding: 18px 24px 22px; gap: 4px; overflow: hidden; text-align: center; }
@@ -803,6 +622,3 @@ html[data-theme] .res .top h2 { font: 800 92px/1.05 var(--title); text-shadow: 0
 /* Big screens: the same step up as the other pages. */
 @media (min-width: 1800px) and (min-height: 900px) { .res > :is(.top, .res-foot) { zoom: 1.2; } .res .fo-name { font-size: 30px; } }
 @media (min-width: 2400px) and (min-height: 1200px) { .res > :is(.top, .res-foot) { zoom: 1.5; } .res .fo-name { font-size: 38px; } }
-/* Dec 12: buttons have the same thin edge all round (only the home bands keep a lit top). */
-html[data-theme] .sb-chaps .sb-chap, html[data-theme] .sb-chaps .sb-chap.on { border: 1px solid #22232c !important; box-shadow: none !important; }
-html[data-theme] .sb-chaps .sb-chap.on { border-color: #8fd8ff !important; }

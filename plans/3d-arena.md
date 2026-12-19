@@ -1,4 +1,6 @@
-# 3D Arena Architecture & Status (updated Dec 16, 2026)
+# 3D Arena (removed Dec 19, 2026)
+
+History only. The game is 2D now (`plans/2d-arena.md`); none of the code below exists any more.
 
 3D is the game's only fight view across Training, Tutorial, Bots, and Online (1v1 / 2v2). The 2D arena, Duo Tower, and early 3D prototypes (`arena3d.html`, `hud3d.html`, `mocks/arena3d/`) have been removed.
 

@@ -14,8 +14,8 @@ import { fileURLToPath } from 'node:url'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { WebSocketServer, type WebSocket } from 'ws'
 import type { ClassId } from '../apps/web/src/classes.ts'
-import { Combat, MAX_HP, canLob, type Fid, type Side } from '../apps/web/src/combat.ts'
-import { CLASS_IDS, COUNTDOWNS, QUICK_CHAT, HP_MAX, HP_MIN, MAP_IDS, ROOM_MAX, TEAM_MAX, isLookCode, type ClientMsg, type LookCode, type MapId, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
+import { Combat, MAX_HP, canLob, type CombatView, type Fid, type Side } from '../apps/web/src/combat.ts'
+import { CLASS_IDS, COUNTDOWNS, HEX_COUNTDOWNS, QUICK_CHAT, HP_MAX, HP_MIN, MAP_IDS, ROOM_MAX, TEAM_MAX, isLook, type ClientMsg, type Look, type MapId, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
 import { hideShrouded, idsFor, viewMapped } from '../apps/web/src/teamView.ts'
 import { readStroke, type Pt, type ShapeModel } from '../apps/web/src/shapes.ts'
 import { db, setupDatabase, startCleanup } from './db.ts'
@@ -117,7 +117,8 @@ interface MatchRecord {
 const rooms = new Map<string, Room>()
 const seatOfToken = new Map<string, { room: Room; seat: Seat }>()
 const tokenOfWs = new Map<WebSocket, string>()
-const lookOfWs = new WeakMap<WebSocket, LookCode>() // a player's Wardrobe look: shown to their room, gone with the connection
+const clsOfWs = new WeakMap<WebSocket, ClassId>() // the class a player picked: every new seat starts as it
+const lookOfWs = new WeakMap<WebSocket, Look>() // a player's wizard: shown to their room, gone with the connection
 const wsOfToken = new Map<string, Set<WebSocket>>() // the reverse, so finding someone's sockets isn't a scan
 function bindToken(ws: WebSocket, token: string) {
   unbindWs(ws)
@@ -155,10 +156,26 @@ function sendLobby(room: Room) {
 }
 
 /** Each countdown (ms left) as its end time on the server's clock, so it holds still between events. */
-function endTimes(r: Record<Fid, number>, at: number) {
+function endTimes(r: Record<Fid, number> | undefined, at: number) {
   const out: Record<Fid, number> = {}
   for (const id in r) out[id] = r[id] > 0 ? at + r[id] : 0
   return out
+}
+
+/** The view as it goes on the wire: the Enchanter's clocks as end times, and a familiar's life and breath in whole
+ *  percents, so a message isn't sent every tick just because they moved a hair. */
+function wireView(v: CombatView, at: number): CombatView {
+  const pct = (x: number) => Math.ceil(x * 100) / 100
+  const familiars: CombatView['familiars'] = {}
+  for (const id in v.familiars) familiars[id] = v.familiars[id].map((f) => ({ ...f, life: pct(f.life), breath: pct(f.breath) }))
+  if (!v.hex) return { ...v, familiars }
+  const hex: NonNullable<CombatView['hex']> = {}
+  for (const id in v.hex) {
+    const h = { ...v.hex[id] }
+    for (const k of HEX_COUNTDOWNS) h[k] = h[k] > 0 ? at + h[k] : 0
+    hex[id] = h
+  }
+  return { ...v, familiars, hex }
 }
 
 /** The fight, to each player from their side: only the fields that changed since their last update (none = no message). */
@@ -167,7 +184,7 @@ function sendState(room: Room) {
   const t0 = performance.now()
   load.states++
   const at = room.pausedAt ?? Date.now()
-  const view = room.combat.view(at, true)
+  const view = wireView(room.combat.view(at, true), at)
   const paused = room.pausedAt !== null
   // Who's disconnected (seat held) or gone (seat removed), so their cards can say so.
   const conn: Record<Fid, 'away' | 'left'> = {}
@@ -191,7 +208,7 @@ function sendState(room: Room) {
   const changedKeys: string[] = []
   let connChanged = false
   for (const k in raw) {
-    const j = JSON.stringify(raw[k])
+    const j = JSON.stringify(raw[k] ?? null) // null, not undefined: a field that went away must still be valid JSON
     if (room.raw[k] !== j) {
       room.raw[k] = j
       changedKeys.push(k)
@@ -233,7 +250,7 @@ function sendState(room: Room) {
     let d = ''
     if (full) {
       for (const k in fields) {
-        const j = JSON.stringify((fields as unknown as Record<string, unknown>)[k])
+        const j = JSON.stringify((fields as unknown as Record<string, unknown>)[k] ?? null)
         if (s.sent[k] === j) continue
         s.sent[k] = j
         d += `${d ? ',' : ''}"${k}":${j}`
@@ -241,7 +258,7 @@ function sendState(room: Room) {
     } else {
       for (let i = 0; i < changedKeys.length; i++) {
         const k = changedKeys[i]
-        const j = JSON.stringify((fields as unknown as Record<string, unknown>)[k])
+        const j = JSON.stringify((fields as unknown as Record<string, unknown>)[k] ?? null)
         if (s.sent[k] === j) continue
         s.sent[k] = j
         d += `${d ? ',' : ''}"${k}":${j}`
@@ -880,7 +897,7 @@ function startQuickMatch(p: Proposal) {
     if (at) removeSeat(at.room, at.seat, false)
     sendQueue(m.ws, { state: 'off' })
   }
-  const seat = (m: Member, team: Side): Seat => ({ token: m.token, ws: m.ws, awayTimer: null, team, ready: true, hp: MAX_HP, cls: 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(m.ws), chatAt: 0 })
+  const seat = (m: Member, team: Side): Seat => ({ token: m.token, ws: m.ws, awayTimer: null, team, ready: true, hp: MAX_HP, cls: clsOfWs.get(m.ws) ?? 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(m.ws), chatAt: 0 })
   const seats = [...playersOf(p.teams[0]).map((m) => seat(m, 'player')), ...playersOf(p.teams[1]).map((m) => seat(m, 'enemy'))]
   const r: Room = { code: newCode(), seats, phase: 'lobby', combat: new Combat(), timer: null, pausedAt: null, raw: {}, quick: true, ranked: entries[0].mode === 'ranked', match: null, countdownEnds: 0, map: null, field: MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] }
   rooms.set(r.code, r)
@@ -1136,7 +1153,8 @@ function relay(room: Room, from: Seat, ev: OppEvent) {
 function onMessage(ws: WebSocket, msg: ClientMsg) {
   if (msg.t === 'hello') {
     if (typeof msg.token === 'string' && msg.token.length >= 8 && msg.token.length <= 64) {
-      if (isLookCode(msg.look)) lookOfWs.set(ws, msg.look)
+      if (isLook(msg.look)) lookOfWs.set(ws, msg.look)
+      if (msg.cls && CLASS_IDS.includes(msg.cls)) clsOfWs.set(ws, msg.cls)
       onHello(ws, msg.token)
     }
     return
@@ -1161,7 +1179,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       if (!roomOps(ws)) return send(ws, { t: 'error', msg: 'Slow down a moment.' })
       if (at) removeSeat(at.room, at.seat, false)
       leaveQueue(ws, token)
-      const seat: Seat = { token, ws, awayTimer: null, team: 'player', ready: false, hp: MAX_HP, cls: 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
+      const seat: Seat = { token, ws, awayTimer: null, team: 'player', ready: false, hp: MAX_HP, cls: clsOfWs.get(ws) ?? 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
       const r: Room = { code: newCode(), seats: [seat], phase: 'lobby', combat: new Combat(), timer: null, pausedAt: null, raw: {}, quick: false, ranked: false, match: null, countdownEnds: 0, map: null, field: MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] }
       rooms.set(r.code, r)
       seatOfToken.set(token, { room: r, seat })
@@ -1179,7 +1197,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       leaveQueue(ws, token)
       // The smaller team gets the new player (team 2 on a tie, so a 1v1 fills first).
       const team: Side = teamSize(r, 'enemy') <= teamSize(r, 'player') ? 'enemy' : 'player'
-      const seat: Seat = { token, ws, awayTimer: null, team, ready: false, hp: MAX_HP, cls: 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
+      const seat: Seat = { token, ws, awayTimer: null, team, ready: false, hp: MAX_HP, cls: clsOfWs.get(ws) ?? 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
       r.seats.push(seat)
       seatOfToken.set(token, { room: r, seat })
       r.phase = 'lobby'
@@ -1207,6 +1225,10 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       return acceptMatch(token)
     case 'decline':
       return endProposal(token, 'declined')
+    case 'cls':
+      if (!CLASS_IDS.includes(msg.cls)) return
+      clsOfWs.set(ws, msg.cls) // kept for the queue and later rooms; a lobby seat changes below
+      break
   }
   if (!at) return
   const { room, seat } = at
@@ -1246,8 +1268,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       room.map = msg.map // only looks: nobody has to ready up again
       return sendLobby(room)
     case 'cls':
-      if (!lobby || !CLASS_IDS.includes(msg.cls)) return
-      if (seat.cls === msg.cls) return
+      if (!lobby || seat.cls === msg.cls) return
       seat.cls = msg.cls
       seat.ready = false
       return sendLobby(room)
@@ -1335,11 +1356,21 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       send(seat.ws, { t: 'pulled' }) // your hold ring starts from this, so it never shows more than the server counts
       return relay(room, seat, { kind: 'pull' })
     }
+    case 'cmd': {
+      // A class's own hand move on its readied spell (nothing readied for it: the fight ignores it).
+      const c = msg.cmd
+      const res = c === 'rally' || c === 'intercept' ? room.combat.packCommand(side, c, now) : c === 'push' || c === 'pull' || c === 'drop' ? room.combat.enchanterCommand(side, c, now) : null
+      if (res === 'ok') relay(room, seat, { kind: 'cast' })
+      else if (res === 'static') relay(room, seat, { kind: 'cleared' })
+      room.combat.update(now)
+      if (room.combat.winner) return endFight(room)
+      return sendState(room)
+    }
     case 'push': {
       // A Lob's hold: timed here only, from the pull's arrival (Dec 2: no slack, nothing taken from the browser).
       const held = seat.pullAt ? now - seat.pullAt : 0
       seat.pullAt = null
-      const res = room.combat.push(side, now, held)
+      const res = room.combat.push(side, now, held, msg.snap === true, msg.arc === true)
       if (res === 'ok') relay(room, seat, { kind: 'cast' })
       else if (res === 'static') relay(room, seat, { kind: 'cleared' })
       room.combat.update(now) // a heal applies at once

@@ -21,7 +21,7 @@ All motions keep all 5 fingers facing the camera with zero horizontal sweep:
 | **1. Sign** | Left hand holds one of the 6 signs | Charges that Enchanter slot (pen goes down when held) |
 | **2. Draw** | Right index finger draws a `line` or the charge's **Signature Rune** | Readies the spell (`line` = fast cast; rune = full enchantment) |
 | **3. Release** | Open your hand, then move it: | |
-| — **Push Forward** | Push open palm toward camera | **Curse** (signature rune) or **Light Hex** (`line`, any charge) |
+| — **Push Forward** | Push open palm toward camera | **Curse** (signature rune) |
 | — **Pull Back** | Pull open palm toward yourself | **Buff** (signature rune only) |
 | — **Drop Down** | Drop open palm down *(on **Verdict**)* | **Detonate** — pops active Hex Bomb, Aegis counter-blast, or Doom early |
 | — **Lift Up *(2v2)*** | Lift open palm up *(planned for 2v2)* | Casts the **Pull (Buff)** version onto your teammate |
@@ -36,12 +36,12 @@ All motions keep all 5 fingers facing the camera with zero horizontal sweep:
 |---|---|---|---|---|---|
 | **1** | **Blight** | `B` *(4 fingers up, thumb across)* | **Star** (`star`) | **Blight** — 14 dmg + Poison DoT (20 dmg over 10s) + **-50% enemy healing**; the curse lasts 10s, the same as the poison | **Siphon** — 5s **35% lifesteal** on your direct hits *(must attack to heal)* |
 | **2** | **Ward** | `A` *(closed fist, thumb on side)* | **Shield** (`aegis`) | **Expose** — 26 dmg + foe takes **+30% damage** for 8s | **Aegis** — 5s shield storing up to 12 dmg, sent back as a counter-blast |
-| **3** | **Time** | `O` *(fingers curved in an O)* | **Hourglass** (`hourglass`) | **Doom** — 3s clock: foe must cast ≥70% power or take **30 dmg** | **Hasten** — triggers 2 instant Blight ticks, adds 1 stack to the Hex Bomb (+8, like a landed hit; fuse unchanged), cuts Doom clock by 1s |
+| **3** | **Time** | `O` *(fingers curved in an O)* | **Hourglass** (`hourglass`) | **Doom** — a skull that flies; once it lands, 3s clock: foe must cast ≥70% power or take **30 dmg** | **Hasten** — triggers 2 instant Blight ticks, adds 1 stack to the Hex Bomb (+8, like a landed hit; fuse unchanged), cuts Doom clock by 1s |
 | **4** | **Fury** | `F` *(index+thumb OK, 3 up)* | **Flame** (`flame`) | **Hex Bomb** — 19 dmg + 5s bomb; **each hit you land adds +8 dmg** before a parryable pop. A parried pop flies back at the Enchanter (parry steps 100/75/50%, damage cap to tune) | **Blood Rage** — pay **12 HP** for **+35% dmg** for 5s |
 | **5** | **Veil** | `V` *(index + middle V)* | **Crescent** (`veil`) | **Jinx** — 26 dmg + cuts foe's next hit by **28%** & drains 15% of their held charge | **Hex Mark** *(replaces Shroud)* — a bolt that marks one of their charges (you pick: the one they're holding, else the one they cast last) for 15s. That charge does 20% less damage, and each cast of it puts a curse on them that counts toward Execute. One Mark at a time; parrying it stops it |
 | **6** | **Verdict** | `U` *(index + middle together)* | **Blade** (`blade`) *(or `line` for Detonate)* | **Execute** — parryable burst: **12 base + 24 per curse** (Blight, Expose, Jinx, Hex Mark; uses them up) and +24 each for a ticking Hex Bomb or Doom (left ticking) | **Return** — lifts every debuff on you; your next hit (within 5s) carries them onto the foe. Nothing on you = nothing happens |
 
-- **`line` + Push** on any charge → **Light Hex** (11 dmg, fast parryable bolt to chip, break Glacier/Golem stone, or stack Hex Bomb).
+- **Light Hex removed (Dec 19, user: the Enchanter was never meant to have a light attack).** Older mentions below are history.
 - **Verdict `line` + Drop** → **Detonate** (pops Hex Bomb, Aegis counter-blast, or Doom early). A `line` does nothing else; a rune never Drops.
 
 **Answering curses:** a full-power parry of any Enchanter spell also shakes off one curse (Expose, then Blight, then Jinx). Doom is lifted by a ≥70% cast; the Hex Bomb is parried when it goes off.
@@ -50,7 +50,7 @@ All motions keep all 5 fingers facing the camera with zero horizontal sweep:
 
 ## 4. How Enchanter Is Played (Gameplan & Combos)
 1. **Curse-Stack & Execute:** Layer status curses (**Blight**, **Expose**, **Jinx**) → cash them out with **Execute** (`U` + `blade` + Push) for up to 72 dmg while keeping **Hex Bomb** and **Doom** ticking.
-2. **Hex Bomb Rushdown:** Plant **Hex Bomb** (`F` + `flame` + Push) → stack it with **Light Hexes** or **Hasten** (`O` + `hourglass` + Pull) → **Drop Verdict** (`U` + `line` + Drop) to **Detonate** early and beat their parry timing.
+2. **Hex Bomb Rushdown:** Plant **Hex Bomb** (`F` + `flame` + Push) → stack it with **Hasten** (`O` + `hourglass` + Pull) → **Drop Verdict** (`U` + `line` + Drop) to **Detonate** early and beat their parry timing.
 3. **Blood Rage + Siphon (Hemomancy):** Pop **Blood Rage** (`F` + `flame` + Pull, -12 HP for +35% dmg) + **Siphon** (`B` + `star` + Pull) so your boosted hits steal back the HP you spent.
 4. **Mark the habit:** Pull **Hex Mark** (`V` + `veil` + Pull) on the charge they lean on. They either avoid it for 15s or feed your Execute. Or throw it just as they go for that charge, so the cast curses them as it goes out.
 5. **Bomb Chicken:** keep stacking the Hex Bomb while they wait to parry the pop. Detonate early, or risk a big bomb coming back at you.
@@ -101,7 +101,7 @@ All motions keep all 5 fingers facing the camera with zero horizontal sweep:
 
 Blight makes the target's familiars fade 2x while it lasts; a Hex Bomb pop also hits every familiar (its damage as life, like a hit on its wizard). Hex Mark on a Summoner lands on their strongest familiar (hits softer, fades 2x, curses its summoner). Aegis: 5 s cooldown, and a breaking hit lets its overflow through. Jinx lasts 3 s.
 
-## Dec 16: 3D visuals (first pass, arena3d/enchanterFx.ts)
+## Dec 16: 3D visuals (removed Dec 19; the 2D art is in classFx2d.tsx)
 - Bolts: Light Hex (orb in a spinning hexagon rune, charge colour), Blight (dripping green glob, poison splash), Expose (cyan crystal spear), Hex Bomb (lobbed bomb with a lit fuse), bomb pop (red blast and ground ring), Jinx (spinning violet crescent, light sucked in). Execute uses the existing sword.
 - On the cursed wizard: Doom = gold clock over the head, hand sweeps once, turns orange in the last second; Hex Bomb = bomb by the shoulder, pulses faster as the fuse runs down, grows with stored damage; Expose = three cyan shards circling the chest; Jinx = violet shackle at the waist, motes draining down; Blight = green bubbles and drips.
 - On the caster: Blood Rage = red flames off the shoulders; Siphon = green life spiralling in; Purge = orange ring held at chest height. A ring sweeps up the body when each starts.

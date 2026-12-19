@@ -1,10 +1,10 @@
 // Online play: one WebSocket to the game server. The server runs the fight; this mirrors its
 // state for the page, relays your casting steps, and builds the opponent's cast from theirs.
-import { myLookCode } from './arena3d/wizardLooks'
-import { MAX_HP, POWER_DECAY_MS, POWER_FLOOR, POWER_STEP, LOB_PULL_MS, type CombatView, type Fid } from './combat'
+import { MAX_HP, POWER_DECAY_MS, POWER_FLOOR, POWER_STEP, LOB_PULL_MS, type CombatView, type Fid, type HexView } from './combat'
 import { type Arena, type OppCast, type Pt01 } from './battle'
 import type { ClassId } from './classes'
-import { COUNTDOWNS, type ClientMsg, type MapId, type OppEvent, type PartyInfo, type QueueInfo, type SeatInfo, type ServerMsg, type StateFields } from './protocol'
+import { loadOnlineClass, saveOnlineClass, loadMyLook } from './settings'
+import { COUNTDOWNS, HEX_COUNTDOWNS, type ClientMsg, type HandCmd, type MapId, type OppEvent, type PartyInfo, type QueueInfo, type SeatInfo, type ServerMsg, type StateFields } from './protocol'
 import type { TeamSnapshot } from './team'
 import { chargeInfo, spellName } from './spells'
 import { loadMe } from './account'
@@ -145,6 +145,7 @@ export class OnlineArena implements Arena {
   private view: CombatView = EMPTY_VIEW // the countdowns in it are filled in from `ends` when read
   private ends: Partial<Record<(typeof COUNTDOWNS)[number], Record<Fid, number>>> = {} // performance.now() end times (0 = none)
   private powerEnds: Record<Fid, Record<string, number>> | null = null // performance.now() time each weakened element is back to full
+  private hexEnds: Record<Fid, HexView> | null = null // the Enchanter's clocks, as end times on our clock
   private frozenAt: number | null = null // paused: countdowns hold at this time
   private boltT = new Map<number, number>() // when each spell in flight was thrown, on our clock (performance.now())
   private conn: Record<Fid, 'away' | 'left'> = {}
@@ -187,7 +188,7 @@ export class OnlineArena implements Arena {
     const ws = (this.ws = new WebSocket(wsUrl()))
     ws.onopen = () => {
       this.droppedAt = null
-      ws.send(JSON.stringify({ t: 'hello', token: this.token, look: myLookCode() } satisfies ClientMsg))
+      ws.send(JSON.stringify({ t: 'hello', token: this.token, look: loadMyLook(), cls: loadOnlineClass() } satisfies ClientMsg))
     }
     ws.onmessage = (e) => this.onMessage(JSON.parse(e.data) as ServerMsg)
     ws.onclose = () => {
@@ -276,7 +277,9 @@ export class OnlineArena implements Arena {
   setMap(map: MapId | null) {
     this.send({ t: 'map', map })
   }
+  /** Your class for queued matches and rooms; remembered on this device. */
   setClass(cls: ClassId) {
+    saveOnlineClass(cls)
     this.send({ t: 'cls', cls })
   }
   leave() {
@@ -375,6 +378,7 @@ export class OnlineArena implements Arena {
     this.view = EMPTY_VIEW
     this.ends = {}
     this.powerEnds = null
+    this.hexEnds = null
     this.boltT.clear()
     this.frozenAt = null
     this.conn = {}
@@ -390,6 +394,7 @@ export class OnlineArena implements Arena {
       else if (!d.paused && this.frozenAt !== null) {
         const held = now - this.frozenAt
         for (const r of [...Object.values(this.ends), ...Object.values(this.powerEnds ?? {})]) for (const id in r) if (r[id]) r[id] += held
+        for (const h of Object.values(this.hexEnds ?? {})) for (const k of HEX_COUNTDOWNS) if (h[k]) h[k] += held
         for (const [id, t] of this.boltT) this.boltT.set(id, t + held)
         this.view = { ...this.view, bolts: this.view.bolts.map((b) => ({ ...b, t: b.t + held })) }
         this.frozenAt = null
@@ -406,6 +411,15 @@ export class OnlineArena implements Arena {
       this.ends[k] = Object.fromEntries(Object.entries(r).map(([id, end]) => [id, end > 0 ? base + (end - at) : 0]))
       delete rest[k]
     }
+    if (rest.hex) {
+      this.hexEnds = Object.fromEntries(Object.entries(rest.hex).map(([id, h]) => {
+        const e = { ...h }
+        for (const k of HEX_COUNTDOWNS) e[k] = h[k] > 0 ? base + (h[k] - at) : 0
+        return [id, e]
+      }))
+      delete rest.hex
+    }
+    if (rest.marks) rest.marks = rest.marks.map((m) => ({ ...m, t: base + (m.t - at) }))
     // Spells' throw times too: the arena draws them flying on our clock. Set once per spell, so an update that
     // arrives late doesn't make one jump.
     if (rest.bolts) {
@@ -436,6 +450,13 @@ export class OnlineArena implements Arena {
         rec[id] = end ? Math.max(0, Math.round(end - t)) : 0
       }
       out[k as (typeof COUNTDOWNS)[number]] = rec
+    }
+    if (this.hexEnds) {
+      out.hex = Object.fromEntries(Object.entries(this.hexEnds).map(([id, e]) => {
+        const h = { ...e }
+        for (const k of HEX_COUNTDOWNS) h[k] = e[k] ? Math.max(0, Math.round(e[k] - t)) : 0
+        return [id, h]
+      }))
     }
     // Weakened elements' power now, in % (as Combat.view gives it): it climbs back over time.
     if (this.powerEnds) {
@@ -519,9 +540,20 @@ export class OnlineArena implements Arena {
     this.send({ t: 'pull' })
   }
   /** The hold isn't sent: the server times a Lob itself (from its 'pulled' reply). */
-  push() {
+  push(heldMs = 0, snap = false, arc = false) {
+    void heldMs // the server times the hold itself
     this.myPullAt = null
-    this.send({ t: 'push' })
+    this.send({ t: 'push', ...(snap && { snap }), ...(arc && { arc }) })
+  }
+  /** Dec 19: the class hand moves. Online never sent these, so the Enchanter couldn't cast and Pack did nothing. */
+  enchCmd(dir: 'push' | 'pull' | 'drop') {
+    this.cmd(dir)
+  }
+  packCmd(cmd: 'rally' | 'intercept') {
+    this.cmd(cmd)
+  }
+  private cmd(cmd: HandCmd) {
+    this.send({ t: 'cmd', cmd })
   }
   /** When your Lob's hold ring starts: once the server confirmed the pull (null = not pulling). */
   pullStart(): number | null {

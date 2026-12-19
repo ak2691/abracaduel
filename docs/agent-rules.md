@@ -18,6 +18,9 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 5. **New CC or cancel.** Simulate the share of casts stopped and the most in a row. A cancel must never be spammable or leave the opponent unable to cast.
 6. **Sims are short.** About a minute each (`npm run sim:classes` in apps/web). Report the result and how noisy it is. Don't run more unless asked.
 
+- **Nothing aimed at a foe is instant** (Dec 19). It flies or settles on them over its flight time, can be parried, and only then takes effect.
+- **The Enchanter has no light attack** (Dec 19). Light Hex was removed; its only line is Verdict's Detonate.
+
 ### Design principles
 - Skill comes from fast reads and learnable patterns, not arithmetic. If an answer can be computed, the game shows it.
 - Depth comes from decisions and tactics (information, commitment, trade-offs), not new reflex or physical input.
@@ -46,6 +49,12 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 
 ## UI, text and pages
 
+- **No visible scrollbars** in the arena's panels, and they open centered in the arena (Dec 19).
+- **A readied spell shows as a circle of its color around the casting hand** (Dec 19). Nothing else marks it: no circle or label on the arena.
+- **A spell's art and effects use its charge's color** (Dec 19): Doom is Time's yellow, not purple.
+- **At most two buttons sit on the fight screen** (Dec 19). Training shows start/pause and Menu; everything else is a tile in the menu.
+- **No parry ring in online 1v1** (Dec 19, owner's choice). Only Training, the tutorial and 2v2 show it; in 1v1 you read the spell itself.
+- **Menu buttons don't show explaining text on hover**, and nothing shifts when you hover (Dec 19). They only light up.
 - **Never build a UI change first.** Show 2 or 3 named options (with mocks), recommend one, and wait for the user to pick. Only an exactly spelled-out small fix skips this.
 - Read `UI Design.md` ("Game look", "Mobile check", "UI text rules") before styling.
 - Design for phones first, then make the same change on desktop. Mobile wins when the two conflict.
@@ -55,18 +64,19 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 - Text style: no "·" or "/" joins, no tag-along explanations, no overexplaining the obvious, no "X it. Y it. Z it." slogans, no "3 / 8" step fractions ("8 steps"). Descriptions are one effect line plus labeled number lines (MOBA tooltip style).
 - Test every username display with a 16-character name (WWWWWWWWWWWWWWWW). Button text must never wrap.
 - Fight HUD: show only must-have info. Nothing ever covers anything else, and the drawings least of all. Static things never change size. Never rely on color alone.
+- Something about to happen (Doom, Hex Bomb) shows as the frame's rim getting deeper and closer. Never a draining bar, a border clock or a number.
 - Match found shows no opponent names until everyone accepts. The server sends no identity before then.
 - New page design: research genre references, offer named directions, and let the owner pick. Don't style from defaults. Mock pages before building.
 - Overlays on a running arena must stay smooth (recipe in CLAUDE.md).
 
-## 3D and art
+## Art
 
-- 3D replaces the 2D fight view (`plans/3d-arena.md`). Power shows on the spell visuals, never as meters. Never show other players' pools.
+- The game is 2D only. three.js and the 3D arena were removed Dec 19, 2026; don't add a 3D library back. Power shows on your own chips. Never show other players' pools.
 - Performance comes first: cheap effects, reused geometry, a cost note on every proposal. Layouts must not assume exactly 2 per team.
-- Pages outside fights show 3D models as still images (`arena3d/wizardStill.ts`), not live three.js.
-- Solid things (bodies, props) are Blender models built by scripts in `blender/`. Lightning, fire, clouds, shields and particles stay code. Dec 16: performance comes first and the look only needs to be reasonable, not AAA. Do not move effects into Blender for quality alone.
-- Model style matches the phoenix: big simple shapes, vertex colours, glow only on the magic. No textures or fine detail.
-- Bot portraits are faces of their 3D models. No painted or oil portraits.
+- Wizard and bot pictures on pages are saved images (`public/wizards`, `public/bots`, shown by `Still.tsx`).
+- Spell art is SVG and CSS in code (`effects2d.tsx`, `classFx2d.tsx`, `fx2d.css`).
+- Art style: big simple shapes, saturated colors, glow only on the magic. No textures or fine detail.
+- Bot portraits are the faces of their full pictures. No painted or oil portraits.
 - For perf reports, first check which GPU `chrome://gpu` shows. Hybrid laptops often run Chrome on the Intel iGPU.
 
 ## Branches

@@ -14,10 +14,7 @@ this one walks you through the game.
 
 ## The wisp
 
-- Built as layered CSS glow, not three.js (`Wisp.tsx`): the arena renders in a worker, and most targets are page UI.
-  A 3D wisp would need worker messages every frame or a second WebGL canvas ([[performance-first]]).
-- It floats near what it's explaining: your wizard, the dummy, a power chip, your parry ring, the crystals. A short
-  bubble beside it holds 1–2 lines in the title font.
+- Built as layered CSS glow (`Wisp.tsx`). It stays on the dummy's half; what it talks about on the HUD gets an outline.
 - It never covers the drawing frames ([[clean-hud]]). Every line is on screen, with no voice needed ([[no-sound-required]]).
 
 ## What each class's basics teach (draft, to confirm)

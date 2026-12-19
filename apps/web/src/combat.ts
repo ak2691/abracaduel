@@ -17,7 +17,7 @@ export { isValidSpell }
 
 const bump = (r: Record<string, number>, k: string) => (r[k] = (r[k] ?? 0) + 1)
 
-// Bolts, notes and floats share one count that never restarts: the 3D view, hit shakes and sounds remember the ids they've
+// Bolts, notes and floats share one count that never restarts: the spell art, hit shakes and sounds remember the ids they've
 // shown, so a new fight starting over at 0 had its first spells skipped as already shown (Dec 12, the tutorial).
 let nextId = 0
 
@@ -900,7 +900,7 @@ export class Combat {
     return this.cast(side, PACK, shape, now)
   }
 
-  /** Enchanter: Push = Curse / Light Hex, Pull = Offensive Buff / Blood Rage, Drop (Verdict) = Detonate timers early. */
+  /** Enchanter: Push = Curse, Pull = Offensive Buff / Blood Rage, Drop (Verdict) = Detonate timers early. */
   enchanterCommand(side: Fid, dir: 'push' | 'pull' | 'drop', now: number): CastResult | null {
     if (this.winner || this.isOut(side)) return null
     if (this.parryLockUntil[side] > now || this.isLocked(side, now) || this.isSilenced(side, now)) return null
@@ -910,9 +910,9 @@ export class Combat {
     const shape = r.shape
     const target = this.targetOf(side, el, shape === 'veil' ? 'line' : shape) // the Veil rune is Shroud's self-aim shape elsewhere: Jinx goes at a foe
     if (!target) return null
-    // Dec 14: a line is only Light Hex (Push) or, on Verdict, Detonate (Drop). A rune is a Curse (Push) or Buff (Pull).
+    // A line is only Verdict's Detonate (Drop). A rune is a Curse (Push) or Buff (Pull). Dec 19: Light Hex (line + Push) is gone.
     // Anything else does nothing and keeps the spell readied.
-    if (shape === 'line' ? !(dir === 'push' || (dir === 'drop' && el === 'verdict')) : dir === 'drop') return null
+    if ((shape === 'line') !== (dir === 'drop')) return null
     const color = ENCHANTER_CHARGES[el].color
     if (dir === 'pull' && el === 'ward' && now < (this.aegisReadyAt[side] ?? 0)) {
       this.note(side, 'Aegis', 'Not ready yet', color, false, now)
@@ -920,15 +920,13 @@ export class Combat {
       this.update(now)
       return 'fizzled'
     }
-    // Dec 14: every Light Hex shares one power ('hex'), so rotating charges doesn't dodge the drop. Detonate uses Verdict's.
-    const pk = shape === 'line' && dir === 'push' ? 'hex' : el
-    if (!this.hasPower(side, [pk], 1, now)) {
+    if (!this.hasPower(side, [el], 1, now)) {
       this.float(side, 'Low power', '#ff6b6b', now)
       this.update(now)
       return 'fizzled'
     }
-    const castPower = this.powerOf(side, pk, now)
-    this.loss[side][pk] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(side, pk, now) + 1), at: now }
+    const castPower = this.powerOf(side, el, now)
+    this.loss[side][el] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(side, el, now) + 1), at: now }
     this.charge[side] = null
     this.ready[side] = null
     this.lastCastEl[side] = el
@@ -974,20 +972,6 @@ export class Combat {
       this.rageUntil[side] = now + ENCH.RAGE_MS
       this.float(side, 'Blood Rage!', color, now)
       this.note(side, 'Blood Rage', `-${ENCH.RAGE_COST} HP → +35% dmg (5s)`, color, true, now)
-      this.update(now)
-      return 'ok'
-    }
-
-    // Light Hex: line + Push on any charge
-    if (shape === 'line') {
-      const bolt = this.bolt(side, target, 'Light Hex', color, 'hit', now, el, 'line')
-      bolt.tier = 'light'
-      bolt.fly = FLY_MS.light
-      bolt.parryable = true
-      bolt.power = castPower
-      bolt.parryMs = parryMs(bolt)
-      this.launch({ caster: side, target, el, shape: 'line', landAt: now + bolt.fly, bolt, castPower, burst: Math.max(1, Math.round(ENCH.LIGHT_DMG * castPower)) })
-      this.note(side, 'Light Hex', 'Fast poke', color, true, now)
       this.update(now)
       return 'ok'
     }
@@ -1055,24 +1039,15 @@ export class Combat {
     }
 
     // Push (Signature Curses)
-    if (el === 'time') {
-      this.doomAt[target] = now + ENCH.DOOM_MS
-      this.doomBy[target] = side
-      this.doomScale[target] = castPower
-      this.float(target, 'Doomed!', color, now)
-      this.note(side, 'Doom', '3s clock — cast strong or take dmg', color, true, now)
-      this.update(now)
-      return 'ok'
-    }
-    const name = el === 'blight' ? 'Blight' : el === 'ward' ? 'Expose' : el === 'fury' ? 'Hex Bomb' : el === 'veil' ? 'Jinx' : 'Execute'
-    const baseDmg = el === 'blight' ? ENCH.BLIGHT_HIT : el === 'ward' ? ENCH.EXPOSE_HIT : el === 'fury' ? ENCH.BOMB_HIT : el === 'veil' ? ENCH.JINX_HIT : ENCH.EXEC_BASE
+    const name = el === 'time' ? 'Doom' : el === 'blight' ? 'Blight' : el === 'ward' ? 'Expose' : el === 'fury' ? 'Hex Bomb' : el === 'veil' ? 'Jinx' : 'Execute'
+    const baseDmg = el === 'time' ? 0 : el === 'blight' ? ENCH.BLIGHT_HIT : el === 'ward' ? ENCH.EXPOSE_HIT : el === 'fury' ? ENCH.BOMB_HIT : el === 'veil' ? ENCH.JINX_HIT : ENCH.EXEC_BASE
     const bolt = this.bolt(side, target, name, color, 'hit', now, el, shape)
     bolt.tier = 'signature'
     bolt.fly = FLY_MS.signature
     bolt.parryable = true
     bolt.power = castPower
     bolt.parryMs = parryMs(bolt)
-    this.launch({ caster: side, target, el, shape, landAt: now + bolt.fly, bolt, castPower, burst: Math.max(1, Math.round(baseDmg * castPower)) })
+    this.launch({ caster: side, target, el, shape, landAt: now + bolt.fly, bolt, castPower, burst: baseDmg ? Math.max(1, Math.round(baseDmg * castPower)) : 0 })
     this.note(side, name, '', color, true, now)
     this.update(now)
     return 'ok'
@@ -1467,7 +1442,14 @@ export class Combat {
     const color = chargeInfo(el).color
 
     if (isEnchanterCharge(el)) {
-      let dmg = this.landBurst ?? Math.round(ENCH.LIGHT_DMG * this.landScale)
+      if (el === 'time') { // Doom (Dec 19: a skull that flies, it used to land at once): no hit, its clock starts now
+        this.doomAt[target] = now + ENCH.DOOM_MS
+        this.doomBy[target] = caster
+        this.doomScale[target] = this.landScale * this.landBoost
+        this.float(target, 'Doomed!', color, now)
+        return
+      }
+      let dmg = this.landBurst ?? 0
       if (el === 'verdict' && shape !== 'line') {
         // Execute cashes out status curses (Blight, Expose, Jinx); timers (Hex Bomb, Doom) stay ticking for Detonate.
         let curses = 0

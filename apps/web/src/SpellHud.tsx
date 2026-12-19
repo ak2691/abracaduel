@@ -65,7 +65,7 @@ const PIP_SEG = 25 - PIP_GAP
 export const PowerChips = memo(function PowerChips({ cls, out, power, charging }: { cls: ClassId; out: FamiliarView[]; power: Record<string, number> | undefined; charging: string | null; shape: string | null }) {
   if (!power) return null
   return (
-    <div className="power-bar3d" aria-label="Element power">
+    <div className="power-bar" aria-label="Element power">
       {POWER_ORDERS[cls].map((e) => {
         const v = power[e] ?? 100
         const pips = Math.min(4, Math.max(0, Math.floor((v + 0.5) / 12.5) * 0.5))
@@ -145,7 +145,7 @@ export const FoeFamiliars = memo(function FoeFamiliars({ out }: { out: FamiliarV
   if (!out?.length) return null
   return (
     <div className="power-dock foe-fams">
-      <div className="power-bar3d" aria-label="Their familiars">
+      <div className="power-bar" aria-label="Their familiars">
         {out.map((f, k) => <FamChip key={`${f.id}${k}`} f={f} />)}
       </div>
     </div>

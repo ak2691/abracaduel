@@ -55,7 +55,7 @@ const COMBO_DOES: Record<string, { dmg: number; does: string }> = {
 }
 
 /** Effects that need a minimum power (combat.ts). A thrown spell that meets its cutoff shows a white-hot core
- *  in the 3D arena (plans/3d-arena.md); here it's a chip on the spell's page. Keyed "element:shape" or combo id. */
+ *  in the arena; here it's a chip on the spell's page. Keyed "element:shape" or combo id. */
 const CUTOFF_CHIPS: Record<string, string> = {
   'L:line': `Static: needs ${STATIC_CUTOFF * 100}%+ power`,
   'L:h': `Static: needs ${STATIC_CUTOFF * 100}%+ power`,
@@ -69,25 +69,10 @@ const CUTOFF_CHIPS: Record<string, string> = {
 const cutStat = (key: string): [string, string][] => (CUTOFF_CHIPS[key] ? [['Needs', CUTOFF_CHIPS[key].replace(/^[^:]*: needs? /i, '')]] : [])
 
 
-/** ASL "5" (open hand) and "1" (pointing), cut from the public-domain Gallaudet sheet on Wikimedia (public/hands). */
-const Hand = ({ kind, flip, size = 76 }: { kind: 'open' | 'point'; flip?: boolean; size?: number }) => (
-  <img className="book-hand" src={kind === "open" ? "/hands/asl-five.png" : "/hands/asl-one.png"} alt="" style={{ width: size, height: size * 1.33, transform: flip ? 'scaleX(-1)' : undefined }} />
-)
 /** Read when a page is shown, so changing the draw hand in Settings takes effect. Pictures are as the camera
  *  shows you (mirrored): drawing right, the signing hand is on the left and unflipped. */
 const isDrawRight = () => loadDrawHand() === 'right'
 
-/** Super: the open hand pulls back (smaller), holds while a ring fills, then pushes forward. */
-export const SlowArt = () => (
-  <div className="book-slow" style={{ color: ELEMENTS.E.color }}>
-    <span className="book-slow-hand">
-      <Hand kind="open" flip={!isDrawRight()} size={110} />
-    </span>
-    <svg className="book-slow-ring" viewBox="0 0 40 40" aria-hidden="true">
-      <circle cx="20" cy="20" r="17" pathLength={1} />
-    </svg>
-  </div>
-)
 
 
 
@@ -274,12 +259,11 @@ const SUMMONER: Card[] = [
 const rune = (id: EnchanterId) => ({ color: ENCHANTER_CHARGES[id].color, signs: [id], shape: ENCHANTER_SHAPE[id] })
 const ENCHANTER: Card[] = [
   { name: 'Push curses, pull buffs', color: ENCHANTER_CHARGES.veil.color, signs: ['veil'], does: 'Each rune has two spells. Push it at the foe for damage and a curse, or pull it back for a buff on you.', stats: [['Curses', 'Count toward Execute'], ['Their clean parry', 'Shakes off one curse']] },
-  { name: 'Light Hex', color: ENCHANTER_CHARGES.blight.color, signs: ['blight'], shape: 'line', move: 'Push', how: 'Any rune, then a line', does: 'A fast poke. Each one that lands grows a planted Hex Bomb.', stats: [['Damage', `${ENCH.LIGHT_DMG}`], ['Hex Bomb', `+${ENCH.BOMB_PER_HIT}`]] },
   { name: 'Blight', ...rune('blight'), move: 'Push', does: 'Poisons them and halves their healing.', stats: [['Damage', `${ENCH.BLIGHT_HIT}`], ['Poison', `${ENCH.BLIGHT_TICK * ENCH.BLIGHT_TICKS} over ${sec(ENCH.BLIGHT_MS)}`], ['Healing cut', pct(1 - ENCH.BLIGHT_HEAL)]] },
   { name: 'Siphon', ...rune('blight'), move: 'Pull', does: 'Your hits heal you for part of their damage.', stats: [['Heals', `${pct(ENCH.SIPHON_PCT)} of damage dealt`], ['Lasts', sec(ENCH.SIPHON_MS)]] },
   { name: 'Expose', ...rune('ward'), move: 'Push', does: 'They take more damage from everything.', stats: [['Damage', `${ENCH.EXPOSE_HIT}`], ['Damage taken', `+${pct(ENCH.EXPOSE_MULT - 1)}`], ['Lasts', sec(ENCH.EXPOSE_MS)]] },
   { name: 'Aegis', ...rune('ward'), move: 'Pull', does: 'A shield that soaks the hits you take, then fires them back at the foe.', stats: [['Lasts', sec(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} damage`], ['Again after', sec(ENCH.AEGIS_MS + ENCH.AEGIS_CD)]] },
-  { name: 'Doom', ...rune('time'), move: 'Push', does: 'A clock over them. They take the hit unless they cast a strong spell before it runs out.', stats: [['Damage', `${ENCH.DOOM_DMG}`], ['Clock', sec(ENCH.DOOM_MS)], ['Lifted by', `A cast at ${pct(DOOM_LIFT)}+ power`]] },
+  { name: 'Doom', ...rune('time'), move: 'Push', does: 'A skull that dooms them. They take the hit unless they cast a strong spell before time runs out.', stats: [['Damage', `${ENCH.DOOM_DMG}`], ['Time to answer', sec(ENCH.DOOM_MS)], ['Lifted by', `A cast at ${pct(DOOM_LIFT)}+ power`]] },
   { name: 'Hasten', ...rune('time'), move: 'Pull', does: 'Moves every timer and poison on them forward at once.', stats: [['Skips', sec(ENCH.HASTEN_MS)]] },
   { name: 'Hex Bomb', ...rune('fury'), move: 'Push', does: 'Plants a bomb that pops when its time runs out. Every hit you land first makes it bigger. If they parry the pop, it hits you.', stats: [['Damage', `${ENCH.BOMB_HIT}`], ['Bomb', `${ENCH.BOMB_BASE}, +${ENCH.BOMB_PER_HIT} per hit`], ['Pops after', sec(ENCH.BOMB_MS)]] },
   { name: 'Blood Rage', ...rune('fury'), move: 'Pull', does: 'Pay health to hit harder.', stats: [['Cost', `${ENCH.RAGE_COST} HP`], ['Damage', `+${pct(ENCH.RAGE_MULT - 1)}`], ['Lasts', sec(ENCH.RAGE_MS)]] },
@@ -294,7 +278,7 @@ const ENCHANTER: Card[] = [
 const DEFENSE: Card[] = [
   { name: 'Parry', signs: ['FIVE', 'FIVE'], move: 'Push both', does: 'Push both open hands at the camera just before a spell hits. It flies back at whoever threw it. Every class can parry.', stats: [['Light', `Last ${PARRY_WINDOWS.light} ms`], ['Heavy', `Last ${PARRY_WINDOWS.heavy} ms`], ['Signature', `Last ${PARRY_WINDOWS.signature} ms`], ['Spells landing together', 'One push catches them all']] },
   { name: 'Parry costs', signs: ['FIVE', 'FIVE'], does: 'Parrying drops whatever you were casting. Each push, hit or miss, lowers your parry power: a weak parry sends less back and lets the rest hit you.', stats: [['Power', `-${POWER_STEP * 100}% per push`], ['Miss', `Staggered ${s(PARRY_MISS_MS)}`], ['Sent back again', 'Half power, then it breaks']] },
-  { name: 'The ring', does: "A ring shows around a spell flying at you. Just before it lands, the ring around your wizard turns white: that's the moment to push. Training shows a parry timer too." },
+  { name: 'The ring', does: "In Training, the tutorial and 2v2, a ring closes in on your side as a spell flies at you. When it turns white, push." },
   { name: 'Elementalist', color: ELEMENTS.F.color, signs: ['F'], does: 'Defends with the parry alone, and every parry also deals the damage back. Frozen Prison, Earthquake and Thunderbolt stop their casts.' },
   { name: 'Summoner', color: SUMMON_CHARGES.golem.color, signs: ['golem'], does: "Familiars defend too. The Golem's stone softens the next hit, and Intercept has the pack take the next hit for you.", stats: [['Golem stone', `-${STONE_BLOCK} damage`], ['Intercept', `Up to ${s(INTERCEPT_MS)}`]] },
   { name: 'Enchanter', color: ENCHANTER_CHARGES.ward.color, signs: ['ward'], does: 'Aegis soaks the hits you take and fires them back. Purge clears the curses on you.', stats: [['Aegis', `${sec(ENCH.AEGIS_MS)}, breaks at ${ENCH.AEGIS_BREAK}`]] },

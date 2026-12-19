@@ -1274,3 +1274,10 @@ Ench vs Summ (beginner to expert): 44 45 38 58. Ench vs Elem: 51 52 60 59. Close
 The line through the triangle is gone, so Blight draws a little faster (sim draw time 2000 → 1500 ms). Blight is a short
 poison curse, not a burst, so drawing it a bit faster shouldn't upset balance. If the Enchanter starts pressuring too
 hard, Blight is the first thing to look at. No sim run.
+
+## Dec 19: Light Hex removed, Doom flies (built)
+
+Light Hex is gone. Doom is now a parryable skull (0.85 s flight, no hit damage) instead of landing at once; a full parry
+sends it back. Both make the Enchanter a little weaker on paper: no cheap chip or bomb stacking, and Doom has an answer.
+Quick sim (200 fights each, no before run): beats the Elementalist 56% average, 73% expert; beats the Summoner 25% average.
+The expert Elementalist and Summoner numbers are far from even. Nothing tuned; watch them in playtests.

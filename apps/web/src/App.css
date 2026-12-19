@@ -88,8 +88,6 @@ header { display: flex; justify-content: space-between; align-items: center; fle
 
 footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 
-/* Free mode: what was just signed */
-
 /* Spells page */
 .sub-line { color: var(--sub); }
 .battle { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 32px; margin: 8px 0; }
@@ -101,9 +99,7 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 /* HP changes (damage, heals, burn and static ticks): big and readable at a glance. */
 .float.hp-num { font-size: 30px; font-weight: 900; top: -14px; animation-duration: 1.6s; text-shadow: 0 0 4px #000, 0 2px 4px #000; }
 @keyframes float-up { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-36px); opacity: 0; } }
-.mode-tabs { display: flex; gap: 8px; margin: 4px 0 8px; }
 .room-code { font-size: 26px; letter-spacing: 0.15em; color: var(--main); }
-.code-input { width: 7ch; font: inherit; font-size: 18px; letter-spacing: 0.15em; text-transform: uppercase; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--sub); background: var(--bg); color: var(--text); }
 .countdown { font-size: 26px; color: var(--main); }
 .note-line { flex-basis: 100%; color: var(--thumb); font-size: 13px; }
 .debug-casts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; color: var(--sub); font-size: 12px; margin-bottom: 8px; }
@@ -118,33 +114,18 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .side-hud { position: absolute; top: 0; left: 0; right: 0; padding: 14px 16px 22px; display: flex; flex-direction: column; gap: 8px; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 85%, transparent), transparent); z-index: 2; }
 .duel .fighter { max-width: none; flex: none; }
 .side-status { position: absolute; top: 50%; left: 0; right: 0; text-align: center; z-index: 2; }
-.dummy-bar { display: flex; gap: 8px; align-items: center; }
-.dummy-bar .icon-btn { width: 44px; min-width: 0; height: 44px; padding: 0 !important; border-radius: 9px; display: flex; align-items: center; justify-content: center; }
-.dummy-bar .icon-btn svg { width: 22px; height: 22px; flex: none; }
 .corner-bar { position: fixed; bottom: max(8px, env(safe-area-inset-bottom)); right: max(8px, env(safe-area-inset-right)); z-index: 5; display: flex; gap: 8px; align-items: center; }
 .dealt-line { font-size: 13px; color: var(--sub); }
 /* Power: weakened elements only, as small chips under a fighter's status. White outlined text; the element's
    color is the chip's edge, so it reads for everyone. */
-.power-chips { display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; animation: power-in 0.25s ease-out; }
-.power-chips span { padding: 2px 7px; border-radius: 6px; border-left: 4px solid var(--el); background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 14px; font-weight: 800;
-  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
 .power-shield { width: 0.85em; height: 0.85em; vertical-align: -0.1em; fill: #fff; stroke: #000; stroke-width: 2; }
-@keyframes power-in { from { opacity: 0; } to { opacity: 1; } }
 .dealt-line b { color: var(--text); font-weight: 600; }
-.stage-center { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; z-index: 2; }
 .result { font-size: 40px; color: var(--main); }
-
-.result-actions { position: absolute; left: 50%; top: 44%; transform: translateX(-50%); z-index: 7; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: max-content; max-width: 92%; animation: result-in 400ms ease-out; }
 .result-countdown { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 7; }
-.result-banner { position: absolute; left: 50%; top: 28%; transform: translate(-50%, -50%); z-index: 6; pointer-events: none; padding: 14px 40px; border-radius: 14px; font-size: 48px; font-weight: 800; white-space: nowrap; background: color-mix(in srgb, var(--bg, #000) 80%, transparent); box-shadow: 0 6px 30px rgba(0, 0, 0, 0.35); animation: result-in 400ms ease-out; }
-.result-banner.won { color: var(--you); border: 2px solid var(--you); }
-.result-banner.lost { color: var(--foe); border: 2px solid var(--foe); }
-@keyframes result-in { from { opacity: 0; transform: translate(-50%, -50%) scale(0.8); } }
 /* Where it lands. Every piece waits for the flight (--d) then plays for --t. */
 @keyframes flash { 0% { opacity: var(--peak, 0.3); } 100% { opacity: 0; } }
 
 @keyframes burst { 0% { opacity: 1; transform: translate(0, 0) rotate(var(--rot, 0deg)) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot, 0deg)) scale(0.3); } }
-@keyframes splash { 0% { opacity: 1; transform: translate(0, 0); } 60% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 120px)); } }
 @keyframes fall { 0% { opacity: 1; transform: translateY(0) rotate(0deg); } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(105vh) rotate(var(--rot)); } }
 @keyframes rise { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-55vh); } }
 @keyframes ripple { 0% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(var(--end)); } }
@@ -157,8 +138,6 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 /* Narrow (phone portrait): stacked. Your camera on top, near the phone's camera; spells fly up and down. */
 @media (max-width: 800px) and (orientation: portrait) {
   .duel { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
-  /* Things with a face or an up (the Doom skull, the ice cage) stay upright while the trail turns. */
-  /* Tidal Wave crashes in from the caster's side: top or bottom. */
 }
 
 /* Short screens (phone landscape): a smaller home menu so all of it fits. */
@@ -187,16 +166,10 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 
 /* Spell info page */
 .info-page { max-width: 860px; }
-.info-top { display: flex; justify-content: space-between; align-items: center; }
-.info-card { background: var(--sub-alt); border-radius: 14px; padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; }
-.info-card h2 { margin: 0; font-size: 1.3rem; }
-.info-card p { margin: 0; }
 .info-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 
 /* Lob tell (pulling back): the drawing stays up and a hold ring fills around it, like the one on your own hand. */
 .leave-title { font-size: 1.3rem; text-align: center; } .leave-text { margin: 0; color: var(--sub); text-align: center; }
-.home-privacy { max-width: 340px; margin: 18px 0 0; color: var(--sub); font-size: 14px; text-align: center; line-height: 1.5; }
-.home-privacy a { color: var(--main); }
 .home-browser { max-width: 340px; margin: 18px 0 0; color: var(--main); font-weight: 700; text-align: center; line-height: 1.4; }
 
 :root { --armor-hp: #3d8bff; }
@@ -207,13 +180,8 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 /* the hidden attribute always wins over a display rule (combos are hidden this way while switched off) */
 [hidden] { display: none !important; }
 
-.hero-logo { height: clamp(120px, 24vh, 210px); width: auto; margin-bottom: -6px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35)); }
-
 /* Home: icon buttons (How to cast, Spell info, Settings) in the top-right corner */
 .home { position: relative; }
-.home-corner { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 3; }
-.corner-icons { display: flex; gap: 8px; }
-html[data-theme] .home .corner-icons .icon-btn, .home .corner-icons .icon-btn { width: 46px !important; min-width: 0; height: 46px; padding: 0; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 0; }
 .home .icon-btn.on { outline: 3px solid var(--main); }
 
 /* Practice ladder (Nov 24): a cut-away wizard tower. Stone walls; each floor is a room with a wooden ledge and
@@ -221,15 +189,6 @@ html[data-theme] .home .corner-icons .icon-btn, .home .corner-icons .icon-btn { 
    chosen floor's window is lit. */
 
 @keyframes spark { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
-
-/* The one call to action on a screen (Start battle): green "go", apart from the blue menu buttons. */
-html[data-theme] button.cta, button.cta { background: var(--you); color: var(--ink, #111); font-size: 1.15em; padding-left: 30px; padding-right: 30px; }
-html[data-theme] button.cta:hover, button.cta:hover { background: color-mix(in srgb, var(--you) 80%, #fff); }
-html[data-theme] button.cta.is-ready, button.cta.is-ready { background: var(--foe); color: #fff; }
-html[data-theme] button.cta.is-ready:hover, button.cta.is-ready:hover { background: color-mix(in srgb, var(--foe) 80%, #fff); }
-
-/* ---- Training dummy with two enemies: foe panels, aim zones ---- */ /* same top as your HUD, so the health bars line up */
-/* Small panels stay readable: the stroke keeps its on-screen width however small the panel. */
 /* OUT (or the reconnect countdown) written in the empty HP bar. */
 .hp-out { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--title, inherit); font-weight: normal; letter-spacing: 0.05em; font-size: 15px; color: #fffaf0; opacity: 0.75; white-space: nowrap; pointer-events: none; } /* the HP numbers' title font: no small letter-spaced caps (skills.md) */
 .aim-zones { position: absolute; inset: 0; display: grid; z-index: 1; pointer-events: none; }
@@ -258,12 +217,8 @@ html[data-theme] button.cta.is-ready:hover, button.cta.is-ready:hover { backgrou
 .lobby-screen { position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--bg); overflow: auto; }
 .lobby-card { width: min(680px, 100%); display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px; border-radius: 18px; background: var(--sub-alt); }
 .lobby-title { font-size: 30px; }
-.lobby-join { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.lobby-code { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.lobby-code .room-code { font-size: 44px; }
 .lobby-card .room-teams { width: 100%; justify-content: center; }
 .lobby-card .room-team { flex: 1 1 220px; background: var(--bg); }
-.lobby-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
 .lobby-home { align-self: flex-start; }
 .online-toast { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 7; padding: 6px 16px; border-radius: 999px; background: var(--sub-alt); font-size: 14px; pointer-events: none; white-space: nowrap; animation: toast-in 200ms ease-out; } /* under the HP bars, never on them */
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, -6px); } }
@@ -272,25 +227,6 @@ html[data-theme] button.cta.is-ready:hover, button.cta.is-ready:hover { backgrou
 .room-hp span, .room-ready { white-space: nowrap; flex-shrink: 0; }
 .room-seat { flex-wrap: nowrap; }
 .room-hp input { min-width: 60px; flex: 1; }
-.dummy-bar button { white-space: nowrap; flex-shrink: 0; }
-/* Dummy controls each get their own color: start green, stop red, reset yellow (settings stays default). */
-html[data-theme] .dummy-bar button.btn-go, .dummy-bar button.btn-go { background: var(--you); color: var(--ink, #111); }
-html[data-theme] .dummy-bar button.btn-stop, .dummy-bar button.btn-stop { background: var(--foe); color: #fff; }
-html[data-theme] .dummy-bar button.btn-reset, .dummy-bar button.btn-reset { background: var(--main); color: var(--ink, #111); }
-html[data-theme] .dummy-bar button.btn-go:hover, .dummy-bar button.btn-go:hover { background: color-mix(in srgb, var(--you) 80%, #fff); }
-html[data-theme] .dummy-bar button.btn-stop:hover, .dummy-bar button.btn-stop:hover { background: color-mix(in srgb, var(--foe) 80%, #fff); }
-html[data-theme] .dummy-bar button.btn-reset:hover, .dummy-bar button.btn-reset:hover { background: color-mix(in srgb, var(--main) 80%, #fff); }
-/* Narrow foe panels (two dummies on a phone): smaller dummy controls so they fit. */
-@container (max-width: 240px) {
-  html[data-theme] .dummy-bar { gap: 4px; }
-  html[data-theme] .dummy-bar .icon-btn { width: 28px; height: 28px; }
-  html[data-theme] .dummy-bar > button:first-child { font-size: 11px; padding: 4px 9px; }
-}
-/* Short halves (phones): the practice ladder shrinks (it scrolls) so Start battle stays on screen,
-   clear of the health bar above and Menu / Home below. */
-@container (max-height: 560px) {
-  .duel-side.opp > .stage-center { padding: 88px 0 92px; gap: 6px; }
-}
 
 /* Phones: the home menu clears the corner icons and fits a small screen without scrolling. */
 @media (max-width: 600px) {
@@ -298,26 +234,14 @@ html[data-theme] .dummy-bar button.btn-reset:hover, .dummy-bar button.btn-reset:
 }
 @media (max-width: 600px) and (max-height: 720px) {
   html[data-theme] .home { gap: 10px; }
-  html[data-theme] .home .hero-logo { height: clamp(80px, 16vh, 140px); }
   html[data-theme] .home .logo { margin-bottom: 4px; }
   html[data-theme] .home button { padding: 9px; }
-}
-/* Phones: spell info tables fit the width (tighter cells, long words wrap; scroll sideways only as a last resort). */
-@media (max-width: 600px) {
-  .info-card { padding: 12px; overflow-x: auto; }
-}
-
-/* Very short halves (small phones): the practice ladder drops its spire and blurb, rows get slimmer. */
-@container (max-height: 400px) {
-  .duel-side.opp > .stage-center { padding: 104px 0 48px; justify-content: flex-start; }
 }
 /* Phone landscape: the whole home menu fits without scrolling. */
 @media (max-height: 500px) {
   html[data-theme] .home { padding-top: 10px; padding-bottom: 10px; gap: 6px; }
-  html[data-theme] .home .hero-logo { height: clamp(50px, 16vh, 90px); margin-bottom: -4px; }
   html[data-theme] .home .logo { font-size: 1.6rem; margin-bottom: 2px; }
   html[data-theme] .home button { padding: 6px; font-size: 0.95rem; }
-  html[data-theme] .home .home-privacy { margin-top: 2px; font-size: 11px; }
 }
 
 /* Phones: a compact HUD. Slim health bars, one size for the charge, so the camera keeps the room. Bold
@@ -330,13 +254,8 @@ html[data-theme] .dummy-bar button.btn-reset:hover, .dummy-bar button.btn-reset:
 /* Touch screens: every button is at least a fingertip (44px) tall. */
 @media (pointer: coarse) {
   html[data-theme] button { min-height: 44px; }
-  html[data-theme] button.small, html[data-theme] .dummy-bar > button:first-child { min-height: 40px; font-size: 14px; }
+  html[data-theme] button.small { min-height: 40px; font-size: 14px; }
 }
-/* Picking a practice opponent (Nov 24, phone first, same on desktop): the tower takes the whole opponent half.
-   The opponent's HUD hides (no fight yet; the tower shows who you picked), the floors get full width and
-   taller rows (easy to tap), and Start battle sits at the bottom under the quote, clear of Menu. */ /* no fight yet: no health bars (your charge readout stays, to test signs) */ /* inside the tower: no roof, no door */
-/* Phone portrait: the halves stay the same size while you pick (Nov 26: the camera used to shrink to a
-   quarter, which jumped when the fight began). The floors scroll in their half. */
 
 /* Phones: the camera gets the room. A slimmer HUD, and the privacy line stays on the home screen only. */
 @media (max-width: 600px) {
@@ -345,7 +264,6 @@ html[data-theme] .dummy-bar button.btn-reset:hover, .dummy-bar button.btn-reset:
 
 /* Training dummy controls: one fixed spot, bottom-left of the dummy half (Menu/Home are bottom-right), never
    over a dummy's status. */
-.dummy-dock { position: absolute; left: 10px; bottom: 10px; z-index: 4; pointer-events: auto; }
 
 .corner-bar :is(.menu-btn, .home-btn) { width: 44px; height: 44px; min-width: 0; padding: 0 !important; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
 .corner-bar :is(.menu-btn, .home-btn) svg { width: 22px; height: 22px; }
@@ -367,10 +285,6 @@ html[data-theme] .dummy-bar button.btn-reset:hover, .dummy-bar button.btn-reset:
 .st-icon.bad i { background: #ff6b6b; }
 .st-icon.good i { background: #6be38a; }
 .st-icon svg path { fill: color-mix(in srgb, currentColor 22%, transparent); }
-/* 3D corners HUD: same 24px icons directly under every fighter's bar (you, teammates, foes). */
-html[data-theme] .duel.three .status-slot3d .st-icon { width: 24px !important; height: 24px !important; border-radius: 6px; }
-.duel.three .status-slot3d .st-icon svg { width: 15px; height: 15px; }
-.duel.three .status-slot3d .st-icon b { font-size: 11px; }
 
 /* Training dummy settings (Nov 24): fighting-game training rows. Sections with a colored bar, each setting a
    full-width row (label left, < value > right), a segmented meter under number settings, Off/On switches, and
@@ -379,16 +293,7 @@ html[data-theme] .duel.three .status-slot3d .st-icon { width: 24px !important; h
 .dm { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .dm-head { padding: 14px 18px 4px; }
 .dm-body { overflow: auto; padding: 0 18px 16px; min-height: 0; flex: 1; }
-.dm-section { margin: 14px 0 6px; font-size: 13px; font-weight: 800; letter-spacing: 0.02em; color: var(--main); display: flex; align-items: center; gap: 8px; }
-.dm-section::before { content: ''; width: 4px; height: 14px; border-radius: 2px; background: var(--main); }
-.dm-rows { display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--ink, #000) 22%, transparent); }
-.dm-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
-.dm-row + .dm-row { border-top: 2px solid color-mix(in srgb, var(--ink, #000) 35%, transparent); }
-.dm-label { font-weight: 700; font-size: 15px; color: var(--text); }
 /* The meter: 12 segments that fill to the value (no round thumb: it's a gauge you drag). */
-.dm-add { display: flex; flex-direction: column; gap: 6px; }
-.dm-add select { width: 100%; padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 15px; color: var(--text); background: color-mix(in srgb, var(--ink, #000) 35%, transparent); border: 2px solid color-mix(in srgb, var(--ink, #000) 50%, transparent); }
-.dm-add select option { color: #111; }
 .dm-seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 10px; background: color-mix(in srgb, var(--ink, #000) 35%, transparent); }
 .dm .dm-seg button { all: unset; cursor: pointer; box-sizing: border-box; min-width: 52px; padding: 6px 12px; border-radius: 7px; text-align: center; font-size: 13px; font-weight: 800; color: var(--sub); }
 .dm .dm-seg button:hover { color: var(--text); }
@@ -413,18 +318,10 @@ html[data-theme] .duel.three .status-slot3d .st-icon { width: 24px !important; h
 .chat-bubble::after { content: ''; position: absolute; top: -5px; left: 21px; border: 5px solid transparent; border-bottom-color: #fffaf0; border-top: 0; }
 @keyframes chat-in { from { opacity: 0; transform: translateY(-4px) scale(0.96); } }
 
-/* Inside the tower (Nov 24): the opponent half is the tower's inside while you pick. Brick walls edge to edge,
-   darker toward the edges, a wooden beam across the top. When the countdown starts the floors lift and fade;
-   when the fight starts the room fades away. */
-
-/* The tower needs no scrollbar (it still scrolls by wheel, drag and touch), so the floors sit centered. */
-
 /* In-match menu (Nov 24): title, a big Resume, settings rows (switches, push sizes, a volume gauge), then
    small secondary buttons in a row; leaving buttons in the foe color. */
 .menu-card.pause-menu.dm { max-width: 400px; width: 100%; gap: 10px; padding: 18px 18px 16px; }
 .pause-menu .pm-title { text-align: center; font-size: 24px; }
-.pause-menu .dm-section { margin: 6px 0 0; }
-.pause-menu .dm-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
 @media (max-width: 500px) { .pause-menu .dm .dm-seg button, .pause-menu .dm-seg button { min-width: 0; padding: 8px 8px; } }
 
 /* The camera card (Nov 24): shown in your half until you turn the camera on; says why and that it stays local. */
@@ -434,82 +331,55 @@ html[data-theme] .duel.three .status-slot3d .st-icon { width: 24px !important; h
 .cam-gate b { font-family: var(--title, inherit); font-weight: normal; font-size: 24px; }
 .cam-gate p { max-width: 340px; margin: 0; color: var(--sub); font-size: 14px; line-height: 1.4; }
 .cam-gate button { margin-top: 6px; }
-.ready-wrap { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
 
 /* How to cast and Spell Info (Nov 25): the home's night sky and tower behind them, and the content slides in
    from the right, one block after another. No scrollbar, so nothing pops in during the slide. */
 html:has(.info-page) { scrollbar-width: none; }
 html:has(.info-page)::-webkit-scrollbar, body:has(.info-page)::-webkit-scrollbar { display: none; }
 /* In: each block comes from the right in turn and overshoots a touch. Out: everything slides left and fades. */
-.info-page > *, .home .home-brand, .home .mode-bar, .home .home-privacy { animation: page-slide-in 380ms cubic-bezier(.2, .9, .3, 1.12) backwards; }
-.info-page > :nth-child(2), .home .mode-bar:nth-child(1) { animation-delay: 50ms; }
-.info-page > :nth-child(3), .home .mode-bar:nth-child(2) { animation-delay: 100ms; }
-.info-page > :nth-child(4), .home .mode-bar:nth-child(3) { animation-delay: 150ms; }
-.info-page > :nth-child(5), .home .mode-bar:nth-child(4) { animation-delay: 200ms; }
-.info-page > :nth-child(n + 6), .home .home-privacy { animation-delay: 250ms; }
+.info-page > * { animation: page-slide-in 380ms cubic-bezier(.2, .9, .3, 1.12) backwards; }
+.info-page > :nth-child(2) { animation-delay: 50ms; }
+.info-page > :nth-child(3) { animation-delay: 100ms; }
+.info-page > :nth-child(4) { animation-delay: 150ms; }
+.info-page > :nth-child(5) { animation-delay: 200ms; }
+.info-page > :nth-child(n + 6) { animation-delay: 250ms; }
 @keyframes page-slide-in { from { opacity: 0; transform: translateX(min(40vw, 320px)); } to { opacity: 1; transform: none; } }
-body.page-leaving .info-page > *, body.page-leaving .home .home-brand, body.page-leaving .home .mode-bar, body.page-leaving .home .home-privacy {
+body.page-leaving .info-page > * {
   animation: page-slide-out 180ms ease-in both; }
 @keyframes page-slide-out { to { opacity: 0; transform: translateX(-60px); } }
 /* Game screens (Tower, Duel, Training dummy, Tutorial): the home menu slides away, then the screen is just
    there (no slide in). Leaving one, it slides out like any page. */
 body.page-leaving .duel-page { animation: page-slide-out 180ms ease-in both; }
-@media (prefers-reduced-motion: reduce) { .duel-page, .info-page > *, .home .home-brand, .home .mode-bar, .home .home-privacy, body.page-leaving * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .duel-page, .info-page > *, body.page-leaving * { animation: none !important; } }
 
 /* Spellbook (Nov 25): cartoon book, parchment pages, ink outlines, colored chapter ribbons. Phone first: one page
    (art on top, words below) that fills the screen; 900px+ opens into a two-page spread. */
-.book-page { display: flex; flex-direction: column; gap: 10px; height: 100vh; height: 100dvh; max-width: 980px; padding-bottom: 12px; overflow: hidden; }
-.book-page .info-top { margin: 0; }
-.book-ribbons { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none; padding: 2px 2px 6px; }
-.book-ribbons::-webkit-scrollbar { display: none; }
-.book-ribbons button { flex: none; width: auto; min-width: 0; padding: 7px 12px 9px; font-size: 14px; color: #1d1b2e; border: 3px solid #1d1b2e;
-  border-radius: 10px 10px 4px 4px; box-shadow: 0 3px 0 #1d1b2e; transform: translateY(3px); transition: transform 0.15s; font-family: var(--title, inherit); }
-.book-ribbons button.on { transform: translateY(-2px); box-shadow: 0 6px 0 #1d1b2e; }
 .book { position: relative; flex: 1; min-height: 0; perspective: 1600px; touch-action: pan-y; user-select: none; }
-.book-spread { position: absolute; inset: 0; display: flex; flex-direction: column; border: 4px solid #1d1b2e; border-radius: 18px;
-  background: #3b2a1f; padding: 8px; gap: 0; box-shadow: 0 8px 0 #1d1b2e; }
 .book-leaf { background: #fbf1d6; color: #2a2238; position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .book-leaf.left { flex: 1 1 50%; align-items: center; justify-content: center; border-radius: 10px 10px 0 0; padding: 30px 14px 10px;
   background: radial-gradient(ellipse at 50% 45%, #fff8e6, #f3e2b8); }
 .book-leaf.right { flex: 1 1 50%; border-radius: 0 0 10px 10px; padding: 14px 18px; gap: 8px; border-top: 2px dashed #c9b38a; overflow-y: auto; scrollbar-width: none; }
 .book-leaf.right h2 { margin: 0; font-family: var(--title, inherit); font-weight: normal; font-size: 30px; line-height: 1; -webkit-text-stroke: 1.5px #1d1b2e; paint-order: stroke fill; }
 .book-how { margin: 0; font-weight: 800; font-size: 17px; line-height: 1.35; }
-.book-does { margin: 0; font-size: 16px; line-height: 1.4; color: #4a3f5c; }
 .book-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
 .book-chips span { padding: 4px 10px; border: 2.5px solid #1d1b2e; border-radius: 999px; background: #ffd24d; font-weight: 800; font-size: 14px; color: #1d1b2e; }
 .book-chapter { position: absolute; top: 0; left: 14px; padding: 3px 10px 5px; font-size: 12px; font-weight: 800; letter-spacing: 0.02em;
   color: #1d1b2e; border: 2.5px solid #1d1b2e; border-top: none; border-radius: 0 0 8px 8px; }
-.book-art { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .book-shape { width: min(150px, 22vh); height: min(150px, 22vh); filter: drop-shadow(0 3px 0 rgba(29, 27, 46, .35)); }
-.book-art .book-shape { stroke-width: 3; }
-.book-signs { display: flex; align-items: center; gap: 6px; }
-.book-signs b { margin: 0 4px; font-size: 20px; color: #6a5a40; }
-.book-signs.wrap { flex-wrap: wrap; justify-content: center; max-width: 260px; }
-.book-sign { background: #fff; border: 2.5px solid #1d1b2e; border-radius: 10px; padding: 3px; object-fit: contain; }
-.book-cycle { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 280px; }
-.book-cycle span { display: flex; flex-direction: column; align-items: center; font-weight: 800; font-size: 12px; }
-.book-cycle span:not(:last-child)::after { content: '→'; color: #6a5a40; font-size: 16px; position: relative; top: -34px; left: 28px; height: 0; }
-.book-spread { animation: book-ink 300ms 120ms ease-out backwards; }
 @keyframes book-ink { from { opacity: 0.2; } }
-@media (prefers-reduced-motion: reduce) { .book-spread { animation: none; } }
 @media (min-width: 900px) {
-  .book-spread { flex-direction: row; padding: 10px; }
   .book-leaf.left { border-radius: 10px 0 0 10px; padding: 40px 24px 20px; box-shadow: inset -18px 0 24px -16px rgba(80, 50, 20, .35); }
   .book-leaf.right { border-radius: 0 10px 10px 0; border-top: none; padding: 40px 34px 24px; gap: 14px; justify-content: center;
     box-shadow: inset 18px 0 24px -16px rgba(80, 50, 20, .35); }
   .book-leaf.right h2 { font-size: 44px; }
   .book-how { font-size: 21px; }
-  .book-does { font-size: 19px; }
   .book-chips { margin-top: 6px; }
   .book-shape { width: min(220px, 30vh); height: min(220px, 30vh); }
-  .book-ribbons { justify-content: center; }
 }
 /* Spellbook over a match (Esc menu): fills the screen over a dark veil; the fight stays paused behind. */
 .book-overlay { position: fixed; inset: 0; z-index: 50; background: rgba(11, 12, 17, .72); /* see-through: your camera shows behind it in an arena */ display: flex; justify-content: center; }
 /* Same layout as the Spellbook from the home page (Dec 5): full height, fixed top bar, three columns. */
-.book-overlay .book-page { width: 100%; max-width: none; margin: 0; padding: 56px 0 0; height: 100dvh; box-sizing: border-box; }
 html[data-theme] .book-overlay .info-page.in-match > .rd-top { position: fixed; margin: 0; z-index: 10; }
-.book-overlay .book-page.in-match .sb-cols { height: 100%; }
 html[data-theme] .book-overlay .info-page::before { display: none; }
 .book-overlay .info-page > * { animation: none; } /* opened mid-match: instant, like the other menus */
 
@@ -553,17 +423,12 @@ html[data-theme] .slab-choice button.on { background: #ffd24d; color: #1d1b2e; }
 .pause-menu .pm-title { text-align: center; font-family: var(--title, inherit); font-weight: normal; font-size: 30px; color: #fffaf0;
   -webkit-text-stroke: 4px #1d1b2e; paint-order: stroke fill; }
 @media (min-width: 900px) { .menu-card.pause-menu.dm { max-width: 540px; } }
-/* Dummy settings: same section headers as the slab menus; the light/heavy times sit under the cast time slider. */
-html[data-theme] .dm .dm-section { margin: 10px 0 2px; padding-left: 0; color: #ffd24d; font-family: var(--title, inherit); font-weight: normal;
-  font-size: 15px; letter-spacing: 0.02em; color: #ffd24d; }
-.dm .dm-rows.slab-section { gap: 6px; }
-html[data-theme] .dm .dm-section { border-left: none; padding-left: 0; }
 
 /* Nov 25 round 2: no pills, no small caps labels (skills.md "Game look"). */
 .book-chapter { text-transform: none; letter-spacing: 0.02em; font-family: var(--title, inherit); font-weight: normal; font-size: 15px; padding: 2px 12px 4px; border-radius: 0 0 6px 6px; }
 .book-chips span { border-radius: 6px; padding: 4px 10px; box-shadow: 0 3px 0 #1d1b2e; }
 .slab-ends small { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 700; }
-.slab-section h3, html[data-theme] .dm .dm-section { text-transform: none; letter-spacing: 0.03em; font-size: 18px; }
+.slab-section h3 { text-transform: none; letter-spacing: 0.03em; font-size: 18px; }
 /* Settings groups open and close (Nov 30): the whole header is the button (44px tall), a caret turns when open. */
 .slab-section h3 { margin: 4px 0 0; padding-left: 0; border-left: none; }
 html[data-theme] .slab-section .slab-head, .slab-section .slab-head { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; margin: 0;
@@ -573,24 +438,6 @@ html[data-theme] .slab-section .slab-head, .slab-section .slab-head { display: f
 .slab-section.open .slab-caret { transform: rotate(180deg); }
 /* The Settings page: the groups in one column, as wide as the in-match menu. */
 .settings-page .settings-list { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 540px; margin: 0 auto; }
-.book-sign-cap { display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 800; font-size: 13px; }
-.book-signs.wrap { max-width: 360px; gap: 10px; }
-.book-cycle-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.book-cycle { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; max-width: 420px; }
-.book-cycle-item { display: flex; align-items: center; gap: 4px; }
-.book-cycle span { display: flex; flex-direction: column; align-items: center; font-weight: 800; font-size: 13px; }
-.book-cycle span:not(:last-child)::after { content: none; }
-.book-arrow { font-size: 26px; color: #6a5a40; line-height: 1; }
-.book-arrow.back { font-family: var(--title, inherit); font-weight: normal; font-size: 16px; color: #4dabf7; }
-.book-push-sign { position: relative; display: grid; place-items: center; }
-.book-push-sign .book-sign { transform: scale(1.1); box-shadow: 0 10px 0 rgba(29, 27, 46, .25); animation: push-at-you 1.4s ease-in-out infinite; }
-.book-push-lines { position: absolute; inset: -18px; border: 4px dashed currentColor; border-radius: 22px; opacity: .6; animation: push-lines 1.4s ease-out infinite; }
-@keyframes push-at-you { 0%, 30% { transform: scale(0.85); } 60%, 100% { transform: scale(1.15); } }
-@keyframes push-lines { 0%, 40% { transform: scale(0.8); opacity: 0; } 70% { opacity: .7; } 100% { transform: scale(1.15); opacity: 0; } }
-.book-parry { position: relative; display: flex; gap: 6px; padding: 26px; }
-@keyframes book-parry { 0% { transform: translate(-50%, -50%) scale(2); opacity: 0; } 10% { opacity: 1; } 70% { transform: translate(-50%, -50%) scale(1.05); border-color: #ff9f1c; box-shadow: none; }
-  72%, 90% { transform: translate(-50%, -50%) scale(1); border-color: #fff; border-width: 8px; box-shadow: 0 0 22px #fff, inset 0 0 22px #fff; opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
-@media (prefers-reduced-motion: reduce) { .book-push-sign .book-sign, .book-push-lines { animation: none; } }
 /* Paused menu tiles: equal squares-ish, icon over word, in one row (2 x 2 when there are four). */
 .pm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-top: 8px; }
 html[data-theme] .pm-tiles .pm-tile { width: 100%; min-width: 0; height: 78px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -598,69 +445,15 @@ html[data-theme] .pm-tiles .pm-tile { width: 100%; min-width: 0; height: 78px; p
 .pm-tile svg { width: 26px; height: 26px; stroke-width: 2.5; }
 html[data-theme] .pm-tile.go { background: #5ad46a; color: #1d1b2e; }
 html[data-theme] .pm-tile.stop { background: #ff5470; color: #fff; }
-.book-signs.wrap { max-width: 330px; gap: 8px 10px; }
 .book-leaf.left { justify-content: safe center; }
-@media (max-width: 899px) { .book-sign-cap .book-sign { width: 62px !important; height: 62px !important; } .book-cycle .book-sign { width: 48px !important; height: 48px !important; } }
-.book-cycle .book-cycle-item { flex-direction: row; align-items: center; gap: 2px; }
-.book-cycle .book-cycle-item .book-arrow { margin-bottom: 16px; }
-.book-cycle { flex-wrap: nowrap; }
-@media (max-width: 899px) { .book-cycle .book-sign { width: 44px !important; height: 44px !important; } .book-arrow { font-size: 18px; } .book-cycle span small { font-size: 11px; } }
-.book-cycle { flex-wrap: wrap; }
-.book-arrow.back { flex-basis: 100%; text-align: center; margin-top: 2px; }
-@media (max-width: 899px) { .book-cycle { gap: 0 2px; } .book-cycle .book-sign { width: 42px !important; height: 42px !important; } .book-cycle .book-arrow { font-size: 15px; } }
-.book-cycle-wrap { width: 100%; } .book-cycle { max-width: none; }
-@media (max-width: 899px) { .book-cycle { gap: 0; } .book-cycle .book-cycle-item { gap: 1px; } }
-.book-cycle > .book-arrow:not(.back) { margin: 0 10px 16px; font-size: 24px; }
-.book-spread { animation: none; }
 .book-leaf > * { animation: book-ink 200ms ease-out backwards; }
 @keyframes book-ink { from { opacity: 0; } }
 .book-hand { object-fit: contain; display: block; }
-.book-two-hands { display: flex; align-items: flex-end; gap: 10px; }
-.book-back-hand { opacity: 0.85; filter: saturate(0.8); margin-bottom: 8px; }
-.book-parry { align-items: center; }
-.book-parry { gap: 0; } .book-parry .book-hand { margin: 0 -8px; }
-.book-parry .book-hand { margin: 0 2px; }
-.book-parry .book-hand { margin: 0 6px; }
-/* Parry: the camera view's light-blue circle around each palm, pulsing like a push. */
-.book-parry-hand { position: relative; display: grid; place-items: center; width: 110px; height: 120px; }
-.book-parry-hand::after { content: ''; position: absolute; left: 50%; top: 52%; width: 104px; aspect-ratio: 1; border: 6px solid #7fd8ff; border-radius: 50%;
-  transform: translate(-50%, -50%); animation: book-parry-flash 1.6s ease-out infinite; }
-@keyframes book-parry-flash { 0%, 45% { opacity: 0; transform: translate(-50%, -50%) scale(0.85); } 55% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
-.book-parry .book-hand { margin: 0; }
-.book-parry { padding: 10px; gap: 4px; }
-/* Power: the in-fight chips, a little bigger. */
-.book-power-demo { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 280px; text-align: center; }
-.book-power-demo .power-chips { justify-content: center; }
-.book-power-demo .power-chips span { font-size: 20px; padding: 4px 10px; }
-.book-power-demo small { color: #4a3f5c; font-size: 13px; font-weight: 700; }
-/* Draw: fingertip on the start dot. The cut-out's fingertip sits ~62% across its top. */
-.book-draw-demo { position: relative; }
-.book-fingertip { position: absolute; width: 0; height: 0; }
-.book-fingertip img { position: absolute; left: -24px; top: -6px; width: 39px; height: auto; }
-@media (prefers-reduced-motion: reduce) { .book-parry-hand::after { animation: none; opacity: 1; } }
-.book-fingertip img { top: -10px; }
-/* Draw demo: the '1' cut-out's fingertip is 58.5% across and ~6% down; that point sits on the dot. */
-.book-fingertip img { width: 56px; left: -32.8px; top: -6.5px; }
-/* The pushed hand (a sign or the open 5) grows toward you; the wrapper animates so a flip on the image stays. */
-.book-pusher { display: inline-block; animation: push-at-you 1.4s ease-in-out infinite; }
-.book-pusher .book-sign { animation: none; transform: none; }
-@media (prefers-reduced-motion: reduce) { .book-pusher { animation: none; } }
-/* Draw demo: the drawing fills its box at every screen size, and the fingertip is placed in % of it. */
-.book-draw-demo .book-shape { width: 100% !important; height: 100% !important; }
-@media (min-width: 900px) { .book-draw-demo { width: 200px !important; height: 200px !important; } }
 /* Spellbook Home/Back: the Paused menu's red Home tile, small, with its icon. */
 html[data-theme] .book-home { display: inline-flex; align-items: center; gap: 6px; background: #ff5470; color: #fff; padding: 6px 14px 6px 10px; font-size: 15px; }
 .book-home svg { width: 20px; height: 20px; stroke-width: 2.5; }
-/* The hand sits in front of the drawing, for clarity. */
-.book-draw-demo .book-shape { position: relative; z-index: 1; }
-.book-draw-demo .book-fingertip { z-index: 2; }
 /* Parry: hands and circles share one 1.6 s loop; the circles flash when the push lands (50%) and stay while held. */
-.book-parry .book-pusher { animation: parry-push 1.6s ease-in-out infinite; }
-.book-parry-hand::after { animation: parry-ring 1.6s ease-in-out infinite; }
-@keyframes parry-push { 0%, 25% { transform: scale(0.85); } 50%, 85% { transform: scale(1.15); } 100% { transform: scale(0.85); } }
 @keyframes parry-ring { 0%, 48% { opacity: 0; transform: translate(-50%, -50%) scale(0.95); } 52%, 85% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
-/* Parry color (Nov 25): white with a glow, not light blue (that was Ice's color). On paper it gets an ink outline. */
-.book-parry-hand::after { border-color: #fff; box-shadow: 0 0 0 3px #1d1b2e, inset 0 0 0 3px #1d1b2e, 0 0 18px 4px rgba(255, 255, 255, 0.9); }
 /* Spellbook status rows: the fight's icon, the name with how long it lasts, one line on what it does. */
 .book-status-list { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 420px; }
 .book-status-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
@@ -675,13 +468,6 @@ html[data-theme] .book-home { display: inline-flex; align-items: center; gap: 6p
 .book-lockouts small { font-size: 12.5px; line-height: 1.25; color: #6a5a80; font-weight: 700; }
 .book-status-note { font-size: 12.5px; line-height: 1.3; color: #6a5a80; font-weight: 700; text-align: center; }
 .book-status-group { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #6a5a80; }
-/* Custom game HP: a typed number between the - and + steps. */
-.hp-box { display: inline-flex; align-items: baseline; gap: 4px; }
-.hp-box input { width: 4.2ch; padding: 2px 4px; font: inherit; font-family: var(--title, inherit); font-size: 18px; text-align: center; color: #fffaf0;
-  background: #141226; border: 2px solid #1d1b2e; border-radius: 6px; -moz-appearance: textfield; }
-.hp-box input::-webkit-outer-spin-button, .hp-box input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.hp-box b { font-size: 14px; }
-@media (pointer: coarse) { .hp-box input { font-size: 20px; padding: 6px 4px; } }
 
 /* Statuses spread on a phone: the icon grid takes only its own height, the details get the rest. */
 @media (max-width: 899px) { .book-leaf.left.status-left { flex: 0 0 auto; padding-bottom: 12px; } .book-leaf.right.status-right { flex: 1 1 auto; }
@@ -696,11 +482,6 @@ html .room-hp-chip { display: inline-flex; align-items: center; gap: 6px; paddin
   background: #141226; border: 2px solid #1d1b2e; color: #fffaf0; white-space: nowrap; transition: border-color 0.12s, background 0.12s; }
 html .room-hp-chip:hover { background: #1e1b36; border-color: rgba(255, 250, 240, 0.25); }
 html .room-hp-chip:focus-within { background: #1e1b36; border-color: rgba(255, 250, 240, 0.55); }
-html .room-hp-chip .hp-box { gap: 4px; align-items: baseline; cursor: inherit; }
-html .room-seat .room-hp-chip .hp-box input { flex: none; min-width: 0; width: 3.8ch; padding: 0 1px; font-size: 16px; line-height: 1.2; text-align: left; caret-color: var(--main);
-  background: transparent; border: 0; outline: none; box-shadow: none; cursor: inherit; }
-html .room-seat .room-hp-chip .hp-box input:focus, html .room-seat .room-hp-chip .hp-box input:focus-visible { outline: none; cursor: text; }
-html[data-theme] .room-hp-chip .hp-box b { min-width: 0; font-size: 13px; line-height: 1; }
 html .room-hp-chip > span { font-size: 12px; line-height: 1; opacity: 0.55; }
 html .room-hp-chip:hover > span { opacity: 0.9; }
 html .room-hp-chip:focus-within > span { opacity: 0; }
@@ -713,10 +494,8 @@ html[data-theme] .corner-bar .forfeit-btn, .corner-bar .forfeit-btn { background
 html[data-theme] .corner-bar .forfeit-btn:hover, .corner-bar .forfeit-btn:hover { background: color-mix(in srgb, var(--foe) 80%, #fff); }
 .corner-bar .forfeit-btn svg { width: 22px; height: 22px; }
 .forfeit-count { position: absolute; top: -8px; right: -8px; padding: 1px 5px; border-radius: 8px; font-size: 11px; line-height: 1.3; background: #141226; color: #fffaf0; }
-html[data-theme] .pause-menu button.btn-forfeit, .pause-menu button.btn-forfeit { background: var(--foe); color: #fff; }
 html[data-theme] .pause-menu button.btn-stay, .pause-menu button.btn-stay { background: #2f7a47; color: #fff; }
 html[data-theme] .pause-menu button.btn-stay:hover { background: #388f54; }
-html[data-theme] .pause-menu button.btn-forfeit:hover { filter: brightness(1.12); }
 
 @keyframes glob { 0% { opacity: 1; transform: translateY(0) scale(0.6); } 50% { opacity: 1; transform: translateY(calc(var(--h) * -1)) scale(1); } 100% { opacity: 0; transform: translateY(0) scale(0.8); } }
 @keyframes beam { 0% { opacity: 0; transform: scaleY(0); transform-origin: top; } 30% { opacity: 1; transform: scaleY(1); } 100% { opacity: 0; } }
@@ -731,16 +510,8 @@ html[data-theme] .pause-menu button.btn-forfeit:hover { filter: brightness(1.12)
 .lobby-screen { align-items: flex-start; }
 .lobby-card { margin: auto; }
 .room-seat-name { display: inline-flex; align-items: center; gap: 6px; }
-.you-tag { font-style: normal; font-size: 11px; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; padding: 1px 6px; border-radius: 6px; background: #ffd24d; color: #1d1b2e; }
 html[data-theme] .lobby-card .room-seat.mine { box-shadow: inset 0 0 0 2px #ffd24d; }
-@media (max-width: 600px) { .room-seat-name { flex-direction: column; align-items: flex-start; gap: 1px; } .you-tag { font-size: 10px; padding: 0 5px; } }
-
-/* Portrait result (Nov 26): banner and buttons sit in your camera half, buttons on one row, clear of both bars. */
-@media (max-width: 800px) and (orientation: portrait) {
-  .result-banner { top: 20%; }
-  .result-actions { top: 32%; flex-wrap: nowrap; gap: 8px; }
-  html[data-theme] .result-actions button { width: auto; min-width: 0; padding: 10px 12px; font-size: 15px; }
-}
+@media (max-width: 600px) { .room-seat-name { flex-direction: column; align-items: flex-start; gap: 1px; } }
 
 /* ---- Fighter frame (Nov 26) ------------------------------------------------------------------------------
    Name left, "HP 63" right; the health bar (glowing in the charged color) with the charge written at its right
@@ -763,10 +534,7 @@ html[data-theme] .hp-bar.charged { box-shadow: 0 0 0 2px var(--charge), 0 0 6px 
    "Sunfire: A + F", "Sunfire: A+F"). len-s/m/l: how long the full text is. 2v2 cards: always the short one. */
 .hp-charge > span { display: none; }
 .hp-charge > .w-full { display: inline; }
-@container hpbar (max-width: 299px) { .hp-charge.len-s > .w-full { display: none; } .hp-charge.len-s > .w-short { display: inline; } }
-@container hpbar (max-width: 339px) { .hp-charge.len-m > .w-full { display: none; } .hp-charge.len-m > .w-short { display: inline; } }
-@container hpbar (max-width: 379px) { .hp-charge.len-l > .w-full { display: none; } .hp-charge.len-l > .w-short { display: inline; } }
-@container hpbar (max-width: 269px) { .hp-charge.combo > span { display: none !important; } .hp-charge.combo > .w-tiny { display: inline !important; } }
+@container hpbar (max-width: 269px) { .hp-charge.combo > span { display: none !important; } }
 /* The narrowest bars (the compact frame on a phone, small 2v2 cards): a combo's short label a size smaller so the
    longest ("Twilight: A+U") still fits. */
 @container hpbar (max-width: 199px) { html[data-theme] .duel .hp-charge.combo { font-size: 14px; } }
@@ -798,15 +566,6 @@ html[data-theme] .duel .duel-side.you > .side-hud > .fighter .fighter-label { ju
   html[data-theme] .duel .duel-side > .side-hud { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
   html[data-theme] .duel .duel-side > .side-hud > .fighter { gap: 3px 8px; }
 }
-
-/* Training dummy buttons (Nov 26): a small button tucks them away and brings them back. */
-.dummy-dock { display: flex; align-items: center; gap: 8px; }
-.dock-toggle { width: 34px; min-width: 0; height: 34px; padding: 0 !important; border-radius: 9px; display: flex; align-items: center; justify-content: center; opacity: 0.85; }
-.dock-toggle svg { width: 18px; height: 18px; }
-/* Spellbook chapter tabs (Nov 26): on a phone they scroll sideways; faded edges show there's more, and the
-   open chapter's tab slides to the middle (Spellbook.tsx). Centered only when they all fit. */
-.book-ribbons { position: relative; -webkit-mask: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent); mask: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent); padding-left: 14px; padding-right: 14px; }
-@media (min-width: 900px) { .book-ribbons { justify-content: safe center; } }
 /* Scrolling panels (Nov 26): no browser scrollbar anywhere in the game; when there's more below, a fade at
    the bottom edge and a small bouncing arrow say so (scrollHint.ts sets .more-below). */
 html[data-theme] :is(.dm-body, .menu-card, .book-leaf.right, .lobby-screen) { scrollbar-width: none; }
@@ -843,7 +602,6 @@ html[data-theme] .duel .hp-bar { height: clamp(30px, 4.8vmin, 54px); }
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 15l6-6 6 6' fill='none' stroke='%232a2238' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center 40% / 24px no-repeat,
     linear-gradient(#f3e2b8 25%, rgba(243, 226, 184, 0)); filter: none; }
 @media (prefers-reduced-motion: reduce) { :is(.dm-body, .menu-card, .book-leaf.right)::before { animation: none; } }
-/* The Tower list fades its own top 14px: its up arrow sits below that, a little bigger. */
 
 /* Quick chat (Nov 27): a bubble under the sender's name; the picker is a grid of lines. */
 .fighter { position: relative; }
@@ -860,7 +618,6 @@ html[data-theme] .duel .hp-bar { height: clamp(30px, 4.8vmin, 54px); }
 .rated-diff.up { color: var(--you, #5ee06b); }
 .rated-diff.down { color: var(--foe, #ff5470); }
 .invite-toast { position: absolute; top: 70px; right: 12px; z-index: 4; max-width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 3px solid var(--ink, #15132e); border-radius: 12px; background: var(--sub-alt, #2b2840); box-shadow: 0 5px 0 var(--ink, #15132e); }
-.invite-line { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
 html[data-theme] .profile-link, .profile-link { display: inline; min-height: 0; height: auto; padding: 0; border: 0; box-shadow: none; background: none; color: inherit; font: inherit; line-height: inherit; vertical-align: baseline; text-decoration: underline; cursor: pointer; transform: none; }
 @media (max-width: 700px), (max-width: 899px) and (orientation: portrait) {
   .invite-toast { top: 122px; left: auto; right: 12px; }
@@ -884,69 +641,7 @@ html[data-theme] .setup-btn, .setup-btn { min-width: 160px; font-size: 22px; bac
 .setup-who li b { color: var(--sub); font-weight: 800; }
 .setup-who li.ok b { color: var(--you, #6be38a); }
 
-/* The teammate card (Nov 28; one design everywhere since then, desktop took the phone's): compact and slightly
-   see-through, at the bottom left of your half. Name and HP on one line, then their drawing (height: the
-   "Teammate view" setting). It sits under your own drawing (seeing what you draw comes first). */
-/* The camera is mirrored; mirroring the box would put video and drawing in one layer, so here the video and the
-   drawing are mirrored on their own: the card sits between them (over your video, under your drawing). */
-/* The setup card sits above it. */
-/* Phones (portrait, or any screen under 500 px tall): smaller. */
-
-/* Dec 5 textured pass, part 2: every impact and status visual. */
-html[data-theme] .book-overlay .sb-det { background: rgba(15, 16, 21, .5); }
-
-/* 3D arena (Training, plans/3d-arena.md): the arena fills the duel, your camera sits in the bottom-left corner,
-   the 2D opponent half is gone (their statuses float over their heads). */
-.duel.three { display: block; background: #1a1530; }
-.duel.three > .arena3d { position: absolute; inset: 0; z-index: 0; contain: strict; }
-.arena3d > canvas { display: block; width: 100%; height: 100%; }
-.a3d-head-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.a3d-fps { position: absolute; z-index: 5; white-space: pre; text-align: right; font: 600 13px/1.3 var(--title, inherit); color: #fffaf0; opacity: .75; text-shadow: 0 1px 3px #000; pointer-events: none; }
-.a3d-heads { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; will-change: transform; }
-.a3d-row { display: flex; gap: 3px; }
-.a3d-hint { font: 700 15px var(--title, inherit); white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 2px #000; }
-.a3d-ico { min-width: 22px; height: 22px; padding: 0 3px; box-sizing: border-box; border-radius: 5px; display: grid; place-items: center;
-  font-size: 12px; position: relative; background: rgba(12, 8, 28, .8); border: 1.5px solid var(--c); }
-.a3d-ico b { position: absolute; right: -3px; bottom: -5px; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000; }
-.duel.three > .duel-side.opp { display: none; }
-/* 3D HUD: consistent corners for every fighter (you, teammates, foes).
-   Name + charge row -> same-height HP bar with HP inside -> status icons directly under the bar.
-   Your power bar is a compact single row docked at the bottom so top-left and top-right stay clean and aligned. */
-.duel.three > .duel-side.opp:is(:has(> .side-hud), :has(> .foes3d)) { display: block; position: absolute; top: 0; right: 0; left: auto; bottom: auto; width: min(42vw, 340px); height: auto; z-index: 1; background: transparent; pointer-events: none; overflow: visible; contain: none; }
-.duel.three > .duel-side.opp > :not(.side-hud, .foes3d) { display: none; }
-html[data-theme] .duel.three .duel-side > .side-hud { position: relative; padding: 10px 12px; background: none; gap: 0; box-sizing: border-box; }
-html[data-theme] .duel.three .duel-side.you > .side-hud { position: absolute; top: 0; left: 0; right: auto; width: min(42vw, 340px); }
-html[data-theme] .duel.three .duel-side > .side-hud > .fighter,
-html[data-theme] .duel.three .foes3d > .side-hud > .fighter { --bar-h: 22px !important; display: grid !important; grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: "name" "bar" "icons" !important; gap: 3px 0 !important; row-gap: 3px !important; max-width: none !important; }
-html[data-theme] .duel.three .name-row { grid-area: name; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; height: 20px; min-height: 20px; }
-html[data-theme] .duel.three .fighter-label { font-size: 16px !important; line-height: 1.2 !important; padding: 0; text-align: left; max-width: none !important; }
-html[data-theme] .duel.three .name-ico { width: 18px; height: 18px; align-self: center; }
-html[data-theme] .duel.three .duel-side.opp .fighter-label { text-align: right; }
-html[data-theme] .duel.three .duel-side.opp .name-row { flex-direction: row-reverse; }
-html[data-theme] .duel.three .charge3d { flex: none; display: inline-flex; align-items: center; }
-html[data-theme] .duel.three .charge3d .hp-charge { position: static !important; inset: auto !important; padding: 0 !important; background: none !important; font-size: 14px !important; line-height: 1.2 !important; color: var(--c, #fff); text-shadow: 0 1px 3px rgba(0, 0, 0, .85); }
-html[data-theme] .duel.three .charge3d .hp-charge > .lab { display: none !important; }
-html[data-theme] .duel.three .fighter > .hp-bar,
-html[data-theme] .duel.three .foes3d .hp-bar { grid-area: bar; height: 22px !important; border-radius: 5px !important; overflow: visible !important; /* Dec 16: hidden clipped the damage numbers floating out of the bar */ background: rgba(20, 19, 31, .88) !important; margin: 0 !important; }
-html[data-theme] .duel.three .fighter > .hp-bar::before { border-radius: 5px !important; }
-html[data-theme] .duel.three .fighter > .hp-bar .hp-fill { border-radius: 4px !important; }
-html[data-theme] .duel.three .duel-side.opp .hp-bar > .hp-fill { inset: 0 0 0 auto; }
-html[data-theme] .duel.three .hp-in { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; gap: 3px; padding: 0 8px; pointer-events: none;
-  font-family: var(--title, inherit); font-size: 15px; font-weight: 800; line-height: 1; color: #fffaf0; text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 2px #000; }
-html[data-theme] .duel.three .hp-in .hpn { font-size: 16px; font-weight: 800; }
-html[data-theme] .duel.three .hp-in small { font-size: 12px; opacity: .82; font-weight: 700; }
-html[data-theme] .duel.three .hp-in .armor-text { margin-left: 3px; font-size: 13px; }
-html[data-theme] .duel.three .duel-side.opp .hp-in { justify-content: flex-end; }
-html[data-theme] .duel.three .status-slot3d { grid-area: icons; display: flex; align-items: center; min-height: 24px; padding-top: 1px; }
-html[data-theme] .duel.three .status-slot3d > .status-row { margin-left: 0; gap: 4px; flex-wrap: wrap; }
-html[data-theme] .duel.three .duel-side.opp .status-slot3d { justify-content: flex-end; }
-html[data-theme] .duel.three .duel-side.opp .status-slot3d > .status-row { justify-content: flex-end; }
-.duel.three > .duel-side.you { position: absolute; inset: 0; z-index: 1; background: transparent; pointer-events: none; }
-.duel.three > .duel-side.you > * { pointer-events: auto; }
-.duel.three { --cam-w: clamp(120px, 20vw, 240px); --cam-r: max(10px, env(safe-area-inset-right)); --cam-b: max(10px, env(safe-area-inset-bottom)); }
-.duel.three .duel-side.you > .camera { inset: auto var(--cam-r) var(--cam-b) auto; width: var(--cam-w); height: auto; aspect-ratio: 4 / 3;
-  border: 2px solid #c9a24b; border-radius: 8px; overflow: hidden; }
-.duel.three .duel-side.you > .camera video, .duel.three .duel-side.you > .camera canvas { width: 100%; height: 100%; object-fit: cover; }
+.fps-box { position: absolute; z-index: 5; white-space: pre; text-align: right; font: 600 13px/1.3 var(--title, inherit); color: #fffaf0; opacity: .75; text-shadow: 0 1px 3px #000; pointer-events: none; }
 
 /* Built-in graphics notice (gpu.ts): home page, and once over the top of the fight screen. */
 html[data-theme] .gpu-notice, .gpu-notice { display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: rgba(20, 18, 32, 0.94); border: 1.5px solid #ffb27a; color: #f1ecff; font: 500 15px Rubik, sans-serif; line-height: 1.35; }
@@ -956,187 +651,85 @@ html[data-theme] .gpu-notice button:hover, .gpu-notice button:hover { background
 html[data-theme] .home2 .gpu-notice.gpu-home, .home2 .gpu-notice.gpu-home { position: absolute; z-index: 5; top: 64px; right: 24px; width: min(440px, calc(100% - 48px)); box-sizing: border-box; flex-wrap: wrap; }
 .gpu-fight { position: absolute; z-index: 30; top: 40px; left: 50%; transform: translateX(-50%); width: min(620px, calc(100% - 24px)); box-sizing: border-box; }
 
-/* 3D power bar: compact single-row pills docked at bottom-center, away from the health bars.
-   Original compact horizontal style + three white primed dots when effects will apply. */
+/* Power chips (the .pchip rules further down). */
 .power-dock { position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 2; pointer-events: none; max-width: calc(100vw - 16px); display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.power-bar3d { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; }
-.power-bar3d > span { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 26px; padding: 0 7px;
-  background: rgba(16, 15, 26, .88); border: 1.5px solid #0e0d18; border-left: 3.5px solid var(--el); border-radius: 5px;
-  font-family: var(--title, inherit); line-height: 1; white-space: nowrap; box-sizing: border-box; }
-.power-bar3d > span.cur { outline: 2px solid var(--el); outline-offset: 1px; background: color-mix(in srgb, var(--el) 16%, rgba(16, 15, 26, .94)); }
-/* A Summoner's familiar that's out: filled, and its number is its life. */
-.power-bar3d > span.out { background: color-mix(in srgb, var(--el) 38%, rgba(16, 15, 26, .94)); border-color: var(--el); }
-.power-bar3d > span b { font-size: 14px; font-weight: 800; color: var(--el); }
-.power-bar3d > span .pv { font-style: normal; font-size: 15px; font-weight: 800; color: #fffaf0; }
-.power-bar3d .power-sign { width: 22px; height: 22px; margin: -4px 0; flex: none; object-fit: contain; background: #fff; border-radius: 3px; }
-.power-bar3d .power-shield { width: 12px; height: 12px; flex: none; fill: var(--el); stroke: #0e0d18; stroke-width: 1.8; }
-.power-bar3d em { position: absolute; top: -5px; right: -4px; width: 14px; height: 13px; pointer-events: none; }
-.power-bar3d em q { position: absolute; width: 4px; height: 4px; background: #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(14, 13, 24, .85), 0 0 5px #fff; }
-.power-bar3d em q::before, .power-bar3d em q::after { content: none; }
-.power-bar3d em q:nth-child(1) { left: 0; top: 4px; }
-.power-bar3d em q:nth-child(2) { left: 5px; top: 0; }
-.power-bar3d em q:nth-child(3) { left: 9px; top: 6px; }
 
-/* 3D bottom row (Dec 12): camera bottom-right, power in the exact centre, buttons bottom-left, at every size
-   and for either hand: your wizard always stands on the left, so the camera never sits by it.
-   Wide (960px up): power on one row, all the buttons showing. Narrower: power on two rows of four, and the buttons
-   fold behind one opener that stays in the corner while the list opens above it. --pw is the power bar's width;
-   the camera takes the room left beside it. */
-.controls3d { position: absolute; left: max(10px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; pointer-events: none; }
-.controls3d-row { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
-.controls3d-btns { display: flex; align-items: center; gap: 6px; }
-.controls3d .icon-btn { position: static; opacity: 1; width: 44px; height: 44px; min-width: 0; margin: 0; padding: 0 !important; display: flex; align-items: center; justify-content: center; flex: none; }
-.controls3d .icon-btn svg { width: 22px; height: 22px; flex: none; }
-html[data-theme] .controls3d button.btn-go { background: #1f2a23 !important; border-color: #4a7a58 !important; color: #cfe6d5 !important; }
-html[data-theme] .controls3d button.btn-stop { background: #2a1f22 !important; border-color: #7a4a54 !important; color: #e6cfd4 !important; }
-.controls3d .controls3d-toggle { display: none; }
-.controls3d.open .controls3d-toggle svg { transform: rotate(180deg); }
-.dealt3d, .dealt3d-mob { font: 700 15px/1.2 var(--title, inherit); color: #c9c7d6; text-shadow: 0 1px 3px rgba(0, 0, 0, .9); white-space: nowrap; }
-.dealt3d b, .dealt3d-mob b { color: #fffaf0; font-weight: 800; }
-.dealt3d-mob { display: none; }
+/* Bottom left: the fight buttons, stacked on narrow screens. */
+.fight-controls { position: absolute; left: max(10px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; pointer-events: none; }
+.fight-controls-row { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
+.fight-controls-btns { display: flex; align-items: center; gap: 6px; }
+.fight-controls .icon-btn { position: static; opacity: 1; width: 44px; height: 44px; min-width: 0; margin: 0; padding: 0 !important; display: flex; align-items: center; justify-content: center; flex: none; }
+.fight-controls .icon-btn svg { width: 22px; height: 22px; flex: none; }
+html[data-theme] .fight-controls button.btn-go { background: #1f2a23 !important; border-color: #4a7a58 !important; color: #cfe6d5 !important; }
+html[data-theme] .fight-controls button.btn-stop { background: #2a1f22 !important; border-color: #7a4a54 !important; color: #e6cfd4 !important; }
+.dealt-side, .dealt-dock { font: 700 15px/1.2 var(--title, inherit); color: #c9c7d6; text-shadow: 0 1px 3px rgba(0, 0, 0, .9); white-space: nowrap; }
+.dealt-side b, .dealt-dock b { color: #fffaf0; font-weight: 800; }
+.dealt-dock { display: none; }
 
 @media (max-width: 959px) {
-  .duel.three { --pw: 208px; --cam-w: min(calc(50vw - var(--pw) / 2 - 18px), 210px, 50vh); }
-  .power-bar3d { display: flex; flex-wrap: wrap; justify-content: center; width: var(--pw); }
-  /* Dec 16: picture above the number, so neither spills into the coloured edge on narrow chips. */
-  .power-bar3d > span { flex-direction: column; width: calc((100% - 12px) / 4); height: 50px; padding: 3px 0 2px; gap: 1px; }
-  .power-bar3d .power-sign { width: 28px; height: 28px; margin: 0; }
-  .power-bar3d .power-shield { width: 20px; height: 20px; margin: 4px 0; }
-  .dealt3d { display: none; }
-  .dealt3d-mob { display: block; }
-  .controls3d-row { flex-direction: column; align-items: flex-start; gap: 5px; }
-  .controls3d .controls3d-toggle { display: flex; }
-  .controls3d-btns { display: none; flex-direction: column; gap: 5px; }
-  .controls3d.open .controls3d-btns { display: flex; }
+  .dealt-side { display: none; }
+  .dealt-dock { display: block; }
+  .fight-controls-row { flex-direction: column; align-items: flex-start; gap: 5px; }
+  .fight-controls-btns { flex-direction: column; gap: 5px; }
 }
 @media (max-width: 519px) {
-  .duel.three { --pw: 172px; --cam-w: calc(50vw - var(--pw) / 2 - 12px); --cam-r: max(6px, env(safe-area-inset-right)); --cam-b: max(8px, env(safe-area-inset-bottom)); }
   .power-dock { bottom: max(8px, env(safe-area-inset-bottom)); }
-  .controls3d { left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); }
-  .power-bar3d { gap: 3px; }
-  .power-bar3d > span { width: calc((100% - 9px) / 4); height: 44px; border-left-width: 3px; }
-  .power-bar3d > span b { font-size: 12px; }
-  .power-bar3d > span .pv { font-size: 14px; }
-  .power-bar3d .power-shield { width: 18px; height: 18px; margin: 3px 0; }
-  .power-bar3d .power-sign { width: 24px; height: 24px; margin: 0; }
+  .fight-controls { left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); }
 }
-/* Bot fights: one button (the menu), so nothing to fold. */
-.controls3d.solo .controls3d-btns { display: flex !important; }
-.controls3d.solo .controls3d-toggle { display: none !important; }
-/* Short screens (phones sideways): the list opens two wide, so it stays clear of the foes' bars;
-   power chips stay on one compact row so they don't climb into your wizard. */
 @media (max-width: 959px) and (max-height: 500px) {
-  .controls3d.open .controls3d-btns { display: grid; grid-template-columns: 44px 44px; }
-  .duel.three { --pw: 300px; --cam-w: min(calc(50vw - var(--pw) / 2 - 14px), 170px, 44vh); }
   .power-dock { bottom: max(6px, env(safe-area-inset-bottom)); }
-  .power-bar3d { display: flex; flex-wrap: nowrap; width: auto; gap: 3px; }
-  .power-bar3d > span { flex-direction: row; width: auto; height: 24px; padding: 0 5px; gap: 3px; border-left-width: 3px; }
-  .power-bar3d > span b { font-size: 12px; }
-  .power-bar3d > span .pv { font-size: 13px; }
-  .power-bar3d .power-sign { width: 18px; height: 18px; margin: -2px 0; }
-  .power-bar3d .power-shield { width: 11px; height: 11px; margin: 0; }
-}
-/* Two foes on a short screen: narrower bars, clear of the drawing over the right foe's head. */
-@media (max-height: 500px) {
-  .duel.three > .duel-side.opp:has(> .foes3d) { width: min(33vw, 340px); }
 }
 
-/* 3D team fights: foes stacked top-right with the exact same bar height, HP-in-bar, and icons-under-bar as your HUD. */
-.foes3d { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; box-sizing: border-box; }
-html[data-theme] .duel.three .foes3d > .side-hud { display: block !important; position: relative; padding: 0; background: none; }
-html[data-theme] .duel.three .foes3d .hp-bar { width: 100% !important; justify-self: stretch; box-sizing: border-box; }
-/* Dec 16: two foes' bars match yours (round ends, from redesign-pages.css), not the square-ish 5px. */
-html[data-theme] .duel.three .foes3d .hp-bar, html[data-theme] .duel.three .foes3d .hp-bar::before { border-radius: 999px !important; }
-html[data-theme] .duel.three .foes3d .name-row { flex-direction: row-reverse; }
-html[data-theme] .duel.three .foes3d .fighter-label { text-align: right; }
+/* Team fights: the foes' frames, stacked. */
+.foe-stack { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; box-sizing: border-box; }
 
-/* Bot fights in 3D (Dec 12): the bot's line sits under its own frame, top-right, clear of the drawing over its head;
-   the countdown is in the middle, over the whole arena. */
-html[data-theme] .duel.three .duel-side.opp > .side-hud > .chat-bubble { left: auto; right: 12px; top: 100%; width: max-content; max-width: min(300px, calc(100% - 24px)); text-align: right; box-sizing: border-box; }
-html[data-theme] .duel.three .duel-side.opp > .side-hud > .chat-bubble::before { left: auto; right: 18px; }
-html[data-theme] .duel.three .duel-side.opp > .side-hud > .chat-bubble::after { left: auto; right: 21px; }
-html[data-theme] .duel-page .duel.three .countdown.result-countdown { left: 50% !important; top: 45% !important; }
-
-/* Bots page (Dec 12): the whole screen. The picked bot's 3D model on one side, a solid panel with the list on the
-   other (below it on narrow screens), Start battle always in view. Same flat look as Settings and the Wardrobe. */
-html[data-theme] .duel > .bots3d { position: absolute; inset: 0; z-index: 4; --panel: min(540px, 44vw); background: #14151c; text-align: left; }
-.bots-stage { position: absolute; top: 0; left: 0; bottom: 0; right: var(--panel); contain: strict; }
-.bots-stage canvas { display: block; width: 100%; height: 100%; }
+/* Bots page (Dec 12): the whole screen. The picked bot on one side, a solid panel with the list on the
+   other (below it on narrow screens), Start battle always in view. Same flat look as Settings. */
+html[data-theme] .duel > .bots-page { position: absolute; inset: 0; z-index: 4; --panel: min(540px, 44vw); background: #14151c; text-align: left; }
+.bots-stage { position: absolute; top: 0; left: 0; bottom: 0; right: var(--panel); contain: strict; background: url(/backdrops/room-tower.webp) center bottom / cover; }
 .bots-panel { position: absolute; top: 0; right: 0; bottom: 0; width: var(--panel); box-sizing: border-box; padding: 24px 22px; display: flex; flex-direction: column; gap: 14px; background: #14151c; border-left: 3px solid var(--fav); }
-.bots3d .bot-pick { flex: none; }
-html[data-theme] .bots3d .bot-pick h2 { margin: 0; font: 700 36px/1.1 var(--title); letter-spacing: 0; text-transform: none; color: #fff; text-shadow: none; }
-.bots3d .bot-lv { font: 500 18px var(--title); color: #c9c7d6; }
-.bots3d .bot-quote { margin: 4px 0 0; min-height: 2.6em; font: 500 18px/1.3 var(--title); color: #a9a7b6; }
-.bots3d .bot-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); align-content: start; gap: 8px; padding: 3px;
+.bots-page .bot-pick { flex: none; }
+html[data-theme] .bots-page .bot-pick h2 { margin: 0; font: 700 36px/1.1 var(--title); letter-spacing: 0; text-transform: none; color: #fff; text-shadow: none; }
+.bots-page .bot-lv { font: 500 18px var(--title); color: #c9c7d6; }
+.bots-page .bot-quote { margin: 4px 0 0; min-height: 2.6em; font: 500 18px/1.3 var(--title); color: #a9a7b6; }
+.bots-page .bot-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); align-content: start; gap: 8px; padding: 3px;
   will-change: scroll-position; overscroll-behavior: contain; contain: paint; scrollbar-width: thin; scrollbar-color: #34364a transparent; }
-html[data-theme] .bots3d .bot { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; background: #1d1f28; outline: 3px solid transparent; }
-html[data-theme] .bots3d .bot .portrait { display: block; width: 100%; height: auto; aspect-ratio: 1; }
-html[data-theme] .bots3d .bot b { flex: 1; display: grid; place-items: center; min-height: 34px; padding: 2px 4px; box-sizing: border-box; font: 700 16px/1.05 var(--title); color: #c9c7d6; text-align: center; }
-html[data-theme] .bots3d .bot:hover { background: #3f4259; }
-html[data-theme] .bots3d .bot:hover b { color: #fff; }
-html[data-theme] .bots3d .bot:hover .portrait { filter: brightness(1.2); }
-html[data-theme] .bots3d .bot.on { background: #34364a; outline-color: var(--fav); }
-html[data-theme] .bots3d .bot.on b { color: #fff; }
-html[data-theme] .bots3d .bot:focus-visible { outline-color: #fff; }
-html[data-theme] .bots3d .bot-start { all: unset; flex: none; box-sizing: border-box; cursor: pointer; height: 56px; display: grid; place-items: center; background: #2f7a47; color: #effbf2; font: 700 24px var(--title); }
-html[data-theme] .bots3d .bot-start:not(:disabled):hover { background: #3c9a5c; }
-html[data-theme] .bots3d .bot-start:focus-visible { outline: 3px solid #fff; }
-html[data-theme] .bots3d .bot-start:disabled { background: #2a2c38; color: #a9a7b6; cursor: default; }
-html[data-theme] body:has(.bots3d) .corner-bar { left: 10px !important; right: auto !important; top: 10px !important; bottom: auto !important; }
+html[data-theme] .bots-page .bot { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; background: #1d1f28; outline: 3px solid transparent; }
+html[data-theme] .bots-page .bot .portrait { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+html[data-theme] .bots-page .bot b { flex: 1; display: grid; place-items: center; min-height: 34px; padding: 2px 4px; box-sizing: border-box; font: 700 16px/1.05 var(--title); color: #c9c7d6; text-align: center; }
+html[data-theme] .bots-page .bot:hover { background: #3f4259; }
+html[data-theme] .bots-page .bot:hover b { color: #fff; }
+html[data-theme] .bots-page .bot:hover .portrait { filter: brightness(1.2); }
+html[data-theme] .bots-page .bot.on { background: #34364a; outline-color: var(--fav); }
+html[data-theme] .bots-page .bot.on b { color: #fff; }
+html[data-theme] .bots-page .bot:focus-visible { outline-color: #fff; }
+html[data-theme] .bots-page .bot-start { all: unset; flex: none; box-sizing: border-box; cursor: pointer; height: 56px; display: grid; place-items: center; background: #2f7a47; color: #effbf2; font: 700 24px var(--title); }
+html[data-theme] .bots-page .bot-start:not(:disabled):hover { background: #3c9a5c; }
+html[data-theme] .bots-page .bot-start:focus-visible { outline: 3px solid #fff; }
+html[data-theme] .bots-page .bot-start:disabled { background: #2a2c38; color: #a9a7b6; cursor: default; }
+html[data-theme] body:has(.bots-page) .corner-bar { left: 10px !important; right: auto !important; top: 10px !important; bottom: auto !important; }
 @media (max-width: 899px) {
   .bots-stage { bottom: auto; right: 0; height: 40%; }
   .bots-panel { left: 0; top: 40%; width: auto; padding: 10px 12px max(12px, env(safe-area-inset-bottom)); gap: 8px; border-left: 0; border-top: 3px solid var(--fav); }
-  .bots3d .bot-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
-  html[data-theme] .bots3d .bot-pick h2 { font-size: 28px; }
-  .bots3d .bot-lv, .bots3d .bot-quote { font-size: 16px; }
-  html[data-theme] .bots3d .bot b { font-size: 14px; min-height: 32px; }
+  .bots-page .bot-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+  html[data-theme] .bots-page .bot-pick h2 { font-size: 28px; }
+  .bots-page .bot-lv, .bots-page .bot-quote { font-size: 16px; }
+  html[data-theme] .bots-page .bot b { font-size: 14px; min-height: 32px; }
 }
 /* Phones sideways: side by side again. */
 @media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) {
-  html[data-theme] .duel > .bots3d { --panel: 56%; }
+  html[data-theme] .duel > .bots-page { --panel: 56%; }
   .bots-stage { bottom: 0; right: var(--panel); height: auto; }
   .bots-panel { left: auto; top: 0; width: var(--panel); border-top: 0; border-left: 3px solid var(--fav); }
-  .bots3d .bot-quote { display: none; }
-  html[data-theme] .bots3d .bot-start { height: 46px; }
+  .bots-page .bot-quote { display: none; }
+  html[data-theme] .bots-page .bot-start { height: 46px; }
 }
 
-@media (min-width: 520px) { .controls3d.solo .controls3d-btns { flex-direction: row; } }
-/* Online fights in 3D (Dec 12). Your teammate's frame sits under yours, the same stack as the foes' across from it.
-   The aim zones cover your camera box (that's where your hand picks a side); the setup card is mid-screen and lets
-   clicks past it reach the menu. */
-html[data-theme] .duel.three .duel-side.you > .allies3d { position: absolute; top: 80px; left: 0; width: min(42vw, 340px); pointer-events: none; z-index: 1; }
-html[data-theme] .duel.three .duel-side.you > .allies3d .name-row { flex-direction: row; }
-html[data-theme] .duel.three .duel-side.you > .allies3d .fighter-label { text-align: left; }
-.duel.three .duel-side.you > .setup-overlay { pointer-events: none; }
-.duel.three .camera > .aim-zones { z-index: 3; }
-.duel.three .camera > .aim-zones > div { min-width: 0; padding: 0 2px 4px; }
-.duel.three .camera > .aim-zones > div span { max-width: 100%; overflow: hidden; text-align: center; line-height: 1.2; font-size: 14px; opacity: .8; }
-.duel.three .camera > .aim-zones > div.on span { opacity: 1; }
-html[data-theme] .duel.three .hp-out { z-index: 3; background: none; border: 0; opacity: 1; font-size: 15px; font-weight: 700; letter-spacing: 0; text-shadow: 0 1px 3px #000; }
-html[data-theme] .duel.three .fighter:has(.hp-out) .hp-in { visibility: hidden; }
-html[data-theme] .duel.three .fighter { position: relative; }
-html[data-theme] .duel.three .quick-chat { position: absolute; top: 100%; left: 12px; right: auto; bottom: auto; width: max-content; max-width: 100%; box-sizing: border-box; }
-html[data-theme] .duel.three .duel-side.opp .quick-chat { left: auto; right: 12px; }
-/* Two buttons (forfeit, menu): side by side where there's room, stacked on narrow screens (.controls3d-btns). */
-.controls3d .forfeit-btn { position: relative !important; }
-@media (max-height: 500px) {
-  html[data-theme] .duel.three .duel-side.you > .allies3d { width: min(33vw, 340px); }
-  html[data-theme] .duel.three .duel-side.you:has(> .allies3d) > .side-hud { width: min(33vw, 340px); }
-}
-html[data-theme] .duel.three .fighter { padding-bottom: 0; }
-html[data-theme] .duel-page .duel.three .setup-card .setup-count { position: static !important; transform: none !important; inset: auto !important; margin: 0 !important; width: auto; height: auto; font-size: 44px !important; line-height: 1 !important; }
+@media (min-width: 520px) { .fight-controls .fight-controls-btns { flex-direction: row; } }
+/* Two buttons (forfeit, menu): side by side where there's room, stacked on narrow screens (.fight-controls-btns). */
+.fight-controls .forfeit-btn { position: relative !important; }
 /* A foe's hold on a super, where the frame is narrow: just "1.3x", so its name stays readable. */
 .w-slow { display: none; }
-@media (max-width: 519px), (max-height: 500px) {
-  html[data-theme] .duel.three .charge3d .slowing > :not(.w-slow) { display: none !important; }
-  html[data-theme] .duel.three .charge3d .slowing > .w-slow { display: inline !important; }
-}
-/* The camera box is mirrored, so its zones are turned back: left is left, and the names read. */
-.duel.three .camera > .aim-zones { transform: scaleX(-1); }
-/* Online notices: under both frames where they leave no gap between them, between them on a phone held sideways. */
-html[data-theme] .duel.three .online-toast { padding: 6px 12px !important; border-radius: 4px !important; border: 0 !important; background: #1d1f28 !important; box-shadow: none !important; color: #fffaf0; font: 500 16px/1.25 var(--title, inherit) !important; text-align: center; }
-@media (max-width: 959px) { .duel.three .online-toast { top: 168px; width: max-content; max-width: calc(100vw - 16px); box-sizing: border-box; white-space: normal; } }
-@media (max-width: 959px) and (max-height: 500px) { .duel.three .online-toast { top: 8px; max-width: calc(34vw - 12px); white-space: normal; text-align: center; } }
 
 /* Tutorial (Dec 12): a small card right above your camera with the one move to make now. Upright phones: a strip under
    the health bars, so your drawing and the dummy's stay clear. */
@@ -1278,7 +871,7 @@ html[data-theme] .gh-foot button:hover { background: #444863; }
 
 /* Dec 16: the tutorial wisp (Wisp.tsx): a shadow head like the wizards' faces, trailing sparks. It flies between spots
    (left/top transition) and bobs. Its words have no card behind them, only an outline, so the fight shows through. */
-.wisp-layer { position: fixed; left: var(--x); top: var(--y); z-index: 5; width: 0; height: 0; pointer-events: none; transition: left .7s cubic-bezier(.5, 0, .2, 1), top .7s cubic-bezier(.5, 0, .2, 1); }
+.wisp-layer { position: fixed; left: 75%; top: 26%; z-index: 5; width: 0; height: 0; pointer-events: none; }
 .wisp { position: absolute; left: -15px; top: -18px; width: 30px; height: 34px; animation: wisp-bob 2.4s ease-in-out infinite; }
 .wisp > i { position: absolute; display: block; }
 .wisp-glow { left: -13px; top: -10px; width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--el) 50%, transparent) 0%, transparent 66%); animation: wisp-pulse 2s ease-in-out infinite; }
@@ -1296,74 +889,55 @@ html[data-theme] .gh-foot button:hover { background: #444863; }
 .wisp-eye:last-child { left: 14px; }
 
 /* 4-pip rounded-square perimeter chips + Left / Right / Bottom placement setting */
-.power-bar3d { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
-.power-bar3d > span.pchip { position: relative; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: none; border-radius: 0; background: transparent; box-shadow: none; flex: none; }
-.power-bar3d > span.pchip.low { opacity: 0.62; }
-.power-bar3d > span.pchip.cur { outline: none; background: transparent; }
-.power-bar3d > span.pchip.cur::after { content: ""; position: absolute; inset: -3px; border-radius: 11px; border: 2px solid var(--el); box-shadow: 0 0 8px var(--el); pointer-events: none; }
-.power-bar3d .pchip-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.power-bar3d .pchip-in { position: relative; z-index: 1; width: 62%; height: 62%; background: #fff; border-radius: 4px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.power-bar3d .pchip-in.pchip-shield { background: rgba(16, 14, 28, 0.92); }
-.power-bar3d .pchip-in .power-sign { width: 92%; height: 92%; margin: 0; background: transparent; border-radius: 0; object-fit: contain; }
-.power-bar3d .pchip-in .power-shield { width: 76%; height: 76%; fill: #e8f2ff; stroke: none; }
+.power-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.power-bar > span.pchip { position: relative; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: none; border-radius: 0; background: transparent; box-shadow: none; flex: none; }
+.power-bar > span.pchip.low { opacity: 0.62; }
+.power-bar > span.pchip.cur { outline: none; background: transparent; }
+.power-bar > span.pchip.cur::after { content: ""; position: absolute; inset: -3px; border-radius: 11px; border: 2px solid var(--el); box-shadow: 0 0 8px var(--el); pointer-events: none; }
+.power-bar .pchip-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.power-bar .pchip-in { position: relative; z-index: 1; width: 62%; height: 62%; background: #fff; border-radius: 4px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.power-bar .pchip-in.pchip-shield { background: rgba(16, 14, 28, 0.92); }
+.power-bar .pchip-in .power-sign { width: 92%; height: 92%; margin: 0; background: transparent; border-radius: 0; object-fit: contain; }
+.power-bar .pchip-in .power-shield { width: 76%; height: 76%; fill: #e8f2ff; stroke: none; }
 
 /* Placement setting: Bottom (default), Left rail, Right rail */
 html[data-power-pos="bottom"] .power-dock { left: 50%; right: auto; top: auto; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); align-items: center; z-index: 4; }
-html[data-power-pos="bottom"] .power-dock .power-bar3d { flex-direction: row; flex-wrap: nowrap; width: auto; }
+html[data-power-pos="bottom"] .power-dock .power-bar { flex-direction: row; flex-wrap: nowrap; width: auto; }
 html[data-power-pos="left"] .power-dock { left: max(8px, env(safe-area-inset-left)); right: auto; top: 50%; bottom: auto; transform: translateY(-50%); align-items: flex-start; z-index: 4; }
-html[data-power-pos="left"] .power-dock .power-bar3d { flex-direction: column; flex-wrap: nowrap; width: auto; gap: 4px; }
+html[data-power-pos="left"] .power-dock .power-bar { flex-direction: column; flex-wrap: nowrap; width: auto; gap: 4px; }
 html[data-power-pos="right"] .power-dock { right: max(8px, env(safe-area-inset-right)); left: auto; top: 50%; bottom: auto; transform: translateY(-50%); align-items: flex-end; z-index: 4; }
-html[data-power-pos="right"] .power-dock .power-bar3d { flex-direction: column; flex-wrap: nowrap; width: auto; gap: 4px; }
+html[data-power-pos="right"] .power-dock .power-bar { flex-direction: column; flex-wrap: nowrap; width: auto; gap: 4px; }
 
-/* 2D arena HUD: Tutorial Wisp, coach card, and tutorial controls pinned strictly to the enemy half */
-.duel:not(.three) .wisp-layer { left: 75% !important; top: 26% !important; }
-.duel:not(.three) .wisp-layer .wisp-words { left: 0 !important; right: auto !important; top: 24px !important; bottom: auto !important; transform: translateX(-50%) !important; text-align: center !important; width: min(320px, 44vw) !important; }
-.duel:not(.three) .wisp-layer .wb-do,
-.duel:not(.three) .wisp-layer .wb-foot { justify-content: center !important; flex-direction: row !important; }
-.duel:not(.three) .coach { left: 75%; right: auto; top: auto; bottom: 16px; transform: translateX(-50%); width: min(320px, 44vw); }
-.duel:not(.three) .tut-side { left: auto; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); }
+/* The tutorial's words, cards and buttons all stay on the enemy half. */
+.duel.fx2d .coach { left: 75%; right: auto; top: auto; bottom: 16px; transform: translateX(-50%); width: min(320px, 44vw); }
+.duel.fx2d .tut-side { left: auto; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); }
 @media (max-width: 720px) {
-  .power-bar3d { gap: 4px; }
-  .power-bar3d > span.pchip { width: 34px; height: 34px; }
+  .power-bar { gap: 4px; }
+  .power-bar > span.pchip { width: 34px; height: 34px; }
 }
 @media (max-height: 440px) {
-  .power-bar3d { gap: 3px; }
-  .power-bar3d > span.pchip { width: 32px; height: 32px; }
+  .power-bar { gap: 3px; }
+  .power-bar > span.pchip { width: 32px; height: 32px; }
 }
 @media (max-width: 720px) and (orientation: portrait) {
-  .duel:not(.three) { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
-  .duel:not(.three) > .duel-side.opp { order: -1; }
-  .duel:not(.three) .wisp-layer { left: 50% !important; top: 15% !important; }
-  .duel:not(.three) .wisp-layer .wisp-words { width: min(320px, 90vw) !important; }
-  .duel:not(.three) .coach { left: 50%; top: 52px; bottom: auto; width: min(340px, 92vw); }
-  .duel:not(.three) .tut-side { right: max(8px, env(safe-area-inset-right)); top: 44px; bottom: auto; flex-direction: row; }
+  .duel.fx2d { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  .duel.fx2d > .duel-side.opp { order: -1; }
+  .duel.fx2d .wisp-layer { left: 50%; top: 15%; }
+  .duel.fx2d .coach { left: 50%; top: 52px; bottom: auto; width: min(340px, 92vw); }
+  .duel.fx2d .tut-side { right: max(8px, env(safe-area-inset-right)); top: 44px; bottom: auto; flex-direction: row; }
 }
 @keyframes wisp-bob { 0%, 100% { transform: translateY(-3px); } 50% { transform: translateY(3px); } }
 @keyframes wisp-pulse { 0%, 100% { opacity: .65; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.06); } }
 @keyframes wisp-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-.wisp-words { position: absolute; top: 24px; width: min(320px, 70vw); color: #fff; pointer-events: none; transform-origin: 50% 0;
+.wisp-words { position: absolute; left: 0; top: 24px; width: min(320px, 44vw); transform: translateX(-50%); text-align: center; color: #fff; pointer-events: none; transform-origin: 50% 0;
   transition: transform .18s ease-in, opacity .18s ease-in;
   -webkit-text-stroke: 4px #0b0912; paint-order: stroke fill; text-shadow: 0 2px 6px rgba(0, 0, 0, .85), 0 0 14px rgba(0, 0, 0, .6); }
-.wisp-layer.c .wisp-words { left: 0; transform: translateX(-50%); text-align: center; }
-.wisp-layer.r .wisp-words { right: -10px; text-align: right; }
-.wisp-layer.l .wisp-words { left: -10px; text-align: left; }
-.wisp-layer.up .wisp-words { top: auto; bottom: 22px; }
-/* Between steps the wisp swallows its words, flies, then spits the next ones out and they grow to size. */
-.wisp-layer.l .wisp-words { transform-origin: 10px 0; }
-.wisp-layer.r .wisp-words { transform-origin: calc(100% - 10px) 0; }
-.wisp-layer.up.l .wisp-words { transform-origin: 10px 100%; }
-.wisp-layer.up.r .wisp-words { transform-origin: calc(100% - 10px) 100%; }
-.wisp-layer.up.c .wisp-words { transform-origin: 50% 100%; }
-.wisp-layer.gone .wisp-words { transform: scale(0); opacity: 0; }
-.wisp-layer.c.gone .wisp-words { transform: translateX(-50%) scale(0); }
+/* Between steps the wisp swallows its words, then spits the next ones out and they grow to size. */
+.wisp-layer.gone .wisp-words { transform: translateX(-50%) scale(0); opacity: 0; }
 .wisp-layer.spit .wisp-words { animation: wb-spit .34s cubic-bezier(.3, 1.5, .55, 1); }
-.wisp-layer.c.spit .wisp-words { animation-name: wb-spit-c; }
-@keyframes wb-spit { from { transform: scale(0); opacity: 0; } 30% { opacity: 1; } }
-@keyframes wb-spit-c { from { transform: translateX(-50%) scale(0); opacity: 0; } 30% { opacity: 1; } }
+@keyframes wb-spit { from { transform: translateX(-50%) scale(0); opacity: 0; } 30% { opacity: 1; } }
 .wb-say { margin: 0 0 6px; font: 400 19px/1.25 var(--title, inherit); }
-.wb-do { display: flex; gap: 12px; align-items: center; padding: 2px 0; }
-.wisp-layer.r .wb-do { flex-direction: row-reverse; }
-.wisp-layer.c .wb-do { justify-content: center; }
+.wb-do { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 2px 0; }
 .wb-do .gd-pic { display: flex; align-items: center; flex: none; height: 54px; gap: 4px; }
 .wb-do .gd-pic img, .wb-do .gd-pic svg { height: 54px; max-height: 54px; max-width: 54px; }
 .wb-do .gd-pic svg { filter: drop-shadow(0 0 3px #000); }
@@ -1371,14 +945,11 @@ html[data-power-pos="right"] .power-dock .power-bar3d { flex-direction: column; 
 .wb-do small { display: block; margin-top: 2px; font-size: 14px; color: #e6e3f0; }
 .wb-do small.wb-miss { color: #ffb0a2; }
 .wb-do.passed b { color: #7cf09a; }
-.wb-foot { display: flex; gap: 6px; align-items: center; margin-top: 6px; pointer-events: auto; }
-.wisp-layer.r .wb-foot { justify-content: flex-end; }
-.wisp-layer.c .wb-foot { justify-content: center; }
+.wb-foot { display: flex; gap: 6px; align-items: center; justify-content: center; margin-top: 6px; pointer-events: auto; }
 .wb-more { font-size: 14px; color: #e6e3f0; }
 html[data-theme] .wb-foot button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: rgba(11, 9, 18, .7); color: #fff; font: 700 16px/1 Rubik, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 html[data-theme] .wb-foot button:hover { background: var(--el); color: #14151f; }
 @media (max-width: 519px) {
-  .wisp-words { width: min(260px, 74vw); }
   .wb-say { font-size: 16px; }
   .wb-do .gd-pic { height: 42px; }
   .wb-do .gd-pic img, .wb-do .gd-pic svg { height: 42px; max-height: 42px; max-width: 42px; }
@@ -1387,7 +958,6 @@ html[data-theme] .wb-foot button:hover { background: var(--el); color: #14151f; 
 }
 /* Phones sideways: smaller words, so they stay clear of the camera and the spell chips. */
 @media (max-height: 500px) and (min-width: 520px) {
-  .wisp-words { width: min(300px, 38vw); }
   .wb-say { margin-bottom: 4px; font-size: 15px; line-height: 1.2; }
   .wb-do .gd-pic { height: 40px; }
   .wb-do .gd-pic img, .wb-do .gd-pic svg { height: 40px; max-height: 40px; max-width: 40px; }
@@ -1426,18 +996,17 @@ html[data-theme] .tut-side button:hover { background: #8fd3ff; color: #14151f; }
   .tut-side { left: max(10px, env(safe-area-inset-left)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 50px); gap: 6px; }
 }
 html[data-theme] .wb-foot button:disabled { opacity: .35; cursor: default; background: rgba(11, 9, 18, .7); color: #fff; }
-/* Dec 16: damage numbers smaller, and a foe's sit at the left end of its bar (across from its HP number, clear of its status icons). */
-html[data-theme] .duel.three .float.hp-num { font-size: 20px; top: -6px; }
-html[data-theme] .duel.three .duel-side.opp .float { right: auto; left: 8px; }
 /* ===== Dec 16: the Spellbook page, in the tutorial Spellbook's look. One book in the middle: categories on the
    left (across the top on a phone), the open category's spells as cards on the right. */
-html[data-theme] .sbk-page { min-height: 100dvh; box-sizing: border-box; padding: 72px 16px 24px; display: flex; justify-content: center; max-width: none; }
-.sbk-box { width: min(980px, 100%); height: calc(100dvh - 96px); display: grid; grid-template-columns: 210px 1fr; background: #12131c; color: #f3f1ea; border: 2px solid #23243a; }
+html[data-theme] .sbk-page { min-height: 100dvh; box-sizing: border-box; padding: 72px 16px 16px; display: flex; flex-direction: column; align-items: center; max-width: none; }
+html[data-theme] .book-overlay .sbk-page { width: 100%; margin: 0; } /* Dec 19: the book sits in the middle of the arena */
+.sbk-box { width: min(980px, 100%); height: calc(100dvh - 88px); display: grid; grid-template-columns: 210px 1fr; background: #12131c; color: #f3f1ea; border: 2px solid #23243a; }
 .sbk-cats { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: #0d0e16; overflow-y: auto; }
 html[data-theme] .sbk-cats button { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; border: 2px solid #23243a; border-radius: 0; background: #181a28; color: #f3f1ea; box-shadow: none; text-align: left; cursor: pointer; font: 400 20px/1.1 var(--title, inherit); transform: none; }
 html[data-theme] .sbk-cats button:hover { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, #181a28); }
 html[data-theme] .sbk-cats button.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 30%, #181a28); }
 .sbk-cats img { width: 36px; height: 40px; object-fit: contain; padding: 2px; box-sizing: border-box; background: #fff; flex: none; }
+.sbk-cats, .sbk-body { scrollbar-width: none; } .sbk-cats::-webkit-scrollbar, .sbk-body::-webkit-scrollbar { display: none; } /* Dec 19: scrolls with no bar showing */
 .sbk-body { overflow-y: auto; padding: 14px 18px 24px; will-change: scroll-position; overscroll-behavior: contain; }
 .sbk-body h2 { margin: 0 0 10px; font: 800 32px/1 var(--title, inherit); color: var(--c); }
 .sbk-card { display: grid; grid-template-columns: auto 1fr; gap: 14px; padding: 12px 0; border-top: 1px solid #23243a; }
@@ -1482,24 +1051,20 @@ html[data-theme] .sbk-cats button.on { border-color: var(--c); background: color
   .team-ink { position: fixed; left: 8px; bottom: 76px; width: 96px; height: 60px; margin: 0; z-index: 3; opacity: .85; }
   .team-ink b { font-size: 12px; }
 }
-/* Dec 16: the teammate card sits right above your camera, the camera's width (phone and desktop alike). */
-html[data-theme] .duel.three .duel-side.you > .team-ink { position: absolute; right: var(--cam-r); bottom: calc(var(--cam-b) + var(--cam-w) * .75 + 6px); left: auto; width: var(--cam-w); height: auto; aspect-ratio: 16 / 9; margin: 0; z-index: 3; opacity: .9; }
-/* Dec 16: the teammate card is for small screens only. */
-@media (min-width: 901px) { html[data-theme] .duel.three .duel-side.you > .team-ink { display: none; } }
 
 /* Dec 18: a familiar that's out takes over its power chip (FamChip in SpellHud.tsx). Cheap: opacity/transform only. */
-.power-bar3d > span.pchip.fam::before { content: ""; position: absolute; inset: -3px; border-radius: 11px; box-shadow: 0 0 10px 1px var(--el); opacity: 0.25; pointer-events: none; animation: fam-on 2.4s ease-in-out infinite alternate; will-change: opacity; }
+.power-bar > span.pchip.fam::before { content: ""; position: absolute; inset: -3px; border-radius: 11px; box-shadow: 0 0 10px 1px var(--el); opacity: 0.25; pointer-events: none; animation: fam-on 2.4s ease-in-out infinite alternate; will-change: opacity; }
 @keyframes fam-on { to { opacity: 0.8; } }
-.power-bar3d .pchip-in.pchip-face { background: rgba(14, 12, 24, 0.92); position: relative; }
-.power-bar3d .pchip-face svg { position: relative; width: 92%; height: 92%; }
-.power-bar3d > span.pchip.fam.fading { opacity: 0.7; }
-.power-bar3d > span.pchip.fam.fading::before { animation-duration: 0.7s; }
+.power-bar .pchip-in.pchip-face { background: rgba(14, 12, 24, 0.92); position: relative; }
+.power-bar .pchip-face svg { position: relative; width: 92%; height: 92%; }
+.power-bar > span.pchip.fam.fading { opacity: 0.7; }
+.power-bar > span.pchip.fam.fading::before { animation-duration: 0.7s; }
 /* Dragon: its breath fills the chip from the bottom; near a full breath it flickers hot. */
 .pchip-face .fam-breath { position: absolute; inset: 0; background: linear-gradient(to top, rgba(255, 106, 31, 0.85), rgba(255, 208, 106, 0.5) 60%, transparent); transform-origin: bottom; transform: scaleY(var(--breath)); }
 .pchip.fam.hot .fam-breath { animation: fam-hot 0.18s steps(2) infinite alternate; }
 @keyframes fam-hot { to { opacity: 0.6; } }
 /* Raven: the eye-flash when its strike is ready (a cancel is coming). */
-.power-bar3d > span.pchip.fam.ready::before { opacity: 1; box-shadow: 0 0 0 2px #fff, 0 0 12px 2px var(--el); animation: fam-ready 0.6s steps(2) infinite alternate; }
+.power-bar > span.pchip.fam.ready::before { opacity: 1; box-shadow: 0 0 0 2px #fff, 0 0 12px 2px var(--el); animation: fam-ready 0.6s steps(2) infinite alternate; }
 @keyframes fam-ready { to { opacity: 0.35; } }
 /* Wolf: three fang ticks under the face, lit for how hard the next bite is. */
 .fam-step { position: absolute; bottom: -2px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; z-index: 2; }
@@ -1512,4 +1077,42 @@ html[data-theme] .duel.three .duel-side.you > .team-ink { position: absolute; ri
 .fam-spark::after { content: ""; position: absolute; top: -2px; left: 50%; width: 6px; height: 6px; margin-left: -3px; background: #fff; box-shadow: 0 0 6px #ff9ad5; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
 @keyframes fam-orbit { to { transform: rotate(360deg); } }
 /* Their familiars: the same chips on their half, a bit smaller. */
-.duel-side.opp .power-dock.foe-fams .power-bar3d > span.pchip { width: 34px; height: 34px; }
+.duel-side.opp .power-dock.foe-fams .power-bar > span.pchip { width: 34px; height: 34px; }
+
+/* Dec 19: the chips stay centred on your half unless the corner buttons need the room, then they slide right just enough
+   to clear them. --ctl: the buttons' right edge plus a gap; --chips: half the width of the longest chip row (7 chips). */
+.duel.fx2d .duel-side.you:has(> .fight-controls) { --ctl: calc(max(10px, env(safe-area-inset-left)) + 102px); --chips: 158px; }
+html[data-power-pos="bottom"] .duel.fx2d .duel-side.you:has(> .fight-controls) > .power-dock { left: max(50%, calc(var(--ctl) + var(--chips))); }
+@media (max-width: 959px) {
+  .duel.fx2d .duel-side.you:has(> .fight-controls) { --chips: 137px; }
+  .duel.fx2d .power-bar > span.pchip { width: 34px; height: 34px; }
+}
+@media (max-height: 440px) { .duel.fx2d .power-bar > span.pchip { width: 32px; height: 32px; } }
+@media (max-width: 720px) { .duel.fx2d .duel-side.you:has(> .fight-controls) { --chips: 131px; } }
+@media (max-width: 799px) {
+  .duel.fx2d .duel-side.you:has(> .fight-controls) { --ctl: calc(max(8px, env(safe-area-inset-left)) + 50px); }
+  .duel.fx2d .fight-controls .fight-controls-btns { flex-direction: column; }
+}
+
+/* Dec 19, UI pass. 2D gives the tutorial a whole half of the screen, so phones get the full words at a readable size. */
+html[data-theme] .wb-foot button { min-width: 44px; }
+@media (max-width: 720px) and (orientation: portrait) {
+  .wisp-words { width: min(320px, 90vw); }
+  .duel.fx2d .wb-say { font-size: 19px; }
+  .duel.fx2d .wb-do b { font-size: 16px; }
+  .duel.fx2d .wb-do small, .duel.fx2d .wb-more { font-size: 15px; }
+  .duel.fx2d .wb-do .gd-pic, .duel.fx2d .wb-do .gd-pic :is(img, svg) { height: 56px; max-height: 56px; }
+  .duel.fx2d .coach:not(.end) { display: grid; grid-template-columns: 84px minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "chap chap" "pic text" "moves moves" "foot foot"; gap: 8px 12px; padding: 12px 14px; border-top: 0; align-items: center; transform: translateX(-50%); }
+  .duel.fx2d .coach.two { top: 96px; }
+  .duel.fx2d .coach:not(.end) .gd-chap { display: block; grid-area: chap; }
+  .duel.fx2d .coach:not(.end) .gd-text { display: block; grid-area: text; min-height: 0; }
+  .duel.fx2d .coach:not(.end) .gd-do { font-size: 18px; }
+  .duel.fx2d .coach:not(.end) .gd-hint { font-size: 15px; }
+  .duel.fx2d .coach .gd-short, html[data-theme] .duel.fx2d .coach > :is(.gd-tab, .gd-hide) { display: none; }
+  .duel.fx2d .coach .gd-moves { padding: 0; justify-content: space-between; }
+  .duel.fx2d .coach .gd-moves span { font-size: 15px; }
+  .duel.fx2d .coach .gd-foot > button { min-height: 44px; }
+}
+/* What the tutorial is talking about lights up (Wisp.tsx sets data-point): an outline only, so nothing moves. */
+html[data-point="hp-foe"] .duel-side.opp .side-hud .hp-bar, html[data-point="hp-me"] .duel-side.you > .side-hud .hp-bar,
+html[data-point="power"] .duel-side.you > .power-dock .power-bar { outline: 3px solid #8fd3ff; outline-offset: 5px; }

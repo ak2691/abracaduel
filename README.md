@@ -17,7 +17,7 @@ Pick one of three classes (**Elementalist**, **Summoner**, or **Enchanter**):
 
 Parry incoming spells by pushing both hands just before a hit. Elementalist can sign C + two elements for combos, or pull back and hold for a Super.
 
-**Modes:** a tower of 13 bots, a training dummy, an interactive 3D tutorial, and online play (Casual 1v1 and 2v2, custom rooms).
+**Modes:** a tower of 13 bots, a training dummy, an interactive tutorial, and online play (Casual 1v1 and 2v2, custom rooms).
 
 ## Privacy
 

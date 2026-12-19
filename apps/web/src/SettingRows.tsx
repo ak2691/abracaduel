@@ -2,7 +2,7 @@
 // the left in the title font, a full-width control in the middle (end words under a slider), and the exact
 // value in a box on the right. Used by the in-match menu and home Settings.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getTrailSetting, getParticleSetting, setParticleSetting, setTrailSetting, getPushGrowth, getSignDelay, setPushGrowth, setSignDelay, loadFpsSetting, getFrameCap, setFrameCap, getPowerPos, setPowerPos, type PowerPos } from './settings'
+import { PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getPushGrowth, getSignDelay, setPushGrowth, setSignDelay, loadFpsSetting, getPowerPos, setPowerPos, type PowerPos } from './settings'
 import { setFpsSetting } from './perfStats'
 import { getVolume, play, setVolume } from './sfx'
 
@@ -56,38 +56,6 @@ export function SlabChoice<T extends string>(p: { label: string; value: T; optio
   )
 }
 
-export function SpellTrailsSlab() {
-  const [mode, setMode] = useState(getTrailSetting)
-  return (
-    <SlabChoice
-      label="Spell trails"
-      value={mode}
-      options={[{ v: 'clean', name: 'Clean' }, { v: 'full', name: 'Full' }, { v: 'off', name: 'Off' }]}
-      hint="Lessens or hides flying spell particle trails so drawings and incoming spells stay clear in busy fights."
-      onChange={(v) => {
-        setMode(v)
-        setTrailSetting(v)
-      }}
-    />
-  )
-}
-
-export function EffectParticlesSlab() {
-  const [level, setLevel] = useState(getParticleSetting)
-  return (
-    <SlabChoice
-      label="Effect particles"
-      value={level}
-      options={[{ v: 'low', name: 'Low' }, { v: 'medium', name: 'Medium' }, { v: 'high', name: 'High' }]}
-      hint="How many sparks, embers and droplets every spell effect shows. Lower it for slower devices or calmer fights."
-      onChange={(v) => {
-        setLevel(v)
-        setParticleSetting(v)
-      }}
-    />
-  )
-}
-
 /** Dec 17: an on-screen frame counter in fights (perfStats.ts). Applies from the next fight. */
 export function FpsCounterSlab() {
   const [mode, setMode] = useState(loadFpsSetting)
@@ -117,24 +85,6 @@ export function PowerPosSlab() {
       onChange={(v) => {
         setPos(v)
         setPowerPos(v)
-      }}
-    />
-  )
-}
-
-/** Dec 17: 30 fps draws the arena half as often, leaving more of a phone's graphics chip to hand tracking. */
-export function FrameCapSlab() {
-  const [cap, setCap] = useState(getFrameCap)
-  return (
-    <SlabChoice
-      label="Arena frame rate"
-      value={String(cap) as '60' | '30'}
-      options={[{ v: '60', name: '60' }, { v: '30', name: '30' }]}
-      hint="30 draws the arena half as often, so hand tracking gets more of the graphics chip. Try it if your hands feel laggy on a phone."
-      onChange={(v) => {
-        const n = v === '30' ? 30 : 60
-        setCap(n)
-        setFrameCap(n)
       }}
     />
   )
@@ -270,9 +220,6 @@ export function SettingsSections({ drawHand, onDrawHand, soundExtra }: { drawHan
       </SlabSection>
       <SlabSection title="Display">
         <PowerPosSlab />
-        <SpellTrailsSlab />
-        <EffectParticlesSlab />
-        <FrameCapSlab />
         <FpsCounterSlab />
         <GpuTipSlab />
       </SlabSection>

@@ -1,4 +1,4 @@
-// Hand input shared by the fight screen and the 3D arena: palm push/pull, hand shapes, which hand signs.
+// Hand input for the fight screen: palm push/pull, hand shapes, which hand signs.
 import type { NormalizedLandmark } from '@mediapipe/tasks-vision'
 import type { Handed } from './trackers'
 import type { Hand } from './recognition'
