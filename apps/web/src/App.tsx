@@ -4,7 +4,6 @@ import type { Hand } from './recognition'
 import { SpellPage, type Mode } from './SpellPage'
 import { getOnlineFlag } from './online'
 import { Spellbook } from './Spellbook'
-import { Wardrobe } from './Wardrobe'
 import { PrivacyPage } from './PrivacyPage'
 import { browserProblem } from './camera'
 import { SettingsPage } from './SettingsPage'
@@ -32,7 +31,6 @@ export default function App() {
   // Every page change: the old screen slides out first, then the new one slides in (TETR.IO-style); the
   // background stays put.
   const slideTo = (m: Page | null) => {
-    if (m === 'practice') return
     if (document.body.classList.contains('page-leaving')) return
     document.body.classList.add('page-leaving')
     setTimeout(() => {
@@ -61,8 +59,6 @@ export default function App() {
         <Spellbook onHome={() => slideTo(null)} />
       ) : mode === 'privacy' ? (
         <PrivacyPage onHome={() => slideTo(null)} />
-      ) : mode === 'wardrobe' ? (
-        <Wardrobe onHome={() => slideTo(null)} />
       ) : mode === 'settings' ? (
         <SettingsPage onHome={() => slideTo(null)} />
       ) : mode === 'friends' ? (
@@ -78,7 +74,7 @@ export default function App() {
   )
 }
 
-type Page = Mode | 'guide' | 'privacy' | 'account' | 'friends' | 'settings' | 'wardrobe'
+type Page = Mode | 'guide' | 'privacy' | 'account' | 'friends' | 'settings'
 
 function Home({ slideTo }: { slideTo: (m: Page) => void }) {
   const me = useMe()
@@ -94,14 +90,6 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
         </button>
         <div className="h2-right">
           <FriendsChip onOpen={() => slideTo('friends')} />
-          <button className="friends-chip" onClick={() => slideTo('wardrobe')} aria-label="Wardrobe" title="Wardrobe">
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
-              <path d="M12 2.5 6.5 16h11z" />
-              <path d="M3 17.5c2.5 1.8 15.5 1.8 18 0" />
-              <path d="m11 8 2-1" />
-            </svg>
-            <span>Wardrobe</span>
-          </button>
           <button className="h2-icon" onClick={() => slideTo('settings')} aria-label="Settings" title="Settings">
             <Icon d={GEAR} />
           </button>
@@ -123,7 +111,7 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
           <button key={b.page} className={`band band-${b.cls}${b.soon ? ' band-soon' : ''}`} disabled={b.soon} onClick={() => !b.soon && slideTo(b.page)}>
             <span className="txt">
               <b>{b.name}</b>
-              <small>{b.line}</small>
+              {b.soon && <small>Coming soon</small>}
             </span>
             <BandArt sign={b.sign} />
           </button>
@@ -142,14 +130,13 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
   )
 }
 
-/** The home bands, in order (Dec 16: Play biggest; Tutorial and Spellbook share the last row). Each shows its mode,
- *  drawn from the 3D models as still pictures (no live three.js on pages). */
-const BANDS: { page: Page; cls: string; name: string; line: string; sign: string; soon?: boolean }[] = [
-  { page: 'online', cls: 'play', name: 'PLAY', line: 'Casual, Ranked or a custom game', sign: '/hands/sign-claw.png' },
-  { page: 'practice', cls: 'tower', name: 'BOTS', line: 'Bots coming soon', sign: '/asl/E.png', soon: true },
-  { page: 'dummy', cls: 'dummy', name: 'TRAINING DUMMY', line: 'Practice your spells, no pressure', sign: '/asl/F.png' },
-  { page: 'tutorial', cls: 'tut', name: 'TUTORIAL', line: 'Learn to cast', sign: '/hands/sign-ily.png' },
-  { page: 'guide', cls: 'book', name: 'SPELLBOOK', line: 'Every spell and how to cast it', sign: '/hands/sign-tips.png' },
+/** The home bands, in order (Dec 16: Play biggest; Tutorial and Spellbook share the last row). Each shows a hand sign. */
+const BANDS: { page: Page; cls: string; name: string; sign: string; soon?: boolean }[] = [
+  { page: 'online', cls: 'play', name: 'PLAY', sign: '/hands/sign-claw.png' },
+  { page: 'practice', cls: 'tower', name: 'BOTS', sign: '/asl/E.png' },
+  { page: 'dummy', cls: 'dummy', name: 'TRAINING DUMMY', sign: '/asl/F.png' },
+  { page: 'tutorial', cls: 'tut', name: 'TUTORIAL', sign: '/hands/sign-ily.png' },
+  { page: 'guide', cls: 'book', name: 'SPELLBOOK', sign: '/hands/sign-tips.png' },
 ]
 
 /** Each band's hand sign (Dec 16: back to signs, mixed from all classes: Claw, E, F, I Love You, fingertips

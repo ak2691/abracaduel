@@ -45,7 +45,7 @@ export const ELEM: W = { light: 1, heavy: 1.6, snap: 0.4, super: 1, ...Object.fr
 export const SUMM: W = { ...Object.fromEntries(FAMS.flatMap((f) => [[`call_${f}`, 3], [`ord_${f}`, 1.5], [`flipB_${f}`, 0.5], [`flipA_${f}`, 0.3]])), minCall: 0.6, replace: 0.15, breath: 0.6, dust: 0.5, rally: 1.5, intercept: 0.5, time: 0.5, orderLife: 0.25, wait: 0.2 }
 
 const ECH = ['blight', 'ward', 'time', 'fury', 'veil', 'verdict']
-export const ENCHW: W = { light: 1, stack: 1, cu_blight: 2, cu_ward: 2, cu_time: 1.2, cu_fury: 2, cu_veil: 1.5, exec: 1.2, det: 1.5, siphon: 0.8, aegis: 0.8, prolong: 0.8, rage: 0.8, mark: 0.8, ret: 0.8, time: 0.8, wait: 0.2 }
+export const ENCHW: W = { cu_blight: 2, cu_ward: 2, cu_time: 1.2, cu_fury: 2, cu_veil: 1.5, exec: 1.2, det: 1.5, siphon: 0.8, aegis: 0.8, prolong: 0.8, rage: 0.8, mark: 0.8, ret: 0.8, time: 0.8, wait: 0.2 }
 function enchActs(c: C, me: string, foe: string, now: number, w: W): Act[] {
   const p = (e: string) => c.powerOf(me, e, now)
   const bomb = c.hexBomb[foe]?.until > now ? c.hexBomb[foe] : null
@@ -57,7 +57,6 @@ function enchActs(c: C, me: string, foe: string, now: number, w: W): Act[] {
   const out: Act[] = []
   for (const e of ECH) {
     const sh = ENCHANTER_SHAPE[e as keyof typeof ENCHANTER_SHAPE]
-    out.push({ el: e, shape: 'line', dir: 'push', name: 'light hex', w: w.light * p(e) * (1 + w.stack * (bomb ? 1 : 0)) })
     if (e === 'verdict') {
       out.push({ el: e, shape: sh, dir: 'push', name: 'execute', w: w.exec * p(e) * (0.4 + curses) })
       out.push({ el: e, shape: sh, dir: 'pull', name: 'return', w: w.ret * p(e) * mine })
@@ -304,7 +303,7 @@ function solve(m: number[][]): [number[], number[], number] {
 const focus = (w: W, keys: string[]): W => Object.fromEntries(Object.entries(w).map(([n, v]) => [n, keys.some((q) => n.startsWith(q)) ? v * 5 : v]))
 const STARTS: Record<string, W[]> = {
   elementalist: [ELEM, focus(ELEM, ['sigI', 'sigE', 'sigL']), focus(ELEM, ['c_']), focus(ELEM, ['light', 'heavy']), focus(ELEM, ['c_glacier', 'sigL']), focus(ELEM, ['sigF', 'sigW', 'super'])],
-  enchanter: [ENCHW, focus(ENCHW, ['cu_', 'exec']), focus(ENCHW, ['cu_fury', 'light', 'stack', 'det']), focus(ENCHW, ['rage', 'siphon', 'light']), focus(ENCHW, ['cu_time', 'cu_blight', 'prolong']), focus(ENCHW, ['mark', 'aegis', 'exec'])],
+  enchanter: [ENCHW, focus(ENCHW, ['cu_', 'exec']), focus(ENCHW, ['cu_fury', 'det']), focus(ENCHW, ['rage', 'siphon']), focus(ENCHW, ['cu_time', 'cu_blight', 'prolong']), focus(ENCHW, ['mark', 'aegis', 'exec'])],
   summoner: [SUMM, focus(SUMM, ['flipB_']), focus(SUMM, ['call_dragon', 'call_golem', 'ord_golem']), focus(SUMM, ['call_wolf', 'ord_wolf', 'call_raven']), focus(SUMM, ['call_fairy', 'call_dragon', 'rally']), focus(SUMM, ['call_raven', 'ord_raven', 'call_golem']), focus(SUMM, ['call_wolf', 'call_golem', 'intercept'])],
 }
 export function matchup(k: Skill, rounds: number, finals: number, tries = Number(process.env.TRIES ?? 12), a = 'summoner', b = 'elementalist') {

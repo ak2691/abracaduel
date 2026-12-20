@@ -1,5 +1,5 @@
 // Spellcasting prototype: sign an element letter to charge, then pinch (or point) and draw a shape.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { HandLandmarker, type NormalizedLandmark } from '@mediapipe/tasks-vision'
 import { allowCamera, browserProblem, camAllowed, openCamera, type CameraInfo } from './camera'
 import { classify, loadEnchanterRecognizer, loadRecognizer, loadSummonRecognizer, trueShape, type Hand } from './recognition'
@@ -7,42 +7,39 @@ import { directionLetter, passesGate } from './rules'
 import { getTracker } from './trackers'
 import { BadFrameGuard, LandmarkSmoother } from './smoothing'
 import { Spellbook } from './Spellbook'
-import { SettingsSections, SlabChoice } from './SettingRows'
+import { SettingsSections } from './SettingRows'
 import { loadEnchanterShapeModel, loadShapeModel, loadSummonShapeModel, readStroke, shapeFeatures, type Pt } from './shapes'
 import { BEATS, COMBO, COMBOS_ON, COUNTER, COUNTERS_ON, ELEMENTS, elementOn, chargeInfo, QUICK, isValidSpell, shapesFor, signsFor, COMBO_SHAPE, COMBO_MIX, elementOfSign } from './spells'
-import { Tower, chatLine } from './Ladder'
+import { BotsPage } from './BotsPage'
+import { BotArena, LEVELS, LEVEL_NAME, botId, botName, type Bot } from './bots'
 import { PlayMenu } from './PlayMenu'
 import type { Queue } from './online'
 const QUEUE_OFF: Queue = { state: 'off' } // stable, so the memoized Play page doesn't redraw every tick
 import { Results } from './Results'
 import { markBeaten } from './account'
-import { DummyArena, LADDER, PracticeArena, shapePoints, type Arena, type Difficulty, type Snapshot } from './battle'
+import { DummyArena, shapePoints, type Arena, type Snapshot } from './battle'
 import { HAND_ICONS, HAND_WORDS } from './statusIcons'
 import { StatusRow, canActState, useShake } from './effects'
-import { LOB_PULL_MS, lobDmg, LOB_MIN_MS, lobK, INTERRUPT_LOCK_MS, canLob, canSnap, type Fid } from './combat'
+import { LOB_PULL_MS, lobDmg, LOB_MIN_MS, lobK, INTERRUPT_LOCK_MS, PARRY_WINDOW_MS, canLob, canSnap, type Fid } from './combat'
 import { TeamArena, type TeamSnapshot } from './team'
 import { ENCHANTER_CHARGES, PACK, SUMMON_CHARGES, isEnchanterCharge, type ClassId } from './classes'
 import { pencil, play, useFightSfx } from './sfx'
-import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, GAP_MS, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, DUMMY_POOL2_KEY, loadDummyTwo, saveDummyTwo, loadDummyAlly, saveDummyAlly, loadDummyPace, saveDummyPace, loadDummyClass, saveDummyClass, loadDummyAids, saveDummyAids, type DummyAids, type DummyPace as Pace, loadChatter, saveChatter } from './settings'
-import { PERF_ON, addPerf } from './perfStats'
-import { Arena3DView } from './arena3d/Arena3DView'
-import { MAP_IDS, QUICK_CHAT, type MapId } from './protocol'
-import type { Podium, Standing } from './ResultStage'
-import { PRESETS, loadMyLook, unpackLook } from './arena3d/wizardLooks'
-import { ELEMS, type Look } from './arena3d/wizardModel'
-import type { MyInk } from './arena3d/view'
+import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, GAP_MS, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, loadOnlineClass, saveOnlineClass, DUMMY_POOL2_KEY, loadDummyTwo, saveDummyTwo, loadDummyAlly, saveDummyAlly, loadDummyPace, saveDummyPace, loadDummyClass, saveDummyClass, loadDummyAids, saveDummyAids, type DummyAids, type DummyPace as Pace } from './settings'
+import { PERF_FULL, PERF_ON, addPerf, perf, resetPerf } from './perfStats'
+import { drawArena2D } from './arena2d'
+import { BoltLayer, Impacts, ParryRings, PreBake, StatusFx, setLocalBoltClock } from './effects2d'
+import './fx2d.css'
+import { QUICK_CHAT } from './protocol'
 import { growth, handOpen, isDropDown, isLiftUp, isFist, isOpen, isPull, isPush, isUpPush, palmSample, splitHands, type PalmSample, type Wrist } from './handInput'
 import { BOOK, GEAR, Icon } from './HomeCorner'
 import { DummyMenu } from './DummyMenu'
-import { ArmorBar, ForfeitButton, LobbyScreen, OnlineNotice, PowerChips, QuickChat, SlowFill } from './SpellHud'
-import { counterHint } from './hudHelpers'
+import { ArmorBar, FoeFamiliars, ForfeitButton, LobbyScreen, OnlineNotice, PowerChips, QuickChat, SlowFill } from './SpellHud'
 
 const RESET = 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5'
 import { OnlineArena, setOnlineFlag, type LobbyInfo } from './online'
 import { Tutorial, type TryKind } from './Tutorial'
 import { GpuNotice } from './GpuNotice'
 import { FIGHT_KEY } from './gpu'
-import { TeamInk } from './TeamInk'
 
 // ?debug: cast with buttons, no camera needed. Local dev server only (npm run dev): the deployed build
 // drops it, since its cast buttons skip signing.
@@ -110,7 +107,7 @@ const MAJORITY_SWITCH = 0.6 // share of the hand that must be on the other side 
 /** Dec 16: over a health bar, only numbers and what you can't see any other way (a parry, a counter, a miss). Effect
  *  words (Blighted!, Grounded, Shrouded...) are gone: their status icons and visuals already show them, and the words
  *  covered the damage numbers. */
-const FLOAT_KEEP = /^[-+]\d|parry|Parried|Counter|Cancelled|Destroyed|Fast!|Slow!|missed|Missed|Blocked|not ready|still up|Too weak|No clocks|No timers|Out!|Executed/
+const FLOAT_KEEP = /^[-+]\d|parry|Parried|Counter|Cancelled|Destroyed|Fast!|Slow!|missed|Missed|Blocked|not ready|still up|Too weak|No clocks|No timers|Out!|Executed|Intercepted/
 const showFloat = (text: string) => FLOAT_KEEP.test(text)
 
 export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode: Mode; onHome: () => void; onAccount?: () => void }) {
@@ -121,8 +118,10 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   // The camera never opens by itself (Nov 24): you turn it on from a card that says why, or by starting play
   // (Start battle, Ready). Once allowed it stays allowed for this browser session. A Duel's lobby never uses it.
   const [camOn, setCamOn] = useState(() => mode !== 'online' && camAllowed())
-  // Dec 5: the camera is released while it isn't on screen (the results page), so its light never stays on unseen.
-  const [camPaused, setCamPaused] = useState(false)
+  // Dec 5: the camera is released while it isn't on screen (the results and Bots pages), so its light never stays on unseen.
+  const [camPaused, setCamPaused] = useState(mode === 'practice')
+  const [camTry, setCamTry] = useState(0) // goes up on Try again
+  const [camErr, setCamErr] = useState('') // the browser's name for what went wrong
   const turnOnCamera = () => {
     allowCamera()
     setCamOn(true)
@@ -131,7 +130,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const startRef = useRef<() => void>(() => {})
   const onStartBattle = useCallback(() => startRef.current(), [])
   const [menu, setMenu] = useState<null | 'main' | 'help' | 'leave' | 'dummy' | 'forfeit' | 'chat'>(null)
-  const [dockOpen, setDockOpen] = useState(false)
   const menuRef = useRef(menu)
   menuRef.current = menu
   const [camInfo, setCamInfo] = useState<CameraInfo | null>(null)
@@ -171,7 +169,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const [allyOn, setAllyState] = useState(() => (team.ally = mode === 'dummy' && loadDummyTwo() && loadDummyAlly()))
   // Your class: Training only, for now (plans/classes.md).
   const [cls, setClsState] = useState<ClassId>(() => {
-    const c = mode === 'dummy' ? loadDummyClass() : 'elementalist'
+    const c = mode === 'dummy' ? loadDummyClass() : mode === 'practice' ? loadOnlineClass() : 'elementalist'
     dummy.current.cls = team.cls = c
     dummy.current.reset()
     team.reset()
@@ -182,7 +180,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const [dummyPool2, setDummyPool2State] = useState(() => (tut ? ALL_DUMMY_SPELLS : loadDummyPool(DUMMY_POOL2_KEY)))
   team.pools = { enemy: dummyPool, enemy2: dummyPool2 }
   // Dummy pace (both dummies): cast time as a % of the default, and the time between casts.
-  const [pace, setPaceState] = useState(() => (tut ? { castPct: 100, gapMs: GAP_MS.def, parryPct: 0, spellPct: {}, template: null } : loadDummyPace()))
+  const [pace, setPaceState] = useState(() => (tut ? { castPct: 100, gapMs: GAP_MS.def, parryPct: 0, spellPct: {} } : loadDummyPace()))
   const counterTry = useRef(false) // the Tutorial's counterspell try: a slow Meteor (castPct 300)
   dummy.current.castPct = team.castPct = counterTry.current ? 300 : pace.castPct
   dummy.current.gapMs = team.gapMs = pace.gapMs
@@ -194,8 +192,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     if (!tut) saveDummyPace(p)
     setPaceState(p)
   }
-  // Dummy aids: the counter hint and the parry timing rings (the tutorial always shows the rings).
-  const [aids, setAidsState] = useState(() => (tut ? { hint: false, parryTimer: true } : loadDummyAids()))
+  // Dummy aid: the parry timing rings (the tutorial always shows them).
+  const [aids, setAidsState] = useState(() => (tut ? { parryTimer: true } : loadDummyAids()))
   const setAids = (a: DummyAids) => {
     if (!tut) saveDummyAids(a)
     setAidsState(a)
@@ -215,7 +213,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     team.setAttacking(on)
     setDummyAttacksState(on)
   }
-  const practice = useRef(new PracticeArena())
+  const practice = useRef(new BotArena())
   const online = useRef<OnlineArena | null>(null)
   const [aimZone, setAimZone] = useState<Zone>('left')
   const arena = useRef<Arena>(mode === 'practice' ? practice.current : twoFoes ? team : dummy.current)
@@ -240,7 +238,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     setTwoFoes(true, false)
   }
   const setCls = (c: ClassId) => {
-    saveDummyClass(c)
+    if (mode === 'practice') saveOnlineClass(c)
+    else saveDummyClass(c)
     clsRef.current = c
     dummy.current.cls = team.cls = c
     setClsState(c)
@@ -323,27 +322,15 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     setDummyAttacks(kind === 'parry' || kind === 'counter')
   }
   const [fight, setFight] = useState<Snapshot>(() => arena.current.update(0))
-  useEffect(() => {
-    const say = fight.say
-    if (!say || say.n === saidN.current || mode !== 'practice') return
-    saidN.current = say.n
-    if (!chatter || !fought.current) return
-    setBubble({ text: chatLine(fought.current, say.key), n: say.n })
-    play('ui_click', { vol: 0.35, pitch: 1.7 })
-    const t = setTimeout(() => setBubble((b) => (b?.n === say.n ? null : b)), say.key === 'win' || say.key === 'lose' ? 5000 : 3500)
-    return () => clearTimeout(t)
-  }, [fight.say?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   const fightRef = useRef(fight) // read by the camera loop (e.g. "am I silenced?")
-  // Dev / ?fps: one tick's whole cost (advance the fight, render, commit), for the 3D readout.
+  // Dev / ?fps: one tick's whole cost (advance the fight, render, commit), for the frame counter.
   const renderStart = useRef(0)
   useLayoutEffect(() => {
     if (!PERF_ON || !renderStart.current) return
     addPerf('page', performance.now() - renderStart.current)
     renderStart.current = 0
   })
-  const aim3d = useRef<Fid | null>(null) // who your readied spell would go to, for the arena
-  const ink3d = useRef<MyInk | null>(null) // your stroke, for the 3D view
-  const kick3d = useRef<(() => void) | null>(null) // sends the latest ink and fight to the 3D view now
+  const pullRef = useRef(0) // how far your pull back has filled (0..1), for your bar
   // Your charge and readied spell, as the fight decided them (online: the server).
   // A charge you just signed shows at once; the fight confirms it (online, a round trip later) or,
   // if it refused, it goes back after PREDICT_MS.
@@ -362,6 +349,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const oppRef = useRef<HTMLDivElement>(null)
   const sideRefs = useRef({ player: youRef, enemy: oppRef }).current
   useShake(fight.running && !fight.over ? fight.bolts : NO_BOLTS, sideRefs, !net)
+  setLocalBoltClock(!net)
   useFightSfx(fight, 'player', mode === 'practice' || net)
   const [lobby, setLobby] = useState<LobbyInfo | null>(null)
   const [clock, setClock] = useState(0)
@@ -380,9 +368,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       if (PERF_ON) renderStart.current = t
       const snap = arena.current.update(t)
       fightRef.current = snap
-      kick3d.current?.()
       // A menu covers the arena (Nov 26): redraw only MENU_REDRAW_MS apart. During a fight, throttle React HUD
-      // redraws to ~80 ms (~12.5 Hz) while keeping arena updates + 3D kicks at 25 ms, and flush immediately on end.
+      // redraws to ~80 ms (~12.5 Hz) while keeping arena updates at 25 ms, and flush immediately on end.
       const redrawMs = menuRef.current ? MENU_REDRAW_MS : 80
       const redraw = (snap.over && !wasOver) || t - drawnAt >= redrawMs
       if (redraw) drawnAt = t
@@ -454,12 +441,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     leaveOnline()
     onHome()
   }
-  const [difficulty, setDifficulty] = useState<Difficulty>('pebble')
-  const fought = useRef<Difficulty | null>(null) // the floor of the last practice fight (for its loss tip)
-  // Practice opponents talk (text only): a bubble by their name, a soft blip, gone after a few seconds.
-  const [chatter, setChatter] = useState(loadChatter)
-  const [bubble, setBubble] = useState<{ text: string; n: number } | null>(null)
-  const saidN = useRef(0)
+  const [bot, setBot] = useState<Bot>({ cls: 'elementalist', level: 'easy' })
   // Practice starts after a short 3-2-1 (the gong plays when the fight begins).
   const [countdownEnds, setCountdownEnds] = useState<number | null>(null)
   // Practice (Nov 26): a finished fight stays on screen with its result until you pick what's next.
@@ -467,8 +449,9 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   // The Tower is offline, so nothing is in a hurry (Nov 28): the 3-2-1 waits for your camera, however long it takes.
   const [waitCam, setWaitCam] = useState(false)
   startRef.current = () => startPractice()
+  // Dec 19: the fight screen comes up first. Your camera starts there, or its card asks you to turn it on.
   const startPractice = () => {
-    turnOnCamera()
+    practice.current.stop()
     setWaitCam(true)
   }
   // Quick match (Nov 27): queueing never touches the camera; it turns on in the 10 s countdown before the fight.
@@ -491,8 +474,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     if (countdownEnds && clock >= countdownEnds) {
       setCountdownEnds(null)
       setReview(false)
-      fought.current = difficulty
-      practice.current.start(performance.now(), difficulty)
+      practice.current.start(performance.now(), bot, cls)
       setFight(practice.current.update(performance.now())) // running at once: no frame where the tower comes back
     }
   }, [clock]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -518,12 +500,13 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   // ?debug: cast a spell without the camera (for testing online play with two tabs).
   const debugCast = (el: string, shape: string) => {
     const a = arena.current
+    const intercept = el === 'pack' && shape === 'aegis' // a line, then Pull
     for (const l of signsFor(el)) a.sign(l)
     if (shape !== QUICK) {
       a.stroke(shapePoints(shape), 1)
-      setTimeout(() => a.drew(shape), 300)
+      setTimeout(() => a.drew(intercept ? 'line' : shape), 300)
     }
-    setTimeout(() => a.push(), 700)
+    setTimeout(() => (intercept ? a.packCmd?.('intercept') : a.push()), 700)
   }
 
   useEffect(() => {
@@ -689,13 +672,10 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         // After a short stretch of empty frames, back off to ~10 Hz until a hand reappears.
         const IDLE_AFTER = 10
         const IDLE_DETECT_MS = 100
-        const PHONE_TRACK = window.matchMedia('(pointer: coarse)').matches
-        const PHONE_TRACK_MS = 25 // 60 fps frames are 16.7 ms apart: every other one passes
         let idleFrames = 0
         let lastDetectAt = 0
         const loop = async () => {
           if (busy) {
-            if (PERF_ON) addPerf('skip', 0)
             if (!stopped) video.requestVideoFrameCallback(loop)
             return
           }
@@ -716,9 +696,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           lastVideoTime = video.currentTime
           const now = performance.now()
           if (idleFrames >= IDLE_AFTER && !fade && now - lastDetectAt < IDLE_DETECT_MS) return
-          // Dec 17: phones read hands at most 30 times a second (every other frame of a 60 fps camera), so tracking
-          // and the arena aren't both asking the one graphics chip for every frame.
-          if (PHONE_TRACK && now - lastDetectAt < PHONE_TRACK_MS) return
           lastDetectAt = now
           // The signing hand is whichever one doesn't draw (the letter model reads it as that hand).
           const signHand: Hand = drawHandRef.current === 'right' ? 'left' : 'right'
@@ -851,7 +828,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             ctx.lineWidth = 3
             ctx.strokeStyle = ctx.fillStyle = myCharge ? chargeInfo(myCharge).color : '#ffffff'
             if (pointing) ctx.fill()
-            else ctx.stroke()
+            else if (!myReady) ctx.stroke() // readied: the circle is on the casting hand instead
           }
           {
             const lk = view.locked?.player ?? 0
@@ -870,6 +847,18 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             if (dim) ctx.globalAlpha = 0.3
             drawHand(lm, dim ? '#888' : myCharge ? chargeInfo(myCharge).color : '#e2b714', 3, W, H)
             ctx.globalAlpha = 1
+            // Dec 19: a spell is ready: a circle of its colour around the casting hand, until it's thrown.
+            if (myReady && !dim && !view.over) {
+              ctx.beginPath()
+              ctx.arc(lm[9].x * W, lm[9].y * H, palmSample(lm, W, H, now).s * 1.35, 0, 2 * Math.PI)
+              ctx.strokeStyle = chargeInfo(myReady.el).color
+              ctx.lineWidth = Math.max(12, 0.018 * W)
+              ctx.globalAlpha = 0.3
+              ctx.stroke()
+              ctx.lineWidth = Math.max(5, 0.007 * W)
+              ctx.globalAlpha = 1
+              ctx.stroke()
+            }
             // Can't act (fizzled, staggered, interrupted, whiffed, silenced, recovering from a parry): a ring on
             // the palm drains as the timer, with the cause's symbol in the middle. The timer runs in the fight,
             // so if the hand leaves the frame it's still counting when it comes back.
@@ -1154,7 +1143,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
               sizes = []
             }
           }
-          // Enchanter: Push = Curse / Light Hex, Pull = Offensive Buff / Blood Rage, Drop (Verdict) = Detonate.
+          // Enchanter: Push = Curse, Pull = Offensive Buff / Blood Rage, Drop (Verdict) = Detonate.
           if (!parried && myReady && isEnchanterCharge(myReady.el) && sizes.length > 1 && !committed) {
             const sinking = myReady.el === 'verdict' && sizes[sizes.length - 1].y - sizes[0].y >= 0.25 * sizes[0].l
             const dir = myReady.el === 'verdict' && isDropDown(sizes) ? 'drop' : sinking ? null : isPull(sizes) ? 'pull' : isPush(sizes) ? 'push' : null
@@ -1189,19 +1178,35 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
               sizes = []
             }
           }
-          // Your stroke and readied spell show only in the arena, not on your camera (Dec 7: one place to look): it reads this on its own frame.
-          // How big the camera frame shows on screen (object-fit: cover): your 3D drawing is drawn at this size, 1:1.
-          const camPx = Math.max(W, H) * boxK
-          // The part of the frame your camera box shows (frame pixels): the 3D frame shows exactly this, at this size.
-          const box = { w: boxW, h: boxH, vw: boxVw, vh: boxVh }
-          if (stroke.length || !fade) ink3d.current = { camPx, box, pts: stroke, W, H, color: myCharge ? chargeInfo(myCharge).color : '#ffffff', power: myCharge ? (view.power.player?.[myCharge] ?? 100) / 100 : 1, pen, down: pointing, pull: Math.min(1, ringHeld / LOB_PULL_MS) }
-          else ink3d.current = { camPx, box, pts: fade.pts, W, H, color: fade.color, power: 1, pen, down: false, pull: Math.min(1, ringHeld / LOB_PULL_MS) }
-          kick3d.current?.() // straight to the 3D worker
+          // Your stroke, and its fade once cast, right on the camera.
+          const drawPts = stroke.length ? stroke : fade ? fade.pts : null
+          if (drawPts && drawPts.length > 1) {
+            const col = stroke.length ? (myCharge ? chargeInfo(myCharge).color : '#ffffff') : fade!.color
+            const alpha = stroke.length ? 1 : Math.max(0, 1 - (now - fade!.t) / 1200)
+            ctx.save()
+            ctx.globalAlpha = alpha
+            ctx.lineCap = 'round'
+            ctx.lineJoin = 'round'
+            ctx.beginPath()
+            ctx.moveTo(drawPts[0].x, drawPts[0].y)
+            for (let i = 1; i < drawPts.length; i++) ctx.lineTo(drawPts[i].x, drawPts[i].y)
+            ctx.lineWidth = Math.max(10, 0.022 * W)
+            ctx.strokeStyle = col
+            ctx.globalAlpha = alpha * 0.35
+            ctx.stroke()
+            ctx.lineWidth = Math.max(4, 0.009 * W)
+            ctx.strokeStyle = '#ffffff'
+            ctx.globalAlpha = alpha
+            ctx.stroke()
+            ctx.restore()
+          }
+          pullRef.current = Math.min(1, ringHeld / LOB_PULL_MS)
           if (PERF_ON) addPerf('lag', performance.now() - now)
           if (fade && now - fade.t >= 1200) fade = null
         }
         loop()
       } catch (err) {
+        setCamErr((err as Error).name)
         setStatus(`Couldn't start: ${(err as Error).message}`)
       }
     }
@@ -1211,60 +1216,19 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       stopOverlay()
       stream?.getTracks().forEach((t) => t.stop())
     }
-  }, [hand, camOn, camPaused])
+  }, [hand, camOn, camPaused, camTry])
 
-  const oppName = net ? 'Opponent' : mode === 'dummy' || mode === 'tutorial' ? 'Training dummy' : LADDER.find((b) => b.id === difficulty)?.name ?? 'Enemy'
+  const oppName = net ? 'Opponent' : mode === 'dummy' || mode === 'tutorial' ? 'Training dummy' : botName(bot)
   const teamOf = (id: Fid) => fight.fighters.find((f) => f.id === id)?.team ?? id
   // A stopped or finished fight shows no effects (statuses, armor, spells in flight): ending a match clears them at once.
   const fxOn = fight.running && !fight.over
-  // Every fight shows the 3D arena (plans/3d-arena.md). A bot fight's arena
-  // is up from the countdown, so it's built (and the bot seen) before the fight starts; between fights it's the tower.
-  const botFight = mode === 'practice' && (fight.running || review || !!countdownEnds)
+  // A bot fight's arena is up from the countdown; between fights it's the Bots page.
+  const botFight = mode === 'practice' && (fight.running || review || waitCam || !!countdownEnds)
   // Online: from the setup countdown to the result; the lobby screens cover everything else. Before the first word
   // from the server there's no lobby info yet: still the lobby screen (never the arena).
   const showLobby = mode === 'online' && (!lobby || (lobby.phase === 'over' ? goneAt === overAt.current : lobby.phase !== 'countdown' && lobby.phase !== 'fighting'))
   const netFight = mode === 'online' && !showLobby
-  // Who the online arena is built for, one per match: taken from the room's seats as the countdown starts, since the
-  // fight itself is blank for a moment at each countdown (and rebuilding the arena is slow). Rejoining mid-fight
-  // (a refresh) skips the countdown, so then it's read from the fight.
-  const match = useRef({ n: 0, live: false, seated: false, foes: 1, ally: false, map: 'tower' as MapId, looks: {} as Partial<Record<Fid, Look>> })
-  {
-    const m = match.current
-    const set = (foes: number, ally: boolean, seatOf: [Fid, { look?: unknown } | undefined][]) => {
-      m.n++
-      m.foes = foes
-      m.ally = ally
-      // Everyone in their own Wardrobe look; the arena picks one for players who never chose.
-      m.looks = {}
-      for (const [id, seat] of seatOf) {
-        const look = unpackLook(seat?.look)
-        if (look) m.looks[id] = look
-      }
-      m.map = lobby?.field ?? 'tower' // the server's pick, the same for everyone in the room
-    }
-    if (!netFight) m.live = false
-    else if (!m.live) {
-      m.live = true
-      m.seated = lobby?.phase === 'countdown'
-      const mine = lobby?.seats[lobby.you]?.team
-      const seats = lobby?.seats ?? []
-      if (m.seated) {
-        // The same order the server gives out ids in (teamView.ts idsFor).
-        const foes = seats.filter((s) => s.team !== mine)
-        const mate = seats.find((s, i) => s.team === mine && i !== lobby?.you)
-        set(foes.length, !!mate, [['ally', mate], ['enemy', foes[0]], ['enemy2', foes[1]]])
-      }
-    }
-    if (m.live && !m.seated && fight.running && arena.current === online.current) {
-      const foes = fight.fighters.filter((f) => f.team === 'enemy').length
-      const ally = fight.fighters.length - foes > 1
-      if (!m.n || foes !== m.foes || ally !== m.ally) set(foes, ally, fight.fighters.filter((f) => f.id !== 'player').map((f) => [f.id, lobby?.seats.find((s) => !!s.name && s.name === fight.names?.[f.id])]))
-    }
-  }
-  // A bot fight's map: a new random one each time you come from the Bots page (the results show it too).
-  const solo = useRef<{ on: boolean; map: MapId }>({ on: false, map: 'tower' })
-  if (botFight !== solo.current.on) solo.current = { on: botFight, map: botFight ? MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] : solo.current.map }
-  const three = mode === 'dummy' || mode === 'tutorial' || botFight || netFight
+  const inFight = mode === 'dummy' || mode === 'tutorial' || botFight || netFight
   const armorOf = (side: Fid) => (fxOn ? fight.shield[side] : 0)
   /** What a fighter has charged, for the badge and the glow on their bar: '?' while Shrouded (yours always shows). */
   const chargeOf = (side: Fid): { el: string | null; mix: string[] } => {
@@ -1286,20 +1250,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     const ch = chargeOf(side)
     const glow = ch.el === '?' ? ELEMENTS.U.color : ch.el ? chargeInfo(ch.el).color : undefined
     // A foe pulling back for a super (Dec 4): "Super" with a fill under its bar, not a ring on the drawing.
-    const pull = !fight.running ? undefined : side === 'player' ? ink3d.current?.pull || undefined : isTeam ? (fight as TeamSnapshot).casts?.[side]?.pull : side === 'enemy' ? fight.enemyCast?.pull : undefined
-    const hpNums = (
-      <>
-        {fight.maxHp[side] === Infinity ? (
-          <b className="hpn">∞</b>
-        ) : (
-          <>
-            <b className="hpn">{Math.ceil(fight.hp[side])}</b>
-            <small>/ {fight.maxHp[side]}</small>
-          </>
-        )}
-        {armorOf(side) > 0 && <b className="armor-text">+{armorOf(side)}</b>}
-      </>
-    )
+    const pull = !fight.running ? undefined : side === 'player' ? pullRef.current || undefined : isTeam ? (fight as TeamSnapshot).casts?.[side]?.pull : side === 'enemy' ? fight.enemyCast?.pull : undefined
     const chargeEl =
       pull !== undefined ? (
         <span className={`hp-charge slowing ${pull >= 1 ? 'full' : pull * LOB_PULL_MS >= LOB_MIN_MS ? 'on' : ''}`} style={{ '--c': glow, '--pull': pull } as React.CSSProperties}>
@@ -1322,7 +1273,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             Name + active charge on this row; HP sits inside the bar; status icons sit directly under the bar. */}
         <span className="name-row">
           <span className="fighter-label" title={name ?? fight.names?.[side]}>{name ?? fight.names?.[side] ?? (side === 'player' ? 'You' : oppName)}</span>
-          {chargeEl && <span className="charge3d">{chargeEl}</span>}
+          {chargeEl && <span className="charge-tag">{chargeEl}</span>}
         </span>
       </div>
       <div className={`hp-bar ${glow ? 'charged' : ''}`} style={{ '--charge': glow } as React.CSSProperties}>
@@ -1331,7 +1282,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           style={{ width: `${fight.maxHp[side] === Infinity ? 100 : (100 * fight.hp[side]) / fight.maxHp[side]}%`, background: armorOf(side) > 0 ? 'var(--armor-hp)' : teamOf(side) === 'player' ? 'var(--you)' : 'var(--foe)' }}
         />
         <ArmorBar hp={fight.hp[side]} max={fight.maxHp[side]} armor={armorOf(side)} />
-        <span className="hp-in">{hpNums}</span>
         {barTag(side) && <span className="hp-out">{barTag(side)}</span>}
         {fight.floats
           .filter((f) => f.side === side && showFloat(f.text))
@@ -1341,7 +1291,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             </span>
           ))}
       </div>
-      <div className="status-slot3d">{fxOn && <StatusRow view={fight} side={side} hand={side === 'player'} max={99} />}</div>
+      <div className="status-icons">{fxOn && <StatusRow view={fight} side={side} hand={side === 'player'} max={99} />}</div>
     </div>
     )
   }
@@ -1350,14 +1300,15 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   // The setup countdown before an online fight (Nov 28): shown on your side, with your camera's state.
   const setupOn = net && !fight.running && lobby?.phase === 'countdown'
   const camBlocked = status.startsWith("Couldn't") && !DEBUG
+  const camHelp =
+    browserProblem() ??
+    (camErr === 'NotFoundError' ? 'No camera found. Plug one in, then try again.'
+      : camErr === 'NotReadableError' ? 'Another app may be using your camera. Close it, then try again.'
+        : camErr === 'NotAllowedError' ? 'Allow the camera for this site in your browser, then try again.'
+          : 'Try again, or reload the page.')
   const camReady = status === '' || DEBUG // ?debug (dev only): play without a camera
   const online2 = net && fight.fighters.length > 2 // an online team match (1v2, 2v1, 2v2)
   const isTeam = ((mode === 'dummy' || mode === 'tutorial') && twoFoes) || online2
-  // The counter hint goes over each dummy's head. Keyed by its text, so the arena only hears about changes.
-  const hintList = (isTeam ? ['enemy', 'enemy2'] : ['enemy']).map((id) => [id, counterHint(fight, id, isTeam ? tf.casts?.[id] ?? null : fight.enemyCast, mode === 'dummy' && aids.hint)] as const)
-  const hintKey = hintList.map(([id, h]) => `${id}:${h?.text ?? ''}`).join('|')
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const hints3d = useMemo(() => Object.fromEntries(hintList.filter(([, h]) => h)) as Record<Fid, { text: string; color: string }>, [hintKey])
   const parryTimer = mode === 'dummy' ? aids.parryTimer : mode === 'tutorial' || isTeam // the parry rings (and Too early / Too late on a miss)
   parryTimerRef.current = parryTimer
   const foes = isTeam ? fight.fighters.filter((f) => f.team === 'enemy').map((f) => f.id) : []
@@ -1369,8 +1320,9 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     if (real) return real // online: their actual name (Nov 28), yours too
     if (id === 'player') return 'You'
     if (id.startsWith('ally')) return 'Teammate'
-    if (!online2) return id === 'enemy' ? 'Left dummy' : 'Right dummy'
-    return foes.length < 2 ? 'Opponent' : id === 'enemy' ? 'Left foe' : 'Right foe'
+    const n = foes.indexOf(id) + 1
+    if (!online2) return `Dummy ${n}`
+    return foes.length < 2 ? 'Opponent' : `Foe ${n}`
   }
   const myR = fight.ready.player
   /** Where your ready spell would go. Online, worked out here the same way the server does (minus "who
@@ -1389,7 +1341,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     return foes.filter(alive).sort((a, b) => fight.hp[a] - fight.hp[b])[0] ?? null
   }
   const myTarget = isTeam && myR ? targetFor(myR.el, myR.shape) : null
-  aim3d.current = myTarget
   // What each aim zone does right now (shown on your camera while a spell is ready).
   const zoneLabel = (z: Zone) => {
     if (!myR) return ''
@@ -1403,32 +1354,92 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       <div className="aim-zones" style={{ '--aim': chargeInfo(myR.el).color, gridTemplateColumns: signLeft ? '1fr 2fr' : '2fr 1fr' } as React.CSSProperties}>
         {(['left', 'right'] as Zone[]).map((z) => (
           <div key={z} className={z === aimZone ? 'on' : ''}>
-            {/* "Left dummy" is just "Left" where the side is too narrow for both words. */}
-            <span>
-              {zoneLabel(z).replace(/ (dummy|foe)$/, '')}
-              {/ (dummy|foe)$/.test(zoneLabel(z)) && <em> {zoneLabel(z).split(' ').pop()}</em>}
-            </span>
+            <span>{zoneLabel(z)}</span>
           </div>
         ))}
       </div>
     ) : null
+  // Split screen (Dec 19): each team has half the window, cut into equal rows, one per player. Alone on a side: all of it.
+  // You're always the bottom row of your half. `--r` / `--s`: first row and rows spanned within the half (App.css).
+  const mine = [...allies, 'player']
+  const rows = foes.length * mine.length // divides evenly for both sides, whatever their sizes
+  const paneStyle = (id: Fid) => {
+    if (!isTeam) return undefined
+    const side = teamOf(id) === 'player' ? mine : foes
+    const s = rows / side.length
+    return { '--r': side.indexOf(id) * s + 1, '--s': s, '--aim': myR ? chargeInfo(myR.el).color : undefined } as React.CSSProperties
+  }
+  const paneClass = (id: Fid) => (isTeam ? `${fight.running && myTarget === id ? ' aimed' : ''}${fight.hp[id] <= 0 ? ' down' : ''}` : '')
   const result = fight.over ? (fight.over === 'player' ? 'Victory' : 'Defeat') : null
   // The result goes across the middle of the arena (it's about you, not the enemy's half).
   // Practice: the result shows for a moment, then you're back in the tower (it doesn't linger over the floors).
   if ((fight.over ?? null) !== lastOver.current) {
     if (fight.over) practiceOverAt.current = clock
     if (fight.over && mode === 'practice') queueMicrotask(() => setReview(true))
-    // A Tower wizard beaten: saved (your account, or this browser), and their portrait unlocks.
-    if (fight.over === 'player' && mode === 'practice') queueMicrotask(() => void markBeaten(difficulty))
+    // A bot beaten: saved (your account, or this browser).
+    if (fight.over === 'player' && mode === 'practice') queueMicrotask(() => void markBeaten(botId(bot)))
     lastOver.current = fight.over ?? null
   }
-  const floorIdx = LADDER.findIndex((b) => b.id === difficulty)
-  const nextFloor = fight.over === 'player' && floorIdx >= 0 && floorIdx < LADDER.length - 1 ? LADDER[floorIdx + 1].id : null
+  const nextLevel = fight.over === 'player' ? LEVELS[LEVELS.indexOf(bot.level) + 1] : undefined
+  // Camera and Ready cards: over your half, or over the whole window in a split fight (a row is too small for them).
+  const startCards = (
+    <>
+      {!camOn && mode !== 'online' ? (
+        <div className="cam-gate">
+          {/* Dec 4: the L hand sign in place of a camera icon */}
+          <i className="cam-sign" aria-hidden="true" />
+          <b>Turn on your camera</b>
+          <p>You cast spells with your hands, so this needs your camera. Your video stays on your device. It's never saved or shown to anyone.</p>
+          <button onClick={turnOnCamera}>Turn on camera</button>
+        </div>
+      ) : setupOn ? null : camBlocked ? (
+        <div className="cam-gate">
+          <b>{camErr === 'NotAllowedError' ? 'Camera blocked' : "Your camera didn't start"}</b>
+          <p>{camHelp}</p>
+          <button onClick={() => { setStatus('Starting camera…'); setCamTry((n) => n + 1) }}>Try again</button>
+        </div>
+      ) : (
+        status && <p className="status side-status">{status}</p>
+      )}
+      {/* Every online match (Nov 27, Custom too Nov 28): a 20 s setup, on your own side (it's your camera it
+          waits for, and its problems show here). Try a sign or a line meanwhile (white, counts for nothing);
+          Ready (once the camera runs) cuts it to 3 s when everyone has pressed it. */}
+      {setupOn && (
+        <div className="setup-overlay">
+          <div className="setup-card">
+            <b className="countdown setup-count">{Math.max(1, Math.ceil(((lobby!.countdownEnds ?? clock) - clock) / 1000))}</b>
+            {(lobby!.countdownEnds ?? 0) - clock > 3500 && (
+              <>
+                {lobby!.seats[lobby!.you]?.ready ? (
+                  <b className="setup-line">You're ready</b>
+                ) : (
+                  <button className="setup-btn" disabled={!camReady} onClick={() => online.current?.ready()}>
+                    {camReady ? 'Ready' : camBlocked ? 'Camera blocked' : 'Starting camera'}
+                  </button>
+                )}
+                {camBlocked && <small className="setup-help">{camHelp}</small>}
+                {/* Who you're waiting for: each player, Ready (camera on and pressed) or still setting up. */}
+                <ul className="setup-who">
+                  {lobby!.seats.map((s, i) => (
+                    <li key={i} className={s.ready ? 'ok' : ''}>
+                      <span>{s.name ?? (i === lobby!.you ? 'You' : 'Opponent')}</span>
+                      <b>{s.ready ? 'Ready' : s.here ? 'Setting up' : 'Reconnecting'}</b>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  )
   const showResult = !!result && (mode === 'practice' ? review && !countdownEnds && !waitCam : net && lobby?.phase === 'over' && goneAt !== overAt.current)
   useEffect(() => {
-    setCamPaused(showResult)
-    if (showResult) setStatus('Starting camera…') // not ready again until it reopens
-  }, [showResult])
+    const hidden = showResult || (mode === 'practice' && !botFight)
+    setCamPaused(hidden)
+    if (hidden) setStatus('Starting camera…') // not ready again until it reopens
+  }, [showResult, botFight, mode])
   {
     const st = matchStats.current
     if (!fight.over && st.wasOver) {
@@ -1445,20 +1456,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           else if (b.kind !== 'fizzle') st.cast++
         }
       }
-  }
-  // The result's picture, taken once as it comes up: who fought, in what they wore, on the map they fought on.
-  const podium = useRef<Podium | null>(null)
-  if (!showResult) podium.current = null
-  else if (!podium.current) {
-    const looks = match.current.looks
-    const stand = (id: Fid, i: number): Standing => ({
-      id,
-      name: mode === 'practice' && id === 'enemy' ? oppName : nameOf(id),
-      who: id === 'player' ? loadMyLook() : mode === 'practice' ? difficulty : looks[id] ?? PRESETS[ELEMS[(i + 2) % ELEMS.length]],
-    })
-    const ids: Fid[] = fight.fighters.map((f) => f.id)
-    const mine = (id: Fid) => id === 'player' || id.startsWith('ally')
-    podium.current = { map: net ? match.current.map : solo.current.map, won: fight.over === 'player', you: ids.filter(mine).map(stand), foes: ids.filter((id) => !mine(id)).map(stand) }
   }
   // Once the results have faded in, the arena under them stops drawing.
   const [covered, setCovered] = useState(false)
@@ -1480,7 +1477,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
 
   return (
     <main className="page duel-page">
-      {!three && (
+      {!inFight && (
         <div className="corner-bar">
           {/* Home in plain sight whenever leaving costs nothing (between bot fights), so a first-time
               player never has to guess that the menu is the way out. Mid-fight it stays inside the menu. */}
@@ -1527,11 +1524,16 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         </section>
       )}
 
-      <section className="duel three">
+      <section className={`duel fx2d${isTeam ? ' team' : ''}`} style={isTeam ? ({ '--rows': rows, '--crowd': Math.max(foes.length, mine.length) } as React.CSSProperties) : undefined}>
         <GpuNotice storeKey={FIGHT_KEY} className="gpu-fight" />
         {netFight && lobby && <OnlineNotice lobby={lobby} clock={clock} />}
-        {three && <Arena3DView fightRef={fightRef} inkRef={ink3d} kickRef={kick3d} aimRef={aim3d} key={netFight ? `net${match.current.n}` : allyOn && isTeam ? 'solo-ally' : 'solo'} team={netFight ? match.current.foes > 1 : isTeam} ally={netFight ? match.current.ally : allyOn && isTeam} map={netFight ? match.current.map : mode === 'practice' ? solo.current.map : mode === 'tutorial' ? 'tower' : undefined} asleep={covered} looks={netFight ? match.current.looks : undefined} bot={mode === 'practice' ? difficulty : mode === 'dummy' || mode === 'tutorial' ? 'dummy' : undefined} parryCue={parryTimer} hints={hints3d} />}
-        <div className="duel-side you" ref={youRef} data-fid="player">
+        {PERF_ON && <Fps2D />}
+        {inFight && !covered && <Arena2D fightRef={fightRef} />}
+        <div className={`duel-side you${paneClass('player')}`} ref={youRef} data-fid="player" style={paneStyle('player')}>
+          {/* Spells, impacts and status glows: effects2d.tsx and classFx2d.tsx. */}
+          {fxOn && <StatusFx side="player" view={fight} />}
+          {fxOn && <Impacts side="player" bolts={isTeam ? fight.bolts.filter((b) => b.to === 'player') : fight.bolts} />}
+          {fxOn && parryTimer && <ParryRings side="player" bolts={isTeam ? fight.bolts.filter((b) => b.to === 'player') : fight.bolts} windowMs={PARRY_WINDOW_MS} />}
           <div className="camera">
             <video ref={videoRef} playsInline muted />
             {/* Dec 4: while the camera starts, a dark filler with the L sign (no flash of the old background). */}
@@ -1539,171 +1541,89 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             <canvas ref={canvasRef} />
             {aimZones}
           </div>
-          {/* Dec 16: the teammate's drawing, right above your camera */}
-          {fight.running && allies.length > 0 && <TeamInk cast={tf.casts?.[allies[0]] ?? null} hp={fight.hp[allies[0]]} hitId={fight.floats.reduce((m, f) => (f.side === allies[0] && f.text.startsWith('-') ? Math.max(m, f.id) : m), 0)} now={clock} />}
-          {/* Your teammate's frame under yours, like the foes' stack across from it. */}
-          {allies.length > 0 && (
-            <div className="foes3d allies3d">
-              {allies.map((id) => (
-                <div key={id} className="side-hud" data-fid={id}>
-                  {fighterHead(id, nameOf(id))}
-                </div>
-              ))}
-            </div>
-          )}
           <div className="side-hud">
             {fighterHead('player')}
           </div>
-          {!camOn && mode !== 'online' ? (
-            <div className="cam-gate">
-              {/* Dec 4: the L hand sign in place of a camera icon */}
-              <i className="cam-sign" aria-hidden="true" />
-              <b>Turn on your camera</b>
-              <p>You cast spells with your hands, so this needs your camera. Your video stays on your device. It's never saved or shown to anyone.</p>
-              <button onClick={turnOnCamera}>Turn on camera</button>
-            </div>
-          ) : setupOn ? null : (
-            status && <p className="status side-status">{status}</p>
-          )}
-          {/* Every online match (Nov 27, Custom too Nov 28): a 20 s setup, on your own side (it's your camera it
-              waits for, and its problems show here). Try a sign or a line meanwhile (white, counts for nothing);
-              Ready (once the camera runs) cuts it to 3 s when everyone has pressed it. */}
-          {setupOn && (
-            <div className="setup-overlay">
-              <div className="setup-card">
-                <b className="countdown setup-count">{Math.max(1, Math.ceil(((lobby!.countdownEnds ?? clock) - clock) / 1000))}</b>
-                {(lobby!.countdownEnds ?? 0) - clock > 3500 && (
-                  <>
-                    {lobby!.seats[lobby!.you]?.ready ? (
-                      <b className="setup-line">You're ready</b>
-                    ) : (
-                      <button className="setup-btn" disabled={!camReady} onClick={() => online.current?.ready()}>
-                        {camReady ? 'Ready' : camBlocked ? 'Camera blocked' : 'Starting camera'}
-                      </button>
-                    )}
-                    {camBlocked && <small className="setup-help">{browserProblem() ?? 'Allow the camera for this site in your browser, then reload.'}</small>}
-                    {/* Who you're waiting for: each player, Ready (camera on and pressed) or still setting up. */}
-                    <ul className="setup-who">
-                      {lobby!.seats.map((s, i) => (
-                        <li key={i} className={s.ready ? 'ok' : ''}>
-                          <span>{s.name ?? (i === lobby!.you ? 'You' : 'Opponent')}</span>
-                          <b>{s.ready ? 'Ready' : s.here ? 'Setting up' : 'Reconnecting'}</b>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-          {/* 3D power bar: compact single row docked at the bottom, away from the health bars so both sides stay consistent. */}
-          {three && fxOn && (
+          {!isTeam && startCards}
+          {/* Power chips: bottom, left or right (Settings). */}
+          {inFight && fxOn && (
             <div className="power-dock">
               {mode === 'dummy' && (
-                <span className="dealt-line dealt3d-mob" title="Total damage you've dealt since the last reset">
+                <span className="dealt-line dealt-dock" title="Total damage you've dealt since the last reset">
                   Your damage <b>{fight.dealt.player}</b>
                 </span>
               )}
-              <PowerChips cls={cls} out={fight.familiars.player} power={fight.power?.player ?? {}} charging={fight.ready.player?.el ?? fight.charge.player ?? null} shape={fight.ready.player?.shape ?? null} />
+              <PowerChips guarding={(fight.intercept?.player ?? 0) > 0} cls={cls} out={fight.familiars.player} power={fight.power?.player ?? {}} charging={fight.ready.player?.el ?? fight.charge.player ?? null} shape={fight.ready.player?.shape ?? null} />
             </div>
           )}
-          {/* 3D controls: all buttons grouped in the bottom-right corner with Your damage on top; folds behind
-              one button when narrow, which stays in the corner and opens the list above it. */}
-          {three && (
-            <div className={`controls3d${dockOpen ? ' open' : ''}${mode === 'dummy' ? '' : ' solo'}`}>
+          {/* Fight controls, bottom left, with Your damage on top. Two at most (Dec 19): everything else is in the menu. */}
+          {inFight && (
+            <div className="fight-controls">
               {mode === 'dummy' && (
-                <span className="dealt-line dealt3d" title="Total damage you've dealt since the last reset">
+                <span className="dealt-line dealt-side" title="Total damage you've dealt since the last reset">
                   Your damage <b>{fight.dealt.player}</b>
                 </span>
               )}
-              <div className="controls3d-row">
-                <div className="controls3d-btns">
+              <div className="fight-controls-row">
+                <div className="fight-controls-btns">
                   {mode === 'dummy' && (
                     <>
                       <button className={`small icon-btn ${dummyAttacks ? 'btn-stop' : 'btn-go'}`} aria-label={dummyAttacks ? 'Pause attacks' : 'Start attacks'} title={dummyAttacks ? 'Pause the dummy' : 'Dummy attacks'} onClick={() => setDummyAttacks(!dummyAttacks)} disabled={!dummyPool.length && !(twoFoes && dummyPool2.length) && !dummyAttacks}>
                         <Icon d={dummyAttacks ? 'M7 5h3v14H7z M14 5h3v14h-3z' : 'M8 5v14l11-7z'} />
                       </button>
-                      <button className="small icon-btn btn-reset" onClick={() => arena.current.reset?.()} aria-label="Reset" title="Reset">
-                        <Icon d={RESET} />
-                      </button>
-                      <button className="small icon-btn" onClick={() => { setDockOpen(false); setMenu('dummy') }} aria-label="Dummy settings" title="Dummy settings">
-                        <Icon d={GEAR} />
-                      </button>
                     </>
                   )}
                   {netFight && lobby && <ForfeitButton lobby={lobby} arena={online.current} onForfeit={askForfeit} />}
-                  {/* Bot and online fights: only the menu, which holds Home (leaving mid-fight asks first). */}
-                  {mode !== 'practice' && !netFight && <button className="small icon-btn home-btn" onClick={goHome} title="Home" aria-label="Home">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M4 11.5 12 5l8 6.5M6.5 10v9h4v-5h3v5h4v-9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </button>}
-                  <button className="small icon-btn menu-btn" onClick={() => { setDockOpen(false); setMenu('main') }} title="Menu (Esc)" aria-label="Menu">
+                  <button className="small icon-btn menu-btn" onClick={() => setMenu('main')} title="Menu (Esc)" aria-label="Menu">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
                     </svg>
                   </button>
                 </div>
-                <button
-                  className="small icon-btn controls3d-toggle"
-                  onClick={() => setDockOpen((o) => !o)}
-                  aria-expanded={dockOpen}
-                  aria-label={dockOpen ? 'Close controls' : 'Controls'}
-                  title={dockOpen ? 'Close controls' : 'Controls'}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    {/* One arrow, flipped while open (CSS): the same button opens and closes the list. */}
-                    <path d="M5.5 15 12 8.5l6.5 6.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </button>
               </div>
             </div>
           )}
         </div>
 
-        <div className="duel-side opp" ref={oppRef}>
-          {/* 3D team fights (Dec 12): every foe's frame stacked top-right, matching your frame's layout. */}
-          {isTeam && (
-            <div className="foes3d">
-              {foes.map((id) => (
-                <div key={id} className="side-hud" data-fid={id}>
-                  {fighterHead(id, nameOf(id))}
-                </div>
-              ))}
+        {/* Everyone else: their health, statuses, familiars and live drawing (arena2d.ts draws it in their window). */}
+        {(isTeam ? [...allies, ...foes] : ['enemy']).map((id) => {
+          const friend = allies.includes(id)
+          return (
+            <div key={id} className={`duel-side ${friend ? 'ally' : 'opp'}${paneClass(id)}`} ref={id === 'enemy' ? oppRef : undefined} data-fid={id} style={paneStyle(id)}>
+              {fxOn && <StatusFx side={id} view={fight} />}
+              {fxOn && <Impacts side={friend ? 'player' : 'enemy'} bolts={isTeam ? fight.bolts.filter((b) => b.to === id) : fight.bolts} />}
+              {/* Dec 18: their familiars sit where your chips sit on yours. */}
+              {fxOn && <FoeFamiliars out={fight.familiars[id]} guarding={(fight.intercept?.[id] ?? 0) > 0} />}
+              <div className="side-hud">{fighterHead(id, isTeam ? nameOf(id) : undefined)}</div>
             </div>
-          )}
-          {!isTeam && <div className="side-hud">
-            {fighterHead('enemy')}
-            {mode === 'practice' && bubble && (
-              <p className="chat-bubble" key={bubble.n}>
-                {bubble.text}
-              </p>
-            )}
-          </div>}
-        </div>
+          )
+        })}
+        {isTeam && startCards}
 
+        {fxOn && <BoltLayer bolts={fight.bolts} team={isTeam} />}
+        {inFight && <PreBake />}
         {/* The tutorial's card, above your camera; it waits for the camera, which every step uses. */}
         {mode === 'tutorial' && camOn && <Tutorial fight={fight} drawHand={drawHand} onTry={tutorialTry} onClass={menuApi.setCls} handsRef={handsSeen} fistsRef={fistsSeen} />}
-        {/* Between bot fights: the Bots page over the whole screen (your camera warms up behind it). */}
+        {/* Between bot fights: the Bots page over the whole screen. */}
         {mode === 'practice' && !botFight && (
-          <Tower
-            value={difficulty}
-            onPick={setDifficulty}
-            start={waitCam ? (camBlocked ? 'blocked' : 'cam') : 'go'}
+          <BotsPage
+            value={bot}
+            onPick={setBot}
+            cls={cls}
+            setCls={menuApi.setCls}
             onStart={onStartBattle}
-            help={waitCam && camBlocked ? browserProblem() ?? 'Allow the camera for this site in your browser, then reload.' : undefined}
           />
         )}
         {showResult && (
           <Results
-            podium={podium.current!}
+            won={fight.over === 'player'}
             rated={net && lobby?.rated ? lobby.rated : null}
             stats={{ cast: matchStats.current.cast, parries: matchStats.current.parries, damage: fight.dealt.player }}
             left={{ label: 'Home', onClick: goHome }}
             main={
               mode === 'practice'
-                ? nextFloor
-                  ? { label: 'Next floor', onClick: () => { setDifficulty(nextFloor); startPractice() } }
+                ? nextLevel
+                  ? { label: `Try ${LEVEL_NAME[nextLevel]}`, onClick: () => { setBot({ ...bot, level: nextLevel }); startPractice() } }
                   : { label: 'Play again', onClick: startPractice }
                 : lobby?.quick
                   ? { label: 'Play again', onClick: () => { const size = (lobby?.seats.length ?? 2) > 2 ? '2v2' : '1v1'; const m = lobby?.ranked ? 'ranked' : 'casual'; online.current?.leave(); setTimeout(() => findMatch(m, size), 300) } }
@@ -1734,17 +1654,31 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
                 <Icon d="M8 5v14l11-7z" />
                 Resume
               </button>
+              {mode === 'dummy' && (
+                <>
+                  <button className="pm-tile" onClick={() => setMenu('dummy')}>
+                    <Icon d={GEAR} />
+                    Dummy
+                  </button>
+                  <button className="pm-tile" onClick={() => { arena.current.reset?.(); setMenu(null) }}>
+                    <Icon d={RESET} />
+                    Reset
+                  </button>
+                </>
+              )}
               {mode !== 'tutorial' && (
                 <button className="pm-tile" onClick={() => setMenu('help')}>
                   <Icon d={BOOK} />
                   Spellbook
                 </button>
               )}
-              {mode === 'practice' && fight.running && (
+              {mode === 'practice' && (fight.running || waitCam) && (
                 <button
                   className="pm-tile stop"
                   onClick={() => {
                     practice.current.stop()
+                    setWaitCam(false)
+                    setReview(false)
                     setMenu(null)
                   }}
                 >
@@ -1766,21 +1700,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             <SettingsSections
               drawHand={drawHand}
               onDrawHand={(h) => (h !== drawHand ? swapDrawHand() : undefined)}
-              soundExtra={
-                mode === 'practice' && (
-                  <SlabChoice
-                    label="Chatter"
-                    value={chatter ? 'on' : 'off'}
-                    options={[{ v: 'off', name: 'Off' }, { v: 'on', name: 'On' }]}
-                    onChange={(v) => {
-                      const on = v === 'on'
-                      saveChatter(on)
-                      setChatter(on)
-                      if (!on) setBubble(null)
-                    }}
-                  />
-                )
-              }
             />
           </div>
         </div>
@@ -1847,3 +1766,59 @@ const CHAT_MUTE_KEY = 'quick-chat-muted'
 
 /** Quick chat lines to pick from (memoized: the fight keeps redrawing the page behind it). */
 const MENU_REDRAW_MS = 250 // while a menu is open, the page behind it redraws at most this often
+
+/** The frame counter (Settings, or ?fps). */
+const Fps2D = memo(function Fps2D() {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let raf = 0
+    let frames = 0
+    let since = performance.now()
+    resetPerf()
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick)
+      frames++
+      const span = now - since
+      if (span < 500) return
+      const fps = Math.round((frames * 1000) / span)
+      const pct = (ms: number) => Math.round((ms / span) * 100)
+      const reads = Math.round((perf.track.n * 1000) / span)
+      const delay = perf.lag.n ? Math.round(perf.lag.ms / perf.lag.n) : 0
+      if (ref.current) {
+        ref.current.textContent = !PERF_FULL ? `${fps} fps` : `${fps} fps\npage ${pct(perf.page.ms)}%  worst ${perf.page.worst.toFixed(1)} ms\nhands ${pct(perf.hands.ms)}%  worst ${perf.hands.worst.toFixed(1)} ms\n  tracker ${pct(perf.track.ms)}%  worst ${perf.track.worst.toFixed(1)} ms\nhand reads ${reads}/s\nhand delay ${delay} ms  worst ${Math.round(perf.lag.worst)} ms`
+      }
+      frames = 0
+      since = now
+      resetPerf()
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  return <div ref={ref} className="fps-box" />
+})
+
+/** The opponent's live drawing (arena2d.ts). */
+const Arena2D = memo(function Arena2D({ fightRef }: { fightRef: React.RefObject<Snapshot> }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    let raf = 0
+    const draw = () => {
+      raf = requestAnimationFrame(draw)
+      const c = ref.current
+      if (!c) return
+      const w = c.clientWidth
+      const h = c.clientHeight
+      if (!w || !h) return
+      if (c.width !== w || c.height !== h) {
+        c.width = w
+        c.height = h
+      }
+      const ctx = c.getContext('2d')
+      if (!ctx) return
+      drawArena2D(ctx, w, h, fightRef.current, c.parentElement!.querySelectorAll<HTMLElement>(':scope > .duel-side'))
+    }
+    raf = requestAnimationFrame(draw)
+    return () => cancelAnimationFrame(raf)
+  }, [fightRef])
+  return <canvas ref={ref} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 2 }} />
+})

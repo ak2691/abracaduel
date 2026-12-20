@@ -86,21 +86,39 @@ def gen_spike_bolt(rng):
     return _poly(pts, rng, n_per_seg=16, wobble=0.01)
 
 
+def _bulge(d, n=28):
+    """A circular arc from (0, -0.5) to (0, 0.5) that bulges `d` to the left."""
+    r = (0.25 + d * d) / (2 * d)
+    half = np.arctan2(0.5, r - d)
+    a = np.linspace(-half, half, n)
+    return np.stack([r - d - r * np.cos(a), r * np.sin(a)], 1)
+
+
 def gen_closed_moon(rng):
-    """Veil: 2-arc closed crescent moon with two sharp tips, either way round."""
-    t_out = np.linspace(-0.72 * np.pi, 0.72 * np.pi, 26)
-    outer = np.stack([0.55 - 0.45 * np.cos(t_out), 0.5 + 0.45 * np.sin(t_out)], 1)
-    # Inner arc connecting the same two tips, bowed inward
-    p0, p1 = outer[-1], outer[0]
-    t_in = np.linspace(0, 1, 22)
-    bow = rng.uniform(0.20, 0.34)
-    inner = np.stack([
-        p0[0] + (p1[0] - p0[0]) * t_in - bow * np.sin(np.pi * t_in),
-        p0[1] + (p1[1] - p0[1]) * t_in,
-    ], 1)
-    pts = np.vstack([outer, inner])
+    """Veil: a crescent moon, two curves meeting at two tips, either way round.
+
+    Dec 19: the old moons were one shallow crescent, always started on a tip and perfectly closed, so a good trace of
+    the guide picture (outer bulge 0.74 of its height, inner 0.5) was never read. Now: fat to thin, tilted, started
+    anywhere, and not quite closed or run past the start."""
+    outer = rng.uniform(0.42, 0.92)
+    inner = rng.uniform(0.10, max(0.12, outer - 0.13))
+    if rng.random() < 0.3:  # around the guide picture itself
+        outer, inner = rng.normal(0.74, 0.05), rng.normal(0.50, 0.05)
+    pts = np.vstack([_bulge(outer), _bulge(inner)[::-1]])
+    if rng.random() < 0.45:
+        pts = np.roll(pts, int(rng.integers(len(pts))), axis=0)
+    k = rng.random()
+    if k < 0.35:  # stops short of the start
+        pts = pts[: int(len(pts) * (1 - rng.uniform(0.02, 0.13)))]
+    elif k < 0.7:  # meets the start, or runs past it
+        pts = np.vstack([pts, pts[: 1 + int(len(pts) * rng.uniform(0, 0.10))]])
+    f = rng.uniform(0, 2 * np.pi, 2)
+    u = np.linspace(0, 2 * np.pi, len(pts)) * rng.uniform(0.7, 2.0)
+    pts = pts + rng.uniform(0, 0.035) * np.stack([np.sin(u + f[0]), np.sin(u + f[1])], 1)
+    a = np.radians(rng.uniform(-28, 28))
+    pts = pts @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])
     if rng.random() < 0.5:
-        pts[:, 0] = 1.0 - pts[:, 0]
+        pts[:, 0] = -pts[:, 0]
     return _poly(pts, rng, n_per_seg=2, wobble=0.01)
 
 
@@ -151,7 +169,8 @@ def gen_none(rng):
     if kind == 7:  # Blight near-miss: upright triangle (wrong orientation)
         return _poly([[0.5, 0.10], [1.0, 0.90], [0.0, 0.90], [0.5, 0.10]], rng)
     if kind == 8:  # Veil near-miss: single OPEN C arc (missing inner closing arc)
-        t = np.linspace(-0.72 * np.pi, 0.72 * np.pi, 32)
+        h = rng.uniform(0.5, 0.85) * np.pi
+        t = np.linspace(-h, h, 32)
         pts = np.stack([0.55 - 0.45 * np.cos(t), 0.5 + 0.45 * np.sin(t)], 1)
         if rng.random() < 0.5:
             pts[:, 0] = 1.0 - pts[:, 0]

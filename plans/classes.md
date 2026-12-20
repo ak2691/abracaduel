@@ -98,7 +98,7 @@ Raven was a shaka, which is tiring to hold, with a V and flick that was hard to 
 | Move | Pack power sets | Use it for |
 |---|---|---|
 | Rally | How hard every attack it sends hits | Both attacks right now: an opening, or cashing in a dying pair |
-| Intercept | How long they stand guard (2.4 s at 100%) | Taking one big hit for you |
+| Intercept | How long they stand guard (2.4 s at 100%) | Taking one big hit for you, and blocking its effects (Dec 19) |
 
 **No Sacrifice (removed Dec 14, user).** It invited calling a familiar and throwing it away over and over, which isn't what
 the class is about, and it let the Raven skip its recharge.

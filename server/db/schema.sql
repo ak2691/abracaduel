@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
   username text, -- null until picked (after the first sign-in)
   username_lower text UNIQUE, -- for case-insensitive uniqueness
   username_changed_at timestamptz,
-  portrait text NOT NULL DEFAULT 'apprentice', -- 'apprentice', or a beaten Tower wizard's id (battle.ts LADDER)
+  portrait text NOT NULL DEFAULT 'apprentice', -- 'apprentice', or a hand sign ('sign:F')
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 
--- Nov 27: Tower wizards beaten (their portraits unlock); new players start as the Apprentice.
+-- Nov 27: bots beaten (ids from bots.ts).
 ALTER TABLE users ADD COLUMN IF NOT EXISTS tower_beaten text[] NOT NULL DEFAULT '{}';
 ALTER TABLE users ALTER COLUMN portrait SET DEFAULT 'apprentice';
 

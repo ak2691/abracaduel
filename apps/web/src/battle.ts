@@ -1,17 +1,11 @@
-// Arenas: what the Spells page fights in. Practice = an AI enemy in the browser; online = a real
-// opponent through the server (online.ts). Both give the page the same Snapshot to draw.
+// Arenas: what the Spells page fights in. The training dummy here and the bots (bots.ts) run in the browser; online
+// is a real opponent through the server (online.ts). All give the page the same Snapshot to draw.
 import { hideShrouded } from './teamView'
-import { personaOf } from './botHands'
-import { CHILL_HEAVY_MS, CHILL_MS, THERMAL, Combat, COUNTER_CUTOFF, QUAKE_CUTOFF, POWER_STEP, FIZZLE_LOCK_MS, FLY_MS, TWILIGHT_MS, MAX_HP, PARRY_POWER, PARRY_WINDOW_MS, STATIC_CUTOFF, LOB_PULL_MS, LOB_MIN_MS, canLob, type CombatView, type Fid, type Side, flightOf } from './combat'
-import { BEATS, chargeInfo, COMBOS_ON, COMBO_MIX, COMBO_SHAPE, COUNTER, COUNTERS_ON, MAGIC_ON, QUICK, SIGNATURE, SPELL_TAGS, type SpellTag, hasTag, UNHOLY_SHAPES, ANGELIC_SHAPES, mixCounter, signsFor, spellName } from './spells'
-import { AI, LADDER, type AiStyle, type Difficulty, type Habit } from './aiProfiles'
-export { AI, LADDER, type AiStyle, type Difficulty, type Habit }
+import { Combat, LOB_PULL_MS, LOB_MIN_MS, canLob, type CombatView, type Fid } from './combat'
+import { chargeInfo, signsFor, spellName } from './spells'
 import { samplePath } from './shapePaths'
 import type { ClassId } from './classes'
 import { spiralPoints } from './shapes'
-
-/** Your HP as the bot may see it: while you're Shrouded, what you had when it went up (as a person would). */
-const seenHp = (v: CombatView) => (v.shroud.player > 0 && v.hp.player > 0 ? v.shroudHp.player : v.hp.player)
 
 export type { Side } from './combat'
 
@@ -41,13 +35,7 @@ export interface Snapshot extends CombatView {
   running: boolean
   conn?: Record<Fid, 'away' | 'left'> // online: fighters whose player is disconnected (seat held) or gone
   names?: Record<Fid, string> // online: each player's name (Nov 28: shown instead of "You" / "Opponent")
-  hint?: string | null // practice intro bots: the element that counters what it's charging
-  say?: { key: Bark; n: number; i?: number } | null // practice: something it says (the text lives in Ladder.tsx); n counts up per line
 }
-/** When a practice opponent talks: at the start, now and then when its habit kicks in, once when it's low, at the end. */
-export type Bark = 'start' | 'habit' | 'low' | 'win' | 'lose'
-const BARK_GAP_MS = 15000 // at most one mid-match line this often
-
 export interface Arena {
   update(now: number): Snapshot
   /** What your browser recognized. The fight's rules (combat.ts) decide what it does; online,
@@ -67,44 +55,10 @@ export interface Arena {
   aim?(target: string | null): void // team fights: who your next throw goes to (null = your default target)
 }
 
-// ---- Practice: AI enemy --------------------------------------------------------------------
-// It casts like a player, slowed down so you can read it: charge (element shown), draw (shape
-// traces itself), ready, throw. Difficulty sets its speed, when it heals, and whether it
-// reacts to your charge with a counter.
-const SHIFT_MS = 20000
-const SHROUD_GAP_MS = 10000 // shadow: at least this long between its Shrouds (6 s on, then ~4 s in the open)
-/** With counterspells off, the habits that live on them play another way (the interrupter uses its stoppers). */
-const habitNow = (h: Habit | null): Habit | null =>
-  !COUNTERS_ON && h === 'counter' ? 'setup' : !COUNTERS_ON && h === 'mirror' ? 'punisher' : !MAGIC_ON && h === 'curser' ? 'setup' : !MAGIC_ON && h === 'shadow' ? 'punisher' : h
-/** With Angelic and Unholy off: no heals or curses, and a combo that needs them becomes one with a similar job. */
-const COMBO_SWAP: Record<string, string | null> = { twilight: null, sunfire: 'steam', grave: 'glacier' }
-const styleNow = (s: AiStyle): AiStyle =>
-  MAGIC_ON ? s : { ...s, healBelow: 0, magic: [], magicTags: undefined, utility: 0, combos: [...new Set((s.combos ?? []).map((c) => (c in COMBO_SWAP ? COMBO_SWAP[c] : c)).filter((c): c is string => !!c))] }
-const SHIFT_HABITS: Habit[] = ['spammer', 'setup', 'curser', 'counter', 'shadow', 'interrupter', 'combo', 'punisher']
-const ALL_COMBOS = Object.keys(COMBO_SHAPE)
-// Every Angelic/Unholy spell a bot can cast on purpose (heals come from healBelow). New ones join automatically.
-const ALL_MAGIC = [...ANGELIC_SHAPES, ...UNHOLY_SHAPES].filter((m) => !hasTag(m, 'selfHeal'))
-const UNHOLY_MAGIC = UNHOLY_SHAPES
-// ?demo (dev server only): the practice bot stays still until you hit it, then hits back. For recording clips.
-const DEMO = !!import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo')
 const ENEMY_JITTER = 0.2 // +/- share of the gap between casts
 const CHARGE_MS = 700
 const READY_MS = 500
-// Counter pace and rate caps (Nov 26: testers were countered almost every time, near-instantly, at the top).
-const COUNTER_CHANCE_MAX = 0.7 // its chance to counter a charge (not a heal or combo) never goes above this
-const COUNTER_REACT_MIN_MS = 450 // never starts a counter sooner than this after your charge (was 250)
-const COUNTER_DRAW_MIN_MS = 650 // Nov 26: was 500 (circle + line). A counterspell takes at least this long to draw (about a person's quickest)
-const COUNTER_READY_MS = 80 // a counter is thrown the moment it's drawn (no waiting around)
-const COUNTER_HOLD_MS = 350 // a counter's charge before it throws, at speed 1 (never under the letter hold)
-// Punishing a silence: its spell must be out before you can react once the silence ends
-// (sign a counter SIGN_HOLD_MS + push + the counter's flight).
-const SIGN_HOLD_MS = 50 // holding a letter this long signs it (same as the player)
-const LETTER_GAP_MS = 100 // the fastest it may sign one letter after another (a combo's C, then its two letters)
-const PUNISH_SLACK_MS = 300
-// Feints (plans/feints.md)
-const FEINT_HALF_MS = 20000 // your feint count halves this often
-const COUNTER_GUESS_MS = 1000 // your counterspell drawing time, until it has seen two
-const BAIT_DEPTH = 0.6 // a bait is dropped once you're this far into your usual counter drawing (or readied)
+const LETTER_GAP_MS = 100 // between a combo's letters (C, then its two)
 // How long the AI takes to draw each shape: longer shapes take longer, so they're easier to counter.
 const DRAW_MS: Record<string, number> = {
   line: 800, // Nov 24: was 600
@@ -117,7 +71,6 @@ const DRAW_MS: Record<string, number> = {
   battlements: 2400,
   spiral: 2200,
   circle: 900, // Nov 26: was 700 (now a circle plus a diagonal line)
-  jab: 0,
   aegis: 2000,
   mirror: 1800,
   scythe: 1800,
@@ -134,35 +87,19 @@ const DRAW_MS: Record<string, number> = {
   yinyang: 6200, // circle, the S, both dots
   plasma: 6800, // 3 curved petals, then the ball around them (Nov 26: was 7500)
   sun: 7200, // 16 lines, exactly 8 points (Nov 26: was 8000)
+  // Summoner and Enchanter drawings (the same times as scripts/class-sim.ts)
+  fangs: 1600,
+  wings: 1600,
+  diamond: 1600,
+  bowtie: 1700,
+  zed: 1400,
+  tri_down: 1500,
+  arch: 1400,
+  fig8: 1800,
+  spike_bolt: 1800,
+  closed_moon: 1600,
+  pierced_diamond: 2000,
 }
-const ENEMY_ELEMENTS = ['F', 'I', 'W', 'E', 'L']
-// What it attacks with (weights). Same rules as the player, so reading the shape tells you what's coming.
-const ENEMY_MOVES: { shape: string; w: number }[] = [
-  { shape: 'line', w: 40 },
-  { shape: 'h', w: 30 },
-  { shape: 'signature', w: 14 },
-]
-/** The element that beats `el` (BEATS maps winner to loser). */
-// What it throws to break up a stream of light attacks: things that stop or stall you.
-// Stoppers for light spam: signatures tagged antiLight, plus Lightning's static lights and heavies.
-const ANTI_LIGHT: [string, string][] = [...Object.entries(SIGNATURE).filter(([, sh]) => hasTag(sh, 'antiLight')), ['L', 'line'], ['L', 'h']]
-/** Angelic or Unholy: which element casts a magic shape. */
-const magicEl = (shape: string) => (UNHOLY_SHAPES.includes(shape) ? 'U' : 'A')
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t
-const kindOf = (shape: string) => (shape === 'line' || shape === QUICK ? 'L' : 'H') // light or heavy
-
-/** Guess your next throw (light 'L' or heavy 'H') from the last few. Short patterns only:
- *  the same twice, alternating (LHLH), or a 3-step loop (LLH LLH). Anything longer is just noise. */
-function predict(m: string[]): string | null {
-  const n = m.length
-  const at = (k: number) => m[n - k]
-  if (n >= 6 && at(6) === at(3) && at(5) === at(2) && at(4) === at(1) && !(at(1) === at(2) && at(2) === at(3))) return at(3)
-  if (n >= 4 && at(1) !== at(2) && at(1) === at(3) && at(2) === at(4)) return at(2)
-  if (n >= 2 && at(1) === at(2)) return at(1)
-  return null
-}
-export const beaterOf = (el: string) => Object.keys(BEATS).find((k) => BEATS[k] === el)!
-
 /** Corner points (any box; fitted to 0..1 later) for the straight-line shapes, in drawing order. */
 const SHAPE_CORNERS: Record<string, [number, number][]> = {
   line: [[0.15, 0.85], [0.85, 0.15]],
@@ -217,1507 +154,26 @@ export function shapePoints(shape: string): Pt01[] {
   })
 }
 
-function pick<T>(items: { w: number; v: T }[]) {
-  let r = Math.random() * items.reduce((t, m) => t + m.w, 0)
-  return (items.find((m) => (r -= m.w) < 0) ?? items[0]).v
-}
-
-/** How much a faster opponent speeds up a drawing: fully for simple shapes (line, H, circle), half for
- *  signatures and Angelic/Unholy, a little for combos. Complex drawings take time however good you are. */
-const speedFor = (shape: string, speed: number) =>
-  shape === 'line' || shape === 'h' || shape === 'circle' || shape === 'jab' ? speed : COMBO_SHAPES.has(shape) ? lerp(speed, 1, 0.7) : lerp(speed, 1, 0.5)
-const COMBO_SHAPES = new Set(Object.values(COMBO_SHAPE))
-const COMBO_LETTER_MS = 400 // each of a combo's letters (C, then two elements), at speed 1: about a person's pace
-
-/** Practice AI drawing times (Nov 25), per floor rather than by its speed setting. At the bottom of the tower
- *  (p = 0) a heavy takes 4 s, a signature ~5.5 s, a combo ~10 s, a light a third of a heavy; at the top
- *  (p = 1) 1.2 s, ~2.0 s and ~4 s (Nov 25: were 1.5, 2.5 and 6). In between it eases down
- *  geometrically (each floor ~8% quicker for heavies), so beginners stay slow. Counter circles and quick
- *  interrupts keep their speed-based time. `ramp` (< 1) is a top bot speeding up through the fight. */
-// Combos: 8.5 s at the bottom to 3.0 s at the top (Nov 26: was 3.5; the fastest, Grave, now ~2.75 s at the top), half geometric and half linear (per floor: plans/balance.md).
-const AI_DRAW = { heavy: [4000, 1200], signature: [5500, 2000], combo: [8500, 3000] } as const // signature top: Nov 25 was 2500
-const SIG_AVG = 2200 // DRAW_MS average of the signatures and Angelic/Unholy shapes
-const COMBO_AVG = 5900 // ...and of the combos
-function aiDrawMs(shape: string, p: number, ramp: number) {
-  const ease = ([slow, fast]: readonly [number, number]) => slow * (fast / slow) ** p
-  if (shape === 'h') return ease(AI_DRAW.heavy) * ramp
-  if (shape === 'line') return (ease(AI_DRAW.heavy) / 3) * ramp
-  if (shape === 'circle' || shape === 'jab') return null
-  // Combos differ less than their drawings do (Sunfire would otherwise take ~14 s at the bottom).
-  if (COMBO_SHAPES.has(shape)) {
-    const [slow, fast] = AI_DRAW.combo
-    const mix = 0.5 * ease(AI_DRAW.combo) + 0.5 * (slow + (fast - slow) * p)
-    return mix * Math.sqrt(DRAW_MS[shape] / COMBO_AVG) * ramp
-  }
-  // Nov 25: softened like combos (sqrt), so a big signature (Meteor) isn't much slower than a small one.
-  return ease(AI_DRAW.signature) * Math.sqrt(DRAW_MS[shape] / SIG_AVG) * ramp
-}
-
-export function spellOf(el: string, shape: string, speed: number, chargeMs = CHARGE_MS * speed, ai?: { p: number; ramp: number }) {
-  // Every letter takes at least LETTER_GAP_MS to sign, like a player's. Combos and combo counterspells
-  // (C + two letters) are signed at about a person's pace, so you can see them coming.
-  const letters = signsFor(el).length
-  chargeMs = letters > 1 ? Math.max(chargeMs, letters * COMBO_LETTER_MS * lerp(speed, 1, 0.5)) : Math.max(chargeMs, letters * LETTER_GAP_MS)
-  const drawMs = (ai && aiDrawMs(shape, ai.p, ai.ramp)) ?? DRAW_MS[shape] * speedFor(shape, speed)
-  // Placed like a player's drawing on a 16:9 camera frame: centered, kept square, 75% of the height.
-  const points = shape === 'jab' ? [] : shapePoints(shape).map((p) => ({ x: 0.5 + (p.x - 0.5) * 0.75 * (9 / 16), y: 0.5 + (p.y - 0.5) * 0.75 }))
-  return { el, shape, name: spellName(el, shape), color: chargeInfo(el).color, points, chargeMs, drawMs, readyMs: shape === 'jab' ? 0 : READY_MS * speed }
-}
-
-/** A training dummy's spell: the cast time % scales every drawing fully (no opponent skill curve), and a
- *  combo's letters come at once, LETTER_GAP_MS apart (longer at a slower cast time), then it draws. */
-/** Just a dummy spell's timing (ms), without its drawing: for showing cast times in settings. */
+/** A spell's timing (ms) at a share of its default time (1 = default). A combo's letters come LETTER_GAP_MS apart. */
 export function dummyTimes(el: string, shape: string, pct: number) {
   const letters = signsFor(el).length
   const signGap = Math.max(LETTER_GAP_MS, LETTER_GAP_MS * pct)
-  const chargeMs = letters > 1 ? signGap * (letters - 1) : CHARGE_MS * pct
-  return { chargeMs, drawMs: DRAW_MS[shape] * pct, readyMs: shape === 'jab' ? 0 : READY_MS * pct }
+  return { chargeMs: letters > 1 ? signGap * (letters - 1) : CHARGE_MS * pct, drawMs: DRAW_MS[shape] * pct, readyMs: READY_MS * pct, signGap }
 }
-/** A tower wizard's whole cast (sign + draw + ready, ms) for any spell, as it casts at the start of a fight:
- *  for the Training dummy's "Match a wizard" (Nov 26). Spells it never uses get what they'd take at its pace. */
-export function wizardCastMs(difficulty: Difficulty, el: string, shape: string) {
-  const style = AI[difficulty]
-  const p = LADDER.findIndex((b) => b.id === difficulty) / (LADDER.length - 1)
-  const sp = spellOf(el, shape, style.speed, CHARGE_MS * style.speed, { p, ramp: 1 })
-  return sp.chargeMs + sp.drawMs + sp.readyMs
-}
+/** The whole spell: its timing, name, color and drawing. */
 export function dummySpell(el: string, shape: string, pct: number) {
-  const sp = spellOf(el, shape, pct)
-  const drawMs = DRAW_MS[shape] * pct
-  const letters = signsFor(el).length
-  if (letters < 2) return { ...sp, drawMs, signGap: 0 }
-  const signGap = Math.max(LETTER_GAP_MS, LETTER_GAP_MS * pct)
-  return { ...sp, drawMs, chargeMs: signGap * (letters - 1), signGap }
+  // Placed like a player's drawing on a 16:9 camera frame: centered, kept square, 75% of the height.
+  const points = shapePoints(shape).map((p) => ({ x: 0.5 + (p.x - 0.5) * 0.75 * (9 / 16), y: 0.5 + (p.y - 0.5) * 0.75 }))
+  return { el, shape, name: spellName(el, shape), color: chargeInfo(el).color, points, ...dummyTimes(el, shape, pct) }
 }
-/** When each letter after the first is signed: a dummy's at its fixed gap, anyone else's spread over the charge. */
-export const signTimes = (sp: { chargeMs: number; signGap?: number }, signs: string[], now: number) =>
-  signs.slice(1).map((el, i) => ({ at: now + (sp.signGap ? sp.signGap : sp.chargeMs / signs.length) * (i + 1), el }))
+/** When each letter after the first is signed. */
+export const signTimes = (sp: { signGap: number }, signs: string[], now: number) => signs.slice(1).map((el, i) => ({ at: now + sp.signGap * (i + 1), el }))
 
-type EnemyCast = ReturnType<typeof spellOf> & {
-  styled?: boolean // its bot's hand is applied to the points (botHands.ts)
+type EnemyCast = ReturnType<typeof dummySpell> & {
   start: number
   ends: number
-  counter?: boolean
-  pulled?: number // a dummy's Lob: how long it pulls back (ms) before the push
-  dodgeRolled?: boolean
-  vs?: string // a counter: the charge of yours it's aimed at
-  bailAt?: number // a counter whose target you dropped: when it decides whether to drop it too
-  bailRolled?: boolean
-  bait?: boolean // a feint: drawn for real, dropped late if you commit to countering it
+  pulled?: number // a Lob: how long it pulls back (ms) before the push
   signs?: { at: number; el: string }[] // a combo's mix, signed one letter at a time while charging
-}
-
-/** What a bot needs from the fight. The bot is always 'enemy', and you 'player'. */
-export type FightLike = Pick<Combat, 'chargeOf' | 'clearCast' | 'cursed' | 'drawing' | 'drew' | 'enchanterCommand' | 'isLocked' | 'isSilenced' | 'packCommand' | 'parry' | 'powerOf' | 'push' | 'sign' | 'staticAt' | 'strokeCancelled' | 'strokeSince' | 'uncharge' | 'update' | 'view'> & {
-  readonly winner: Side | null
-}
-
-export class PracticeArena implements Arena {
-  private combat: FightLike = new Combat()
-  private clock = 0 // the time of its last update (its own clock)
-  private healNext = false // the next cast is a heal (Alden, right after hurting you)
-  private running = false
-  private enemy: EnemyCast | null = null
-  private nextEnemyAt = 0
-  private started = 0
-  private style = AI.adept
-  private persona: ReturnType<typeof personaOf> // how this bot casts (rhythm and hand), ladder bots only
-  private who = '' // ladder bot id: picks its tell
-  private seenHits = new Set<number>() // Rook: its hits it already celebrated
-  private holdTell: number | null = null // Vell / Lady Glass: when it started holding still for you
-  private baseStyle = AI.adept // its style before moods (moods adjust a copy every tick)
-  private shifts = 0 // Tamsin: swaps so far (even: green side, odd: violet)
-  private mess = false // rattled (Pip panicking, Rook losing): a messier hand
-  private low = false // its HP is under a third
-  private startled = false // Bram just woke from a nod-off: the next drawing comes fast
-  private sawFizzle = false // Hollis: your fizzle she already corrected
-  private slips = new Set<string>() // Vell: your kinds of mistake he's seen this fight
-  private slipOn = new Set<string>() // ...and the ones happening right now (so each counts once)
-  private finalPhase = 0 // Archwizard: 0 not yet, 1 the still beat, 2 the burst, 3 the rest of the fight
-  private burst = 0 // Archwizard: quick casts left in his burst
-  private els = ENEMY_ELEMENTS
-  private own = [...ENEMY_ELEMENTS, 'A', 'U'] // elements it can counter with
-  private magic = ALL_MAGIC
-  private elIdx = 0
-  private lastEl = ''
-  private knockedSeen = 0
-  private lastHeal = -Infinity
-  private playerCharge: { el: string; since: number; rollAt: number; rolls?: number; aegisRolled?: boolean; blindRolled?: boolean; drawRolled?: boolean; countered?: boolean; pulled?: boolean } | null = null
-  private followBig = false // its Shroud just landed: the next spell leans big (you can't see it coming)
-  private waitedArmor = 0 // when it last held back to let your Aegis fade
-  private reactAt: number | null = null // when it will start a counter against your charge
-  private reactTo = ''
-  private spam = false // the planned counter is against a spammed element
-  private guess: string | null = null // the throw it expects from you next ('L' light, 'H' heavy)
-  private switchTo: { el: string; at: number } | null = null // a dodge: the element it's about to sign (after the letter hold)
-  private playerStrokeAt: number | null = null // when your current stroke started
-  private baits = 0 // times you threatened a counter, it dodged, and you never threw one (each halves its dodge)
-  private baitCheck: number | null = null // after a dodge: if no counter from you by then, that was a bait
-  private castTimes: number[] = [] // your last 3 charge-to-throw times (ms)
-  // Feints (plans/feints.md)
-  private feintScore = 0 // your recent feints that baited its counter (fades: half every FEINT_HALF_MS)
-  private feintAt = 0
-  private counterTimes: number[] = [] // your last 3 counterspell drawings (stroke start to readied, ms)
-  private oppStroke: number | null = null // when your latest stroke started
-  private oppReadyCounter = false
-  private oppFizzled = 0
-  private oppBolt = -1 // the newest bolt of yours it has seen
-  private lastCountered = '' // its element you last readied a counterspell against
-  private baitNext = false // the spell nextSpell just picked is a bait
-  private after: string | null = null // after dropping a bait: a quick light of this element
-  private quickNext = false // its next cast is a quick light (you just fizzled)
-  private unanswered = 0 // your throws in a row since it last silenced you
-  private playerThrewAt = 0 // your last attack (turtling: parrying only, never throwing)
-  private lastPlayerHeal = -Infinity // when you last threw a heal
-  private moves: string[] = [] // your recent throws as light/heavy, newest last
-  private history: string[] = [] // your recent charges, newest last
-  private lastPlayerSilence = 0 // your silence left, last update (a jump = you were just silenced)
-  private lastCombo = '' // never the same combo twice in a row
-  private glacierRolled = false // already decided whether to break the Glacier coming at it
-  private parrySeen = new Set<number>() // bolts it already decided on
-  private parryAt: number | null = null // when it pushes for a parry it decided to try
-  private thrown: string[] = [] // your last throws (element:shape), to spot a spammed spell
-  private cur: Habit | null = null // the habit it's playing right now (exam and shapeshift change it)
-  private shiftAt = 0 // shapeshift: when it next changes habit
-  private favEl: Record<string, number> = {} // mirror: how often you've charged each element
-  private forceJab = false // interrupter: the counter it's about to make is a quick interrupt
-  private holdSince: number | null = null // counter: how long it's been waiting for you to commit
-  private spamN = 0 // spammer: casts in its current burst (two quick lights, then a heavy)
-  private payoff: { until: number } | null = null // its setup is on them until then: the next cast cashes it in
-  private followUp = false // setup: its chill is on the way; the next cast is the big hit, started at once
-  private said: { key: Bark; n: number; i?: number } | null = null
-  private lastShroud = -Infinity // shadow: when it last cast Shroud
-  private lastBark = -Infinity
-  private lowSaid = false
-
-  private demoHp: number | null = null // ?demo: its HP last tick
-  private demoArmed = false // ?demo: you hit it, it's about to hit back
-  private p = 0 // its floor: 0 at the bottom of the tower, 1 at the top (drawing times, see aiDrawMs)
-  /** One of its spells, drawn at its floor's pace. */
-  private cast(el: string, shape: string, speed: number, chargeMs = CHARGE_MS * speed) {
-    return spellOf(el, shape, speed, chargeMs, { p: this.p, ramp: speed / this.style.speed })
-  }
-
-  /** `combat`: the ladder sim (scripts/ladder-sim.ts) passes a shared fight, so two bots can play each other. */
-  start(now: number, difficulty: Difficulty = 'pebble', combat?: FightLike) {
-    this.startWith(now, AI[difficulty], LADDER.findIndex((b) => b.id === difficulty) / (LADDER.length - 1), combat)
-    this.persona = personaOf(difficulty)
-    this.who = difficulty
-  }
-  /** Start with any style (start() and the sims). `p`: 0..1 up the tower. */
-  startWith(now: number, full: AiStyle, p: number, combat?: FightLike) {
-    const style = styleNow(full)
-    this.p = p
-    this.persona = undefined
-    this.who = ''
-    this.shifts = 0
-    this.mess = this.low = this.startled = this.sawFizzle = false
-    this.slips.clear()
-    this.slipOn.clear()
-    this.finalPhase = this.burst = 0
-    this.demoHp = null
-    this.demoArmed = false
-    this.seenHits.clear()
-    this.holdTell = null
-    this.clock = now
-    this.healNext = false
-    this.combat = combat ?? new Combat()
-    // Kits: named spells, plus any whose tags match (plans/bot-tags.md).
-    const tagged = (pool: string[], tags?: SpellTag[]) => (tags ? pool.filter((x) => tags.some((t) => hasTag(x, t))) : [])
-    const comboKit = [...new Set([...(style.combos ?? []), ...tagged(ALL_COMBOS, style.comboTags)])]
-    this.style = { ...style, combos: comboKit.length ? comboKit : style.combos }
-    this.baseStyle = { ...this.style }
-    this.els = this.style.els ?? ENEMY_ELEMENTS
-    this.magic = style.magic || style.magicTags ? [...new Set([...(style.magic ?? []), ...tagged(ALL_MAGIC, style.magicTags)])] : ALL_MAGIC
-    this.own = [...this.els, ...(this.magic.some((m) => ANGELIC_SHAPES.includes(m)) || this.style.healBelow > 0 ? ['A'] : []), ...(this.magic.some((m) => UNHOLY_MAGIC.includes(m)) ? ['U'] : [])]
-    this.elIdx = 0
-    this.lastEl = ''
-    this.knockedSeen = 0
-    this.running = true
-    this.enemy = null
-    this.started = now
-    this.nextEnemyAt = now + 3000
-    this.lastHeal = -Infinity
-    this.playerCharge = null
-    this.reactAt = null
-    this.lastPlayerSilence = 0
-    this.history = []
-    this.moves = []
-    this.guess = null
-    this.lastPlayerHeal = -Infinity
-    this.switchTo = null
-    this.playerStrokeAt = null
-    this.baits = 0
-    this.baitCheck = null
-    this.unanswered = 0
-    this.playerThrewAt = 0
-    this.castTimes = []
-    this.feintScore = 0
-    this.feintAt = 0
-    this.counterTimes = []
-    this.oppStroke = null
-    this.oppReadyCounter = false
-    this.oppFizzled = 0
-    this.oppBolt = -1
-    this.lastCountered = ''
-    this.baitNext = false
-    this.after = null
-    this.quickNext = false
-    this.followBig = false
-    this.waitedArmor = 0
-    this.lastCombo = ''
-    this.glacierRolled = false
-    this.parrySeen.clear()
-    this.parryAt = null
-    this.thrown = []
-    this.favEl = {}
-    this.followUp = false
-    this.payoff = null
-    this.spamN = 0
-    this.forceJab = false
-    this.holdSince = null
-    const h = this.style.habit
-    this.cur = habitNow(h === 'exam' ? null : h === 'shapeshift' ? SHIFT_HABITS[Math.floor(Math.random() * SHIFT_HABITS.length)] : h ?? null)
-    this.shiftAt = now + SHIFT_MS
-    this.said = null
-    this.lastShroud = -Infinity
-    this.lastBark = -Infinity
-    this.lowSaid = false
-    this.bark('start', now)
-  }
-
-  /** Say something (start, win and lose always; mid-match lines no more than every BARK_GAP_MS). */
-  private bark(key: Bark, now: number) {
-    const always = key === 'start' || key === 'win' || key === 'lose'
-    if (!always && now - this.lastBark < BARK_GAP_MS) return
-    this.say(key, now)
-  }
-  /** Say a line now, whatever the gap. `i` picks which habit line. */
-  private say(key: Bark, now: number, i = Math.floor(Math.random() * 1000)) {
-    this.lastBark = now
-    this.said = { key, n: (this.said?.n ?? 0) + 1, i }
-  }
-  /** Its last line (n counts up with each one). */
-  get saying() {
-    return this.said
-  }
-
-  /** Share of its drawing shown at this share of the drawing time, in its bot's pace (botHands.ts). */
-  private paced(u: number) {
-    return u // even speed for every bot (Dec 5): uneven per-bot pacing read as jitter (botHands.ts pace kept, unused)
-  }
-  private handCtx() {
-    return { side: this.shifts % 2, mess: this.mess }
-  }
-  /** Moods (plans/bot-casting-personality.md): how it changes as the fight swings. Starts from its base style
-   *  every tick, so moods never stack. */
-  private mood(v: CombatView) {
-    if (!this.who) return
-    const b = this.baseStyle, s = this.style
-    s.every = b.every
-    s.habitStrength = b.habitStrength
-    s.miss = b.miss
-    s.comboRate = b.comboRate
-    const me = v.hp.enemy / v.maxHp.enemy, foe = seenHp(v) / v.maxHp.player
-    this.low = me < 0.33
-    this.mess = false
-    const more = (n: number) => (s.habitStrength = Math.min(1, (b.habitStrength ?? 0) + n))
-    switch (this.who) {
-      case 'pebble': // "Now THIS is a fight": a bit quicker when low
-        if (this.low) s.every = b.every * 0.85
-        break
-      case 'ember': // panics: faster and messier
-        if (this.low) {
-          s.every = b.every * 0.8
-          s.miss = Math.min(0.5, b.miss + 0.1)
-          this.mess = true
-        }
-        break
-      case 'frost': // winning: slower, smugger
-        if (me - foe > 0.25) s.every = b.every * 1.15
-        break
-      case 'cleric': // you're low: he gets faster, and kinder
-        if (foe < 0.33) s.every = b.every * 0.85
-        break
-      case 'hexer': // you're cursed: she goes quiet and waits for it to bite
-        if (v.noHeal.player > 0 || v.doom.player > 0) s.every = b.every * 1.1
-        break
-      case 'zealot': // low: hides more
-      case 'lich': // low: copies more, colder
-        if (this.low) more(0.2)
-        break
-      case 'warden': // losing: more interrupts
-        if (me < foe - 0.15) more(0.2)
-        break
-      case 'ascendant': // final phase: a touch sharper
-        if (this.finalPhase === 3) s.every = b.every * 0.93
-        break
-      case 'adept': // winning: shows off with combos; losing: sloppy
-        if (me > foe + 0.15) s.comboRate = Math.min(0.5, (b.comboRate ?? 0) * 1.8)
-        else if (me < foe - 0.15) {
-          s.miss = Math.min(0.5, b.miss + 0.08)
-          this.mess = true
-        }
-        break
-    }
-  }
-  /** Tells (plans/bot-casting-personality.md): a small visible habit before its favorite move, so learning a bot
-   *  means learning its tell. They shrink up the ladder (k) but never vanish. Only habit casts get one. */
-  private tell<T extends ReturnType<typeof spellOf>>(sp: T, now: number): T {
-    const k = lerp(1, 0.45, this.p)
-    const big = sp.shape === 'h' || sp.shape === SIGNATURE[sp.el]
-    switch (this.who) {
-      case 'pebble': // a long wind-up: the charge sits before the heavy is drawn
-        return big ? { ...sp, chargeMs: sp.chargeMs + 700 * k } : sp
-      case 'ember': // a flurry: the light right before his heavy comes extra fast
-        return sp.shape === 'line' && this.spamN === 2 ? { ...sp, drawMs: sp.drawMs * 0.6 } : sp
-      case 'frost': // the chill, then one beat of stillness before the big hit
-        return sp.shape === 'h' && sp.el !== 'I' ? { ...sp, chargeMs: sp.chargeMs + 350 * k } : sp
-      case 'hexer': // her curses are drawn slowly, on purpose
-        return hasTag(sp.shape, 'setup') || hasTag(sp.el, 'antiHeal') ? { ...sp, drawMs: sp.drawMs * (1 + 0.25 * k) } : sp
-      case 'zealot': // everything goes still just before the Shroud
-        return hasTag(sp.shape, 'stealth') ? { ...sp, chargeMs: sp.chargeMs + 450 * k } : sp
-      case 'archmage': // right after a swap, her first cast is held a moment
-        return now - (this.shiftAt - SHIFT_MS) < 3000 ? { ...sp, chargeMs: sp.chargeMs + 500 * k } : sp
-      case 'ascendant': // barely there, and gone in his final phase
-        return this.finalPhase >= 2 ? sp : { ...sp, chargeMs: sp.chargeMs + 150 }
-      default:
-        return sp
-    }
-  }
-  /** Tells that are about waiting: Vell goes still while you draw (he's watching for the interrupt), Lady Glass
-   *  while you charge your favorite element (about to copy it), Rook pauses after landing a hit (enjoying it). */
-  private holdTells(now: number, v: CombatView) {
-    // Hits it lands on you: Rook pauses to enjoy it; Alden heals himself right after hurting you.
-    if (this.who === 'adept' || this.who === 'cleric')
-      for (const b of v.bolts)
-        if (b.to === 'player' && b.landed && !b.iceAt && !this.seenHits.has(b.id)) {
-          this.seenHits.add(b.id)
-          if (this.who === 'adept') this.nextEnemyAt = Math.max(this.nextEnemyAt, now + 350 * lerp(1, 0.45, this.p))
-          else if (v.hp.enemy / v.maxHp.enemy < 0.9 && Math.random() < 0.25) this.healNext = MAGIC_ON
-        }
-    // Hollis corrects you: you fizzled, so she answers at once.
-    if (this.who === 'frost') {
-      if (v.fizzled.player > 0 && !this.sawFizzle && !this.enemy) this.nextEnemyAt = Math.min(this.nextEnemyAt, now)
-      this.sawFizzle = v.fizzled.player > 0
-    }
-    // Vell marks your mistakes: the same kind of slip a second time, and he punishes it at once, big.
-    if (this.who === 'warden') {
-      const kinds: [string, boolean][] = [['fizzle', v.fizzled.player > 0], ['silenced', v.silenced.player > 0], ['locked', v.locked.player > 0], ['staggered', v.staggered.player > 0]]
-      for (const [kind, on] of kinds) {
-        if (on && !this.slipOn.has(kind)) {
-          if (this.slips.has(kind) && !this.enemy) {
-            this.followBig = true
-            this.nextEnemyAt = Math.min(this.nextEnemyAt, now)
-          }
-          this.slips.add(kind)
-        }
-        if (on) this.slipOn.add(kind)
-        else this.slipOn.delete(kind)
-      }
-    }
-    // The Archwizard's last lesson: at a quarter health he goes still for a beat, then three casts back to back,
-    // then the rest of the fight a little sharper (not much faster).
-    if (this.who === 'ascendant') {
-      if (this.finalPhase === 0 && v.hp.enemy / v.maxHp.enemy < 0.25) {
-        this.finalPhase = 1
-        this.nextEnemyAt = Math.max(this.nextEnemyAt, now + 1200)
-      } else if (this.finalPhase === 1 && !this.enemy && now >= this.nextEnemyAt) {
-        this.finalPhase = 2
-        this.burst = 3
-      }
-    }
-    if (this.enemy || now < this.nextEnemyAt) return
-    const k = lerp(1, 0.45, this.p)
-    const drawing = this.playerStrokeAt !== null && now - this.playerStrokeAt > 200
-    const waiting = (this.who === 'warden' && this.cur === 'interrupter' && drawing) || (this.who === 'lich' && this.cur === 'mirror' && !!this.playerCharge && this.playerCharge.el === this.favorite())
-    if (waiting && !(v.doom.enemy > 0)) {
-      this.holdTell ??= now
-      if (now - this.holdTell < 1500 * k) this.nextEnemyAt = now + 100
-    } else this.holdTell = null
-  }
-  /** Rolls whether this choice follows its habit. */
-  private habitRoll() {
-    return Math.random() < (this.style.habitStrength ?? 0)
-  }
-  /** Shapeshift: a new habit every SHIFT_MS (never the same one twice in a row). */
-  private shapeshift(now: number) {
-    if (this.style.habit !== 'shapeshift' || now < this.shiftAt) return
-    const rest = SHIFT_HABITS.filter((h) => h !== this.cur)
-    this.cur = habitNow(rest[Math.floor(Math.random() * rest.length)])
-    this.shifts++ // her other side takes over: new rhythm and hand too
-    this.shiftAt = now + SHIFT_MS * (this.low ? 0.5 : 1)
-  }
-  /** The element you charge most (mirror), once it has seen a few. */
-  private favorite() {
-    const e = Object.entries(this.favEl).sort((a, b) => b[1] - a[1])
-    return e.length && e.reduce((t, [, n]) => t + n, 0) >= 3 ? e[0][0] : null
-  }
-
-  /** The first magic spell it knows with this tag (plans/bot-tags.md). */
-  private magicWith(tag: SpellTag) {
-    return this.magic.find((m) => hasTag(m, tag)) ?? null
-  }
-
-  /** A cast that follows its habit, or null (then it plays normally). */
-  private habitSpell(now: number, v: CombatView, sp: number): ReturnType<typeof spellOf> | null {
-    const h = this.cur
-    if (!h || !(this.followUp && (h === 'setup' || h === 'curser' || h === 'counter')) && !this.habitRoll()) return null
-    switch (h) {
-      case 'wall': {
-        const el = this.nextEl()
-        return this.cast(el, Math.random() < 0.05 ? SIGNATURE[el] : 'h', sp) // Nov 26: was 15% (ladder sim: Old Bram out-healed Pip)
-      }
-      case 'spammer': {
-        // A smart spammer: Lightning while it still has static, else whichever element has the most power.
-        const pw = (e: string) => this.combat.powerOf('enemy', e, now)
-        // Nov 26 (ladder sim): Lightning only some of the time; its lights hit softest, so all-Lightning spam was weak.
-        const el = this.els.includes('L') && pw('L') >= STATIC_CUTOFF && Math.random() < 0.35 ? 'L' : this.els.reduce((a, b) => (pw(b) > pw(a) ? b : a))
-        // Bursts: two quick lights, then a heavy from its freshest element (lights alone do too little).
-        this.spamN = (this.spamN + 1) % 3
-        if (this.spamN === 0) return this.cast(this.els.reduce((a, b) => (pw(b) > pw(a) ? b : a)), 'h', sp)
-        return this.cast(el, 'line', sp)
-      }
-      case 'setup': {
-        // Chill first; then the big hit, started the moment the chill is thrown so it lands inside the chill.
-        // A heavy, not a signature: a signature takes too long to draw to arrive in time.
-        if (!this.followUp && !(v.chill.player > 0) && this.els.includes('I')) {
-          this.followUp = true
-          return this.cast('I', Math.random() < 0.5 ? 'line' : 'h', sp)
-        }
-        this.followUp = false
-        const big = this.els.filter((e) => e !== 'I')
-        return this.cast(big.length ? big[Math.floor(Math.random() * big.length)] : this.nextEl(), 'h', sp)
-      }
-      case 'curser': {
-        // Nov 25: a slow, obvious setup, then a sudden punish. Execute is drawn 40% faster, and only thrown if
-        // a curse will still be on you when it lands. Grave (10 s of no-heal) is the main setup; Doom (2.5 s)
-        // is just pressure now and then.
-        const left = Math.max(v.noHeal.player, v.exposed.player, v.fog.player, v.chillMs?.player ?? 0)
-        const payoff = this.magicWith('payoff')
-        if (payoff && !(v.shield.player > 0)) {
-          const ex = this.cast(magicEl(payoff), payoff, sp)
-          const quick = { ...ex, drawMs: ex.drawMs * 0.45 }
-          if (left > quick.chargeMs + quick.drawMs + quick.readyMs + 500) {
-            this.followUp = false
-            return quick
-          }
-        }
-        // The quick setup: an Ice light (4 s of chill), and the Execute starts the moment it's thrown.
-        if (payoff && this.els.includes('I') && !this.followUp && Math.random() < 0.5) {
-          this.followUp = true
-          return this.cast('I', 'line', sp)
-        }
-        this.followUp = false
-        if (this.style.combos?.some((c) => hasTag(c, 'antiHeal')) && !(v.noHeal.player > 0)) {
-          const g = this.comboSpell(now, v, sp, true)
-          if (g) return g
-        }
-        const curse = this.magicWith('setup')
-        if (curse && !(v.doom.player > 0) && Math.random() < 0.3) return this.cast(magicEl(curse), curse, sp)
-        return null
-      }
-      case 'shadow': {
-        // Nov 25: Shroud, then quick hidden heavies while it lasts (a slow signature gave you time to react).
-        // Nov 26 (ladder sim): not again the moment one ends; it was spending half its turns on Shroud.
-        const hide = this.magicWith('stealth')
-        if (hide && !(v.shroud.enemy > 0) && now - this.lastShroud > SHROUD_GAP_MS) {
-          this.lastShroud = now
-          return (({ drawMs, ...c }) => ({ ...c, drawMs: drawMs * 0.7 }))(this.cast(magicEl(hide), hide, sp))
-        }
-        if (v.shroud.enemy > 1500) {
-          const h = this.cast(this.nextEl(), 'h', sp)
-          return { ...h, drawMs: h.drawMs * 0.65 }
-        }
-        return null
-      }
-      case 'combo':
-        return this.comboSpell(now, v, sp, true)
-      case 'punisher': {
-        if (!(v.silenced.player > 0 || v.locked.player > 0 || v.fizzled.player > 0 || v.staggered.player > 0)) return null
-        const el = this.nextEl()
-        return this.cast(el, SIGNATURE[el], sp)
-      }
-      case 'counter':
-        // Its counter just landed: the punish, a quick heavy (drawn 30% faster). Otherwise it acts in react().
-        if (!this.followUp) return null
-        this.followUp = false
-        return (({ drawMs, ...h }) => ({ ...h, drawMs: drawMs * 0.7 }))(this.cast(this.nextEl(), 'h', sp))
-      case 'interrupter': {
-        // With counterspells off it stops your drawing with a spell that stuns or knocks your charge away.
-        if (COUNTERS_ON || this.playerStrokeAt === null) return null
-        const own = ANTI_LIGHT.filter(([el]) => this.els.includes(el) && this.combat.powerOf('enemy', el, now) >= QUAKE_CUTOFF)
-        if (!own.length) return null
-        const [el, shape] = own[Math.floor(Math.random() * own.length)]
-        return this.cast(el, shape, sp)
-      }
-      default:
-        return null // interrupter and mirror act in react()
-    }
-  }
-
-  /** Nov 25: its own setup (chill, Exposed) is on you: the strongest spell that still lands inside it. Execute if
-   *  it has one (they're cursed), else a signature, a heavy, a light, from its freshest element other than Ice
-   *  (a second chill doesn't stack). Never a combo: too slow, and the setup would be wasted. */
-  private payoffSpell(now: number, sp: number): ReturnType<typeof spellOf> | null {
-    const p = this.payoff
-    this.payoff = null
-    if (!p || now >= p.until) return null
-    const left = p.until - now - 250 // a little slack for the push
-    const pw = (e: string) => this.combat.powerOf('enemy', e, now)
-    const pool = this.els.filter((e) => e !== 'I')
-    const el = (pool.length ? pool : this.els).reduce((a, b) => (pw(b) > pw(a) ? b : a))
-    const tries: [string, string, number][] = [
-      ...this.magic.filter((m) => hasTag(m, 'payoff')).map((m) => [magicEl(m), m, FLY_MS.signature] as [string, string, number]),
-      [el, SIGNATURE[el], FLY_MS.signature],
-      [el, 'h', FLY_MS.heavy],
-      [el, 'line', FLY_MS.light],
-    ]
-    for (const [e, shape, fly] of tries) {
-      const c = this.cast(e, shape, sp)
-      if (c.chargeMs + c.drawMs + c.readyMs + fly <= left) return c
-    }
-    return null
-  }
-
-  /** End the match early (no winner). */
-  stop() {
-    this.running = false
-    this.enemy = null
-  }
-
-  sign(el: string) {
-    this.combat.sign('player', el, performance.now())
-  }
-  stroke() {
-    const now = performance.now()
-    this.playerStrokeAt ??= now
-    this.combat.drawing('player', now)
-  }
-  drew(shape: string | null) {
-    this.playerStrokeAt = null
-    this.combat.drew('player', shape, performance.now())
-  }
-  cleared() {
-    this.playerStrokeAt = null
-    this.combat.strokeCancelled('player')
-  }
-  uncharge() {
-    this.combat.uncharge('player')
-  }
-  parry() {
-    if (this.running) this.combat.parry('player', performance.now())
-  }
-  /** Your Lob's pull back: you stand still with the element in hand. It rolls a counter again, at better odds. */
-  pull() {
-    const pc = this.playerCharge
-    if (!this.running || !pc || pc.pulled) return
-    pc.pulled = true
-    pc.rollAt = performance.now()
-  }
-  packCmd(cmd: 'rally' | 'intercept') {
-    this.combat.packCommand('player', cmd, performance.now())
-  }
-  enchCmd(dir: 'push' | 'pull' | 'drop') {
-    this.combat.enchanterCommand('player', dir, performance.now())
-  }
-  push(heldMs = 0, snap = false, arc = false) {
-    const now = performance.now()
-    const v = this.combat.view(now)
-    const r = v.ready.player
-    if (this.combat.push('player', now, heldMs, snap, arc) !== 'ok') return
-    // Remember attacks as light/heavy (no ready spell = a quick interrupt). Heals and counters don't count.
-    const shape = r ? r.shape : v.charge.player ? QUICK : null
-    if (r?.el === 'A') this.lastPlayerHeal = now
-    if (r) this.thrown = [...this.thrown.slice(-2), `${r.el}:${r.shape}`]
-    // How long you take from charge to throw (it learns your pace to time its counters).
-    if (this.playerCharge && shape && shape !== QUICK) this.castTimes = [...this.castTimes.slice(-2), now - this.playerCharge.since]
-    if (shape && shape !== COUNTER && r?.el !== 'A') this.unanswered++
-    if (shape && shape !== COUNTER && r?.el !== 'A') this.playerThrewAt = now
-    if (shape && shape !== COUNTER && r?.el !== 'A') this.moves = [...this.moves.slice(-5), kindOf(shape)]
-    this.playerCharge = null
-    // A regen keeps ticking after the throw, so a counter already planned against it still goes.
-    if (!(r?.el === 'A' && r.shape === 'hourglass')) this.reactAt = null
-  }
-
-  /** Faster as the fight goes on, then levels off: about 6% faster after 30 s, 9% after a minute, 10% at most. */
-  private speed(now: number) {
-    const s = this.style
-    if (!s.ramp) return s.speed
-    return s.speed / (1 + 0.1 * (1 - Math.exp(-(now - this.started) / 30000)))
-  }
-
-  /** What to cast next: heal when low, otherwise attack (hard: press an advantage). */
-  private nextSpell(now: number, v: CombatView) {
-    const s = this.style
-    const sp = this.speed(now)
-    const hpShare = v.hp.enemy / v.maxHp.enemy
-    if (this.healNext) {
-      this.healNext = false
-      this.lastHeal = now
-      return this.cast('A', this.style.healBelow > 0 ? 'star' : 'aegis', sp)
-    }
-    // Cleanse (Nov 25): healers star off a burn, chill or static once they've taken some damage; smarter ones more often.
-    const afflicted = v.burning.enemy || v.chillMs.enemy > 0 || v.static.enemy !== null || v.noHeal.enemy > 0 || v.exposed.enemy > 0 || v.fog.enemy > 0 || (v.doom?.enemy ?? 0) > 0
-    if (s.healBelow > 0 && afflicted && (v.power?.enemy?.A ?? 100) >= 100 && hpShare < 0.9 && now - this.lastHeal > (s.healGap ?? 6000) && Math.random() < 0.25 + 0.5 * s.smart) {
-      this.lastHeal = now
-      return this.cast('A', 'star', sp)
-    }
-    // Low: regen is the bigger heal; the star when very low (it lands at once).
-    if (hpShare < s.healBelow && now - this.lastHeal > (s.healGap ?? 6000) && Math.random() < (s.capitalize ? 0.85 : 0.5)) {
-      this.lastHeal = now
-      return this.cast('A', hpShare < s.healBelow / 2 ? 'star' : 'hourglass', sp)
-    }
-    // Feints: a quick light after you fizzle or after its bait drops; sometimes a bait.
-    if (this.quickNext || this.after) {
-      const el = this.after && this.els.includes(this.after) ? this.after : this.freshestEl()
-      this.quickNext = false
-      this.after = null
-      return this.cast(el, 'line', sp)
-    }
-    // Soaked and Blessed (Nov 30): cash in a soak with Lightning, a blessing with a heavy; smart ones set up a soak.
-    const sense = lerp(0.3, 1, s.smart ?? 0)
-    const fresh = (e: string) => this.combat.powerOf('enemy', e, now) >= STATIC_CUTOFF
-    if ((v.soaked?.player ?? 0) > 0 && this.els.includes('L') && fresh('L') && Math.random() < sense)
-      return this.cast('L', (s.smart ?? 0) >= 0.5 && Math.random() < 0.4 ? 'zigzag7' : 'h', sp)
-    if ((v.blessed?.enemy ?? 0) > 0 && Math.random() < sense) return this.cast(this.freshestEl(), 'h', sp)
-    if (!((v.soaked?.player ?? 0) > 0) && this.els.includes('W') && this.els.includes('L') && fresh('L') && Math.random() < 0.35 * (s.smart ?? 0))
-      return this.cast('W', 'line', sp)
-    const chip = this.iceSpell(now, v, sp)
-    if (chip) return chip
-    const pay = this.payoffSpell(now, sp)
-    if (pay) return pay
-    if (COUNTERS_ON && s.feint && Math.random() < s.feint * (this.who === 'hexer' ? 1.4 : 1)) { // Morwen loves a fake
-      const b = this.baitSpell(now, sp)
-      if (b) {
-        this.baitNext = true
-        return b
-      }
-    }
-    if (s.habit === 'exam' && s.examOf?.length) this.cur = habitNow(s.examOf[Math.floor(Math.random() * s.examOf.length)])
-    const habit = this.habitSpell(now, v, sp)
-    if (habit) {
-      if (Math.random() < 0.35) this.bark('habit', now)
-      return this.tell(habit, now)
-    }
-    const combo = this.comboSpell(now, v, sp)
-    if (combo) return combo
-    const util = this.utilitySpell(v, sp)
-    if (util) return util
-    // Its Shroud is up: you can't see this one coming, so it goes big (not on easy).
-    if (this.followBig) {
-      this.followBig = false
-      if (v.shroud.enemy > 0 && s.smart > 0.3 && Math.random() < lerp(0.3, 0.9, s.smart)) {
-        const el = this.anyEl()
-        return this.cast(el, SIGNATURE[el], sp)
-      }
-    }
-    // Steam fogged it: smart ones burn the misses off with quick lights instead of wasting a big spell.
-    if (v.fogShots.enemy > 0 && s.smart >= 0.3 && Math.random() < lerp(0.3, 1, s.smart)) return this.cast(this.nextEl(), 'line', sp)
-    // Your Aegis is storing (Dec 3): if it can't wait it out, a light feeds it the least.
-    if (v.shield.player > 0 && (!s.moves || s.moves.line) && Math.random() < lerp(0.1, 0.6, s.smart)) return this.cast(this.anyEl(), 'line', sp)
-    // You're repeating yourself and getting away with it: throw something that stuns you or knocks
-    // your charge off (more likely vs light attacks, which are too quick to counter).
-    const repeating = predict(this.moves) !== null || predict(this.history) !== null
-    const stun = s.stun * (predict(this.moves) === 'L' ? 1.3 : 1)
-    if (repeating && this.unanswered >= 2 && Math.random() < stun && !(seenHp(v) / v.maxHp.player < 0.2)) {
-      // Lightning too weak for static (under STATIC_CUTOFF) can't stop anything.
-      const stoppers = ANTI_LIGHT.filter(([el]) => this.els.includes(el) && (el !== 'L' || this.combat.powerOf('enemy', 'L', now) >= STATIC_CUTOFF))
-      if (stoppers.length) {
-        const [el, shape] = stoppers[Math.floor(Math.random() * stoppers.length)]
-        return this.cast(el, shape, sp)
-      }
-    }
-    const el = this.nextEl()
-    const moves = s.moves ? Object.entries(s.moves).map(([v, w]) => ({ w, v })) : ENEMY_MOVES.map((m) => ({ w: m.w, v: m.shape }))
-    // Readers (Warden and up) pick the moment: big spells while you're drawing (you'd have to drop your
-    // spell to answer), lights while you're idle and ready to counter or parry.
-    if (s.read > 0) {
-      const drawingNow = this.playerStrokeAt !== null && now - this.playerStrokeAt > 200
-      const k = lerp(1, 1.8, Math.min(1, s.read * 1.5))
-      for (const m of moves) {
-        if (drawingNow && m.v !== 'line') m.w *= k
-        if (!drawingNow && !v.charge.player && m.v === 'line') m.w *= k
-      }
-    }
-    let shape = pick(moves)
-    if (this.exploiting && Math.random() < lerp(0.5, 0.9, s.read)) shape = 'signature' // you can't counter it: go big
-    // Turtling (Nov 25): you only parry. Readers bait with cheap lights (each parry you land lowers your parry's power)
-    // and throw the big one once your parry is weak (its reflect would come back weak) or you're staggered.
-    const parryPower = (v.power?.player?.[PARRY_POWER] ?? 100) / 100
-    if (s.read > 0 && this.turtling(now, v) && Math.random() < lerp(0.4, 1, s.read)) shape = parryPower <= 0.7 ? 'signature' : 'line'
-    if (s.capitalize && (v.silenced.player > 1200 || (v.staggered?.player ?? 0) > 600)) shape = 'signature' // you can't counter (or parry) it now
-    else if (s.capitalize && seenHp(v) / v.maxHp.player < 0.2) shape = 'line' // finish fast
-    return this.cast(el, shape === 'signature' ? SIGNATURE[el] : shape, sp)
-  }
-
-  /** Your Glacier is coming: it breaks the ice. Smarter ones more often, with a spell big enough. */
-  private iceSpell(now: number, v: CombatView, sp: number) {
-    const ice = v.bolts.find((b) => b.hp && !b.landed && b.to === 'enemy')
-    if (!ice || Math.random() >= lerp(0.2, 0.9, this.style.smart)) return null
-    if (ice.t + ice.fly - now < 1200) return null // too late to stop it
-    const el = this.els.includes('F') && this.combat.powerOf('enemy', 'F', now) >= 0.7 ? 'F' : this.freshestEl() // Fire's burn counts too
-    const need = ice.hp! / Math.max(0.25, this.combat.powerOf('enemy', el, now))
-    const s = this.style
-    const can = (m: string) => !s.moves || !!(s.moves as Record<string, number>)[m]
-    return this.cast(el, need > 22 && can('signature') ? SIGNATURE[el] : need > 8 && can('h') ? 'h' : 'line', sp)
-  }
-
-  /** You're turtling: parrying (your parry is below full power) and you haven't attacked for 4 s. */
-  private turtling(now: number, v: CombatView) {
-    return (v.power?.player?.[PARRY_POWER] ?? 100) < 100 && now - Math.max(this.playerThrewAt, this.started) > 4000
-  }
-
-  /** A counterspell's power before it's cast: its element's, or a combo counterspell's two averaged. */
-  private counterPower(el: string, now: number) {
-    const els = el.length === 3 && el[0] === 'C' ? [el[1], el[2]] : [el]
-    return els.reduce((t, e) => t + this.combat.powerOf('enemy', e, now), 0) / els.length
-  }
-  /** Its strongest attack element (Dec 4: only Unholy stops a heal). */
-  private freshestEl() {
-    const now = this.clock
-    return this.els.reduce((a, b) => (this.combat.powerOf('enemy', b, now) > this.combat.powerOf('enemy', a, now) ? b : a))
-  }
-
-  /** Any of its attack elements. */
-  private anyEl() {
-    return this.els[Math.floor(Math.random() * this.els.length)]
-  }
-  /** Its next attack element: in turn (alternate), never twice in a row (fresh), or any. */
-  private nextEl() {
-    const o = this.style.order
-    let el: string
-    if (o === 'alternate') el = this.els[this.elIdx++ % this.els.length]
-    else if (o === 'fresh' && this.els.length > 1) {
-      const rest = this.els.filter((x) => x !== this.lastEl)
-      el = rest[Math.floor(Math.random() * rest.length)]
-    } else if ((this.style.smart >= 0.5 || this.style.read > 0) && this.els.length > 1) {
-      // Smart ones rotate: stronger elements (more power) are more likely.
-      const now = this.clock
-      el = pick(this.els.map((x) => ({ w: this.combat.powerOf('enemy', x, now) ** 3, v: x })))
-    } else el = this.anyEl()
-    el = this.powerPlay(el)
-    this.lastEl = el
-    return el
-  }
-
-  /** Power play (Nov 26, counters need COUNTER_CUTOFF power). Readers (Warden up) use it both ways:
-   *  - exploit: an element you can't counter right now (yours that beats it is under the cutoff) is thrown,
-   *    and nextSpell makes it a big one;
-   *  - reserve: they don't spend the element that counters yours if that would drop it under the cutoff. */
-  private exploiting = false
-  private powerPlay(el: string) {
-    const s = this.style
-    this.exploiting = false
-    if (!COUNTERS_ON || !(s.read > 0) || this.els.length < 2) return el
-    const now = this.clock
-    const open = this.els.filter((x) => BEATS[beaterOf(x)] && this.combat.powerOf('player', beaterOf(x), now) < COUNTER_CUTOFF)
-    if (open.length && Math.random() < lerp(0.5, 1, s.read)) {
-      this.exploiting = true
-      return open.includes(el) ? el : open[Math.floor(Math.random() * open.length)]
-    }
-    // Your element: your charge, or else what you threw last.
-    const yours = this.combat.chargeOf('player') ?? this.thrown[this.thrown.length - 1]?.split(':')[0] ?? null
-    const keep = yours && yours in BEATS ? beaterOf(yours) : null
-    if (keep === el && this.combat.powerOf('enemy', el, now) - POWER_STEP < COUNTER_CUTOFF && Math.random() < lerp(0.4, 0.9, s.smart)) {
-      const rest = this.els.filter((x) => x !== el)
-      return rest.reduce((a, b) => (this.combat.powerOf('enemy', b, now) > this.combat.powerOf('enemy', a, now) ? b : a))
-    }
-    return el
-  }
-
-  /** Intro bots: once it's been charging a while, the element that counters it. */
-  private hint(now: number) {
-    const e = this.enemy
-    if (!COUNTERS_ON || !e || e.counter) return null
-    // A combo: once its mix is locked in, the combo counterspell (C + the two elements that beat it).
-    if (e.el in COMBO_MIX) {
-      const ms = this.style.comboHintMs ?? this.style.hintMs
-      if (ms === undefined || this.combat.chargeOf('enemy') !== e.el || now - e.start < ms) return null
-      return mixCounter(COMBO_MIX[e.el].map(beaterOf))
-    }
-    const ms = this.style.hintMs
-    if (ms === undefined || !(e.el in BEATS) || now - e.start < ms) return null
-    return beaterOf(e.el)
-  }
-
-  /** One of its combos (plans/ai-combos.md). Smart ones pick the one that fits the moment; the intro
-   *  bots just throw theirs now and then. Never the same combo twice in a row. */
-  private comboSpell(now: number, v: CombatView, sp: number, force = false) {
-    const s = this.style
-    if (!COMBOS_ON || !s.combos?.length || (!force && Math.random() >= (s.comboRate ?? 0))) return null
-    const youHealed = v.regen.player || now - this.lastPlayerHeal < 3000
-    const drawing = this.playerStrokeAt !== null && now - this.playerStrokeAt > 300
-    const lights = this.moves.slice(-4).filter((m) => m === 'L').length
-    const mine = v.hp.enemy / v.maxHp.enemy
-    // How well each tag fits the moment (plans/bot-tags.md). A combo's fit is its best tag's; untagged = 1.
-    const fit: Partial<Record<SpellTag, number>> = {
-      burst: v.silenced.player > 1200 ? 4 : 1,
-      antiLight: lights >= 3 ? 4 : 1,
-      unparryable: v.silenced.player > 1000 || drawing || this.turtling(now, v) ? 3 : 0.6,
-      lastStand: mine < 0.4 ? 3 : 1,
-      pressure: this.unanswered >= 3 ? 4 : 1,
-      payoff: v.burning.player || v.chill.player > 0 ? 4 : 0.6,
-      antiDraw: drawing ? 4 : 0.8,
-      comeback: mine < 0.7 && mine > s.healBelow ? 3 : 1,
-      antiHeal: youHealed ? 5 : 0.3,
-    }
-    const fitOf = (c: string) => {
-      const w = (SPELL_TAGS[c] ?? []).map((t) => fit[t]).filter((x): x is number => x !== undefined)
-      return w.length ? Math.max(...w) : 1
-    }
-    const smart = s.smart >= 0.5
-    const opts = s.combos.filter((c) => c !== this.lastCombo || s.combos!.length === 1).map((c) => ({ w: smart ? fitOf(c) : 1, v: c }))
-    if (!opts.length) return null
-    const c = pick(opts)
-    this.lastCombo = c
-    return this.cast(c, COMBO_SHAPE[c], sp)
-  }
-
-  /** Angelic buffs and Unholy curses, when one fits the moment. */
-  private utilitySpell(v: CombatView, sp: number) {
-    const s = this.style
-    // Doomed: throw its freshest element fast (a weak one wouldn't lift Doom).
-    if (v.doom.enemy > 0) {
-      const now = this.clock
-      return this.cast(this.els.reduce((a, b) => (this.combat.powerOf('enemy', b, now) > this.combat.powerOf('enemy', a, now) ? b : a)), 'line', sp)
-    }
-    if (Math.random() >= s.utility) return null
-    const armored = v.shield.player > 0
-    const cursed = this.combat.cursed('player', this.clock)
-    // Weights by tag (plans/bot-tags.md): a new Angelic/Unholy spell joins in by its tags.
-    const weight = (m: string) =>
-      // payoff (Execute): saved for when you're cursed (double damage) and your armor is gone (armor would soak it).
-      hasTag(m, 'payoff') ? (armored ? lerp(0.5, 0, s.smart) : cursed ? lerp(1, 5, s.smart) : lerp(0.5, 0.1, s.smart))
-      // setup (Doom): its 30 lands as a direct hit, which armor can't stop from being a threat: better vs armor.
-      : hasTag(m, 'setup') ? (armored ? lerp(1, 4, s.smart) : 1)
-      : hasTag(m, 'stealth') ? (v.shroud.enemy > 0 ? 0 : 1)
-      : hasTag(m, 'shield') ? (v.aegisMs.enemy > 0 ? 0 : 1)
-      : 1
-    const opts: { w: number; v: [string, string] }[] = [...UNHOLY_SHAPES, ...ANGELIC_SHAPES]
-      .filter((m) => !hasTag(m, 'selfHeal')) // heals come from healBelow
-      .map((m) => ({ w: weight(m), v: [magicEl(m), m] }))
-    const allowed = opts.filter((o) => this.magic.includes(o.v[1]))
-    if (!allowed.some((o) => o.w > 0)) return null
-    const [el, shape] = pick(allowed)
-    return this.cast(el, shape, sp)
-  }
-
-  /** Medium/hard: sometimes it notices your charge and counters it (if you're still charged). */
-  private react(now: number) {
-    const s = this.style
-    const pc = this.playerCharge
-    if (!COUNTERS_ON) {
-      // All that's left to answer a charge with: something big while you draw another heal.
-      if (pc?.el === 'A' && !pc.drawRolled && s.healPunish && now - this.lastPlayerHeal < 12000 && !(this.combat.view(now).shroud.player > 0)) {
-        pc.drawRolled = true
-        if (Math.random() < 0.5) this.punishHeal(now)
-      }
-      return
-    }
-    if (this.combat.view(now).shroud.player > 0) {
-      // Shrouded: it can't see what you're charging. Once per charge it guesses: a counterspell of a
-      // random element, or rushing its own spell out first.
-      if (pc && !pc.blindRolled && (s.react > 0 || s.capitalize)) {
-        pc.blindRolled = true
-        const r = Math.random()
-        const e = this.enemy
-        const busy = !!e && (e.counter || now - e.start >= e.chargeMs)
-        if (!busy && r < lerp(0.05, 0.3, s.smart)) {
-          const el = this.anyEl()
-          const base = this.cast(el, 'circle', this.speed(now))
-          this.enemy = { ...base, readyMs: COUNTER_READY_MS, start: now, ends: now + base.chargeMs + base.drawMs + COUNTER_READY_MS, counter: true }
-          this.combat.sign('enemy', el, now)
-        } else if (!e && r < lerp(0.2, 0.6, s.smart)) this.nextEnemyAt = Math.min(this.nextEnemyAt, now)
-      }
-      return
-    }
-    // Interrupter: once you start drawing, it rolls again (it lives for your long drawings).
-    const drawingNow = this.playerStrokeAt !== null && now - this.playerStrokeAt > 200
-    if (pc && this.cur === 'interrupter' && drawingNow && !pc.drawRolled && !pc.countered && this.reactAt === null) {
-      pc.drawRolled = true
-      pc.rollAt = now
-    }
-    if (pc && this.reactAt === null && now >= pc.rollAt) {
-      pc.rollAt = s.reroll ? now + s.reroll : Infinity // still charging later (a long heavy): roll again
-      const combo = pc.el in COMBO_MIX
-      // heals: only an Unholy counterspell stops them; combos: only a combo counterspell
-      const counterable = combo ? !!s.comboCounter : pc.el === 'A' || (pc.el in BEATS && this.own.includes(beaterOf(pc.el)))
-      // Spamming: the same element spamAt+ times in a row (counting this one) and it's ready for it.
-      const h = this.history
-      const n = s.spamAt ?? 3
-      const spam = s.spamCounter > 0 && h.length >= n && h.slice(-n).every((x) => x === pc.el)
-      // Its guess at what you're about to throw: light means interrupt fast, heavy means circle.
-      const healing = pc.el === 'A'
-      const guess = s.read && !healing ? predict(this.moves) : null
-      // It saw this element coming (your charges follow a pattern): it's already set to counter it.
-      const expected = s.read > 0 && !healing && predict(this.history.slice(0, -1)) === pc.el
-      // Heals: always worth stopping, and more so when you're low (it expects one then).
-      const low = seenHp(this.combat.view(now)) / MAX_HP < 0.4
-      // Healing again soon after the last one: it's waiting for that.
-      const again = healing && s.read > 0 && now - this.lastPlayerHeal < 12000
-      if (again && s.healPunish && Math.random() < 0.5 && this.punishHeal(now)) return
-      const chance = combo
-        ? s.comboCounter ?? 0
-        : healing
-        ? Math.min(1, again ? 0.95 : s.heal + (low ? 0.05 : 0))
-        : Math.min(COUNTER_CHANCE_MAX, Math.max(s.react, spam ? s.spamCounter : 0, guess ? lerp(s.react, 0.7, s.read) : 0, expected ? lerp(s.react, 0.65, s.read) : 0))
-      // Habits that live on countering: they try far more often (still within their skill's timing).
-      const st = s.habitStrength ?? 0
-      let lean = 0
-      if (this.cur === 'counter') lean = st
-      else if (this.cur === 'interrupter' && drawingNow) lean = st
-      else if (this.cur === 'mirror' && pc.el === this.favorite()) lean = st
-      // Nov 26: a later roll on the same long charge counts half (it used to get a full new chance every reroll).
-      // Feints (plans/feints.md): you've been baiting its counters, so it bites less often and later.
-      const wary = healing || combo ? 0 : this.feints(now) * (s.feintRead ?? 0)
-      // Your Lob's pull back: you're holding still, the opening it waits for (smarter rungs see it more).
-      const opening = pc.pulled ? lerp(s.react, 0.75, s.smart) : 0
-      const tried = Math.max(opening, ((lean && !healing ? Math.max(chance, lerp(chance, 0.8, lean)) : chance) * (pc.rolls ? 0.5 : 1)) / (1 + 0.35 * wary))
-      pc.rolls = (pc.rolls ?? 0) + 1
-      this.forceJab = this.cur === 'interrupter' && drawingNow && Math.random() < lean
-      if (counterable && Math.random() < tried) {
-        // A combo takes a moment longer to recognize (which two elements, which counter pair).
-        const ms = (s.reactMs[0] + Math.random() * (s.reactMs[1] - s.reactMs[0]) + (combo ? 400 : 0)) * (this.forceJab ? 0.6 : 1)
-        const quick = guess === 'L' ? lerp(1, 0.7, s.read) : guess === 'H' ? lerp(1, 0.75, s.read) : 1
-        const ready = expected ? lerp(1, 0.75, s.read) : again ? 0.6 : healing && low && s.read ? 0.75 : 1
-        this.reactAt = now + Math.max(COUNTER_REACT_MIN_MS, ms * Math.min(quick, ready, spam ? lerp(0.85, 0.65, Math.min(1, s.read * 2)) : 1))
-        if (wary) this.reactAt += Math.min(1200, 400 * wary)
-        // Expecting it (spam or a pattern) and it knows your pace: react in time to land an interrupt
-        // before you throw, but never quicker than 250 ms (no mind-reading).
-        // Spam is timed this way on every rung (mashing is the one thing even Adept reads).
-        if ((spam || (s.read > 0 && (guess || expected))) && this.castTimes.length) {
-          const hold = Math.max(SIGN_HOLD_MS, COUNTER_HOLD_MS * this.speed(now))
-          const latest = pc.since + Math.min(...this.castTimes) - hold - 160 - 60
-          this.reactAt = Math.max(now + COUNTER_REACT_MIN_MS, Math.min(this.reactAt, latest))
-        }
-        this.spam = spam
-        this.guess = guess
-        this.reactTo = pc.el
-        pc.countered = true
-      }
-    }
-    if (this.reactAt === null || now < this.reactAt) return
-    // Wary of your feints: it waits for your drawing to start (or a readied spell) before committing, up to a point.
-    const wary = this.reactTo === 'A' || this.reactTo in COMBO_MIX ? 0 : this.feints(now) * (s.feintRead ?? 0)
-    if (wary >= 1 && pc && this.combat.strokeSince('player') === null && !this.combat.view(now).ready.player && now - pc.since < Math.min(1800, 600 + 600 * wary)) {
-      this.reactAt = now + 100
-      return
-    }
-    // Committed: already drawing its own spell. It finishes that, then counters if you're still open.
-    const e = this.enemy
-    const drop = Math.max(s.drop, this.spam ? 0.75 * Math.min(1, s.read * 2) : 0, this.guess ? 0.7 * s.read : 0)
-    if (e && !e.counter && now - e.start >= e.chargeMs && !(now < e.start + e.chargeMs + e.drawMs && Math.random() < drop)) {
-      this.reactAt = e.ends + 100
-      return
-    }
-    this.reactAt = null
-    // Dropping its own half-drawn spell works like yours: the stroke fizzles (throws locked for a moment).
-    const abandoned = !!e && !e.counter && now - e.start >= e.chargeMs
-    const healing = this.reactTo === 'A'
-    // Only if there's still something to counter: your charge, or (for a heal) a regen ticking.
-    if (!(pc?.el === this.reactTo || (healing && this.combat.view(now).regen.player))) return
-    // A heal needs the full Unholy counterspell (Dec 4); otherwise a circle counterspell.
-    const mistake = Math.random() < s.miss
-    const vsCombo = this.reactTo in COMBO_MIX
-    let el = healing ? 'U' : vsCombo ? mixCounter(COMBO_MIX[this.reactTo].map(beaterOf)) : beaterOf(this.reactTo)
-    // Counters need COUNTER_CUTOFF power (Nov 26). Bots that watch power (smart or reading) don't try a weak one;
-    // the intro bots still do, and it fails like yours.
-    if ((s.smart >= 0.3 || s.read > 0) && this.counterPower(el, now) < COUNTER_CUTOFF) return
-    if (mistake && vsCombo) el = mixCounter(['W', 'L']) === el ? mixCounter(['F', 'I']) : mixCounter(['W', 'L']) // wrong pair: it misses
-    else if (mistake && !healing) {
-      const wrong = ENEMY_ELEMENTS.filter((x) => x !== el)
-      el = wrong[Math.floor(Math.random() * wrong.length)] // wrong element: it misses
-    }
-    const hold = Math.max(SIGN_HOLD_MS, COUNTER_HOLD_MS * this.speed(now))
-    // Vs heavies it wants the circle (a stun leaves room for a big punish), and each heavy you
-    // throw in a row makes it draw the circle faster.
-    let streak = 0
-    for (let i = this.moves.length - 1; i >= 0 && this.moves[i] === 'H'; i--) streak++
-    const circleSpeed = s.read > 0 ? Math.max(0.8, 1 - 0.07 * streak) : 1 // Nov 26: was down to 0.55
-    this.forceJab = false
-    const shape = 'circle'
-    const base = this.cast(el, shape, this.speed(now), hold)
-    const sp = { ...base, drawMs: Math.max(COUNTER_DRAW_MIN_MS, healing ? base.drawMs : base.drawMs * circleSpeed), readyMs: COUNTER_READY_MS }
-    if (abandoned) this.combat.drew('enemy', null, now)
-    const ends = Math.max(now + sp.chargeMs + sp.drawMs + sp.readyMs, abandoned ? now + FIZZLE_LOCK_MS + 30 : 0)
-    this.startCounter(sp, now, ends)
-    if (this.enemy) this.enemy.vs = this.reactTo
-  }
-
-  /** Start a counter: signs its letter (a combo counterspell: C, then its two letters, spread over the charge). */
-  private startCounter(sp: ReturnType<typeof spellOf>, now: number, ends: number) {
-    const signs = signsFor(sp.el)
-    this.enemy = { ...sp, start: now, ends, counter: true, signs: signs.slice(1).map((el, i) => ({ at: now + (sp.chargeMs * (i + 1)) / signs.length, el })) }
-    this.combat.sign('enemy', signs[0], now)
-  }
-
-  /** Your Advancing Glacier is coming at it: once per Glacier, it may answer with C, F, I and a circle. */
-  private breakGlacier(now: number, v: CombatView) {
-    if (!v.glacier.enemy) {
-      this.glacierRolled = false
-      return
-    }
-    const e = this.enemy
-    if (!COUNTERS_ON || this.glacierRolled || (e && (e.counter || now - e.start >= e.chargeMs))) return
-    this.glacierRolled = true
-    if (Math.random() >= (this.style.comboCounter ?? 0)) return
-    if (this.counterPower(mixCounter(['F', 'I']), now) < COUNTER_CUTOFF) return // too weak to break it
-    const hold = Math.max(SIGN_HOLD_MS, COUNTER_HOLD_MS * this.speed(now))
-    const base = this.cast(mixCounter(['F', 'I']), 'circle', this.speed(now), hold * 2)
-    const sp = { ...base, readyMs: COUNTER_READY_MS }
-    this.reactAt = null
-    this.startCounter(sp, now, now + sp.chargeMs + sp.drawMs + sp.readyMs)
-  }
-
-  /** Insane, vs a repeat heal: while you draw it, cast something big instead of countering.
-   *  Usually a Thunderbolt (its static makes your throws fizzle). False if it's busy drawing. */
-  private punishHeal(now: number) {
-    const e = this.enemy
-    if (e && (e.counter || now - e.start >= e.chargeMs)) return false
-    const [el, shape] = Math.random() < 0.6 ? ['L', 'zigzag7'] : (() => {
-      const el = this.anyEl()
-      return [el, Math.random() < 0.5 ? SIGNATURE[el] : 'h']
-    })()
-    const sp = this.cast(el, shape, this.speed(now))
-    this.enemy = { ...sp, start: now, ends: now + sp.chargeMs + sp.drawMs + sp.readyMs }
-    this.reactAt = null
-    this.combat.sign('enemy', el, now)
-    return true
-  }
-
-  /** You're set to counter its unfinished spell (a counterspell readied, or charged with the element that beats
-   *  it and drawing). Once per spell it may dodge the way you would: let the stroke fizzle and switch element, so
-   *  your counter finds nothing to hit. It only dodges a counter that would land before its own spell is out
-   *  (readied: about now; drawing: at your usual counterspell pace, plans/feints.md). A bait waits until you're
-   *  deep into the counter, then drops and throws a quick light of an element your charge doesn't beat. */
-  private dodge(now: number, v: CombatView) {
-    const e = this.enemy
-    if (!COUNTERS_ON || !e || e.counter || e.dodgeRolled || now >= e.start + e.chargeMs + e.drawMs) return
-    const chance = e.bait ? 0.9 : this.style.dodge
-    if (!chance || v.shroud.player > 0) return // Shrouded: it can't see your threat
-    if (!(e.el in BEATS)) return // a combo, Angelic or Unholy: no single element beats it
-    const beater = beaterOf(e.el)
-    const r = v.ready.player
-    const ss = this.combat.strokeSince('player')
-    // Only a committed threat counts (a sign alone could be a bluff). A quick interrupt is too fast to dodge.
-    const readied = r?.shape === COUNTER && r.el === beater
-    const drawing = !r && v.charge.player === beater && ss !== null && now - ss > 150
-    if (!readied && !drawing) return
-    const pace = this.counterMs()
-    if (e.bait && drawing && now - ss! < pace * BAIT_DEPTH) return // a bait lets you sink time in first
-    // When your counter would land: a push and its flight after it's ready.
-    const lands = (readied ? now : ss! + pace) + 150 + flightOf(beater, COUNTER)
-    if (e.ends < lands - 100) return // its spell is out first: race it
-    if (e.ends - now < 500) return // nearly done: race it out instead of bailing
-    e.dodgeRolled = true
-    if (Math.random() >= chance * 0.5 ** this.baits) return
-    this.baitCheck = now + 2500
-    this.enemy = null
-    if (now - e.start >= e.chargeMs) this.combat.drew('enemy', null, now) // mid-stroke: it fizzles
-    else this.combat.uncharge('enemy')
-    const others = this.els.filter((x) => x !== e.el)
-    if (!others.length) return
-    if (e.bait) {
-      // The payoff: a quick light of another element (your charge only beats the one it dropped), started at once.
-      this.after = others[Math.floor(Math.random() * others.length)]
-      this.nextEnemyAt = now + 100
-      return
-    }
-    // Signing takes the same letter hold as yours.
-    this.switchTo = { el: others[Math.floor(Math.random() * others.length)], at: now + SIGN_HOLD_MS }
-    this.nextEnemyAt = now + FIZZLE_LOCK_MS + Math.random() * 400 // re-cast once the fizzle lock is over
-  }
-
-  /** Hard/insane: you were just silenced. Unless it's already drawing, it casts the biggest spell
-   *  that's thrown before you could counter it (silence left + reaction slack). */
-  /** Parry: once per spell you throw at it, it may try; a try is timed into the window or mistimed (too early). */
-  private parryCheck(now: number) {
-    const s = this.style
-    if (!(s.parry || s.reparry)) return
-    for (const b of this.combat.view(now).bolts) {
-      if (b.to !== 'enemy' || !b.parryable || b.parried || b.landed || this.parrySeen.has(b.id)) continue
-      this.parrySeen.add(b.id)
-      if (this.parryAt !== null) continue // already set to parry something
-      const lands = b.t + b.fly
-      const win = b.parryMs ?? PARRY_WINDOW_MS
-      const combo = b.el in COMBO_MIX
-      const heavy = s.parry ?? 0
-      let chance = b.reflected ? s.reparry ?? 0 : b.tier === 'light' ? heavy / 4 : combo ? heavy * 0.6 : b.tier === 'signature' ? s.parrySig ?? heavy : heavy
-      // The same spell from you 3 times in a row: it knows the timing and goes for it more.
-      const key = `${b.el}:${b.shape}`
-      if (!b.reflected && this.thrown.length >= 2 && this.thrown.slice(-2).every((k) => k === key)) chance = Math.min(0.95, chance * 1.6)
-      // It won't throw away its own heavy or bigger spell that's already being drawn (smarter ones judge it).
-      const e = this.enemy
-      if (e && !e.counter && e.shape !== 'line' && now - e.start > e.chargeMs && Math.random() < lerp(0.4, 1, s.smart)) chance *= 0.15
-      // Its counter will be out before your spell lands: it throws that instead of parrying.
-      if (e?.counter && e.ends <= lands) chance = 0
-      // Lady Glass's moment: the same spell a third time in a row is always parried, perfectly timed.
-      const sure = this.who === 'lich' && !b.reflected && this.thrown.length >= 2 && this.thrown.slice(-2).every((k) => k === key) && !(e?.counter && e.ends <= lands)
-      if (sure) chance = 1
-      if (Math.random() >= chance) continue
-      // Bigger windows are easier to hit; a miss is a mistimed push (too early).
-      const aim = sure ? 1 : Math.min(0.97, (s.parryAim ?? 0) * Math.sqrt(win / PARRY_WINDOW_MS))
-      this.parryAt = Math.random() < aim ? lands - 10 - Math.random() * (win - 30) : lands - win - 80 - Math.random() * 250
-      this.parryAt = Math.max(now, this.parryAt)
-    }
-    if (this.parryAt !== null && now >= this.parryAt) {
-      this.parryAt = null
-      // Win or lose, a parry gives up its own cast (same rule as yours).
-      if (this.enemy) this.nextEnemyAt = Math.max(this.nextEnemyAt, now + 500)
-      this.enemy = null
-      this.reactAt = null
-      this.combat.parry('enemy', now)
-    }
-  }
-
-  private punish(now: number, silenceLeft: number) {
-    const e = this.enemy
-    if (e && (e.counter || now - e.start >= e.chargeMs)) return // a counter, or already drawing: let it finish
-    const el = this.anyEl()
-    const window = silenceLeft + PUNISH_SLACK_MS
-    const sp = this.speed(now)
-    // Lower tiers don't always go for the biggest spell; it's drawn at its normal pace.
-    const shapes = Math.random() < lerp(0.3, 1, this.style.smart) ? [SIGNATURE[el], 'h', 'line'] : ['h', 'line']
-    for (const shape of shapes) {
-      const s = this.cast(el, shape, sp)
-      // Nothing fits (a short interrupt silence): still hit back at once with a light attack.
-      if (s.chargeMs + s.drawMs + s.readyMs > window && shape !== 'line') continue
-      this.enemy = { ...s, start: now, ends: now + s.chargeMs + s.drawMs + s.readyMs }
-      this.reactAt = null
-      this.combat.sign('enemy', el, now)
-      return
-    }
-  }
-
-  private enemyView(now: number): OppCast | null {
-    const e = this.enemy
-    if (!e) return null
-    if (this.persona && !e.styled && e.points.length > 1) {
-      e.points = this.persona.hand(e.points, this.handCtx())
-      e.styled = true
-    }
-    const t = now - e.start
-    const phase = t < e.chargeMs ? 'charge' : t < e.chargeMs + e.drawMs ? 'draw' : 'ready'
-    const drawn = this.paced(e.drawMs ? Math.max(0, Math.min(1, (t - e.chargeMs) / e.drawMs)) : 1)
-    return {
-      el: e.el,
-      name: phase === 'ready' ? e.name : null,
-      color: e.color,
-      phase,
-      points: e.points.slice(0, Math.max(0, Math.ceil(drawn * e.points.length))),
-      view: { aspect: 1, fit: 'contain' },
-      progress: t / (e.ends - e.start),
-      pull: e.pulled && now > e.ends - e.pulled ? Math.min(1, (now - (e.ends - e.pulled)) / LOB_PULL_MS) : undefined,
-    }
-  }
-
-  /** Its own Aegis (Dec 3): releases what it stored with an empty push. Dumb bots fire at the first hit;
-   *  smart ones wait for more, but always before it fades. Never mid-throw (a readied spell would go instead). */
-  private releaseCheck(now: number, v: CombatView) {
-    const stored = v.aegisStored.enemy
-    if (!stored || v.ready.enemy) return
-    const fading = v.aegisMs.enemy < lerp(400, 1000, this.style.smart)
-    const e = this.enemy
-    if (e && now - e.start >= e.chargeMs && !(fading && this.style.smart >= 0.5)) return // drawing: its hands are busy (smart ones still save it)
-    if (stored >= lerp(1, 20, this.style.smart) || v.shield.enemy === 0 || fading) this.combat.push('enemy', now)
-  }
-
-  /** You're winding up something big (drawing a while, or a heavy/signature readied): once per charge it
-   *  may answer with Aegis, if it can finish before you'd throw (smarter levels judge that timing). */
-  private aegisCheck(now: number, v: CombatView) {
-    const s = this.style
-    const pc = this.playerCharge
-    if (!this.magic.includes('aegis') || !pc || pc.aegisRolled || v.shroud.player > 0 || v.aegisMs.enemy > 0 || pc.el === 'A') return
-    const r = v.ready.player
-    const big = r ? r.shape !== 'line' && r.shape !== COUNTER : this.playerStrokeAt !== null && now - this.playerStrokeAt > 500
-    if (!big) return
-    pc.aegisRolled = true
-    const e = this.enemy
-    if (e && (e.counter || now - e.start >= e.chargeMs)) return // busy drawing its own spell
-    if (Math.random() >= lerp(0.1, 0.5, s.smart)) return
-    const sp = this.cast('A', 'aegis', this.speed(now))
-    const castMs = sp.chargeMs + sp.drawMs + sp.readyMs
-    // Smart: only if it lands before you'd throw (your pace, or about 1.2 s once readied).
-    const left = r ? 1200 : this.castTimes.length ? pc.since + Math.min(...this.castTimes) - now : 2500
-    if (Math.random() < s.smart && castMs > left) return
-    this.enemy = { ...sp, start: now, ends: now + castMs }
-    this.combat.sign('enemy', 'A', now)
-  }
-
-  // ---- Feints (plans/feints.md) ----
-  /** Your recent feints that baited it, faded by age. */
-  private feints(now: number) {
-    return this.feintScore * 0.5 ** ((now - this.feintAt) / FEINT_HALF_MS)
-  }
-  private addFeint(now: number, d: number) {
-    this.feintScore = Math.max(0, this.feints(now) + d)
-    this.feintAt = now
-  }
-  /** How long you take to draw a counterspell: the middle of your last 3 (a guess until it has seen 2). */
-  private counterMs() {
-    const t = [...this.counterTimes].sort((a, b) => a - b)
-    return t.length >= 2 ? t[Math.floor(t.length / 2)] : COUNTER_GUESS_MS
-  }
-  /** Watches you, as anyone across the arena could: how fast you draw counterspells, which of its spells you
-   *  counter, your throws (real ones make it trust your signs again), and charges you drop after it bit. */
-  private watch(now: number, v: CombatView, prev: { el: string; countered?: boolean } | null, pel: string | null) {
-    const s = this.style
-    const blind = v.shroud.player > 0
-    // Your throws since last time.
-    let threw = false
-    for (const b of v.bolts) {
-      if (b.by !== 'player' || b.reflected || b.id <= this.oppBolt) continue
-      this.oppBolt = b.id
-      threw = true
-      if (b.shape === COUNTER || b.shape === QUICK) {
-        // A real counter: you weren't bluffing, so it trusts the threat a little more again.
-        this.baitCheck = null
-        this.baits = Math.max(0, this.baits - 1)
-      } else if (b.kind !== 'heal') this.addFeint(now, -0.5)
-    }
-    // Your counterspell drawing time: stroke start to readied.
-    const ss = this.combat.strokeSince('player')
-    if (ss !== null) this.oppStroke = ss
-    const r = v.ready.player
-    const rc = r?.shape === COUNTER
-    if (r && rc && !this.oppReadyCounter && !blind) {
-      if (this.oppStroke !== null && now - this.oppStroke < 4000) this.counterTimes = [...this.counterTimes.slice(-2), now - this.oppStroke]
-      if (this.enemy && !this.enemy.counter && r.el === beaterOf(this.enemy.el)) this.lastCountered = this.enemy.el
-    }
-    this.oppReadyCounter = rc
-    // A feint: the charge it was set to counter is gone (dropped, fizzled or switched), with no throw.
-    const stopped = v.silenced.player > 0 || v.locked.player > 0
-    if (prev?.countered && pel !== prev.el && v.charge.player !== 'C' && !threw && !stopped && !blind) {
-      const committed = this.enemy?.counter && this.enemy.vs === prev.el
-      this.addFeint(now, committed ? 1 : 0.5)
-    }
-    // You just fizzled: a quick light into the opening, if it's free.
-    const fz = v.fizzled.player
-    if (fz > 0 && this.oppFizzled === 0 && !this.enemy && !blind && Math.random() < (s.fizzlePunish ?? 0)) {
-      this.quickNext = true
-      this.nextEnemyAt = Math.min(this.nextEnemyAt, now)
-    }
-    this.oppFizzled = fz
-  }
-
-  /** Its counter is out of a target (you dropped or switched): after a beat to notice, it may drop it too.
-   *  Low rungs never do: their counter flies at nothing (a missed interrupt locks them out). */
-  private bailCheck(now: number, v: CombatView) {
-    const e = this.enemy
-    const s = this.style
-    if (!e?.counter || !e.vs || e.bailRolled || !s.bail || v.shroud.player > 0) return
-    const pc = v.charge.player
-    const r = v.ready.player
-    const target = e.vs === 'A' ? pc === 'A' || r?.el === 'A' || v.regen.player : pc === e.vs || r?.el === e.vs
-    if (target) {
-      e.bailAt = undefined
-      return
-    }
-    e.bailAt ??= now + lerp(s.reactMs[0], s.reactMs[1], Math.random()) * 0.45
-    if (now < e.bailAt) return
-    e.bailRolled = true
-    if (Math.random() >= s.bail) return
-    this.enemy = null
-    this.reactAt = null
-    const stroke = now - e.start >= e.chargeMs
-    if (stroke) this.combat.drew('enemy', null, now) // mid-stroke: it fizzles, like yours
-    else this.combat.uncharge('enemy')
-    this.nextEnemyAt = now + (stroke ? FIZZLE_LOCK_MS : 0) + 150
-    // Your feint fizzled you: it goes for the opening.
-    if (v.fizzled.player > 0 && Math.random() < (s.fizzlePunish ?? 0)) {
-      this.quickNext = true
-      this.nextEnemyAt = now + 60
-    }
-  }
-
-  /** A bait: a heavy of an element you can counter (often one you countered before), so you'll want to. */
-  private baitSpell(now: number, sp: number) {
-    if (this.style.moves && !this.style.moves.h) return null
-    const can = this.els.filter((el) => el in BEATS && this.combat.powerOf('player', beaterOf(el), now) >= COUNTER_CUTOFF)
-    if (!can.length) return null
-    const el = can.includes(this.lastCountered) && Math.random() < 0.6 ? this.lastCountered : can[Math.floor(Math.random() * can.length)]
-    this.lastEl = el
-    return this.cast(el, 'h', sp)
-  }
-
-  /** The fight as the AI may read it. */
-  private seen(now: number) {
-    return this.combat.view(now)
-  }
-
-  update(now: number): Snapshot {
-    this.clock = now
-    if (this.running) {
-      this.combat.update(now)
-      this.parryCheck(now)
-      // Your charge, as the fight sees it: the AI may react to a new one.
-      // A combo still being mixed isn't a target yet; once it locks in, it reads as the combo itself
-      // (only a combo counterspell stops it).
-      const sv = this.seen(now)
-      const pel = sv.charge.player === 'C' ? null : sv.charge.player
-      this.watch(now, sv, this.playerCharge, pel)
-      if (!pel) this.playerCharge = null
-      else if (this.playerCharge?.el !== pel) {
-        this.playerCharge = { el: pel, since: now, rollAt: now }
-        this.history = [...this.history.slice(-4), pel]
-        this.favEl[pel] = (this.favEl[pel] ?? 0) + 1
-      }
-      // Knocked down by your Earthquake: its cast stops at once, like yours would.
-      const knocked = this.combat.view(now).knocked.enemy
-      if (knocked !== this.knockedSeen) {
-        this.knockedSeen = knocked
-        if (this.enemy) this.nextEnemyAt = Math.max(this.nextEnemyAt, now + 1000)
-        this.enemy = null
-        this.reactAt = null
-        this.switchTo = null
-      }
-      // Stunned (your counter or Prison landed): whatever it was casting is gone. It starts again
-      // shortly after the stun ends (which can be early: your next hit ends it).
-      if (this.combat.isSilenced('enemy', now)) {
-        this.nextEnemyAt = Math.max(this.nextEnemyAt, now + 300)
-        this.enemy = null
-        this.reactAt = null
-      } else {
-        // Locked out (your interrupt landed, or its own interrupt whiffed): nothing it can do until it ends.
-        if (this.combat.isLocked('enemy', now)) {
-          this.enemy = null
-          this.reactAt = null
-          this.nextEnemyAt = Math.max(this.nextEnemyAt, now + 150)
-        }
-        // Your interrupt landed: its spell fizzled (charge gone). It drops the cast and starts over after the lock.
-        if (this.enemy && !this.combat.chargeOf('enemy') && !this.combat.view(now).ready.enemy) {
-          this.enemy = null
-          this.reactAt = null
-          this.nextEnemyAt = Math.max(this.nextEnemyAt, now + FIZZLE_LOCK_MS + 150 + Math.random() * 250)
-        }
-        // Just silenced you (a jump in your silence): hard and insane go for the opening.
-        const silenceLeft = this.combat.view(now).silenced.player
-        if (silenceLeft > this.lastPlayerSilence + 50) this.unanswered = 0
-        if (this.style.capitalize && silenceLeft > this.lastPlayerSilence + 50) this.punish(now, silenceLeft)
-        this.lastPlayerSilence = silenceLeft
-        this.react(now)
-        this.bailCheck(now, this.seen(now))
-        this.dodge(now, this.seen(now))
-        if (this.baitCheck !== null && now >= this.baitCheck) {
-          this.baits++ // it dodged and you never threw a counter: you were baiting
-          this.baitCheck = null
-        }
-        if (this.switchTo && now >= this.switchTo.at) {
-          if (!this.enemy) this.combat.sign('enemy', this.switchTo.el, now)
-          this.switchTo = null
-        }
-        const v = this.combat.view(now)
-        this.aegisCheck(now, v)
-        this.breakGlacier(now, v)
-        this.releaseCheck(now, v)
-        // Your Aegis is storing (Dec 3): smarter bots hold their next cast to let it fade instead of feeding it.
-        if (!this.enemy && now >= this.nextEnemyAt && v.shield.player > 0 && v.aegisMs.player > 0 && v.aegisStored.player < 1 && this.style.smart >= 0.3 && now - this.waitedArmor > 6000 && Math.random() < lerp(0, 0.7, this.style.smart)) {
-          this.waitedArmor = now
-          this.nextEnemyAt = now + Math.min(v.aegisMs.player + 100, lerp(800, 2500, this.style.smart))
-        }
-        if (!this.enemy && v.doom.enemy > 0) this.nextEnemyAt = Math.min(this.nextEnemyAt, now) // doomed: hurry
-        this.shapeshift(now)
-        // Punisher: you're stunned, locked out or fizzled: it starts its big spell right away.
-        if (!this.enemy && this.cur === 'punisher' && (v.silenced.player > 0 || v.locked.player > 0 || v.fizzled.player > 0 || v.staggered.player > 0)) this.nextEnemyAt = Math.min(this.nextEnemyAt, now)
-        // Counterpuncher: you're charged and it waits for you to commit, holding its own cast (up to ~2.5 s).
-        if (!this.enemy && now >= this.nextEnemyAt && this.cur === 'counter' && this.playerCharge && !(v.doom.enemy > 0)) {
-          this.holdSince ??= now
-          if (now - this.holdSince < (2500 * (this.style.habitStrength ?? 0)) / 0.6) this.nextEnemyAt = now + 200
-        } else if (!this.playerCharge) this.holdSince = null
-        // ?demo (dev only, for recording): it waits until you hit it, then throws one back quickly.
-        if (DEMO) {
-          if (this.enemy) this.demoArmed = false
-          else if (!this.demoArmed && this.demoHp !== null && v.hp.enemy < this.demoHp) {
-            this.demoArmed = true
-            this.nextEnemyAt = now + 350
-          }
-          if (!this.enemy && !this.demoArmed) this.nextEnemyAt = now + 1e9
-          this.demoHp = v.hp.enemy
-        }
-        this.mood(v)
-        this.holdTells(now, v)
-        if (!this.enemy && now >= this.nextEnemyAt) {
-          this.baitNext = false
-          const sp = this.nextSpell(now, v)
-          const drawMs = sp.drawMs * (this.startled ? 0.7 : 1) // Bram, startled awake: a fast one
-          this.startled = false
-          const signs = signsFor(sp.el)
-          // A Lob: pulls back after readying (you see it gather), then throws slower.
-          const pulled = !this.baitNext && canLob(sp.el, sp.shape) && Math.random() < (this.style.lobPct ?? 0) ? LOB_MIN_MS + Math.random() * (LOB_PULL_MS - LOB_MIN_MS) : 0
-          this.enemy = {
-            ...sp,
-            drawMs,
-            start: now,
-            ends: now + sp.chargeMs + drawMs + sp.readyMs + pulled,
-            pulled,
-            signs: signs.slice(1).map((el, i) => ({ at: now + (sp.chargeMs * (i + 1)) / signs.length, el })),
-            bait: this.baitNext,
-          }
-          this.baitNext = false
-          this.combat.sign('enemy', signs[0], now) // from now on it can be countered
-        }
-        const e0 = this.enemy
-        while (e0?.signs?.length && now >= e0.signs[0].at) this.combat.sign('enemy', e0.signs.shift()!.el, now)
-        // Its stroke starts when its drawing does (a combo only once its mix is in and locked), so you see it begin.
-        if (e0 && !e0.signs?.length && now - e0.start >= e0.chargeMs) this.combat.drawing('enemy', now)
-        // In a static pulse a throw would fizzle: hold the spell and throw in the next gap, like you'd have to.
-        if (this.enemy && now >= this.enemy.ends && this.style.read > 0 && this.combat.staticAt('enemy', now) === 'on') this.enemy.ends = now + 30
-        if (this.enemy && now >= this.enemy.ends) {
-          const e = this.enemy
-          this.enemy = null
-          // Nov 25: the wait depends on what it just threw: a light flows into the next cast, a big spell needs a
-          // breath (like a person), plus the usual jitter.
-          const after = e.shape === 'line' ? 0.6 : e.el in COMBO_SHAPE ? 1.4 : e.shape === 'h' ? 1 : 1.2
-          const gap = this.style.every * (this.speed(now) / this.style.speed) * after
-          let beat = this.persona ? this.persona.rhythm(this.handCtx()) : 1 + (Math.random() * 2 - 1) * ENEMY_JITTER
-          if (this.who === 'pebble' && beat > 2) this.startled = true // he nodded off; he'll wake with a jolt
-          if (this.who === 'zealot' && hasTag(e.shape, 'stealth')) beat *= 0.3 // out of the dark, twice in a row
-          if (this.burst > 0 && --this.burst === 0) this.finalPhase = 3
-          this.nextEnemyAt = now + (this.finalPhase === 2 ? 150 : gap * beat)
-          // A setup thrown (any Ice, Frozen Prison, Thermal, Twilight): cash it in, starting now.
-          // Adept and up always do, after a short beat to react (0.6 s at Morwen down to 0.15 s at the top).
-          const setupMs = e.counter || e.shape === QUICK ? 0
-            : e.el === 'I' ? (e.shape === 'line' ? CHILL_MS : CHILL_HEAVY_MS)
-            : e.el === 'thermal' ? THERMAL.chillMs : e.el === 'twilight' ? TWILIGHT_MS : 0
-          const delay = this.style.setupDelay
-          if (setupMs && !this.followUp && delay !== undefined) {
-            this.payoff = { until: now + (e.shape === 'line' ? FLY_MS.light : FLY_MS.heavy) + setupMs }
-            this.nextEnemyAt = now + delay
-          }
-          // A counter doesn't use up its turn: it follows up sooner than usual (not instantly).
-          if (e.counter) {
-            this.nextEnemyAt = Math.min(this.nextEnemyAt, now + gap * (0.4 + Math.random() * 0.2))
-            // Counterpuncher: the punish starts at once.
-            if (this.cur === 'counter') {
-              this.followUp = true
-              this.nextEnemyAt = now + 150
-            }
-          }
-          // Setup: the chill is thrown; the big hit starts now. Spammer: lights come quicker.
-          else if (this.followUp) this.nextEnemyAt = now
-          else if (this.cur === 'spammer' && e.shape === 'line') this.nextEnemyAt = now + (this.nextEnemyAt - now) * 0.3
-          // The same rules as yours: draw (unless it's a quick interrupt), then push.
-          if (e.shape !== QUICK) this.combat.drew('enemy', e.shape, now)
-          if (this.combat.push('enemy', now, e.pulled ?? 0) === 'ok' && e.shape === 'veil') {
-            this.followBig = true
-            this.nextEnemyAt = Math.min(this.nextEnemyAt, now + 300) // use the Shroud while it lasts
-          }
-        }
-      }
-      const vv = this.combat.view(now)
-      if (!this.lowSaid && vv.hp.enemy / vv.maxHp.enemy < 0.3) {
-        this.lowSaid = true
-        this.bark('low', now)
-      }
-      if (this.combat.winner) {
-        this.running = false
-        this.enemy = null
-        this.bark(this.combat.winner === 'enemy' ? 'win' : 'lose', now)
-      }
-    }
-    return { ...hideShrouded(this.combat.view(now)), enemyCast: this.enemyView(now), running: this.running, hint: this.running ? this.hint(now) : null, say: this.said }
-  }
 }
 
 // ---- Training dummy: infinite health. Attacks on: it throws random spells at you (you can't be hurt
@@ -1739,39 +195,22 @@ export function dummyPick(pool: string[], shrouded: boolean): [string, string] {
   const from = attacks.length ? attacks : pool
   return from[Math.floor(Math.random() * from.length)].split(':') as [string, string]
 }
-export class DummyArena implements Arena {
-  cls: ClassId = 'elementalist' // your class (takes effect on reset)
-  lesson = false // the Summoner lesson: familiars don't tire (takes effect on reset)
-  /** Lessons and the tutorial: familiars don't tire or die, starting now. */
-  setLesson(on: boolean) {
-    this.lesson = on
-    this.combat.ageless = on
-  }
-  private combat = new Combat({ dummy: true, trainee: true })
-  attacking = false
+/** A spell to cast, and the hand move that throws it (missing = a push). */
+export type Cast = { el: string; shape: string; how?: 'push' | 'pull' | 'drop' | 'intercept' }
+/** You against one opponent that casts whatever pick() says, at a set pace: the training dummy and the bots (bots.ts). */
+export abstract class SoloArena implements Arena {
+  protected combat = new Combat()
   castPct = 100 // cast time, as a share of the default (charge + draw + ready); 50 = twice as fast
   spellPct: Record<string, number> = {} // each spell's own speed % ("el:shape", missing = 100); castPct scales on top
   gapMs = DUMMY_EVERY_MS // time between casts
-  pool: string[] = [] // spells it may throw, as "element:shape" (set by the page)
-  parryPct = 0 // chance it parries a spell thrown at it (always on time)
   pullPct = 0 // chance it pulls back a heavy or bigger (a Lob: pulls back pullMs, then throws)
   pullMs = 0 // how long a Lob's pull lasts (0 = random, LOB_MIN_MS..LOB_PULL_MS)
-  private parrySeen = new Set<number>()
-  private enemy: EnemyCast | null = null
-  private nextEnemyAt = 0
+  protected enemy: (EnemyCast & { how?: Cast['how'] }) | null = null
+  protected nextEnemyAt = 0
+  /** Its next spell (null = nothing to cast). */
+  protected abstract pick(now: number): Cast | null
+  abstract update(now: number): Snapshot
 
-  reset() {
-    this.combat = new Combat({ dummy: true, trainee: true, cls: this.cls })
-    this.combat.ageless = this.lesson
-    this.enemy = null
-    this.nextEnemyAt = performance.now() + 1000
-  }
-  setAttacking(on: boolean) {
-    this.attacking = on
-    this.enemy = null
-    this.combat.clearCast('enemy') // stopped mid-cast: its charge and drawing go too (they used to stay up)
-    this.nextEnemyAt = performance.now() + 1000
-  }
   sign(el: string) {
     this.combat.sign('player', el, performance.now())
   }
@@ -1799,45 +238,36 @@ export class DummyArena implements Arena {
   parry() {
     this.combat.parry('player', performance.now())
   }
-  poison = false // Dec 16: the tutorial's Hasten step keeps the dummy poisoned
-  bomb = false // ...and its Verdict steps keep a Hex Bomb on it
-  /** Dec 16, the tutorial: `on` = power and familiar life really drain (steps about them); off = they hold, refilled. */
-  drain(on: boolean) {
-    this.combat.ageless = !on && this.lesson
-    if (!on) this.combat.refill('player')
-  }
-  update(now: number): Snapshot {
-    if (this.poison) this.combat.lessonPoison('enemy', 'player', now)
-    if (this.bomb) this.combat.lessonBomb('enemy', 'player', now)
-    this.combat.update(now)
-    dummyParry(this.combat, ['enemy'], this.parryPct, this.parrySeen, now)
-    if (this.attacking) {
-      // Interrupted (or knocked down): its spell is gone; it starts over after the silence.
-      if (this.enemy && (this.combat.isSilenced('enemy', now) || !this.combat.chargeOf('enemy'))) {
-        this.enemy = null
-        this.nextEnemyAt = now + this.gapMs / 2
-      }
-      if (!this.enemy && this.pool.length && now >= this.nextEnemyAt && !this.combat.isSilenced('enemy', now)) {
-        const [el, shape] = dummyPick(this.pool, this.combat.view(now).shroud.enemy > 0)
-        const sp = dummySpell(el, shape, ((this.spellPct[`${el}:${shape}`] ?? 100) * this.castPct) / 10000)
-        const signs = signsFor(el) // a combo: C, then its two letters right after, then it draws
-        const pulled = canLob(el, shape) && Math.random() * 100 < this.pullPct ? this.pullMs || LOB_MIN_MS + Math.random() * (LOB_PULL_MS - LOB_MIN_MS) : 0
-        this.enemy = { ...sp, start: now, ends: now + sp.chargeMs + sp.drawMs + sp.readyMs + pulled, signs: signTimes(sp, signs, now), pulled }
-        this.combat.sign('enemy', signs[0], now)
-      }
-      const e = this.enemy
-      while (e?.signs?.length && now >= e.signs[0].at) this.combat.sign('enemy', e.signs.shift()!.el, now)
-      if (e) this.combat.drawing('enemy', now)
-      if (e && now >= e.ends) {
-        this.enemy = null
-        this.nextEnemyAt = now + this.gapMs * (1 + (Math.random() * 2 - 1) * ENEMY_JITTER)
-        this.combat.drew('enemy', e.shape, now)
-        this.combat.push('enemy', now, e.pulled ?? 0)
-      }
+  /** One tick of its casting: starts the next spell, signs, draws and throws it. */
+  protected castNext(now: number) {
+    // Interrupted (or knocked down): its spell is gone; it starts over after the silence.
+    if (this.enemy && (this.combat.isSilenced('enemy', now) || !this.combat.chargeOf('enemy'))) {
+      this.enemy = null
+      this.nextEnemyAt = now + this.gapMs / 2
     }
-    return { ...hideShrouded(this.combat.view(now)), enemyCast: this.enemyView(now), running: true }
+    if (!this.enemy && now >= this.nextEnemyAt && !this.combat.isSilenced('enemy', now)) {
+      const c = this.pick(now)
+      if (!c) return
+      const { el, shape, how } = c
+      const sp = dummySpell(el, shape, ((this.spellPct[`${el}:${shape}`] ?? 100) * this.castPct) / 10000)
+      const signs = signsFor(el) // a combo: C, then its two letters right after, then it draws
+      const pulled = canLob(el, shape) && Math.random() * 100 < this.pullPct ? this.pullMs || LOB_MIN_MS + Math.random() * (LOB_PULL_MS - LOB_MIN_MS) : 0
+      this.enemy = { ...sp, start: now, ends: now + sp.chargeMs + sp.drawMs + sp.readyMs + pulled, signs: signTimes(sp, signs, now), pulled, how }
+      this.combat.sign('enemy', signs[0], now)
+    }
+    const e = this.enemy
+    while (e?.signs?.length && now >= e.signs[0].at) this.combat.sign('enemy', e.signs.shift()!.el, now)
+    if (e) this.combat.drawing('enemy', now)
+    if (e && now >= e.ends) {
+      this.enemy = null
+      this.nextEnemyAt = now + this.gapMs * (1 + (Math.random() * 2 - 1) * ENEMY_JITTER)
+      this.combat.drew('enemy', e.shape, now)
+      if (e.how === 'intercept') this.combat.packCommand('enemy', 'intercept', now)
+      else if (e.how === 'pull' || e.how === 'drop') this.combat.enchanterCommand('enemy', e.how, now)
+      else this.combat.push('enemy', now, e.pulled ?? 0)
+    }
   }
-  private enemyView(now: number): OppCast | null {
+  protected enemyView(now: number): OppCast | null {
     const e = this.enemy
     if (!e) return null
     const t = now - e.start
@@ -1854,4 +284,52 @@ export class DummyArena implements Arena {
       pull: e.pulled && now > e.ends - e.pulled ? Math.min(1, (now - (e.ends - e.pulled)) / LOB_PULL_MS) : undefined,
     }
   }
+}
+export class DummyArena extends SoloArena {
+  cls: ClassId = 'elementalist' // your class (takes effect on reset)
+  lesson = false // the Summoner lesson: familiars don't tire (takes effect on reset)
+  /** Lessons and the tutorial: familiars don't tire or die, starting now. */
+  setLesson(on: boolean) {
+    this.lesson = on
+    this.combat.ageless = on
+  }
+  protected combat = new Combat({ dummy: true, trainee: true })
+  attacking = false
+  pool: string[] = [] // spells it may throw, as "element:shape" (set by the page)
+  parryPct = 0 // chance it parries a spell thrown at it (always on time)
+  private parrySeen = new Set<number>()
+
+  protected pick(now: number): Cast | null {
+    if (!this.pool.length) return null
+    const [el, shape] = dummyPick(this.pool, this.combat.view(now).shroud.enemy > 0)
+    return { el, shape }
+  }
+  reset() {
+    this.combat = new Combat({ dummy: true, trainee: true, cls: this.cls })
+    this.combat.ageless = this.lesson
+    this.enemy = null
+    this.nextEnemyAt = performance.now() + 1000
+  }
+  setAttacking(on: boolean) {
+    this.attacking = on
+    this.enemy = null
+    this.combat.clearCast('enemy') // stopped mid-cast: its charge and drawing go too (they used to stay up)
+    this.nextEnemyAt = performance.now() + 1000
+  }
+  poison = false // Dec 16: the tutorial's Hasten step keeps the dummy poisoned
+  bomb = false // ...and its Verdict steps keep a Hex Bomb on it
+  /** Dec 16, the tutorial: `on` = power and familiar life really drain (steps about them); off = they hold, refilled. */
+  drain(on: boolean) {
+    this.combat.ageless = !on && this.lesson
+    if (!on) this.combat.refill('player')
+  }
+  update(now: number): Snapshot {
+    if (this.poison) this.combat.lessonPoison('enemy', 'player', now)
+    if (this.bomb) this.combat.lessonBomb('enemy', 'player', now)
+    this.combat.update(now)
+    dummyParry(this.combat, ['enemy'], this.parryPct, this.parrySeen, now)
+    if (this.attacking) this.castNext(now)
+    return { ...hideShrouded(this.combat.view(now)), enemyCast: this.enemyView(now), running: true }
+  }
+
 }

@@ -35,7 +35,7 @@ export const SUMMON_SIGN_DESC: Record<string, { name: string; img: string; cue: 
   ward: { name: 'I Love You', img: '/hands/sign-ily.png', cue: 'Thumb, index and pinky out, middle and ring folded down' }, // Dec 16: was the Pinch, too close to Blight and Veil
   time: { name: 'F', img: '/asl/F.png', cue: 'Thumb and index in a circle, the other three fingers up' },
   fury: { name: 'W', img: '/asl/W.png', cue: 'Index, middle and ring fingers straight up' },
-  veil: { name: 'E', img: '/asl/E.png', cue: 'Fingertips curled down to rest on your tucked thumb' }, // Dec 16: was U Thumb
+  veil: { name: 'E', img: '/asl/E.png', cue: 'Start with an open hand, then curl your fingertips down onto your tucked thumb' }, // Dec 16: was U Thumb
   verdict: { name: 'One', img: '/hands/asl-one.png', cue: 'Index finger straight up, thumb held against the curled fingers' },
 }
 /** The picture of a sign: a Summoner charge's own hand, an Enchanter charge's ASL letter, or an ASL letter. */
@@ -161,9 +161,9 @@ export const ENCHANTER_SHAPE: Record<EnchanterId, string> = {
 
 export const isEnchanterCharge = (el: string): el is EnchanterId => el in ENCHANTER_SHAPE
 
-/** What an Enchanter charge can cast: its signature rune, or a fast line (Light Hex / Blood Rage / Detonate). */
+/** What an Enchanter charge can cast: its signature rune. Verdict also takes a line (Detonate). */
 export const enchanterShapes = (el: string): string[] =>
-  isEnchanterCharge(el) ? ['line', ENCHANTER_SHAPE[el]] : []
+  isEnchanterCharge(el) ? (el === 'verdict' ? ['line', ENCHANTER_SHAPE[el]] : [ENCHANTER_SHAPE[el]]) : []
 
 const ENCH_CURSE_NAME: Record<EnchanterId, string> = {
   blight: 'Blight',
@@ -174,10 +174,9 @@ const ENCH_CURSE_NAME: Record<EnchanterId, string> = {
   verdict: 'Execute',
 }
 export const enchanterName = (el: string, shape: string) =>
-  isEnchanterCharge(el) ? (shape === 'line' ? (el === 'verdict' ? 'Detonate' : 'Light Hex') : ENCH_CURSE_NAME[el]) : el
+  isEnchanterCharge(el) ? (shape === 'line' ? 'Detonate' : ENCH_CURSE_NAME[el]) : el
 
 export const ENCH = {
-  LIGHT_DMG: 14, // Dec 15 buff (was 11; main hits about +25%)
   BLIGHT_HIT: 17,
   BLIGHT_TICK: 1,
   BLIGHT_TICKS: 20, // Dec 15: 20 poison over 10 s, and the curse lasts exactly as long (6 s was too short to stack for Execute)
@@ -230,8 +229,8 @@ export interface FamiliarView {
 }
 
 /** Per-class metadata so UI and menus don't switch on class id strings. */
-export const CLASS_META: Record<ClassId, { name: string }> = {
-  elementalist: { name: 'Elementalist' },
-  summoner: { name: 'Summoner' },
-  enchanter: { name: 'Enchanter' },
+export const CLASS_META: Record<ClassId, { name: string; color: string; sign: string }> = {
+  elementalist: { name: 'Elementalist', color: '#ff8a4a', sign: '/asl/F.png' },
+  summoner: { name: 'Summoner', color: '#9a86ff', sign: '/hands/sign-horns.png' },
+  enchanter: { name: 'Enchanter', color: '#7be06b', sign: '/hands/sign-ily.png' },
 }

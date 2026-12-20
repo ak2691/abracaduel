@@ -63,50 +63,8 @@ export function setPushGrowth(v: number) {
 }
 
 
-// 3D spell flight trails: Clean (default, low clutter for 2v2/3v3), Full (dense particles), or Off (no flight trails).
-export type TrailSetting = 'clean' | 'full' | 'off'
-const TRAILS_KEY = 'spells-trails'
-let trailSetting: TrailSetting = (() => {
-  try {
-    const v = localStorage.getItem(TRAILS_KEY)
-    return v === 'full' || v === 'off' ? v : 'clean'
-  } catch {
-    return 'clean'
-  }
-})()
-export const getTrailSetting = () => trailSetting
-export function setTrailSetting(v: TrailSetting) {
-  trailSetting = v
-  try {
-    localStorage.setItem(TRAILS_KEY, v)
-  } catch {
-    /* not saved */
-  }
-}
-// 3D effect particles (Dec 12): how many particles every spell effect draws. High is the full look; Low thins
-// them for slower devices or calmer fights.
-export type ParticleSetting = 'low' | 'medium' | 'high'
-const PARTICLES_KEY = 'spells-particles'
-let particleSetting: ParticleSetting = (() => {
-  try {
-    const v = localStorage.getItem(PARTICLES_KEY)
-    return v === 'low' || v === 'medium' ? v : 'high'
-  } catch {
-    return 'high'
-  }
-})()
-export const getParticleSetting = () => particleSetting
-export function setParticleSetting(v: ParticleSetting) {
-  particleSetting = v
-  try {
-    localStorage.setItem(PARTICLES_KEY, v)
-  } catch {
-    /* not saved */
-  }
-}
-
 // Dec 17: an on-screen frame counter in fights. 'fps': just the frame rate; 'full': where the time goes
-// (3D, page, hand tracking). ?fps in the address still forces 'full' (perfStats.ts).
+// (page, hand tracking). ?fps in the address still forces 'full' (perfStats.ts).
 export type FpsSetting = 'off' | 'fps' | 'full'
 export const FPS_KEY = 'spells-fps'
 export function loadFpsSetting(): FpsSetting {
@@ -125,22 +83,24 @@ export function saveFpsSetting(v: FpsSetting) {
   }
 }
 
-// Dec 17: the arena's frame rate. 60 is the full rate; 30 draws every other screen frame, leaving the GPU to hand
-// tracking (phones share one chip between the two). Read live every frame.
-export type FrameCap = 60 | 30
-const FRAME_CAP_KEY = 'spells-frame-cap'
-let frameCap: FrameCap = (() => {
+// Dec 18: where the power chips sit during a fight (left rail, right rail, or bottom center).
+export type PowerPos = 'left' | 'right' | 'bottom'
+const POWER_POS_KEY = 'spells-power-pos'
+let powerPos: PowerPos = (() => {
   try {
-    return localStorage.getItem(FRAME_CAP_KEY) === '30' ? 30 : 60
+    const v = localStorage.getItem(POWER_POS_KEY)
+    return v === 'left' || v === 'right' || v === 'bottom' ? v : 'bottom'
   } catch {
-    return 60
+    return 'bottom'
   }
 })()
-export const getFrameCap = () => frameCap
-export function setFrameCap(v: FrameCap) {
-  frameCap = v
+if (typeof document !== 'undefined') document.documentElement.dataset.powerPos = powerPos
+export const getPowerPos = () => powerPos
+export function setPowerPos(v: PowerPos) {
+  powerPos = v
+  if (typeof document !== 'undefined') document.documentElement.dataset.powerPos = v
   try {
-    localStorage.setItem(FRAME_CAP_KEY, String(v))
+    localStorage.setItem(POWER_POS_KEY, v)
   } catch {
     /* not saved */
   }
@@ -210,24 +170,41 @@ export function saveDummyClass(cls: ClassId) {
   }
 }
 
+const ONLINE_CLASS_KEY = 'spells-online-class' // the class you queue and join rooms with
+export function loadOnlineClass(): ClassId {
+  try {
+    const v = localStorage.getItem(ONLINE_CLASS_KEY)
+    return v === 'summoner' || v === 'enchanter' ? v : 'elementalist'
+  } catch {
+    return 'elementalist'
+  }
+}
+export function saveOnlineClass(cls: ClassId) {
+  try {
+    localStorage.setItem(ONLINE_CLASS_KEY, cls)
+  } catch {
+    /* not saved */
+  }
+}
+
 const DUMMY_PACE_KEY = 'spells-dummy-pace'
 export const CAST_PCT = { min: 50, max: 200 }
 export const GAP_MS = { min: 500, max: 8000, def: 2600 }
 // spellPct (Nov 26): each spell's own speed, % of its default cast ("el:shape" keys; missing = 100). castPct then
-// scales every spell on top. template: the tower wizard whose speeds were applied (cleared by a manual edit).
+// scales every spell on top.
 export const SPELL_PCT = { min: 25, max: 300 }
-export type DummyPace = { castPct: number; gapMs: number; parryPct: number; pullPct?: number; pullMs?: number; spellPct: Record<string, number>; template: string | null }
+export type DummyPace = { castPct: number; gapMs: number; parryPct: number; pullPct?: number; pullMs?: number; spellPct: Record<string, number> }
 const cleanSpellPct = (v: unknown): Record<string, number> =>
   v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'number').map(([k, x]) => [k, Math.min(SPELL_PCT.max, Math.max(SPELL_PCT.min, x as number))])) : {}
 export function loadDummyPace(): DummyPace {
   try {
     const v = JSON.parse(localStorage.getItem(DUMMY_PACE_KEY) ?? 'null')
     if (v && typeof v.castPct === 'number' && typeof v.gapMs === 'number')
-      return { castPct: Math.min(CAST_PCT.max, Math.max(CAST_PCT.min, v.castPct)), gapMs: Math.min(GAP_MS.max, Math.max(GAP_MS.min, v.gapMs)), parryPct: typeof v.parryPct === 'number' ? Math.min(100, Math.max(0, v.parryPct)) : 0, pullPct: typeof v.pullPct === 'number' ? Math.min(100, Math.max(0, v.pullPct)) : 0, pullMs: typeof v.pullMs === 'number' && v.pullMs >= 250 ? Math.min(1000, v.pullMs) : 0, spellPct: cleanSpellPct(v.spellPct), template: typeof v.template === 'string' ? v.template : null }
+      return { castPct: Math.min(CAST_PCT.max, Math.max(CAST_PCT.min, v.castPct)), gapMs: Math.min(GAP_MS.max, Math.max(GAP_MS.min, v.gapMs)), parryPct: typeof v.parryPct === 'number' ? Math.min(100, Math.max(0, v.parryPct)) : 0, pullPct: typeof v.pullPct === 'number' ? Math.min(100, Math.max(0, v.pullPct)) : 0, pullMs: typeof v.pullMs === 'number' && v.pullMs >= 250 ? Math.min(1000, v.pullMs) : 0, spellPct: cleanSpellPct(v.spellPct) }
   } catch {
     /* fall through */
   }
-  return { castPct: 100, gapMs: GAP_MS.def, parryPct: 0, spellPct: {}, template: null }
+  return { castPct: 100, gapMs: GAP_MS.def, parryPct: 0, spellPct: {} }
 }
 export function saveDummyPace(p: DummyPace) {
   try {
@@ -237,14 +214,14 @@ export function saveDummyPace(p: DummyPace) {
   }
 }
 
-// Training dummy aids: show the element that counters its charge, and the parry timing rings.
+// Training dummy aid: the parry timing rings.
 const DUMMY_AIDS_KEY = 'spells-dummy-aids'
-export type DummyAids = { hint: boolean; parryTimer: boolean }
+export type DummyAids = { parryTimer: boolean }
 export function loadDummyAids(): DummyAids {
   try {
-    return { hint: false, parryTimer: true, ...JSON.parse(localStorage.getItem(DUMMY_AIDS_KEY) ?? '{}') }
+    return { parryTimer: true, ...JSON.parse(localStorage.getItem(DUMMY_AIDS_KEY) ?? '{}') }
   } catch {
-    return { hint: false, parryTimer: true }
+    return { parryTimer: true }
   }
 }
 export function saveDummyAids(a: DummyAids) {
@@ -254,24 +231,6 @@ export function saveDummyAids(a: DummyAids) {
     /* not saved */
   }
 }
-
-/** Practice opponents' lines (speech bubbles): on unless turned off in the menu. */
-const CHATTER_KEY = 'spells-chatter'
-export function loadChatter() {
-  try {
-    return localStorage.getItem(CHATTER_KEY) !== '0'
-  } catch {
-    return true
-  }
-}
-export function saveChatter(on: boolean) {
-  try {
-    localStorage.setItem(CHATTER_KEY, on ? '1' : '0')
-  } catch {
-    /* not saved */
-  }
-}
-
 
 export function loadDummyAlly() {
   try {
@@ -304,3 +263,4 @@ export function saveGuideDone() {
     /* not saved */
   }
 }
+

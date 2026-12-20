@@ -1,5 +1,5 @@
 // Shared combat constants, types, and pure timing helpers (re-exported by combat.ts).
-import { COMBO_CHARGES, COUNTER, COUNTERS_ON, PUNCHES, QUICK } from './spells'
+import { COMBO_CHARGES, COUNTER, COUNTERS_ON, QUICK } from './spells'
 import { SUMMON_CHARGES, type ClassId, type FamiliarId, type FamiliarView, type Stance } from './classes'
 
 export const MAX_HP = 350
@@ -61,14 +61,15 @@ export const SIG_HIT: Record<string, number> = { flame: 32, cage: 24, zigzag7: 2
 export const COMBO_HIT: Record<string, number> = { magma: MAGMA[0], storm: STORM.hit, glacier: GLACIER_DMG, steam: STEAM_HIT, thermal: THERMAL.hit, plasma: PLASMA.hit, sunfire: SUNFIRE[0], grave: GRAVE.hit }
 export const PARRY_HINT_MS = 300
 export const PARRY_POWER = 'P'
-export const POWER_STEP = 0.3
-export const POWER_FLOOR = 0.25
-export const POWER_DECAY_MS = 10000
+// Dec 18: 4-pip power system (1 pip = 25%, 0.5 pip = 12.5%, 0 min, +0.5 pip every 4s = +1 pip every 8s).
+export const POWER_STEP = 0.25
+export const POWER_FLOOR = 0
+export const POWER_DECAY_MS = 8000
 export const PECK_TICK_MS = 1000
 export const POWER_MAX_STEPS = (1 - POWER_FLOOR) / POWER_STEP
-export const STATIC_CUTOFF = 0.7
-export const QUAKE_CUTOFF = COUNTERS_ON ? 1 : 0.7
-export const COUNTER_CUTOFF = 0.7
+export const STATIC_CUTOFF = 0.75
+export const QUAKE_CUTOFF = COUNTERS_ON ? 1 : 0.75
+export const COUNTER_CUTOFF = 0.75
 export const STUN_MIN_MS = 500
 export const GROUNDED_MS = { light: 1500, heavy: 3000, quake: 4000 }
 export const COUNTER_DRAIN = 1
@@ -138,12 +139,6 @@ export const ARC_FLY = 1.75
 export const ARC_PARRY_MS = 75
 
 export const flyMs = (shape: string, tier: keyof typeof FLY_MS, el: string) => (shape === COUNTER ? 240 : shape === QUICK ? 160 : el in COMBO_CHARGES ? COMBO_FLY_MS : FLY_MS[tier])
-export function flightOf(el: string, shape: string) {
-  if (el === 'glacier') return GLACIER_MS
-  const p = PUNCHES.indexOf(shape)
-  const tier: keyof typeof FLY_MS = p === 0 || shape === QUICK ? 'light' : p === 1 || shape === COUNTER || el === 'A' || !shape ? 'heavy' : 'signature'
-  return flyMs(shape, tier, el)
-}
 export const parryMs = (b: Pick<Bolt, 'tier' | 'el' | 'reflected'> & { lobK?: number; arc?: boolean }) => {
   if (b.reflected || b.el === 'dragon') return PARRY_WINDOW_MS
   const base = b.el in COMBO_CHARGES ? PARRY_WINDOWS.combo : PARRY_WINDOWS[b.tier]
@@ -259,6 +254,7 @@ export interface CombatView {
   mix: Record<Fid, string[]>
   ready: Record<Fid, { el: string; shape: string } | null>
   fizzled: Record<Fid, number>
+  dry?: Record<Fid, number> // fizzled because they threw without enough power (ms left)
   staggered: Record<Fid, number>
   locked: Record<Fid, number>
   recover: Record<Fid, number>

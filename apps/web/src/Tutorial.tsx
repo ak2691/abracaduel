@@ -7,7 +7,7 @@ import { loadGuideDone, saveGuideDone } from './settings'
 import { COMBO, COMBOS_ON, COMBO_SHAPE, COUNTER, COUNTERS_ON, MAGIC_ON, FORMS, SIGNATURE, chargeInfo, isMixCounter, signsFor, spellName } from './spells'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
 import type { Snapshot } from './battle'
-import { ENCH, PACK_MAX, STANCE, STANCE_NAME, BITE, BLAST, BREATH_CURVE, BREATH_MS, DUST_DMG, DUST_HEAL, DUST_MAX, INTERCEPT_MS, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, PACK, PECK, PECK_DRAIN, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, STANCE_SHAPE, isEnchanterCharge, isFamiliar, signImg, summonName, summonShapes, type ClassId } from './classes'
+import { CLASS_META, ENCH, PACK_MAX, STANCE, STANCE_NAME, BITE, BLAST, BREATH_CURVE, BREATH_MS, DUST_DMG, DUST_HEAL, DUST_MAX, INTERCEPT_MS, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, PACK, PECK, PECK_DRAIN, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, STANCE_SHAPE, isEnchanterCharge, isFamiliar, signImg, summonName, summonShapes, type ClassId } from './classes'
 import { AEGIS_HP, AEGIS_BREAK, BLESS, COUNTER_SILENCE_MS, DOOM_DMG, DOOM_MS, GLACIER_MS, GRAVE, GROUNDED_MS, LOB_DMG, MAGMA, PARRY_WINDOWS, PLASMA, QUAKE_CUTOFF, REGEN, SHROUD_MS, SOAK, STEAM_SOAK, STORM, SUNFIRE, THERMAL, TIDAL_HEAL, TIDAL_WASH_CUTOFF, TWILIGHT_EXPOSE, TWILIGHT_GUARD, TWILIGHT_MS, canLob, lobDmg } from './combat'
 import type { Hand } from './recognition'
 
@@ -47,7 +47,7 @@ const TIPS: Record<string, string> = {
   'fairy bowtie': `Dusts them, up to ${DUST_MAX}. Only gems, ordered attacks, Golem stone or Dragon blast set it off (+${DUST_DMG} dmg & +${DUST_HEAL} HP each).`,
   'fairy line': 'Adds 1 dust right away.',
   'pack line': `Push forward: Rally. Every familiar acts now (empty slots send a Gem poke).`,
-  'pack aegis': `Pull your hand back: Intercept. Your familiars stand in front of you and take the next direct hit, for up to ${secs(INTERCEPT_MS)}.`,
+  'pack aegis': `Pull your hand back: Intercept. Your familiars stand in front of you and block the next direct hit and its effects, for up to ${secs(INTERCEPT_MS)}.`,
   'raven zed': `Pecks for ${PECK} and drains ${pct(PECK_DRAIN)} of all their power a second for ${PECK_TICKS} seconds.`,
   'raven line': `A ring around it means its order cancels the spell they're casting. It takes ${secs(STRIKE_MS)} to come back.`,
   'wolf h': `${STANCE_NAME.wolf[1]}: stops biting on its own and bites whoever hits you, for ${STANCE.guardBite}. Each flip costs ${pct(STANCE.flipCost)} of its life.`,
@@ -125,19 +125,19 @@ const ELEMENTALIST_BASICS: Chapter = {
   color: '#ff9f1c',
   guided: true,
   steps: [
-    said({ kind: 'hands', title: 'Show your hands' }, "Hi! In this game you cast spells with your hands. Your {sign} hand signs and your {draw} hand draws, so hold both up where the camera sees them", 'wizard'),
-    talk("Good! When you're done reading, close both fists to move on to the next step. Try it now", 'wizard'),
+    said({ kind: 'hands', title: 'Show your hands' }, "Hi! In this game you cast spells with your hands. Your {sign} hand signs and your {draw} hand draws, so hold both up where the camera sees them"),
+    talk("Good! When you're done reading, close both fists to move on to the next step. Try it now"),
     talk("That's the training dummy's health. In a real fight, bring it to zero to win", 'hp-foe'),
     talk('And this is yours. If it hits zero, you lose', 'hp-me'),
-    said(spell('F', 'line', 'Cast a light attack'), 'Every spell is a sign, a drawing, then a push. Start with a light Fire attack', 'foe', true),
-    talk("Each cast uses some of that element's power, shown down here. Lower power hits softer", 'power', true),
+    said(spell('F', 'line', 'Cast a light attack'), 'Every spell is a sign, a drawing, then a push. Start with a light Fire attack', undefined, true),
+    talk("Each cast uses some of that element's power. The four marks around its sign show what's left, and lower power hits softer", 'power', true),
     talk('Power comes back on its own over time. Mixing elements keeps every hit strong', 'power', true),
-    said(spell('E', 'h', 'Cast a heavy attack', 'Heavies hit harder.'), 'Heavies take longer to draw and hit harder. Try Earth', 'foe'),
-    said(spell('F', 'flame', 'Cast a signature', 'Signatures hit hardest.'), "Each element's signature is its strongest drawing", 'foe'),
+    said(spell('E', 'h', 'Cast a heavy attack', 'Heavies hit harder.'), 'Heavies take longer to draw and hit harder. Try Earth'),
+    said(spell('F', 'flame', 'Cast a signature', 'Signatures hit hardest.'), "Each element's signature is its strongest drawing"),
     ...(COMBOS_ON ? [spell('magma', 'volcano', 'Cast a combo')] : []),
-    talk('When a spell is about to hit you, the ring around your wizard turns white', 'ring'),
-    said({ kind: 'parry', title: 'Parry a spell' }, "Push both open hands at the camera while it's white. It's a short window, so watch closely", 'ring'),
-    talk('A parry sends the spell back at them. Next up, the Summoner', 'wizard'),
+    talk('When a spell flies at you, a ring closes in on your side. It turns white just before the hit'),
+    said({ kind: 'parry', title: 'Parry a spell' }, "Push both open hands at the camera while it's white. It's a short window, so watch closely"),
+    talk('A parry sends the spell back at them. Next up, the Summoner'),
   ],
 }
 const SUMMONER_BASICS: Chapter = {
@@ -146,17 +146,17 @@ const SUMMONER_BASICS: Chapter = {
   color: '#9a86ff',
   guided: true,
   steps: [
-    talk('Summoners call familiars that fight on their own while you keep casting', 'wizard'),
-    said(spell('wolf', SUMMON_SHAPE.wolf, 'Summon a familiar'), 'Call the Wolf. It bites by itself', 'wizard', true),
-    talk('Your familiars show down here. Its number is its life, and it runs down over time', 'power', true),
+    talk('Summoners call familiars that fight on their own while you keep casting'),
+    said(spell('wolf', SUMMON_SHAPE.wolf, 'Summon a familiar'), 'Call the Wolf. It bites by itself', undefined, true),
+    talk('A familiar takes the place of its sign. The line around it is its life, and it runs down over time', 'power', true),
     talk('A familiar on its own fades slower. Hits on you wear it down too', 'power', true),
-    said(spell('wolf', 'line', 'Order your familiar'), `Sign Claw again, then draw a line: the Wolf bites right now. Each order costs ${pct(LIFE_ORDER)} of its life`, 'foe', true),
-    ...(STANCE.on ? [said(spell('wolf', STANCE_SHAPE, 'Switch its stance'), `${TIPS['wolf h']} The same sign and H flips it back`, 'wizard')] : []),
-    said(spell('golem', SUMMON_SHAPE.golem, 'Summon a second familiar'), 'Call the Golem. Its stone blocks part of the next hit on you', 'wizard'),
+    said(spell('wolf', 'line', 'Order your familiar'), `Sign Claw again, then draw a line: the Wolf bites right now. Each order costs ${pct(LIFE_ORDER)} of its life`, undefined, true),
+    ...(STANCE.on ? [said(spell('wolf', STANCE_SHAPE, 'Switch its stance'), `${TIPS['wolf h']} The same sign and H flips it back`)] : []),
+    said(spell('golem', SUMMON_SHAPE.golem, 'Summon a second familiar'), 'Call the Golem. Its stone blocks part of the next hit on you'),
     said(spell('fairy', SUMMON_SHAPE.fairy, 'Call a third familiar'), `Only ${PACK_MAX} fit. Call the Fairy and watch it take the place of the one with the least life`, 'power'),
-    said(spell(PACK, 'line', 'Pack: Rally'), 'Pack commands them all. Push it for Rally: every familiar acts at once', 'foe'),
-    said(spell(PACK, 'aegis', 'Pack: Intercept'), "The dummy is throwing rocks now. Pull Pack for Intercept, and your familiars block the next one for you", 'wizard'),
-    talk('Next up, the Enchanter', 'wizard'),
+    said(spell(PACK, 'line', 'Pack: Rally'), 'Pack commands them all. Push it for Rally: every familiar acts at once'),
+    said(spell(PACK, 'aegis', 'Pack: Intercept'), "The dummy is throwing rocks now. Pull Pack for Intercept, and your familiars block the next one for you"),
+    talk('Next up, the Enchanter'),
   ],
 }
 const ENCHANTER_BASICS: Chapter = {
@@ -165,15 +165,15 @@ const ENCHANTER_BASICS: Chapter = {
   color: '#b58cff',
   guided: true,
   steps: [
-    talk('Enchanters curse the foe and buff themselves, then cash the curses in', 'wizard'),
-    said({ ...spell('blight', 'tri_down', 'Apply a curse to them'), expect: 'Blight' } as Step, 'Push a rune to curse them. Blight poisons them and halves their healing', 'foe'),
+    talk('Enchanters curse the foe and buff themselves, then cash the curses in'),
+    said({ ...spell('blight', 'tri_down', 'Apply a curse to them'), expect: 'Blight' } as Step, 'Push a rune to curse them. Blight poisons them and halves their healing'),
     talk('Curses show next to their health and wear off on their own', 'hp-foe'),
-    said({ ...spell('blight', 'tri_down', 'Apply a buff to yourself'), move: 'Pull', expect: 'Siphon' } as Step, 'Pull the same rune to buff yourself. Siphon heals you from your hits', 'wizard'),
+    said({ ...spell('blight', 'tri_down', 'Apply a buff to yourself'), move: 'Pull', expect: 'Siphon' } as Step, 'Pull the same rune to buff yourself. Siphon heals you from your hits'),
     said({ ...spell('time', 'fig8', 'Speed up their curses'), move: 'Pull', expect: 'Hasten' } as Step, `The dummy is poisoned. Pull Time for Hasten, and watch every timer on it jump ${secsShort(ENCH.HASTEN_MS)} ahead`, 'hp-foe'),
-    said({ ...spell('fury', 'spike_bolt', 'Plant a timer: Hex Bomb'), expect: 'Hex Bomb' } as Step, `Hex Bomb pops after ${secsShort(ENCH.BOMB_MS)}, bigger for every hit you land first`, 'foe'),
-    said({ ...spell('verdict', 'line', 'Detonate early'), move: 'Drop', expect: 'Detonate' } as Step, "There's a Hex Bomb on the dummy. Drop Verdict's line to pop it right now with Detonate", 'foe'),
-    said({ ...spell('verdict', 'pierced_diamond', 'Cash in: Execute'), expect: 'Execute' } as Step, 'Execute cashes in: it hits harder for every curse on them', 'foe'),
-    talk("That's the basics! Every spell is in the Spellbook, where you can try them one at a time", 'wizard'),
+    said({ ...spell('fury', 'spike_bolt', 'Plant a timer: Hex Bomb'), expect: 'Hex Bomb' } as Step, `Hex Bomb pops after ${secsShort(ENCH.BOMB_MS)}, bigger for every hit you land first`),
+    said({ ...spell('verdict', 'line', 'Detonate early'), move: 'Drop', expect: 'Detonate' } as Step, "There's a Hex Bomb on the dummy. Drop Verdict's line to pop it right now with Detonate"),
+    said({ ...spell('verdict', 'pierced_diamond', 'Cash in: Execute'), expect: 'Execute' } as Step, 'Execute cashes in: it hits harder for every curse on them'),
+    talk("That's the basics! Every spell is in the Spellbook, where you can try them one at a time"),
   ],
 }
 const BASICS = ['elementalist-basics', 'summoner-basics', 'enchanter-basics']
@@ -225,12 +225,11 @@ const ENCHANTER: Chapter = {
   name: 'Enchanter',
   color: '#b58cff',
   steps: [
-    { ...spell('blight', 'line', 'Light Hex', `Push: a fast ${ENCH.LIGHT_DMG}-damage poke. Each hit also grows a Hex Bomb.`), expect: 'Light Hex' } as Step,
     { ...spell('blight', 'tri_down', 'Blight', `Push: ${ENCH.BLIGHT_HIT} damage and ${ENCH.BLIGHT_TICK * ENCH.BLIGHT_TICKS} poison over ${secs(ENCH.BLIGHT_MS)}. Their healing is halved while it lasts.`), expect: 'Blight' } as Step,
     { ...spell('blight', 'tri_down', 'Siphon', `Pull: for ${secs(ENCH.SIPHON_MS)} your hits heal you ${pct(ENCH.SIPHON_PCT)} of their damage.`), move: 'Pull', expect: 'Siphon' } as Step,
     { ...spell('ward', 'arch', 'Expose', `Push: ${ENCH.EXPOSE_HIT} damage, and they take ${pct(ENCH.EXPOSE_MULT - 1)} more for ${secs(ENCH.EXPOSE_MS)}.`), expect: 'Expose' } as Step,
     { ...spell('ward', 'arch', 'Aegis', `Pull: a ${secs(ENCH.AEGIS_MS)} shield that soaks hits and fires them back. Breaks at ${ENCH.AEGIS_BREAK}.`), move: 'Pull', expect: 'Aegis' } as Step,
-    { ...spell('time', 'fig8', 'Doom', 'Push: a clock over them. They must cast a strong spell before it runs out, or take the hit.'), expect: 'Doom' } as Step,
+    { ...spell('time', 'fig8', 'Doom', 'Push: a skull that dooms them. They must cast a strong spell before time runs out, or take the hit.'), expect: 'Doom' } as Step,
     { ...spell('fury', 'spike_bolt', 'Hex Bomb', `Push: sticks a bomb for ${secs(ENCH.BOMB_MS)}. Each of your hits adds ${ENCH.BOMB_PER_HIT} to it before it pops. If they parry the pop, it hits you.`), expect: 'Hex Bomb' } as Step,
     { ...spell('time', 'fig8', 'Hasten', `Pull: advances all active timers and DoTs on the foe by ${secs(ENCH.HASTEN_MS)}.`), move: 'Pull', expect: 'Hasten' } as Step,
     { ...spell('verdict', 'line', 'Detonate', 'Drop: set off your Hex Bomb now, when it suits you.'), move: 'Drop', expect: 'Detonate' } as Step,
@@ -481,7 +480,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
           if (count) return pass('You can aim!')
           setCount(1)
           setMiss(null)
-        } else if (to) setMiss({ text: `That went to the ${count ? 'left' : 'right'} dummy`, t: n.t })
+        } else if (to) setMiss({ text: `That went to Dummy ${count ? 1 : 2}`, t: n.t })
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -567,7 +566,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
         if (!f) return { ...casting(step.el, SUMMON_SHAPE[step.el]), hint: `Call the ${name} first` }
         if (!mustCancel(step)) return casting(step.el, step.shape)
         const c = casting(step.el, step.shape)
-        if (c.at === 2 && !f.strike) return { ...c, text: 'Wait for the ring around it, then push' }
+        if (c.at === 2 && !f.strike) return { ...c, text: 'Wait until the Raven flashes, then push' }
         return c.at === 2 && !fight.charge.enemy ? { ...c, text: 'Wait until it starts a spell, then push' } : c
       }
       case 'counter': {
@@ -590,7 +589,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
         const side = count ? 'right' : 'left'
         return ready
           ? { text: `Move your ${signHand} hand to the ${side} side of your camera, then push`, pic: { aim: side }, at: 2, color: chargeInfo(ready.el).color }
-          : { ...casting('F', 'line'), hint: `This one is for the ${side} dummy` }
+          : { ...casting('F', 'line'), hint: `Aim ${side} for Dummy ${count + 1}` }
       }
     }
   })()
@@ -652,7 +651,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
         {howTo && step.kind !== 'talk' && <HowToModal step={step} drawHand={drawHand} onClose={closeHowTo} onLessons={lessons} />}
         <SideButtons onHelp={step.kind === 'talk' ? undefined : openHowTo} onBook={unlocked ? openPick : undefined} />
         <Wisp
-          at={step.kind === 'talk' ? (step.at ?? 'wizard') : 'side'}
+          at={step.kind === 'talk' ? step.at : undefined}
           color={WISP_COLOR}
           key={ch}
           stepKey={`${ch}:${i}`}
@@ -768,7 +767,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
 /** Dec 16: the Spellbook, over the fight. Every class's spells to try one by one, and the guided basics to replay.
  *  Memoized with stable callbacks, so the page's tick doesn't redraw it. */
 type ChapterRow = { id: string; name: string; color: string; got: number; n: number; basics: boolean }
-const BOOK_SIGN: Record<string, string> = { elementalist: 'F', summoner: 'wolf', enchanter: 'blight' }
+const classOf = (chapterId: string) => CLASS_META[chapterId.split('-')[0] as ClassId]
 const LessonsModal = memo(function LessonsModal({ chapters, current, onOpen, onClose }: { chapters: ChapterRow[]; current: string; onOpen: (id: string) => void; onClose: () => void }) {
   const books = chapters.filter((c) => !c.basics)
   const basics = chapters.filter((c) => c.basics)
@@ -781,11 +780,11 @@ const LessonsModal = memo(function LessonsModal({ chapters, current, onOpen, onC
         </div>
         <div className="gd-modal-list sb-list">
           {books.map((c) => {
-            const cls = c.id.split('-')[0]
+            const cls = classOf(c.id)
             return (
-              <button key={c.id} className={`sb-book ${c.id === current ? 'on' : ''}`} style={{ '--el': c.color } as React.CSSProperties} onClick={() => onOpen(c.id)}>
-                <img src={signImg(BOOK_SIGN[cls] ?? 'F')} alt="" />
-                <b>{cls[0].toUpperCase() + cls.slice(1)}</b>
+              <button key={c.id} className={`sb-book ${c.id === current ? 'on' : ''}`} style={{ '--el': cls.color } as React.CSSProperties} onClick={() => onOpen(c.id)}>
+                <img src={cls.sign} alt="" />
+                <b>{cls.name}</b>
                 <small>{c.got >= c.n ? 'All tried' : `${c.got ? `${c.got} of ` : ''}${c.n} spells`}</small>
               </button>
             )
@@ -834,8 +833,8 @@ function stagesFor(step: Step, drawHand: Hand): Stage[] {
     return [{ label: 'Hands up', sign: { img: '/asl/F.png' }, draw: { img: ONE }, note: `Sit back so both hands fit in the camera. Your ${sh} hand signs, your ${drawHand} hand draws` }]
   if (step.kind === 'parry')
     return [
-      { label: 'Watch', sign: { rest: true }, draw: { rest: true }, note: 'The dummy throws an Earth rock at you. Watch the ring around it' },
-      { label: 'Push both', sign: { img: FIVE, push: true }, draw: { img: FIVE, push: true }, note: 'Just before it hits, the ring around your wizard turns white. Push both open hands at the camera then, and it flies back at them' },
+      { label: 'Watch', sign: { rest: true }, draw: { rest: true }, note: 'The dummy throws an Earth rock at you. Watch the ring close in on your side' },
+      { label: 'Push both', sign: { img: FIVE, push: true }, draw: { img: FIVE, push: true }, note: 'Just before it hits, the ring turns white. Push both open hands at the camera then, and it flies back at them' },
     ]
   const [el, shape] = step.kind === 'spell' ? [step.el, step.shape] : step.kind === 'counter' ? ['W', COUNTER] : step.kind === 'lob' ? ['E', 'h'] : ['F', 'line']
   const sd = SUMMON_SIGN_DESC[el]
@@ -854,7 +853,7 @@ function stagesFor(step: Step, drawHand: Hand): Stage[] {
   let last = moveNote[move] ?? moveNote.Push
   if (step.kind === 'counter') last = 'Wait until the dummy charges Fire, then push your open hand at the camera'
   if (step.kind === 'lob') last = `Pull your open ${sh} hand back, hold it up to 2 seconds, then push. A longer hold hits harder`
-  if (step.kind === 'two') last = `Move your open ${sh} hand into the left or right part of your camera, then push. That side's dummy gets hit`
+  if (step.kind === 'two') last = `Move your open ${sh} hand into the left or right part of your camera, then push. Left hits Dummy 1, right hits Dummy 2`
   return [
     { label: 'Sign', sign: signPic, draw: { img: ONE }, note: `Make ${what} with your ${sh} hand. Hold your ${drawHand} index finger up, ready to draw` },
     { label: 'Draw', sign: signPic, draw: { shape: drawn }, note: `Keep the sign up. Draw this in the air with your ${drawHand} index finger` },

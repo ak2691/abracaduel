@@ -1,14 +1,16 @@
 // Fight HUD pieces & online match overlays extracted from SpellPage.tsx.
-import { memo, useCallback, useRef, useState, type ReactNode } from 'react'
-import { effectCut } from './arena3d/view'
+import { memo, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ENCHANTER_CHARGES, SUMMON_CHARGES, signImg, type ClassId, type FamiliarView } from './classes'
 import { LOB_PULL_MS, PARRY_POWER } from './combat'
 import { HomeButton } from './HomeCorner'
 import { OnlineArena, type LobbyInfo } from './online'
 import { PlayMenu } from './PlayMenu'
+import { PowerChip } from './PowerChip'
+import { CHIP_PATH } from './chipShape'
 import { QUICK_CHAT } from './protocol'
 import { RoomPage } from './RoomPage'
 import { ELEMENTS, chargeInfo, elementOn } from './spells'
+import { FamiliarFace } from './classFx2d'
 
 export const QuickChat = memo(function QuickChat({ muted, say, setMuted, onBack }: { muted: boolean; say: (line: number) => void; setMuted: (on: boolean) => void; onBack: () => void }) {
   return (
@@ -56,35 +58,83 @@ const POWER_ORDERS: Record<ClassId, string[]> = {
   enchanter: [...Object.keys(ENCHANTER_CHARGES), PARRY_POWER],
 }
 
-/** 3D power bar: compact single row of chips with three white sparks when an element is over its effect cutoff. */
-export const PowerChips = memo(function PowerChips({ cls, out, power, charging, shape }: { cls: ClassId; out: FamiliarView[]; power: Record<string, number> | undefined; charging: string | null; shape: string | null }) {
+/** Intercept: the familiars' chips leave their row, meet in the middle of their side and grow, then go back once it's
+ *  over. How far each one goes is measured when it starts (or the pack changes); CSS does the moving. */
+function useGuard(bar: React.RefObject<HTMLDivElement | null>, on: boolean, pack: string) {
+  useLayoutEffect(() => {
+    const side = bar.current?.closest('.duel-side')?.getBoundingClientRect()
+    if (!on || !bar.current || !side) return
+    const chips = [...bar.current.querySelectorAll<HTMLElement>('.pchip.fam')]
+    // offsetLeft/Top of the bar's own box: not thrown off by a chip that's already on its way.
+    const box = bar.current.getBoundingClientRect()
+    chips.forEach((c, i) => {
+      const x = side.left + side.width / 2 + (i - (chips.length - 1) / 2) * c.offsetWidth * 2.1
+      c.style.setProperty('--gx', `${x - (box.left + c.offsetLeft + c.offsetWidth / 2)}px`)
+      c.style.setProperty('--gy', `${side.top + side.height / 2 - (box.top + c.offsetTop + c.offsetHeight / 2)}px`)
+      c.dataset.guard = '' // not a class: React rewrites those as the chip changes
+    })
+    return () => chips.forEach((c) => delete c.dataset.guard)
+  }, [bar, on, pack])
+}
+
+/** 4-pip power bar: rounded-square chips with 4 clockwise quarter-pips (half-quarter = 0.5 pip) around each sign. */
+export const PowerChips = memo(function PowerChips({ cls, out, power, charging, guarding }: { guarding: boolean; cls: ClassId; out: FamiliarView[]; power: Record<string, number> | undefined; charging: string | null; shape: string | null }) {
+  const bar = useRef<HTMLDivElement>(null)
+  useGuard(bar, guarding && out.length > 0, out.map((f) => f.id).join())
   if (!power) return null
   return (
-    <div className="power-bar3d" aria-label="Element power">
+    <div className="power-bar" ref={bar} aria-label="Element power">
       {POWER_ORDERS[cls].map((e) => {
-        const v = Math.round(power[e] ?? 100)
+        const v = power[e] ?? 100
+        const pips = Math.min(4, Math.max(0, Math.floor((v + 0.5) / 12.5) * 0.5))
         const cur = e === charging
-        const cut = cur ? (shape ? effectCut(e, shape) : 0.7) * 100 : 100
-        return (
-          <span key={e} className={`${cur ? 'cur' : ''} ${out?.some((f) => f.id === e) ? 'out' : ''}`} title={e === PARRY_POWER ? 'Parry' : chargeInfo(e).name} style={{ '--el': e === PARRY_POWER ? '#e8f2ff' : chargeInfo(e).color } as React.CSSProperties}>
-            {e === PARRY_POWER ? (
-              <svg className="power-shield" viewBox="0 0 24 24" aria-label="Parry">
-                <path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z" />
-              </svg>
-            ) : (
-              <img className="power-sign" src={signImg(e)} alt={chargeInfo(e).name} />
-            )}
-            <i className="pv">{v}</i>
-            {v >= cut - 0.5 && (
-              <em aria-label="Full effect">
-                <q />
-                <q />
-                <q />
-              </em>
-            )}
-          </span>
-        )
+        const fam = out?.find((f) => f.id === e)
+        if (fam) return <FamChip key={e} f={fam} />
+        const low = pips < 1
+        const color = e === PARRY_POWER ? '#e8f2ff' : chargeInfo(e).color
+        const name = e === PARRY_POWER ? 'Parry' : chargeInfo(e).name
+        return <PowerChip key={e} sign={e === PARRY_POWER ? undefined : signImg(e)} name={name} color={color} pips={pips} className={`${cur ? 'cur' : ''}${low ? ' low' : ''}`} title={`${name} (${pips} / 4)`} />
       })}
+    </div>
+  )
+})
+
+/** Dec 18: a familiar that's out takes over its chip. Its face replaces the hand sign, the ring drains with its
+ *  life, a slow glow says it's on, and a small cue says what it does next (Slay the Spire intents): the Wolf's
+ *  bite count, the Dragon's breath filling the chip, the Raven's eye flashing when its strike is ready, the
+ *  Golem's stone up, the Fairy's sparkle. Nothing grows past the chip. */
+function FamChip({ f }: { f: FamiliarView }) {
+  const color = SUMMON_CHARGES[f.id].color
+  const life = Math.max(0, Math.min(1, f.life))
+  const cls = `pchip fam fam-${f.id}${f.strike ? ' ready' : ''}${f.breath >= 0.9 ? ' hot' : ''}${life < 0.25 ? ' fading' : ''}`
+  return (
+    <span className={cls} title={`${SUMMON_CHARGES[f.id].name} (${Math.round(life * 100)}% life)`} style={{ '--el': color, '--breath': f.breath } as React.CSSProperties}>
+      <svg className="pchip-ring" viewBox="0 0 48 48" aria-hidden="true">
+        <path d={CHIP_PATH} fill={`color-mix(in srgb, ${color} 22%, #110e1d)`} stroke="none" />
+        <path d={CHIP_PATH} pathLength={100} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth={4.2} />
+        {life > 0 && <path d={CHIP_PATH} pathLength={100} fill="none" stroke={color} strokeWidth={4.6} strokeDasharray={`${life * 100} 100`} />}
+      </svg>
+      <span className="pchip-in pchip-face">
+        {f.id === 'dragon' && !f.b && <i className="fam-breath" />}
+        <FamiliarFace id={f.id} />
+      </span>
+      {f.id === 'wolf' && !f.b && <span className="fam-step" aria-hidden="true">{[0, 1, 2].map((k) => <i key={k} className={k <= f.step ? 'on' : ''} />)}</span>}
+      {f.id === 'golem' && f.stone && <span className="fam-stone" aria-hidden="true" />}
+      {f.id === 'fairy' && <span className="fam-spark" aria-hidden="true" />}
+    </span>
+  )
+}
+
+/** The other side's familiars, on their half where your chips sit on yours (only familiars: no pools). */
+export const FoeFamiliars = memo(function FoeFamiliars({ out, guarding }: { out: FamiliarView[] | undefined; guarding: boolean }) {
+  const bar = useRef<HTMLDivElement>(null)
+  useGuard(bar, guarding && !!out?.length, out?.map((f) => f.id).join() ?? '')
+  if (!out?.length) return null
+  return (
+    <div className="power-dock foe-fams">
+      <div className="power-bar" ref={bar} aria-label="Their familiars">
+        {out.map((f, k) => <FamChip key={`${f.id}${k}`} f={f} />)}
+      </div>
     </div>
   )
 })

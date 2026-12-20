@@ -5,8 +5,8 @@ import { useSyncExternalStore } from 'react'
 export interface Account {
   id: string
   username: string | null // null until picked ("Make your wizard")
-  portrait: string // 'apprentice', or a beaten Tower wizard's id
-  beaten: string[] // Tower wizards beaten
+  portrait: string // 'apprentice', or a hand sign ('sign:F')
+  beaten: string[] // bots beaten
 }
 export interface Me {
   on: boolean // accounts work on this server (false: guests only, no sign-in shown)
@@ -63,7 +63,7 @@ async function sendBeaten(ids: string[]) {
   if (ok && me?.account) set({ ...me, account: { ...me.account, beaten: data.beaten as string[] } })
 }
 
-/** Records a Tower win (an id from LADDER). */
+/** Records a bot beaten (an id from BOT_IDS, bots.ts). */
 export async function markBeaten(id: string) {
   if (!beatenHere.includes(id)) {
     beatenHere = [...beatenHere, id]

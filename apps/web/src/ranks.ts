@@ -4,7 +4,6 @@
 
 export const PLACEMENTS = 5 // Ranked matches before a tier shows
 export const RANKED_UNLOCK = 0 // Casual matches before Ranked opens (0: placements are enough)
-export const START_RATING = 1500
 
 export const TIERS = [
   { name: 'Novice', color: '#c98a4b' }, // bronze

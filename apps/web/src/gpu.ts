@@ -1,5 +1,5 @@
 // Dec 8: two-GPU laptops often run the browser on the built-in graphics chip, which made hand tracking slow and
-// the arena drop frames. A page can't switch it on Windows (the browser picks one chip for every tab when it
+// fights choppy. A page can't switch it on Windows (the browser picks one chip for every tab when it
 // starts), so we tell the player once, on the home page and before their first fight. The chip's name is read
 // here only: never sent or stored. Only the "seen" flags go in localStorage.
 

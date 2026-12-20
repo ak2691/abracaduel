@@ -1,17 +1,16 @@
 // Play (was Duel): Casual, Ranked, Custom. Custom is the room codes as before; Casual and Ranked are the queues
 // (plans/accounts.md "Matchmaking", mockup 4). Memoized: the page behind redraws every UI tick.
+import { Motes } from './Motes'
 import { memo, useEffect, useRef, useState } from 'react'
 import type { OnlineArena, Queue } from './online'
-import type { PartyInfo } from './protocol'
+import { CLASS_IDS, type PartyInfo } from './protocol'
+import { CLASS_META } from './classes'
+import { loadOnlineClass } from './settings'
 import { dismissInvite, useFriends } from './friends'
 import { loadProfile, useMe } from './account'
 import { PLACEMENTS, TIERS, rankOf } from './ranks'
 import { Avatar } from './Avatar'
 import { PageTop } from './HomeCorner'
-import { Still } from './Still'
-import { TURN, wizardStill } from './arena3d/wizardStill'
-import { PRESETS, loadMyLook } from './arena3d/wizardLooks'
-import type { Look } from './arena3d/wizardModel'
 
 export type PlayTab = 'casual' | 'ranked' | 'custom'
 /** Ranked is off for now (Nov 30): the rules are still changing. The server refuses Ranked queues too. */
@@ -31,15 +30,7 @@ export const PlayMenu = memo(function PlayMenu(props: {
   onHome: () => void
 }) {
   const { arena, joinCode, setJoinCode, queue, onFind, party, onHome } = props
-  const [look] = useState(loadMyLook)
-  const queueing = queue.state !== 'off'
-  useEffect(() => {
-    if (!queueing) return
-    // Drawn while you wait, so Match found comes up whole.
-    void wizardStill(look, TURN.left)
-    void wizardStill(PRESETS.W, TURN.right)
-    new Image().src = '/backdrops/room-tower.webp'
-  }, [queueing, look])
+  const [cls, setCls] = useState(loadOnlineClass)
   const [, tick] = useState(0)
   // A match that fell through says why on the Match found screen itself, for a moment, then closes.
   const lastFound = useRef<Extract<Queue, { state: 'found' }> | null>(null)
@@ -118,6 +109,25 @@ export const PlayMenu = memo(function PlayMenu(props: {
           </div>
         )}
         {(view === 'casual' || view === 'ranked') && (
+          <div className="p3-cls" role="group" aria-label="Your class">
+            {CLASS_IDS.map((id) => (
+              <button
+                key={id}
+                className={cls === id ? 'on' : ''}
+                aria-pressed={cls === id}
+                style={{ '--c': CLASS_META[id].color, '--sign': `url(${CLASS_META[id].sign})` } as React.CSSProperties}
+                onClick={() => {
+                  setCls(id)
+                  arena?.setClass(id)
+                }}
+              >
+                <i aria-hidden="true" />
+                {CLASS_META[id].name}
+              </button>
+            ))}
+          </div>
+        )}
+        {(view === 'casual' || view === 'ranked') && (
           <div className="p3-tiles two">
             {(['1v1', '2v2'] as const).map((size) => {
               const mode = view === 'ranked' ? 'ranked' : 'casual'
@@ -177,7 +187,7 @@ export const PlayMenu = memo(function PlayMenu(props: {
           </div>
         )}
       </div>
-      {(queue.state === 'found' || missed) && lastFound.current && <MatchFound queue={lastFound.current} missed={missed} arena={arena} look={look} />}
+      {(queue.state === 'found' || missed) && lastFound.current && <MatchFound queue={lastFound.current} missed={missed} arena={arena} />}
     </div>
   )
 })
@@ -208,20 +218,16 @@ const MISSED_MS = 3200
 /** How long other queue notes stay on the page. */
 const NOTE_MS = 5000
 
-/** Match found (Dec 12): you're already standing in the arena, across from a shadow. Only you and your own party are
- *  shown; everyone else is a shadow until the match starts (the server doesn't send their names either), so nobody
+/** Match found (Dec 12): your team against theirs, a card each. Only you and your own party are
+ *  shown; everyone else is a ? until the match starts (the server doesn't send their names either), so nobody
  *  can dodge. The Accept button drains as the time runs out. */
-function MatchFound({ queue, missed, arena, look }: { queue: Extract<Queue, { state: 'found' }>; missed?: string; arena: OnlineArena | null; look: Look }) {
+function MatchFound({ queue, missed, arena }: { queue: Extract<Queue, { state: 'found' }>; missed?: string; arena: OnlineArena | null }) {
   const me = useMe()
   const left = Math.max(0, queue.endsAt - performance.now())
   const [ms] = useState(left) // the bar runs on its own from here
-  const seat = (key: string, name: string, ok: boolean, side: 'left' | 'right', mine = false) => (
-    <div key={key} className={`fo-seat ${mine ? 'mine' : 'shadow'} ${ok ? 'ok' : ''}`}>
-      <div className="fo-wiz">
-        <i className="fo-ring" />
-        <Still who={mine ? look : PRESETS.W} side={side} />
-        {!mine && <b className="mf-q">?</b>}
-      </div>
+  const seat = (key: string, name: string, ok: boolean, mine = false) => (
+    <div key={key} className={`fo-seat ${mine ? 'mine' : ''} ${ok ? 'ok' : ''}`}>
+      {mine ? <Avatar name={name} portrait={me?.account?.portrait} /> : <Avatar name={null} />}
       <b className="fo-name">{name}</b>
       <span className={`fo-state ${ok ? 'on' : ''}`}>{ok ? 'Accepted' : missed ? 'Not accepted' : 'Waiting'}</span>
     </div>
@@ -230,13 +236,14 @@ function MatchFound({ queue, missed, arena, look }: { queue: Extract<Queue, { st
   const foes = queue.others.filter((o) => !o.ally)
   return (
     <div className={`mf ${missed ? 'missed' : ''}`} role="alertdialog" aria-label={missed ?? 'Match found'}>
+      <Motes />
       <h2 key={missed}>{missed ?? 'Match found'}</h2>
       <div className={`fo-stage ${queue.others.length > 1 ? 'teams' : 'duo'}`}>
         <div className="fo-team one">
-          {seat('you', me?.account?.username ?? 'You', queue.you, 'left', true)}
-          {allies.map((o, i) => seat(`a${i}`, o.name ?? 'Teammate', o.accepted, 'left'))}
+          {seat('you', me?.account?.username ?? 'You', queue.you, true)}
+          {allies.map((o, i) => seat(`a${i}`, o.name ?? 'Teammate', o.accepted))}
         </div>
-        <div className="fo-team two">{foes.map((o, i) => seat(`f${i}`, 'Opponent', o.accepted, 'right'))}</div>
+        <div className="fo-team two">{foes.map((o, i) => seat(`f${i}`, 'Opponent', o.accepted))}</div>
       </div>
       <div className="mf-act">
         {missed ? null : queue.you ? (

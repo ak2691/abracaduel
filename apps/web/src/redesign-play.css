@@ -27,30 +27,19 @@ html[data-theme] body:has(.play2) .home-backdrop { display: block !important; z-
 html[data-theme] body:has(.play2) .duel-page { z-index: auto !important; } /* so Play sits over the backdrop and the idle arena */
 .play2 { position: fixed; inset: 0; z-index: 5; font-family: var(--title); color: var(--ink); animation: rd-in 180ms var(--ease) backwards; }
 body.page-leaving .play2 { animation: rd-out 160ms var(--ease) both; }
-.elo { display: flex; align-items: center; gap: 8px; } .elo .rank-badge { flex: none; filter: drop-shadow(0 0 8px rgba(255, 210, 63, .5)); }
 .lk { width: 26px; height: 26px; flex: none; fill: none; stroke: #8d8ba0; stroke-width: 3; stroke-linejoin: round; }
-.rec2 { display: flex; gap: 10px; } .rec2 .w { color: #6be38a; } .rec2 .l { color: #e0566b; }
 .p2-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 6; padding: 10px 16px; background: #1b1d27; border-top: 2px solid #ff8a4a; font: 15px Rubik, sans-serif; color: var(--ink); }
 
 @keyframes p2-dim { from { opacity: 0; } }
 @keyframes p2-pop { from { transform: scale(.85); opacity: 0; } }
-/* Match found (Dec 12): the arena fills the screen, you against a shadow. Uses the room page's .fo-* pieces. */
+/* Match found: your background photo, your team's cards against theirs. Uses the room page's .fo-* pieces. */
 .mf { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; padding: 26px 20px 34px; box-sizing: border-box; overflow: hidden; text-align: center; color: #fffaf0; font: 500 20px/1.25 var(--title);
-  background: linear-gradient(#0a0b12b0, transparent 34%), url(/backdrops/room-tower.webp) center bottom / cover; animation: p2-dim 200ms ease-out both; }
+  background: linear-gradient(rgba(10, 11, 18, .7), rgba(10, 11, 18, .7)), var(--photo) center / cover, #0c0d12; animation: p2-dim 200ms ease-out both; }
 html[data-theme] .mf h2 { margin: 0; font: 800 76px/1.05 var(--title); color: #fff; -webkit-text-stroke: 0; text-shadow: 0 3px 14px #000; animation: p2-pop 260ms cubic-bezier(.3, 1.6, .5, 1) both; }
-.mf .fo-stage { max-width: 900px; gap: 8%; }
-.mf .fo-stage.teams { max-width: 1240px; }
-.mf .fo-team { padding-top: 0; }
-.mf .fo-seat { text-shadow: 0 1px 3px #000, 0 0 8px #000; padding-bottom: 0; align-items: center; }
-.mf .fo-wiz { align-self: stretch; margin-bottom: 12px; }
-.mf .fo-team.one .fo-wiz img { animation: mf-l 420ms cubic-bezier(.2, .9, .3, 1) both; }
-.mf .fo-team.two .fo-wiz img { animation: mf-r 420ms cubic-bezier(.2, .9, .3, 1) both; }
-@keyframes mf-l { from { opacity: 0; transform: translateX(-85%); } }
-@keyframes mf-r { from { opacity: 0; transform: translateX(-15%); } }
-html[data-theme] .mf .shadow img { filter: brightness(.07) !important; }
-.mf-q { position: absolute; left: 50%; bottom: calc(min(100cqh, 180cqw) * .28); transform: translateX(-50%); font: 800 calc(min(100cqh, 180cqw) * .2)/1 var(--title); color: #ffffffd9; text-shadow: none; }
-.mf .fo-ring { opacity: .7; }
-.mf .ok .fo-ring { opacity: 1; border-color: #7df09a; background: #7df09a38; }
+.mf .fo-team, .mf .fo-team.two { padding-top: 0; }
+.mf .fo-seat { gap: 4px; justify-content: center; }
+.mf .fo-seat .avatar { margin-bottom: 8px; }
+.mf .fo-seat.ok { border-top-color: #7df09a; }
 .mf-act { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; height: 134px; margin-top: 16px; }
 html[data-theme] .mf .mf-go { position: relative; width: 380px; max-width: 88vw; height: 76px; padding: 0; overflow: hidden; background: #16402a; border-color: #7df09a; color: #fff; font-size: 40px; }
 .mf-go i { position: absolute; inset: 0; background: #2b7d4c; transform-origin: left; animation: mf-drain linear both; }
@@ -69,12 +58,12 @@ html[data-theme] .mf .mf-no { height: 46px; min-width: 130px; font-size: 20px; }
 body:has(.mf, .res, .rd-room, .menu-overlay) .gpu-notice { display: none !important; }
 
 @media (max-width: 640px) {
-  .mf { padding: 24px 10px 18px; background: linear-gradient(#0a0b12b0, transparent 34%), url(/backdrops/room-tower.webp) 50% bottom / cover; }
+  .mf { padding: 24px 10px 18px; }
   html[data-theme] .mf h2 { font-size: 56px; } html[data-theme] .mf.missed h2 { font-size: 44px; margin: 0 -10px; }
-  html[data-theme] .mf .fo-stage { gap: 4px; } html[data-theme] .mf .fo-stage.duo { flex-direction: row; }
-  .mf .fo-stage.duo .fo-seat { max-width: none; }
+  html[data-theme] .mf .fo-stage.duo { flex-direction: row; align-items: center; gap: 8px; } .mf .fo-stage.duo .fo-team { flex: 1; }
+  .mf .fo-stage.duo .fo-seat { max-width: none; min-height: 200px; }
 }
-@media (prefers-reduced-motion: reduce) { .play2, .play2 *, .mf, .mf h2, html .mf .fo-team .fo-wiz img { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .play2, .play2 *, .mf, .mf h2 { animation: none !important; } }
 
 /* Play v3 (mockup-play3, Dec 4) */
 html[data-theme] .play3 .p3-pg { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; gap: 14px; }
@@ -86,7 +75,7 @@ html[data-theme] .p3-tile { position: relative; overflow: hidden; display: flex;
   border: 2px solid color-mix(in srgb, var(--c) 45%, transparent) !important; border-radius: 14px; contain: paint;
   box-shadow: 0 0 34px color-mix(in srgb, var(--c) 18%, transparent); transition: border-color .15s, box-shadow .15s, transform .15s; }
 html[data-theme] button.p3-tile { cursor: pointer; }
-html[data-theme] button.p3-tile:not(:disabled):hover { border-color: var(--c) !important; box-shadow: 0 0 48px color-mix(in srgb, var(--c) 35%, transparent); transform: translateY(-2px); }
+html[data-theme] button.p3-tile:not(:disabled):hover { border-color: var(--c) !important; box-shadow: 0 0 48px color-mix(in srgb, var(--c) 35%, transparent); }
 html[data-theme] .p3-tile .big { position: absolute; right: -24px; bottom: -14px; width: 70%; aspect-ratio: 1; background: var(--c); opacity: .13; -webkit-mask: var(--sign) center/contain no-repeat; mask: var(--sign) center/contain no-repeat; pointer-events: none; }
 html[data-theme] .p3-tile h2 { margin: 0; font-family: var(--title-font, inherit); font-size: 40px; color: var(--c); position: relative; }
 html[data-theme] .p3-tile .what { font-size: 15px; opacity: .8; max-width: 230px; position: relative; }
@@ -142,137 +131,51 @@ html[data-theme] .p3-tile, html[data-theme] .pb-pop, html[data-theme] .pm-code i
 @media (max-height: 500px) and (orientation: landscape) {
   .mf { padding: 8px 14px 10px; }
   html[data-theme] .mf h2 { font-size: 40px; } html[data-theme] .mf.missed h2 { font-size: 34px; padding: 6px 14px; margin: 0 -14px; }
-  .mf .fo-stage { gap: 4%; } .mf .fo-wiz { margin-bottom: 4px; } .mf { font-size: 17px; }
+  .mf .fo-stage { gap: 24px; } .mf { font-size: 17px; }
   .mf-act { flex-direction: row-reverse; align-items: center; justify-content: center; height: 56px; margin-top: 6px; }
   html[data-theme] .mf .mf-go { width: 300px; height: 54px; font-size: 30px; } html[data-theme] .mf .mf-no { height: 54px; }
   .mf-wait { padding: 0; font-size: 22px; }
 }
-/* Dec 16: wizards on the Play tiles (3D stills). Duels face each other; Ranked is darker and more serious. */
-html[data-theme] .p3-art { position: absolute; right: 8px; bottom: 0; height: 62%; display: flex; align-items: flex-end; pointer-events: none; transition: transform 200ms; }
-html[data-theme] .p3-art .fo-wiz { position: relative; display: block; height: 100%; width: 130px; margin-left: -34px; }
-html[data-theme] .p3-art .fo-wiz:first-child { margin-left: 0; }
-html[data-theme] .p3-art .fo-wiz img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
-html[data-theme] .p3-art.vs .fo-wiz.right { margin-left: 4px; }
-html[data-theme] .p3-art.n4 .fo-wiz { width: 96px; margin-left: -26px; }
-html[data-theme] .p3-art.n4 .fo-wiz:first-child { margin-left: 0; }
-html[data-theme] .p3-art.n4.vs .fo-wiz:nth-child(3) { margin-left: 14px; }
-html[data-theme] .p3-art.n1 { right: 24px; }
-html[data-theme] .p3-art::before { content: ''; position: absolute; left: 10%; right: 10%; bottom: 2px; height: 18px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.55), transparent); }
-html[data-theme] button.p3-tile:not(:disabled):hover .p3-art { transform: translateY(-6px) scale(1.04); }
+/* Dec 16: wizards on the Play tiles. Duels face each other; Ranked is darker and more serious. */
 html[data-theme] .p3-tile .what, html[data-theme] .p3-tile h2, html[data-theme] .p3-tile .pm-facts { z-index: 1; }
-html[data-theme] .p3-tiles.three .p3-tile:nth-child(2) .p3-art { filter: saturate(.8) brightness(.85) drop-shadow(0 0 14px rgba(255, 225, 77, .25)); }
-@media (max-width: 640px) {
-  html[data-theme] .p3-art { height: 88%; right: 4px; }
-  html[data-theme] .p3-art .fo-wiz { width: 84px; margin-left: -24px; }
-  html[data-theme] .p3-art.n4 .fo-wiz { width: 62px; margin-left: -20px; }
-}
-html[data-theme] .p3-art.n4 .fo-wiz { width: 78px; margin-left: -18px; }
-html[data-theme] .p3-tiles.two .p3-art { height: 44%; bottom: 70px; }
 html[data-theme] .p3-tile .pm-facts { position: relative; z-index: 2; }
-@media (max-width: 640px) {
-  html[data-theme] .p3-tiles.two .p3-art { height: 60%; bottom: 8px; right: 4px; }
-  html[data-theme] .p3-art.n4 .fo-wiz { width: 56px; margin-left: -16px; }
-}
-html[data-theme] .p3-tiles.two .p3-art.n2 .fo-wiz { width: 104px; }
-@media (max-width: 640px) {
-  html[data-theme] .p3-tiles.two .p3-art { top: 6px; bottom: auto; height: 44%; }
-}
 /* ===== Dec 16: Fighter select on the Play tiles: slanted, italic, wizards tinted into the tile until hover. */
 html[data-theme] .p3-tile { clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%); border: none !important; border-bottom: 3px solid var(--c) !important;
   background: linear-gradient(160deg, #15131d 0 40%, color-mix(in srgb, var(--c) 26%, #15131d) 100%) !important; }
 html[data-theme] .p3-tile::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255,255,255,.03) 0 2px, transparent 2px 9px); pointer-events: none; }
 html[data-theme] .p3-tile h2 { font-weight: 800; font-style: italic; font-size: 48px; text-shadow: 3px 3px 0 rgba(0,0,0,.5); }
 html[data-theme] .p3-tile .what { font-style: italic; }
-html[data-theme] button.p3-tile:not(:disabled):hover { box-shadow: none; transform: translateY(-3px); }
-html[data-theme] .p3-art { right: 18px; height: 70%; filter: grayscale(1) brightness(.7); opacity: .5; transition: filter 220ms, opacity 220ms, transform 220ms;
-  -webkit-mask: linear-gradient(180deg, #000 55%, transparent 100%); mask: linear-gradient(180deg, #000 55%, transparent 100%); }
-html[data-theme] .p3-art::before { display: none; }
-html[data-theme] button.p3-tile:not(:disabled):hover .p3-art, html[data-theme] div.p3-tile:hover .p3-art { filter: none; opacity: 1; transform: scale(1.05); }
-html[data-theme] .p3-tiles.three .p3-tile:nth-child(2) .p3-art { filter: grayscale(1) brightness(.5); }
+html[data-theme] button.p3-tile:not(:disabled):hover { box-shadow: none; }
 html[data-theme] .rd-btn.pm-go { clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); font-style: italic; font-weight: 800; }
 @media (max-width: 640px) {
   html[data-theme] .p3-tile { clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%); }
   html[data-theme] .p3-tile h2 { font-size: 34px; }
 }
-html[data-theme] .p3-art { height: 105%; bottom: -26%; right: -6px; opacity: .6; filter: grayscale(1) brightness(.8);
-  -webkit-mask: linear-gradient(180deg, #000 45%, transparent 78%); mask: linear-gradient(180deg, #000 45%, transparent 78%); }
-html[data-theme] .p3-art .fo-wiz { width: 170px; margin-left: -60px; }
-html[data-theme] .p3-art.n4 .fo-wiz { width: 120px; margin-left: -50px; }
-html[data-theme] .p3-tiles.two .p3-art { height: 80%; bottom: 10px; }
-html[data-theme] .p3-tiles.two .p3-art.n2 .fo-wiz { width: 150px; }
-@media (max-width: 640px) {
-  html[data-theme] .p3-art { height: 150%; bottom: -60%; }
-  html[data-theme] .p3-art .fo-wiz { width: 110px; margin-left: -40px; }
-  html[data-theme] .p3-art.n4 .fo-wiz { width: 80px; margin-left: -34px; }
-  html[data-theme] .p3-tiles.two .p3-art { height: 70%; top: auto; bottom: 40px; }
-}
-html[data-theme] .p3-tiles.three .p3-art { height: 78%; bottom: -14%; -webkit-mask: linear-gradient(180deg, #000 60%, transparent 92%); mask: linear-gradient(180deg, #000 60%, transparent 92%); }
-@media (max-width: 640px) { html[data-theme] .p3-tiles.three .p3-art { height: 120%; bottom: -40%; } }
-html[data-theme] .p3-tiles.three .p3-art .fo-wiz { width: 136px; margin-left: -46px; }
-html[data-theme] .p3-tiles.three .p3-art.n4 .fo-wiz { width: 96px; margin-left: -40px; }
-html[data-theme] .p3-tiles.three .p3-art .fo-wiz:first-child { margin-left: 0; }
 /* Dec 16: every group fits its tile: wizards share the width evenly (no clipping), a gap splits the two sides. */
-html[data-theme] .p3-art, html[data-theme] .p3-tiles.three .p3-art, html[data-theme] .p3-tiles.two .p3-art { left: 12px; right: 30px; justify-content: center; gap: 0; }
-html[data-theme] .p3-art .fo-wiz, html[data-theme] .p3-art.n4 .fo-wiz, html[data-theme] .p3-tiles.three .p3-art .fo-wiz,
-html[data-theme] .p3-tiles.three .p3-art.n4 .fo-wiz, html[data-theme] .p3-tiles.two .p3-art.n2 .fo-wiz { flex: 1 1 0; min-width: 0; max-width: 130px; width: auto; margin: 0 -10px; }
-html[data-theme] .p3-art.n1 .fo-wiz { max-width: 170px; }
-html[data-theme] .p3-art.vs.n2 .fo-wiz.right { margin-left: 14px; }
-html[data-theme] .p3-art.vs.n4 .fo-wiz:nth-child(3) { margin-left: 22px; }
-html[data-theme] .p3-tiles.two .p3-art { height: 52%; bottom: 76px; }
-@media (max-width: 640px) {
-  html[data-theme] .p3-tiles.two .p3-art { height: 52%; bottom: 58px; }
-  html[data-theme] .p3-tiles.three .p3-art { height: 100%; bottom: -30%; }
-}
-html[data-theme] .p3-art, html[data-theme] .p3-tiles.three .p3-art, html[data-theme] .p3-tiles.two .p3-art { filter: saturate(.55) brightness(.85) drop-shadow(0 0 1px rgba(255,255,255,.5)); opacity: .85; left: 28px; }
-html[data-theme] .p3-tiles.three .p3-tile:nth-child(2) .p3-art { filter: saturate(.3) brightness(.65) drop-shadow(0 0 1px rgba(255,255,255,.4)); }
-html[data-theme] .p3-tiles.two .p3-art.n4 { height: 62%; }
-html[data-theme] .p3-art, html[data-theme] .p3-tiles.three .p3-art, html[data-theme] .p3-tiles.two .p3-art { -webkit-mask: none; mask: none; }
-html[data-theme] .p3-tiles.three .p3-art { height: 52%; bottom: 3px; }
-html[data-theme] .p3-tiles.two .p3-art, html[data-theme] .p3-tiles.two .p3-art.n4 { height: 46%; bottom: 72px; }
-html[data-theme] .p3-art .fo-wiz img { object-position: center bottom; }
-@media (max-width: 640px) {
-  html[data-theme] .p3-tiles.three .p3-art { height: 70%; bottom: 3px; left: 40%; }
-  html[data-theme] .p3-tiles.two .p3-art, html[data-theme] .p3-tiles.two .p3-art.n4 { height: 44%; bottom: auto; top: 4px; left: 40%; }
-}
-@media (min-width: 641px) { html[data-theme] .p3-tiles.three .p3-art { left: 44px; right: 40px; } }
 html[data-theme] .p3-tile, html[data-theme] .rd-btn.pm-go { clip-path: none !important; }
 /* ===== Dec 16: fight-poster tiles. The poster fills the tile behind its words. */
-html[data-theme] .p3-art { display: none; }
-html[data-theme] .pz { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-html[data-theme] .pz-row, html[data-theme] .pz-half { position: absolute; inset: 0; }
-/* each side keeps to its half, so the two faces meet in the middle like a fight card */
-html[data-theme] .pz-half.left { clip-path: inset(0 50% 0 0); }
-html[data-theme] .pz-half.right { clip-path: inset(0 0 0 50%); }
-html[data-theme] .pz-custom .pz-half, html[data-theme] .pz-create .pz-half { clip-path: none; }
-html[data-theme] .pz-face { position: absolute; display: block; aspect-ratio: 3 / 4; height: auto; }
-html[data-theme] .pz-face img { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* the shadow: each half darkens toward its outer edge; the back row sits deeper and dimmer */
-html[data-theme] .pz-half.left::after, html[data-theme] .pz-half.right::after { content: ''; position: absolute; inset: 0; }
-html[data-theme] .pz-half.left::after { background: linear-gradient(90deg, rgba(8,7,14,.92) 0%, rgba(8,7,14,.35) 30%, transparent 48%); }
-html[data-theme] .pz-half.right::after { background: linear-gradient(270deg, rgba(8,7,14,.92) 0%, rgba(8,7,14,.35) 30%, transparent 48%); }
-html[data-theme] .pz-row.back { filter: brightness(.55) saturate(.6); }
-html[data-theme] .pz-custom .pz-half::after { background: none; }
 /* words stay readable: dark at the top (title) and bottom (button) */
-html[data-theme] .pz::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,9,16,.88) 0%, rgba(10,9,16,.2) 34%, transparent 60%, rgba(10,9,16,.85) 100%); }
-html[data-theme] .pz { filter: saturate(.75); transition: filter 220ms, transform 220ms; }
-html[data-theme] button.p3-tile:not(:disabled):hover .pz, html[data-theme] div.p3-tile:hover .pz { filter: none; }
-html[data-theme] button.p3-tile:not(:disabled):hover .pz-face, html[data-theme] div.p3-tile:hover .pz-face { scale: 1.04; }
-html[data-theme] .pz-face { transition: transform 260ms; }
-html[data-theme] .pz-ranked { filter: saturate(.35) sepia(.35) brightness(.8); }
-html[data-theme] .p3-tile h2, html[data-theme] .p3-tile .what, html[data-theme] .p3-tile .pm-facts, html[data-theme] .p3-tile .pm-soon, html[data-theme] .p3-tile .p3-rec { position: relative; z-index: 1; }
+html[data-theme] .p3-tile h2, html[data-theme] .p3-tile .what, html[data-theme] .p3-tile .pm-facts, html[data-theme] .p3-tile .pm-soon { position: relative; z-index: 1; }
 html[data-theme] .p3-tile .what { text-shadow: 0 1px 3px #000; }
-html[data-theme] .pz-face { width: var(--w); }
-@media (max-width: 640px) {
-  html[data-theme] .pz-face { width: calc(var(--w) * .42); }
-  html[data-theme] .pz-row { left: 34%; }
-  html[data-theme] .pz::after { background: linear-gradient(90deg, rgba(10,9,16,.9) 0%, rgba(10,9,16,.55) 40%, transparent 65%); }
-}
-@media (max-width: 640px) {
-  html[data-theme] .pz-face { width: calc(var(--w) * .66); }
-  html[data-theme] .p3-tiles.two .pz-face { width: calc(var(--w) * .5); top: calc(var(--y, 0px) + 0px); }
-  html[data-theme] .p3-tiles.two .pz-row { bottom: 64px; top: -10%; }
-}
 /* Dec 16: signs instead of posters; one size and spot on every tile, brighter on hover. */
 html[data-theme] .p3-tile .big { right: 18px; bottom: 50%; transform: translateY(50%); width: 46%; opacity: .16; transition: opacity 200ms, transform 200ms; }
-html[data-theme] button.p3-tile:not(:disabled):hover .big, html[data-theme] div.p3-tile:hover .big { opacity: .34; transform: translateY(50%) scale(1.06); }
+html[data-theme] button.p3-tile:not(:disabled):hover .big, html[data-theme] div.p3-tile:hover .big { opacity: .34; }
 @media (max-width: 640px) { html[data-theme] .p3-tile .big { width: 30%; } }
+
+/* Dec 19: your class, above the 1v1 and 2v2 tiles (same width as them), in the tiles' own style. */
+html[data-theme] .p3-cls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 598px; }
+html[data-theme] .p3-cls button { min-width: 0; height: 64px; padding: 0 6px; display: flex; align-items: center; justify-content: center; gap: 8px; font: italic 800 24px/1.2 var(--title); color: #c9c7d6; text-shadow: 2px 2px 0 rgba(0, 0, 0, .45); white-space: nowrap; border: 0; border-bottom: 4px solid color-mix(in srgb, var(--c) 45%, #15131d); border-radius: 0; box-shadow: none; cursor: pointer;
+  background: linear-gradient(100deg, #15131d 30%, color-mix(in srgb, var(--c) 26%, #15131d)); }
+html[data-theme] .p3-cls button i { flex: none; width: 40px; height: 40px; background: var(--c); opacity: .55; -webkit-mask: var(--sign) center / contain no-repeat; mask: var(--sign) center / contain no-repeat; }
+html[data-theme] .p3-cls button:hover { filter: brightness(1.3); }
+html[data-theme] .p3-cls button.on { color: #fff; border-color: var(--c); background: linear-gradient(100deg, color-mix(in srgb, var(--c) 30%, #15131d), color-mix(in srgb, var(--c) 58%, #15131d)); box-shadow: inset 0 0 0 2px var(--c); }
+html[data-theme] .p3-cls button.on i { opacity: 1; }
+@media (max-width: 640px) { html[data-theme] .p3-cls { max-width: 420px; } html[data-theme] .p3-cls button { height: 70px; flex-direction: column; gap: 1px; font-size: 18px; } html[data-theme] .p3-cls button i { width: 36px; height: 36px; } }
+@media (max-height: 440px) { html[data-theme] .p3-cls button { height: 46px; font-size: 20px; } html[data-theme] .p3-cls button i { width: 30px; height: 30px; } }
+/* Dec 19: Coming soon lines up with the tile's other words. */
+html[data-theme] .p3-tile .pm-soon { top: auto; right: auto; font-size: 16px; }
+
+/* Dec 19: Match found in the tiles' style. */
+html[data-theme] .mf h2 { font-style: italic; text-shadow: 4px 4px 0 rgba(0, 0, 0, .5); }
+html[data-theme] .mf .mf-go { font-weight: 800; font-style: italic; border-width: 0 0 4px; }
+@media (max-height: 440px) { html[data-theme] .play3 .p3-tiles .p3-tile { min-height: 0 !important; height: 216px !important; padding: 12px 18px; box-sizing: border-box; } html[data-theme] .play3 .p3-pg { scrollbar-width: none; padding-bottom: 10px; } html[data-theme] .play3 .p3-pg::-webkit-scrollbar { display: none; } }

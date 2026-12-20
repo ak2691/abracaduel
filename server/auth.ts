@@ -10,7 +10,7 @@ import { Discord, Google, decodeIdToken, generateCodeVerifier, generateState, ty
 import { db } from './db.ts'
 import { totalsOf } from './totals.ts'
 import { PLACEMENTS } from '../apps/web/src/ranks.ts'
-import { LADDER } from '../apps/web/src/battle.ts'
+import { BOT_IDS } from '../apps/web/src/bots.ts'
 
 const PUBLIC_URL = (process.env.PUBLIC_URL || 'http://localhost:8787').replace(/\/$/, '')
 const SECURE = PUBLIC_URL.startsWith('https:')
@@ -19,11 +19,10 @@ const SESSION_DAYS = 30
 const RENEW_DAYS = 15 // a session with less than this left is extended when used
 const NAME_RE = /^[A-Za-z0-9_]{3,16}$/
 const NAME_CHANGE_DAYS = 30
-const TOWER = LADDER.map((l) => l.id as string)
 const DEFAULT_PORTRAIT = 'apprentice'
-/** Portraits a player may use: the Apprentice, and each Tower wizard they've beaten. */
-// A hand sign picked on Edit profile (Dec 4 redesign), e.g. 'sign:F', is also fine. Dec 16: A and U gone, class signs added.
-const portraitOk = (p: string, beaten: string[]) => p === DEFAULT_PORTRAIT || beaten.includes(p) || /^sign:[FIWELKHSTVNYD]$/.test(p)
+/** Portraits a player may use: the default, or a hand sign picked on Edit profile, e.g. 'sign:F'. */
+// Dec 16: A and U gone, class signs added.
+const portraitOk = (p: string) => p === DEFAULT_PORTRAIT || /^sign:[FIWELKHSTVNYD]$/.test(p)
 const MAX_BODY = 2048
 /** Deleting an account needs a sign-in this recent (a device left signed in can't delete it). */
 const RECENT_SIGNIN_MIN = 10
@@ -40,7 +39,7 @@ export interface Account {
   id: string
   username: string | null // null until they pick one
   portrait: string
-  beaten: string[] // Tower wizards beaten (ids)
+  beaten: string[] // bots beaten (ids, bots.ts)
 }
 
 const sha256 = (t: string) => createHash('sha256').update(t).digest('hex')
@@ -309,7 +308,7 @@ export async function handleAuth(req: IncomingMessage, res: ServerResponse, enab
   // in the browser, so this is trusted like a high score; it only unlocks portraits).
   if (path === '/api/progress' && method === 'POST') {
     const body = await readJson(req)
-    const add = Array.isArray(body?.beaten) ? body.beaten.map(String).filter((id) => TOWER.includes(id)) : []
+    const add = Array.isArray(body?.beaten) ? body.beaten.map(String).filter((id) => BOT_IDS.includes(id)) : []
     const r = await db.query(
       `UPDATE users SET tower_beaten = ARRAY(SELECT DISTINCT unnest(tower_beaten || $2::text[])) WHERE id = $1 RETURNING tower_beaten`,
       [me.id, add],
@@ -337,7 +336,7 @@ export async function handleAuth(req: IncomingMessage, res: ServerResponse, enab
     const body = await readJson(req)
     if (!body) return json(res, 400, { error: 'Bad request.' }), true
     const portrait = body.portrait === undefined ? me.portrait : String(body.portrait)
-    if (portrait !== me.portrait && !portraitOk(portrait, me.beaten)) return json(res, 400, { error: 'Beat that wizard in the Tower to use their portrait.' }), true
+    if (portrait !== me.portrait && !portraitOk(portrait)) return json(res, 400, { error: "That portrait isn't available." }), true
     let username = me.username
     if (body.username !== undefined && String(body.username) !== me.username) {
       const name = String(body.username)
@@ -394,8 +393,8 @@ async function profileOf(user: { id: string; username: string; portrait: string;
     username: user.username,
     portrait: user.portrait,
     since: user.created_at,
-    towerBeaten: user.tower_beaten.length,
-    towerTotal: TOWER.length,
+    towerBeaten: user.tower_beaten.filter((id) => BOT_IDS.includes(id)).length,
+    towerTotal: BOT_IDS.length,
     ranked,
     ranked2,
     record: { ranked: { wins: t.ranked_wins, losses: t.ranked_losses }, casual: { wins: t.casual_wins, losses: t.casual_losses }, bestStreak: t.best_streak },

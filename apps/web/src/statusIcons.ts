@@ -7,6 +7,7 @@
 const BLOCKED = 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M5.6 5.6l12.8 12.8'
 export const HAND_ICONS = {
   fizzled: BLOCKED,
+  dry: BLOCKED,
   staggered: BLOCKED,
   interrupted: BLOCKED,
   whiffed: BLOCKED,
@@ -16,6 +17,7 @@ export const HAND_ICONS = {
 /** The word under the ring (none for a parry's recovery). */
 export const HAND_WORDS: Record<keyof typeof HAND_ICONS, string> = {
   fizzled: 'FIZZLED',
+  dry: 'OUT OF POWER',
   staggered: 'STAGGERED',
   interrupted: 'INTERRUPTED',
   whiffed: 'WHIFFED',
@@ -57,6 +59,7 @@ export const iconPath = (k: RowIcon): string => (k in HAND_ICONS ? HAND_ICONS[k 
 /** What each one means, shown when you hover an icon. */
 export const ICON_NAMES: Record<RowIcon, string> = {
   fizzled: 'Fizzled: your spell fell apart',
+  dry: 'Out of power: not enough for that spell',
   staggered: 'Staggered: a missed parry',
   interrupted: 'Interrupted: their interrupt hit you',
   whiffed: 'Whiffed: your interrupt missed',
@@ -87,12 +90,12 @@ export const ICON_NAMES: Record<RowIcon, string> = {
   rage: 'Blood Rage: your hits do more',
 }
 
-/** Each icon's glyph colour (Dec 12): the same colour as that status's look on the body in 3D (burn orange,
+/** Each icon's glyph colour (Dec 12): the same colour as that status's look in the fight (burn orange,
  *  Static yellow, chill ice...), so the icon and the wizard read as one thing. The border keeps good/bad. */
 export const ICON_COLORS: Record<RowIcon, string> = {
-  fizzled: '#ffe14d', staggered: '#ffe14d', interrupted: '#ffe14d', whiffed: '#ffe14d', silenced: '#ff6b6b', recover: '#e8f2ff',
+  fizzled: '#ffe14d', dry: '#ffe14d', staggered: '#ffe14d', interrupted: '#ffe14d', whiffed: '#ffe14d', silenced: '#ff6b6b', recover: '#e8f2ff',
   chill: '#9fdcff', static: '#ffe14d', storm: '#c9d2ff', burn: '#ff8a3d', regen: '#7dffa0', aegis: '#ffd24d', mirror: '#e8f2ff',
   shroud: '#b9b2d6', guard: '#d6b8ff', exposed: '#c58aff', soaked: '#5aa8ff', grounded: '#c89a62', blessed: '#ffe27a',
-  fog: '#e8ecf4', noHeal: '#ff8aa0', dust: '#ff9ad5', doom: '#c58aff', glacier: '#9fdcff',
+  fog: '#e8ecf4', noHeal: '#ff8aa0', dust: '#ff9ad5', doom: '#ffd166', glacier: '#9fdcff',
   hexBomb: '#ff5f6d', blight: '#7be06b', jinx: '#b58cff', siphon: '#7be06b', rage: '#ff5f6d',
 }

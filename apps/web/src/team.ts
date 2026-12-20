@@ -4,7 +4,7 @@ import { hideShrouded } from './teamView'
 import { signsFor } from './spells'
 import type { ClassId } from './classes'
 import { LOB_MIN_MS, LOB_PULL_MS, Combat, canLob, type Fid, type FighterSpec } from './combat'
-import { DUMMY_EVERY_MS, dummyParry, dummyPick, dummySpell, signTimes, spellOf, type Arena, type OppCast, type Snapshot } from './battle'
+import { DUMMY_EVERY_MS, dummyParry, dummyPick, dummySpell, signTimes, type Arena, type OppCast, type Snapshot } from './battle'
 
 export const FOES: Fid[] = ['enemy', 'enemy2'] // left, right
 const JITTER = 0.2
@@ -17,7 +17,7 @@ const SPECS: FighterSpec[] = [
 /** Dec 16: a teammate dummy on your side (Training "Teammate"), so 2v2 can be tried alone. */
 const ALLY: FighterSpec = { id: 'ally', team: 'player', maxHp: Infinity }
 
-type BotCast = ReturnType<typeof spellOf> & { start: number; ends: number; signs?: { at: number; el: string }[]; pulled?: number }
+type BotCast = ReturnType<typeof dummySpell> & { start: number; ends: number; signs?: { at: number; el: string }[]; pulled?: number }
 
 export interface TeamSnapshot extends Snapshot {
   casts: Record<Fid, OppCast | null> // each dummy's spell in progress

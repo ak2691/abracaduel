@@ -1,7 +1,7 @@
 # Project notes
 
 **Every agent: also read [docs/agent-rules.md](docs/agent-rules.md).** It holds the owner's rules for each kind of task
-(new spells and abilities, signs and drawings, UI and text, 3D, git). Follow the section for your task.
+(new spells and abilities, signs and drawings, UI and text, art, git). Follow the section for your task.
 
 ## Before finishing anything: lint and typecheck
 
