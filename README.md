@@ -1,9 +1,9 @@
 # Abracaduel
 
-A real-time spell-dueling game played with your hands: sign an ASL letter to pick an element, draw a shape in the
-air to cast, and fight bots or other players online. Uses your webcam; video never leaves your device.
+A real-time spell-dueling game played with your hands: sign with one hand, draw a shape in the air with the
+other, and cast it to fight bots or other players online. Uses your webcam; video never leaves your device.
 
-![Signing a letter, then drawing its spell](docs/duel.gif)
+![One spell from each class: the hand sign, then its drawing](docs/duel.gif)
 
 **Play:** [abracaduel.com](https://abracaduel.com) (desktop or phone browser with a webcam)
 
@@ -11,11 +11,11 @@ air to cast, and fight bots or other players online. Uses your webcam; video nev
 
 Pick one of three classes (**Elementalist**, **Summoner**, or **Enchanter**):
 
-1. **Charge:** sign with one hand (e.g. ASL letters F Fire, I Ice, L Lightning, E Earth, W Water for Elementalist; custom signs for Summoner; polarity charges for Enchanter).
-2. **Draw:** trace a shape with the other hand's index finger (line, H, signature, or combo).
+1. **Charge:** sign with one hand.
+2. **Draw:** trace a shape with the other hand's index finger.
 3. **Cast:** open your signing hand and push (or pull/drop for class moves).
 
-Parry incoming spells by pushing both hands just before a hit. Elementalist can sign C + two elements for combos, or pull back and hold for a Super.
+Parry incoming spells by pushing both hands just before a hit.
 
 **Modes:** bots (Easy, Medium and Hard for each class), a training dummy, an interactive tutorial, and online play (Casual 1v1 and 2v2, custom rooms).
 
