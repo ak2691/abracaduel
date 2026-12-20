@@ -1,0 +1,208 @@
+/* The room page (RoomPage.tsx): fighter cards, class tiles, the code ticket. Same look as Home's bands and Play's tiles. */
+html[data-theme] #root .rm { --hatch: repeating-linear-gradient(115deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 9px); --dark: #15131d;
+  flex: 1; min-width: 0; min-height: 0; box-sizing: border-box; width: 100%; max-width: 1180px; margin: 0 auto; padding: 14px 20px 18px; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain;
+  display: grid; grid-template: "head head head" auto "one vs two" minmax(min-content, 1fr) "cls cls cls" auto "go go go" auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: 14px 18px;
+  font: 500 19px/1.25 var(--title); color: #fffaf0; text-align: left; }
+html[data-theme] #root .rm::-webkit-scrollbar { display: none; }
+/* #root in these selectors: the shared page rules for buttons, cards and bold text are long and some are !important. */
+html[data-theme] #root .rm b { text-shadow: var(--ts, none) !important; }
+html[data-theme] #root .rm button { all: unset; box-sizing: border-box; cursor: pointer; }
+html[data-theme] #root .rm button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+html[data-theme] #root .rm button:disabled { opacity: .4; cursor: default; }
+.rm-sign { display: block; background: var(--c); -webkit-mask: var(--sign) center / contain no-repeat; mask: var(--sign) center / contain no-repeat; pointer-events: none; }
+
+/* The code, as a ticket with a torn line before Copy. */
+.rm-head { grid-area: head; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+html[data-theme] #root .rm .rm-ticket { --stub: 104px; display: flex; align-items: center; gap: 16px; height: 64px; padding-left: 22px; white-space: nowrap; color: #2a1606;
+  background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .13) 0 2px, transparent 2px 9px), linear-gradient(160deg, #ffd08a, #ffa45e);
+  -webkit-mask: radial-gradient(circle 8px at calc(100% - var(--stub)) 0, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle 8px at calc(100% - var(--stub)) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle 8px at calc(100% - var(--stub)) 0, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle 8px at calc(100% - var(--stub)) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat; }
+html[data-theme] #root .rm .rm-ticket:hover { filter: brightness(1.12); }
+html[data-theme] #root .rm .rm-ticket:active { filter: brightness(1.2); }
+.rm-ticket-what { font: 700 20px/1.2 var(--title); }
+.rm-ticket b { font: 800 44px/1 var(--title); user-select: text; }
+.rm-ticket-do { width: var(--stub); height: 40px; box-sizing: border-box; display: grid; place-items: center; border-left: 3px dashed #2a160699; font: italic 800 24px/1 var(--title); }
+
+/* Teams */
+.rm-team { --t: #ffa45e; grid-area: one; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.rm-team.two { --t: #6bbcff; grid-area: two; }
+.rm-title { font: italic 800 32px/1.1 var(--title); color: var(--t); --ts: 3px 3px 0 #0009; text-align: right; padding-right: 4px; }
+.rm-team.two .rm-title { text-align: left; padding: 0; }
+.rm-seats { flex: 1 1 0; max-height: 390px; display: flex; gap: 12px; flex-direction: row-reverse; }
+.rm-team.two .rm-seats { flex-direction: row; }
+.rm-vs { grid-area: vs; align-self: center; padding: 32px 4px 0 0; font: italic 800 76px/1 var(--title); color: #fff; --ts: 4px 4px 0 #c2452c; }
+
+/* Fighter card */
+html[data-theme] #root .rm .rm-card { position: relative; flex: 1 1 40%; min-width: 0; max-width: 260px; box-sizing: border-box; display: flex; flex-direction: column; container-type: inline-size; overflow: hidden; border: 0;
+  background: var(--hatch), linear-gradient(165deg, var(--dark) 15%, color-mix(in srgb, var(--c) 38%, var(--dark)) 100%); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent), inset 0 -5px 0 var(--c); }
+html[data-theme] #root .rm .rm-card.mine { background: var(--hatch), linear-gradient(165deg, color-mix(in srgb, var(--c) 16%, var(--dark)) 0, color-mix(in srgb, var(--c) 58%, var(--dark)) 100%); box-shadow: inset 0 0 0 2px var(--c), inset 0 -5px 0 var(--c); }
+.rm-art { position: relative; flex: 1 1 0; min-height: 56px; }
+.rm-art .rm-sign { position: absolute; inset: 16px 10px 6px 34%; animation: rm-pop 180ms ease-out; }
+@keyframes rm-pop { from { opacity: .2; transform: scale(.9); } }
+.rm-art .avatar { position: absolute; left: 12px; bottom: 6px; width: 58px; height: 58px; }
+.rm-marks { position: absolute; left: 12px; top: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.rm-marks b { --ts: 0 1px 3px #000; font: italic 800 20px/1.15 var(--title); color: #fff; }
+.rm-marks .host { display: flex; align-items: center; gap: 5px; color: #ffd24d; }
+.rm-marks svg { width: 18px; height: 14px; fill: currentColor; }
+.rm-name { padding: 2px 12px 0; overflow: hidden; white-space: nowrap; font: italic 800 clamp(13px, calc((100cqw - 26px) / var(--w)), 32px)/36px var(--title); --ts: 2px 2px 0 #0009; }
+/* A very wide name on a narrow card takes two lines instead of tiny letters. */
+@container (max-width: 165px) {
+  html[data-theme] #root .rm .rm-name.long { height: 30px; white-space: normal; overflow-wrap: anywhere; font-size: 16px; line-height: 15px; }
+}
+.rm-cls-name { padding: 0 12px; font: 700 20px/1.2 var(--title); color: color-mix(in srgb, var(--c) 65%, #fff); text-shadow: 0 1px 3px #000a; }
+.rm-hp { height: 44px; margin: 6px 0 8px; padding: 0 12px; display: flex; align-items: center; gap: 5px; font: 700 20px/1 var(--title); }
+.rm-hp > b { font: 800 28px/1 var(--title); }
+html[data-theme] #root .rm .rm-hp.edit { padding: 0; margin: 6px 8px 8px; gap: 0; background: #0b0a10b3; }
+html[data-theme] #root .rm .rm-hp.edit button { flex: none; width: 44px; height: 44px; text-align: center; font: 800 30px/44px var(--title); color: #fff; background: #ffffff1f; }
+html[data-theme] #root .rm .rm-hp.edit button:hover:not(:disabled) { background: #ffffff47; }
+.rm-hp.edit label { flex: 1; min-width: 0; height: 44px; display: flex; align-items: baseline; justify-content: center; gap: 4px; cursor: text; font: 700 18px/48px var(--title); }
+.rm-hp.edit label:hover, .rm-hp.edit label:focus-within { background: #0006; }
+html[data-theme] #root .rm .rm-hp.edit input, html[data-theme] #root .rm .rm-hp.edit input:focus { all: unset; width: 3ch; text-align: right; font: 800 24px/1 var(--title) !important; color: #fff; border: 0 !important; outline: 0 !important; box-shadow: none !important; background: none !important; -moz-appearance: textfield; }
+.rm-hp.edit input::-webkit-outer-spin-button, .rm-hp.edit input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.rm-state { flex: none; height: 48px; display: grid; place-items: center; background: #0b0a10a6; color: #cfccdb; font: 700 21px/1 var(--title); }
+/* Ready: the card's whole edge lights up and the word fills its foot. */
+html[data-theme] #root .rm .rm-card.ready::after { content: ''; position: absolute; inset: 0; border: 4px solid #7df09a; pointer-events: none; }
+.rm-card.ready .rm-state { background: #7df09a; color: #08240f; font: italic 800 32px/1 var(--title); }
+.rm-card.away :is(.rm-art, .rm-name, .rm-cls-name, .rm-hp) { filter: grayscale(1) brightness(.6); }
+
+/* Open slots */
+html[data-theme] #root .rm .rm-card.open { align-items: center; justify-content: center; gap: 12px; text-align: center; color: #b7b4c6; background: var(--hatch), #0f0e16c7; box-shadow: none; border: 2px dashed #ffffff3d; }
+.rm-card.open b { font: italic 800 26px/1.1 var(--title); white-space: nowrap; }
+.rm-card.open .rm-sign { --c: #b7b4c6; --sign: url(/hands/asl-five.png); width: 84px; height: 84px; opacity: .22; }
+html[data-theme] #root .rm button.rm-card.open { color: #fff; border: 3px dashed var(--t); background: var(--hatch), linear-gradient(165deg, var(--dark) 20%, color-mix(in srgb, var(--t) 24%, var(--dark))); }
+html[data-theme] #root .rm button.rm-card.open:hover { border-style: solid; background: var(--hatch), linear-gradient(165deg, color-mix(in srgb, var(--t) 22%, var(--dark)), color-mix(in srgb, var(--t) 52%, var(--dark))); }
+.rm-plus { width: 52px; height: 52px; background: linear-gradient(var(--t), var(--t)) center / 100% 12px no-repeat, linear-gradient(var(--t), var(--t)) center / 12px 100% no-repeat; }
+
+/* Your class */
+.rm-classes { grid-area: cls; justify-self: center; width: min(820px, 100%); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+html[data-theme] #root .rm .rm-class { position: relative; height: 92px; min-width: 0; overflow: hidden; display: flex; align-items: center; padding-left: 20px; color: #d8d5e2;
+  background: var(--hatch), linear-gradient(160deg, var(--dark) 30%, color-mix(in srgb, var(--c) 30%, var(--dark)) 100%); box-shadow: inset 0 -3px 0 var(--c); }
+.rm-class .rm-sign { position: absolute; right: 16px; top: 10px; bottom: 12px; width: 76px; opacity: .65; }
+.rm-class b { position: relative; font: italic 800 30px/1.1 var(--title); --ts: 3px 3px 0 #0008; white-space: nowrap; }
+.rm-tick { display: none; position: absolute; left: 20px; top: 8px; width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 4.5; }
+html[data-theme] #root .rm .rm-class:hover { filter: brightness(1.3); }
+html[data-theme] #root .rm .rm-class.on { color: #fff; filter: none; cursor: default; background: var(--hatch), linear-gradient(160deg, color-mix(in srgb, var(--c) 34%, var(--dark)), color-mix(in srgb, var(--c) 72%, var(--dark))); box-shadow: inset 0 0 0 3px #fff; }
+.rm-class.on .rm-sign { opacity: 1; background: #fff; }
+.rm-class.on .rm-tick { display: block; }
+
+/* Ready */
+.rm-go { grid-area: go; min-height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; text-align: center; text-shadow: 0 1px 4px #000; font-size: 20px; }
+.rm-wait { margin: auto; font: italic 800 30px/1.2 var(--title); text-shadow: 3px 3px 0 #0009; }
+html[data-theme] #root .rm .rm-start { width: 340px; max-width: 100%; height: 70px; text-align: center; white-space: nowrap; color: #fff; font: italic 800 42px/70px var(--title); text-shadow: 3px 3px 0 #0007;
+  background: var(--hatch), linear-gradient(160deg, #1f6a3c, #35a45d); box-shadow: inset 0 -5px 0 #7df09a; }
+html[data-theme] #root .rm .rm-start.undo { color: #d8d5e2; background: var(--hatch), linear-gradient(160deg, var(--dark), #34324a); box-shadow: inset 0 -5px 0 #8d8ba0; }
+html[data-theme] #root .rm .rm-start:hover { filter: brightness(1.2); }
+html[data-theme] #root .rm .rm-start:active { filter: brightness(1.35); }
+
+/* After a ranked match */
+html[data-theme] #root .rm .rated-card { border: 0; border-bottom: 3px solid #ffe14d; border-radius: 0; box-shadow: none; background: var(--hatch), #15131de8; }
+
+/* Shorter windows */
+@media (max-height: 720px) and (min-width: 641px) {
+  html[data-theme] #root .rm { gap: 8px 14px; padding: 10px 16px 12px; }
+  html[data-theme] #root .rm .rm-class { height: 62px; }
+  .rm-class .rm-sign { top: 5px; bottom: 7px; width: 54px; }
+  .rm-tick { left: auto; right: 78px; top: 21px; }
+  html[data-theme] #root .rm .rm-ticket { height: 52px; }
+  .rm-ticket b { font-size: 36px; }
+  .rm-art .avatar { width: 48px; height: 48px; }
+  .rm-marks { left: 68px; top: auto; bottom: 6px; }
+  .rm-go { min-height: 84px; }
+  html[data-theme] #root .rm .rm-start { height: 56px; font-size: 34px; line-height: 56px; }
+}
+/* Upright tablets */
+@media (max-width: 900px) and (min-width: 641px) {
+  .rm-vs { font-size: 48px; }
+  .rm-class .rm-sign { opacity: .25; }
+  .rm-class.on .rm-sign { opacity: .45; }
+  html[data-theme] #root .rm .rm-class { padding-left: 12px; }
+}
+
+/* Upright phones: one team above the other. */
+@media (max-width: 640px) and (orientation: portrait) {
+  html[data-theme] #root .rm { padding: 8px 10px max(10px, env(safe-area-inset-bottom)); gap: 6px; grid-template: "head" auto "one" minmax(min-content, 1fr) "vs" auto "two" minmax(min-content, 1fr) "cls" auto "go" auto / minmax(0, 1fr); }
+  html[data-theme] #root .rm .rm-ticket { --stub: 88px; height: 48px; gap: 12px; padding-left: 14px; }
+  .rm-ticket b { font-size: 34px; }
+  .rm-ticket-what { font-size: 18px; }
+  .rm-ticket-do { height: 32px; font-size: 21px; }
+  .rm-team { gap: 2px; }
+  .rm-title, .rm-team.two .rm-title { font-size: 22px; text-align: left; padding: 0; }
+  .rm-seats, .rm-team.two .rm-seats { flex: 1 1 0; max-height: 300px; gap: 8px; flex-direction: row; justify-content: center; }
+  html[data-theme] #root .rm .rm-card { max-width: calc(50% - 4px); }
+  .rm-vs { justify-self: center; height: 22px; margin: 0 0 -26px; padding: 0; font-size: 32px; line-height: 26px; --ts: 3px 3px 0 #c2452c; z-index: 1; }
+  .rm-art { min-height: 46px; }
+  .rm-art .rm-sign { inset: 8px 8px 2px 40%; }
+  .rm-art .avatar { width: 38px; height: 38px; left: 10px; bottom: 2px; }
+  .rm-marks { left: 10px; top: 6px; flex-direction: row; gap: 8px; }
+  .rm-marks b { font-size: 17px; }
+  .rm-name { padding: 0 10px; font-size: clamp(13px, calc((100cqw - 21px) / var(--w)), 25px); line-height: 27px; }
+  .rm-cls-name { padding: 0 10px; font-size: 17px; }
+  .rm-hp { margin: 2px 0 4px; padding: 0 10px; height: 32px; }
+  html[data-theme] #root .rm .rm-hp.edit { height: 44px; margin: 3px 6px 5px; }
+  .rm-state { height: 30px; font-size: 18px; }
+  .rm-card.ready .rm-state { font-size: 25px; }
+  .rm-card.open .rm-sign { width: 56px; height: 56px; }
+  .rm-plus { width: 40px; height: 40px; background-size: 100% 10px, 10px 100%; }
+  .rm-card.open b { font-size: 23px; }
+  .rm-classes { gap: 6px; margin-top: 4px; }
+  html[data-theme] #root .rm .rm-class { height: 78px; padding: 0 0 8px; align-items: flex-end; justify-content: center; }
+  .rm-class .rm-sign { left: 0; right: 0; top: 6px; bottom: 32px; width: auto; opacity: .6; }
+  .rm-class b { font-size: 21px; --ts: 2px 2px 0 #0008; }
+  .rm-tick { left: 8px; top: 8px; width: 18px; height: 18px; }
+  .rm-go { min-height: 84px; gap: 3px; font-size: 18px; }
+  html[data-theme] #root .rm .rm-start { width: 100%; height: 56px; font-size: 34px; line-height: 56px; }
+  .rm-wait { font-size: 27px; }
+}
+/* ...with the browser's bars showing: everything tighter, and the class tiles are just names. */
+@media (max-width: 640px) and (max-height: 740px) and (orientation: portrait) {
+  html[data-theme] #root .rm { gap: 5px; padding-top: 6px; }
+  html[data-theme] #root .rm .rm-ticket { height: 44px; }
+  .rm-title, .rm-team.two .rm-title { line-height: 1; }
+  .rm-art { min-height: 40px; }
+  .rm-art .avatar { width: 36px; height: 36px; }
+  .rm-marks { left: 56px; top: 4px; flex-direction: column; gap: 0; }
+  .rm-art .rm-sign { left: 62%; }
+  .rm-state { height: 26px; }
+  .rm-card.ready .rm-state { font-size: 23px; }
+  html[data-theme] #root .rm .rm-hp.edit { margin: 1px 6px 3px; }
+  html[data-theme] #root .rm .rm-class { height: 46px; padding: 0; align-items: center; }
+  .rm-class .rm-sign, .rm-class.on .rm-sign { top: 3px; bottom: 5px; opacity: .25; }
+  .rm-class.on .rm-tick { display: none; }
+  .rm-go { min-height: 68px; gap: 0; }
+  html[data-theme] #root .rm .rm-start { height: 48px; line-height: 48px; }
+}
+/* Phones sideways: the teams at the sides, everything else in a column between them. */
+@media (max-height: 500px) and (orientation: landscape) {
+  html[data-theme] #root .rm { max-width: none; padding: 6px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left)); gap: 6px 12px; grid-template: "one head two" auto "one cls two" auto "one go two" minmax(min-content, 1fr) / minmax(0, 1fr) 196px minmax(0, 1fr); }
+  .rm-vs { display: none; }
+  html[data-theme] #root .rm .rm-ticket { --stub: 76px; width: 100%; height: 46px; padding-left: 12px; gap: 0; justify-content: space-between; }
+  .rm-ticket-what { display: none; }
+  .rm-ticket b { font-size: 31px; }
+  .rm-ticket-do { height: 30px; font-size: 20px; }
+  .rm-team { gap: 2px; justify-content: stretch; }
+  .rm-title { font-size: 22px; }
+  .rm-seats { flex: 1 1 0; gap: 8px; }
+  .rm-art .rm-sign { inset: 12px 8px 4px 38%; }
+  .rm-art .avatar { width: 42px; height: 42px; left: 8px; bottom: 4px; }
+  .rm-marks { left: 8px; top: 6px; }
+  .rm-marks b { font-size: 17px; }
+  .rm-name { padding: 0 8px; font-size: clamp(13px, calc((100cqw - 17px) / var(--w)), 25px); line-height: 27px; }
+  .rm-cls-name { padding: 0 8px; font-size: 17px; }
+  .rm-hp { margin: 3px 0 5px; padding: 0 8px; }
+  html[data-theme] #root .rm .rm-hp.edit { margin: 3px 4px 5px; }
+  .rm-state { height: 36px; font-size: 18px; }
+  .rm-card.ready .rm-state { font-size: 26px; }
+  .rm-card.open b { font-size: 22px; }
+  .rm-card.open .rm-sign { width: 60px; height: 60px; }
+  .rm-plus { width: 42px; height: 42px; background-size: 100% 10px, 10px 100%; }
+  .rm-classes { grid-template-columns: 1fr; gap: 5px; }
+  html[data-theme] #root .rm .rm-class { height: 44px; padding-left: 12px; }
+  .rm-class b { font-size: 22px; --ts: 2px 2px 0 #0008; }
+  .rm-class .rm-sign { top: 4px; bottom: 6px; right: 8px; width: 36px; opacity: .6; }
+  .rm-class.on .rm-sign { opacity: 1; }
+  .rm-tick { left: auto; right: 48px; top: 12px; }
+  .rm-go { min-height: 0; gap: 2px; font-size: 17px; line-height: 1.15; }
+  .rm-wait { font-size: 23px; }
+  html[data-theme] #root .rm .rm-start { width: 100%; height: 52px; font-size: 32px; line-height: 52px; }
+}
+@media (prefers-reduced-motion: reduce) { .rm-art .rm-sign { animation: none; } }

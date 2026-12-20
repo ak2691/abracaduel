@@ -35,6 +35,8 @@ export class Combat {
   private silencedUntil: Record<Fid, number> = {}
   private stunBy: Record<Fid, Fid | null> = {} // who stunned them (their next hit ends it)
   private fizzledUntil: Record<Fid, number> = {}
+  private dryUntil: Record<Fid, number> = {} // a fizzle from throwing without enough power
+  private caught: Fid | null = null // whose pack intercepted the spell landing now: its effects don't reach them
   private lockedUntil: Record<Fid, number> = {} // interrupted or whiffed: no signing, drawing or throwing
   private parryLockUntil: Record<Fid, number> = {} // after a parry (landed or missed): no throws until then. Not a fizzle.
   // active = last drawing/charging activity (idle fade); since = when charged
@@ -115,6 +117,7 @@ export class Combat {
       this.silencedUntil[f.id] = 0
       this.stunBy[f.id] = null
       this.fizzledUntil[f.id] = 0
+      this.dryUntil[f.id] = 0
       this.parryLockUntil[f.id] = 0
       this.lockedUntil[f.id] = 0
       this.charge[f.id] = null
@@ -177,6 +180,7 @@ export class Combat {
   }
   /** Grounded for `ms` (already scaled): only if that's longer than what's left. */
   private ground(side: Fid, ms: number, color: string, now: number) {
+    if (this.caught === side) return
     if (now + ms <= (this.groundedUntil[side] ?? 0)) return
     this.rebaseLoss(side, now)
     this.groundedUntil[side] = now + ms
@@ -184,6 +188,7 @@ export class Combat {
   }
   /** Lowers `side`'s power on each of `els` by `steps` POWER_STEPs (down to the floor). */
   private drain(side: Fid, els: string[], steps: number, now: number) {
+    if (this.caught === side) return
     for (const e of els) this.loss[side][e] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(side, e, now) + steps), at: now }
   }
   /** When each weakened element is back to full power (for the server: unlike the power, these hold still between casts). */
@@ -384,9 +389,10 @@ export class Combat {
       this.dust[target] = null
       this.mark('dust', target, by, now)
     }
-    // Pack Intercept: the pack absorbs this direct hit instead of the wizard's HP (at 1.5x life cost).
+    // Pack Intercept: the pack takes part of this direct hit (at 1.5x life cost), and none of its effects get past.
     if (amount > 0 && this.interceptUntil[target] > now && this.pack[target].length) {
       this.interceptUntil[target] = 0
+      this.caught = target
       const took = Math.min(Math.round(amount * INTERCEPT_CAP.share), INTERCEPT_CAP.v)
       const each = (took * LIFE_HIT * INTERCEPT_MULT) / this.pack[target].length
       for (const f of [...this.pack[target]]) this.spend(target, f, each, now)
@@ -592,7 +598,7 @@ export class Combat {
     const dealt = this.hit(target, this.landBurst ?? 0, color, now)
     if (!fam || dealt <= 0) return
     if (fam.f.id === 'wolf') fam.f.step = Math.min(BITE.length - 1, fam.f.step + 1)
-    if (fam.f.id === 'raven' && !this.isOut(target)) {
+    if (fam.f.id === 'raven' && !this.caught && !this.isOut(target)) {
       this.pecked[target] = { left: PECK_TICKS, next: now + PECK_TICK_MS, power: fam.power * (fam.f.stance === 'b' ? STANCE.drainMult : 1) }
       this.float(target, 'Power draining', color, now)
       this.mark('drain', target, caster, now)
@@ -698,6 +704,7 @@ export class Combat {
   /** Chill doesn't stack: one at a time. A stronger (or equal) chill replaces it and restarts the clock;
    *  a weaker one changes nothing. */
   private chillOn(side: Fid, pct: number, now: number, ms = CHILL_MS) {
+    if (this.caught === side) return
     pct *= this.landScale
     const c = this.chill[side]
     if (c && c.until > now && c.pct > pct) return
@@ -748,6 +755,14 @@ export class Combat {
     if (this.stats[side]) this.stats[side].fizzles++
     this.fizzledUntil[side] = now + FIZZLE_LOCK_MS
     this.charge[side] = null
+  }
+
+  /** Threw without the power for it: it fizzles, and the hand says Out of power. */
+  private outOfPower(side: Fid, now: number) {
+    this.fizzle(side, now)
+    this.dryUntil[side] = this.fizzledUntil[side]
+    this.ready[side] = null
+    this.strokeStart[side] = null
   }
 
   // ---- Inputs: what a fighter's browser recognized -------------------------------------------
@@ -921,7 +936,7 @@ export class Combat {
       return 'fizzled'
     }
     if (!this.hasPower(side, [el], 1, now)) {
-      this.float(side, 'Low power', '#ff6b6b', now)
+      this.outOfPower(side, now)
       this.update(now)
       return 'fizzled'
     }
@@ -1126,9 +1141,9 @@ export class Combat {
               : []
     const costSteps = isFamiliar(el) ? 0.5 : el === PACK ? 1 : isCnt ? 0.5 : (shape === 'line' || el === 'A' ? 0.5 : 1) + (snap ? SNAP_WEAR : 0)
     if (costEls.length && !this.hasPower(caster, costEls, costSteps, now)) {
-      this.float(caster, 'Low power', '#ff6b6b', now)
+      this.outOfPower(caster, now)
       this.update(now)
-      return 'invalid'
+      return 'fizzled'
     }
     const st = this.stats[caster]
     const since = this.charge[caster]?.since
@@ -1273,7 +1288,7 @@ export class Combat {
     }
     // Every parryable spell flying at `side` that's inside its window right now (Nov 26: two foes' spells
     if (!this.hasPower(side, [PARRY_POWER], 1, now)) {
-      this.float(side, 'Low power', '#ff6b6b', now)
+      this.outOfPower(side, now)
       return null
     }
     // arriving together are both parried by one push). One outside its window just lands as usual.
@@ -1466,6 +1481,7 @@ export class Combat {
         }
       }
       this.hit(target, dmg, color, now)
+      if (this.caught) return // Intercept: no curse
       if (shape === 'tri_down' && el === 'blight') {
         this.blightUntil[target] = now + ENCH.BLIGHT_MS
         this.ticking.push({ side: target, by: caster, amount: -ENCH.BLIGHT_TICK * this.landScale, color, left: ENCH.BLIGHT_TICKS, next: now + TICK_MS })
@@ -1659,13 +1675,15 @@ export class Combat {
       if (el === 'F') this.burn(target, BURN[p], 3, color, now)
       if (el === 'W') {
         this.changeHp(caster, Math.floor(dealt / 2), color, now)
-        this.soakedUntil[target] = now + SOAK.ms
-        this.fxPower[`soak:${target}`] = this.landCastPower
+        if (!this.caught) {
+          this.soakedUntil[target] = now + SOAK.ms
+          this.fxPower[`soak:${target}`] = this.landCastPower
+        }
       }
       if (el === 'I') this.chillOn(target, CHILL[p], now, p ? CHILL_HEAVY_MS : CHILL_MS)
       if (el === 'E') this.ground(target, this.dur(p ? GROUNDED_MS.heavy : GROUNDED_MS.light), color, now)
       // Static doesn't chain: a hit while it's still running does damage but doesn't restart it.
-      if (el === 'L' && this.landCastPower >= STATIC_CUTOFF && !this.staticAt(target, now)) this.static[target] = { start: now, ...PUNCH_STATIC, count: STATIC_PULSES[p] }
+      if (el === 'L' && !this.caught && this.landCastPower >= STATIC_CUTOFF && !this.staticAt(target, now)) this.static[target] = { start: now, ...PUNCH_STATIC, count: STATIC_PULSES[p] }
       return
     }
 
@@ -1677,18 +1695,19 @@ export class Combat {
         break
       case 'cage': // Frozen Prison: a short silence on any element
         this.hit(target, SIG_HIT.cage, color, now)
+        if (this.caught) break
         this.silence(target, this.dur(PRISON_SILENCE_MS, STUN_MIN_MS), now, caster)
         this.chillOn(target, PRISON_CHILL, now, CHILL_HEAVY_MS) // and chilled
         this.float(target, 'Frozen!', color, now)
         break
       case 'zigzag7': // Thunderbolt: a long, tight static rhythm
         this.hit(target, SIG_HIT.zigzag7, color, now)
-        if (this.landCastPower >= STATIC_CUTOFF && !this.staticAt(target, now)) this.static[target] = { start: now, ...THUNDERBOLT_STATIC }
+        if (!this.caught && this.landCastPower >= STATIC_CUTOFF && !this.staticAt(target, now)) this.static[target] = { start: now, ...THUNDERBOLT_STATIC }
         break
       case 'battlements': // Earthquake: huge hit; knocks their charge off at QUAKE_CUTOFF Earth power
         this.hit(target, SIG_HIT.battlements, color, now)
         this.ground(target, this.dur(GROUNDED_MS.quake), color, now)
-        if (this.landCastPower < QUAKE_CUTOFF) break
+        if (this.caught || this.landCastPower < QUAKE_CUTOFF) break
         this.charge[target] = null
         this.ready[target] = null
         this.knocked[target]++
@@ -1701,7 +1720,7 @@ export class Combat {
           this.changeHp(caster, Math.round(TIDAL_HEAL * this.landScale), color, now)
           // At TIDAL_WASH_CUTOFF power it also washes away their buffs: Blessed, Regenerating, Guarded, Shrouded
           // (Dec 5). Aegis stores the hit first; if any of it reached the Aegis, the Aegis is washed away too.
-          if (this.landCastPower >= TIDAL_WASH_CUTOFF) {
+          if (!this.caught && this.landCastPower >= TIDAL_WASH_CUTOFF) {
             const sh = this.shield[target]
             const wetAegis = !!sh && sh.took > stored
             const hadDust = !!(this.dust[target] && this.dust[target]!.until > now)
@@ -1728,6 +1747,7 @@ export class Combat {
         break
       case 'storm': // 5 s of damaging static; a throw in a pulse fizzles and gets zapped
         this.hit(target, STORM.hit, color, now)
+        if (this.caught) break
         this.static[target] = { start: now, on: 350, off: 600, count: STORM.count, dmg: Math.round(STORM.pulse * this.landScale * this.landBoost), zap: Math.round(STORM.zap * this.landScale * this.landBoost), hits: 0, by: caster, soft: this.landCastPower < STATIC_CUTOFF }
         this.float(target, 'Storm!', color, now)
         break
@@ -1745,6 +1765,7 @@ export class Combat {
         break
       case 'steam': // fog: their attacks miss until the misses add up to STEAM_SOAK
         this.hit(target, STEAM_HIT, color, now)
+        if (this.caught) break
         this.fogUntil[target] = now + STEAM_MS // Dec 3: fixed time; the soak amount scales
         this.fogShots[target] = Math.round(STEAM_SOAK * this.landScale)
         this.float(target, 'Fogged!', color, now)
@@ -1758,6 +1779,7 @@ export class Combat {
       }
       case 'plasma': { // knocks their charge off and takes PLASMA.drop off all their elements' power
         this.hit(target, PLASMA.hit, color, now)
+        if (this.caught) break
         this.burn(target, PLASMA.burn, 4, color, now)
         // Dec 3: the knockdown needs its two elements to average PLASMA.cutoff; the drop works at any power, scaled.
         if (this.landCastPower >= PLASMA.cutoff) {
@@ -1777,6 +1799,7 @@ export class Combat {
         break
       case 'grave': // no healing for a while
         this.hit(target, GRAVE.hit, color, now)
+        if (this.caught) break
         this.noHealUntil[target] = now + this.dur(GRAVE.ms)
         this.float(target, 'No healing!', color, now)
         break
@@ -1785,6 +1808,7 @@ export class Combat {
 
   /** Split `total` damage over `ticks` ticks (every TICK_MS, starting on the next tick). */
   private burn(target: Fid, total: number, ticks: number, color: string, now: number, leech = false) {
+    if (this.caught === target) return
     total = Math.round(total * this.landScale * this.landBoost)
     // Whole numbers that add up exactly (e.g. 4 over 3 ticks = 2, 1, 1).
     for (let k = 0; k < ticks; k++) {
@@ -1810,6 +1834,7 @@ export class Combat {
     for (const s of this.ids) {
       if (this.silencedUntil[s]) this.silencedUntil[s] += ms
       this.fizzledUntil[s] += ms
+      this.dryUntil[s] += ms
       this.parryLockUntil[s] += ms
       this.lockedUntil[s] += ms
       this.staggeredUntil[s] += ms
@@ -1918,6 +1943,7 @@ export class Combat {
       this.landBurst = f.burst ?? null
       this.landFam = f.fam ?? null
       this.land(f.caster, f.target, f.el, f.shape, f.landAt, f.bolt)
+      this.caught = null
       this.landBurst = null
       this.landFam = null
       this.pendingMiss = false
@@ -1997,6 +2023,7 @@ export class Combat {
         return r && { el: r.el, shape: r.shape }
       }),
       fizzled: per((s) => Math.max(0, this.fizzledUntil[s] - now)),
+      dry: per((s) => Math.max(0, this.dryUntil[s] - now)),
       staggered: per((s) => Math.max(0, (this.staggeredUntil[s] ?? 0) - now)),
       locked: per((s) => Math.max(0, this.lockedUntil[s] - now)),
       recover: per((s) => Math.max(0, (this.parryLockUntil[s] ?? 0) - now)),

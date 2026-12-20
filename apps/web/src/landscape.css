@@ -28,20 +28,6 @@
   html[data-theme] body .home2 .art-sign i { width: clamp(32px, 9.5vh, 48px); height: clamp(32px, 9.5vh, 48px); }
   html[data-theme] body .home2 .gpu-notice.gpu-home { top: 52px; width: min(360px, 34vw); }
 
-  /* ---------- Spellbook: categories stay a column on the left, both sides scroll ---------- */
-  html[data-theme] body .sbk-page.info-page:not(.in-match) { padding: 50px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left)); }
-  html[data-theme] body .sbk-box { height: calc(100dvh - 56px); grid-template-columns: 168px 1fr; grid-template-rows: none; }
-  html[data-theme] body .sbk-cats { display: flex; flex-direction: column; gap: 4px; padding: 6px; }
-  html[data-theme] body .sbk-cats button { flex: none; min-height: 40px; padding: 4px 8px; gap: 8px; font-size: 17px; justify-content: flex-start; text-align: left; }
-  html[data-theme] body .sbk-cats img { display: block; width: 26px; height: 30px; }
-  html[data-theme] body .sbk-body { padding: 8px 14px 16px; }
-  html[data-theme] body .sbk-body h2 { font-size: 24px; margin-bottom: 6px; }
-  html[data-theme] body .sbk-card { grid-template-columns: auto 1fr; gap: 10px; padding: 8px 0; }
-  html[data-theme] body .sbk-sign { width: 46px; height: 52px; } html[data-theme] body .sbk-shape { width: 52px; height: 52px; } html[data-theme] body .sbk-shape svg { width: 42px; height: 42px; }
-  html[data-theme] body .sbk-txt h3 { font-size: 20px; }
-  html[data-theme] body .sbk-txt p { font-size: 14px; line-height: 1.35; }
-  html[data-theme] body .sbk-txt dt { min-width: 100px; }
-
   /* ---------- Settings ---------- */
   html[data-theme] body .settings-page.info-page:not(.in-match) { padding-top: 52px; padding-bottom: 16px; }
 

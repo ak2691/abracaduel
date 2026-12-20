@@ -20,9 +20,10 @@ html[data-theme] body:has(.info-page:not(.in-match)) .home-backdrop::after { con
   filter: brightness(var(--br, .3)) saturate(.75) contrast(1.05) blur(.5px); transform: scale(1.03); }
 .home-backdrop .bdp-tint { position: absolute; inset: 0;
   background: linear-gradient(90deg, rgba(10, 11, 18, .7) 0%, rgba(10, 11, 18, .3) 55%, rgba(10, 11, 18, .1) 100%), rgba(20, 24, 50, .2); }
-.home-backdrop .mote { position: absolute; border-radius: 50%; background: var(--p); box-shadow: 0 0 6px var(--p); opacity: 0;
+.motes { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.motes .mote { position: absolute; border-radius: 50%; background: var(--mote); box-shadow: 0 0 6px var(--mote); opacity: 0;
   animation: mote var(--t) linear infinite; animation-delay: var(--d); }
-@keyframes mote { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .8; } 85% { opacity: .6; } 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+@keyframes mote { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .8; } 85% { opacity: .6; } 100% { transform: translate(calc(var(--mdx) + var(--rx)), calc(var(--mdy) + var(--ry))); opacity: 0; } }
 
 /* ---------- Transitions (mockup-transitions): 180 ms in from the right, blocks staggered; press .97 ---------- */
 @keyframes rd-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
@@ -33,7 +34,7 @@ html[data-theme] .home2 > *, .home2 > * { animation: rd-in 180ms var(--ease) bac
 .home2 .band:nth-child(4) { animation-delay: 90ms; } .home2 .band:nth-child(5) { animation-delay: 120ms; }
 body.page-leaving .home2 .band, body.page-leaving .home2 > * { animation: rd-out 160ms var(--ease) both; }
 @media (prefers-reduced-motion: reduce) {
-  .home2 *, .home2 > *, .home-backdrop .mote { animation: none !important; }
+  .home2 *, .home2 > *, .motes .mote { animation: none !important; }
 }
 
 /* ---------- Home ---------- */
@@ -116,7 +117,7 @@ html[data-theme] .avatar, .avatar { display: inline-grid; place-items: center; b
 /* The old Pixel theme flattens filters and steps every animation; redesigned screens opt out. */
 html[data-theme] .home-backdrop .bdp { filter: brightness(var(--br, .3)) saturate(.75) contrast(1.05) blur(.5px) !important; }
 html[data-theme] :is(.home2, .play2, .home-backdrop) :is(*, *::before, *::after) { animation-timing-function: var(--ease) !important; transition-timing-function: var(--ease) !important; }
-html[data-theme] .home-backdrop .mote { animation-timing-function: linear !important; }
+html[data-theme] .home-backdrop .motes .mote, html[data-theme] .motes .mote { animation-timing-function: linear !important; }
 
 /* Dec 4 feedback: sign centred and bigger in every avatar */
 .avatar { display: grid !important; place-items: center !important; padding: 0 !important; }
@@ -160,7 +161,6 @@ html[data-theme] .home2 .band .txt { margin-left: 0; z-index: 1; }
 html[data-theme] .home2 .band .art { position: absolute; right: 14px; top: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: flex-end; pointer-events: none;
   transition: transform 200ms var(--ease); }
 html[data-theme] .home2 .art img { height: 100%; width: auto; object-fit: contain; }
-html[data-theme] .home2 .art .fo-wiz { position: relative; height: 118%; display: block; }
 @media (max-width: 640px) {
   html[data-theme] .home2 .band-tut .art, html[data-theme] .home2 .band-book .art { right: 8px; }
 }
@@ -180,7 +180,6 @@ html[data-theme] .home2 .band .art { position: absolute; right: 30px; top: 0; bo
   -webkit-mask: linear-gradient(90deg, transparent 0, #000 40%); mask: linear-gradient(90deg, transparent 0, #000 40%);
   filter: grayscale(1) brightness(.75) sepia(1) hue-rotate(var(--hue, 0deg)) saturate(1.6); opacity: .55; transition: filter 220ms, opacity 220ms, transform 220ms var(--ease); }
 html[data-theme] .home2 .band:hover .art { filter: none; opacity: 1; }
-html[data-theme] .home2 .art .fo-wiz, html[data-theme] .home2 .art.fo-wiz { height: auto; }
 html[data-theme] .home2 .band-play { --hue: -20deg; } html[data-theme] .home2 .band-tower { --hue: 0deg; }
 html[data-theme] .home2 .band-dummy { --hue: 180deg; } html[data-theme] .home2 .band-tut { --hue: 20deg; } html[data-theme] .home2 .band-book { --hue: 160deg; }
 @media (max-width: 640px) {

@@ -23,6 +23,7 @@ How the game looks and reads on screen (updated Dec 16, 2026). Recognition notes
 - Nothing covers anything else, ever: not drawings, not HUD, not buttons.
 
 ## Clean HUD rules
+- **Team fights:** split screen, one equal window per player (`.duel.team` in `App.css`; rules in `docs/agent-rules.md`).
 - **Nothing appearing ever moves the HUD:** every HUD row has fixed height and fixed slots.
 - **Only must-have info**, nothing hidden behind "+N", never rely on color alone.
 - **Fight layout:** you top-left, foe top-right (mirrored), status icons (`statusIcons.ts`, custom line icons) on each name row, your power chips under your bar, no foe power meters.

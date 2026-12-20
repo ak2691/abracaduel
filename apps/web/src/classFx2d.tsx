@@ -391,7 +391,7 @@ const DUST_SPOTS = [[3, 12, 13], [84, 5, 12], [39, 97, 9], [97, 58, 13], [22, 3,
 /** The Summoner's and Enchanter's statuses, on the frame of the half (never a shape in the middle, so nothing
  *  covers the drawing). Each has its own place and shape, so colour is never the only difference:
  *  Blight drips from the top, Jinx chains the top and bottom, Siphon roots the bottom corners, Blood Rage flames up
- *  the sides, Aegis plates the corners, Expose sights in from the middle of each edge, dust sparkles around the edge, Intercept bricks it
+ *  the sides, Aegis plates the corners, Expose sights in from the middle of each edge, dust sparkles around the edge
  *  in. Doom (smoke) and Hex Bomb (hot corners) close in from the rim as their time runs out. */
 export function ClassStatusFx({ side, view }: { side: Fid; view: CombatView }) {
   const hx = view.hex?.[side]
@@ -468,7 +468,6 @@ export function ClassStatusFx({ side, view }: { side: Fid; view: CombatView }) {
           ))}
         </div>
       )}
-      {(view.intercept?.[side] ?? 0) > 0 && <div className="st-wall" />}
     </div>
   )
 }

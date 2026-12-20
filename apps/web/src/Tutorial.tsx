@@ -7,7 +7,7 @@ import { loadGuideDone, saveGuideDone } from './settings'
 import { COMBO, COMBOS_ON, COMBO_SHAPE, COUNTER, COUNTERS_ON, MAGIC_ON, FORMS, SIGNATURE, chargeInfo, isMixCounter, signsFor, spellName } from './spells'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
 import type { Snapshot } from './battle'
-import { ENCH, PACK_MAX, STANCE, STANCE_NAME, BITE, BLAST, BREATH_CURVE, BREATH_MS, DUST_DMG, DUST_HEAL, DUST_MAX, INTERCEPT_MS, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, PACK, PECK, PECK_DRAIN, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, STANCE_SHAPE, isEnchanterCharge, isFamiliar, signImg, summonName, summonShapes, type ClassId } from './classes'
+import { CLASS_META, ENCH, PACK_MAX, STANCE, STANCE_NAME, BITE, BLAST, BREATH_CURVE, BREATH_MS, DUST_DMG, DUST_HEAL, DUST_MAX, INTERCEPT_MS, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, PACK, PECK, PECK_DRAIN, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, STANCE_SHAPE, isEnchanterCharge, isFamiliar, signImg, summonName, summonShapes, type ClassId } from './classes'
 import { AEGIS_HP, AEGIS_BREAK, BLESS, COUNTER_SILENCE_MS, DOOM_DMG, DOOM_MS, GLACIER_MS, GRAVE, GROUNDED_MS, LOB_DMG, MAGMA, PARRY_WINDOWS, PLASMA, QUAKE_CUTOFF, REGEN, SHROUD_MS, SOAK, STEAM_SOAK, STORM, SUNFIRE, THERMAL, TIDAL_HEAL, TIDAL_WASH_CUTOFF, TWILIGHT_EXPOSE, TWILIGHT_GUARD, TWILIGHT_MS, canLob, lobDmg } from './combat'
 import type { Hand } from './recognition'
 
@@ -47,7 +47,7 @@ const TIPS: Record<string, string> = {
   'fairy bowtie': `Dusts them, up to ${DUST_MAX}. Only gems, ordered attacks, Golem stone or Dragon blast set it off (+${DUST_DMG} dmg & +${DUST_HEAL} HP each).`,
   'fairy line': 'Adds 1 dust right away.',
   'pack line': `Push forward: Rally. Every familiar acts now (empty slots send a Gem poke).`,
-  'pack aegis': `Pull your hand back: Intercept. Your familiars stand in front of you and take the next direct hit, for up to ${secs(INTERCEPT_MS)}.`,
+  'pack aegis': `Pull your hand back: Intercept. Your familiars stand in front of you and block the next direct hit and its effects, for up to ${secs(INTERCEPT_MS)}.`,
   'raven zed': `Pecks for ${PECK} and drains ${pct(PECK_DRAIN)} of all their power a second for ${PECK_TICKS} seconds.`,
   'raven line': `A ring around it means its order cancels the spell they're casting. It takes ${secs(STRIKE_MS)} to come back.`,
   'wolf h': `${STANCE_NAME.wolf[1]}: stops biting on its own and bites whoever hits you, for ${STANCE.guardBite}. Each flip costs ${pct(STANCE.flipCost)} of its life.`,
@@ -480,7 +480,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
           if (count) return pass('You can aim!')
           setCount(1)
           setMiss(null)
-        } else if (to) setMiss({ text: `That went to the ${count ? 'left' : 'right'} dummy`, t: n.t })
+        } else if (to) setMiss({ text: `That went to Dummy ${count ? 1 : 2}`, t: n.t })
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -589,7 +589,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
         const side = count ? 'right' : 'left'
         return ready
           ? { text: `Move your ${signHand} hand to the ${side} side of your camera, then push`, pic: { aim: side }, at: 2, color: chargeInfo(ready.el).color }
-          : { ...casting('F', 'line'), hint: `This one is for the ${side} dummy` }
+          : { ...casting('F', 'line'), hint: `Aim ${side} for Dummy ${count + 1}` }
       }
     }
   })()
@@ -767,7 +767,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
 /** Dec 16: the Spellbook, over the fight. Every class's spells to try one by one, and the guided basics to replay.
  *  Memoized with stable callbacks, so the page's tick doesn't redraw it. */
 type ChapterRow = { id: string; name: string; color: string; got: number; n: number; basics: boolean }
-const BOOK_SIGN: Record<string, string> = { elementalist: 'F', summoner: 'wolf', enchanter: 'blight' }
+const classOf = (chapterId: string) => CLASS_META[chapterId.split('-')[0] as ClassId]
 const LessonsModal = memo(function LessonsModal({ chapters, current, onOpen, onClose }: { chapters: ChapterRow[]; current: string; onOpen: (id: string) => void; onClose: () => void }) {
   const books = chapters.filter((c) => !c.basics)
   const basics = chapters.filter((c) => c.basics)
@@ -780,11 +780,11 @@ const LessonsModal = memo(function LessonsModal({ chapters, current, onOpen, onC
         </div>
         <div className="gd-modal-list sb-list">
           {books.map((c) => {
-            const cls = c.id.split('-')[0]
+            const cls = classOf(c.id)
             return (
-              <button key={c.id} className={`sb-book ${c.id === current ? 'on' : ''}`} style={{ '--el': c.color } as React.CSSProperties} onClick={() => onOpen(c.id)}>
-                <img src={signImg(BOOK_SIGN[cls] ?? 'F')} alt="" />
-                <b>{cls[0].toUpperCase() + cls.slice(1)}</b>
+              <button key={c.id} className={`sb-book ${c.id === current ? 'on' : ''}`} style={{ '--el': cls.color } as React.CSSProperties} onClick={() => onOpen(c.id)}>
+                <img src={cls.sign} alt="" />
+                <b>{cls.name}</b>
                 <small>{c.got >= c.n ? 'All tried' : `${c.got ? `${c.got} of ` : ''}${c.n} spells`}</small>
               </button>
             )
@@ -853,7 +853,7 @@ function stagesFor(step: Step, drawHand: Hand): Stage[] {
   let last = moveNote[move] ?? moveNote.Push
   if (step.kind === 'counter') last = 'Wait until the dummy charges Fire, then push your open hand at the camera'
   if (step.kind === 'lob') last = `Pull your open ${sh} hand back, hold it up to 2 seconds, then push. A longer hold hits harder`
-  if (step.kind === 'two') last = `Move your open ${sh} hand into the left or right part of your camera, then push. That side's dummy gets hit`
+  if (step.kind === 'two') last = `Move your open ${sh} hand into the left or right part of your camera, then push. Left hits Dummy 1, right hits Dummy 2`
   return [
     { label: 'Sign', sign: signPic, draw: { img: ONE }, note: `Make ${what} with your ${sh} hand. Hold your ${drawHand} index finger up, ready to draw` },
     { label: 'Draw', sign: signPic, draw: { shape: drawn }, note: `Keep the sign up. Draw this in the air with your ${drawHand} index finger` },

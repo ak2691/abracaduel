@@ -17,8 +17,8 @@ A real-time wizard duel cast with your hands in front of a webcam. **Sign with o
 
 ## Modes
 
-- **Play:** Casual queue (1v1 or 2v2, parties of two) with a class picker (remembered, also used for new rooms), Ranked (switched off while rules settle), Custom rooms with a 4-letter code (up to 4 players, host sets HP and map). The server runs every online fight (`server/`).
-- **Bots:** tower of 13 practice wizards (`AI Difficulty.md`, `apps/web/src/battle.ts`).
+- **Play:** Casual queue (1v1 or 2v2, parties of two) with a class picker (remembered, also used for new rooms), Ranked (switched off while rules settle), Custom rooms with a 4-letter code (up to 4 players, host sets HP). The server runs every online fight (`server/`).
+- **Bots:** Easy, Medium and Hard for each class (`AI Difficulty.md`, `apps/web/src/bots.ts`).
 - **Training dummy:** one or two dummies, chosen class (Elementalist, Summoner, Enchanter), spells, speeds and aids.
 - **Tutorial:** interactive tutorial over the dummy covering Elementalist, Summoner, and Enchanter basics plus full spell chapters.
 - **Accounts (optional):** Google sign-in, wizard name, friends, match history. Guests play everything except Ranked (`plans/accounts.md`).

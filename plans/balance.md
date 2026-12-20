@@ -1281,3 +1281,11 @@ Light Hex is gone. Doom is now a parryable skull (0.85 s flight, no hit damage) 
 sends it back. Both make the Enchanter a little weaker on paper: no cheap chip or bomb stacking, and Doom has an answer.
 Quick sim (200 fights each, no before run): beats the Elementalist 56% average, 73% expert; beats the Summoner 25% average.
 The expert Elementalist and Summoner numbers are far from even. Nothing tuned; watch them in playtests.
+
+## Dec 19: Intercept blocks effects, out of power fizzles you (built)
+
+Intercept still takes half a hit (at most 20), but none of that hit's effects get through: burns, chill, static, Grounded,
+freezes, knockdowns, power drain and curses. Doom has no hit, so it isn't intercepted. Throwing or parrying without the
+power for it now costs the 0.5 s fizzle lockout and the charge, for every class.
+Quick sim, average skill, 200 fights: Summoner beats Elementalist 59% before, 50% after (+/-7). Enchanter beats Summoner
+24% before, 42% after. Both are closer to even. Beginner and expert weren't run.

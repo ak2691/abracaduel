@@ -175,7 +175,6 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 :root { --armor-hp: #3d8bff; }
 .armor-fill { position: absolute; top: 0; height: 100%; border-radius: 6px; background: repeating-linear-gradient(135deg, #8cc4ff 0 6px, #5aa6ff 6px 12px); box-shadow: 0 0 8px #5aa6ff; transition: left 0.2s, width 0.2s; }
 .armor-fill.over { background: repeating-linear-gradient(135deg, #cfe6ff 0 6px, #9cceff 6px 12px); }
-.armor-text { color: #9cceff; margin-left: 8px; }
 
 /* the hidden attribute always wins over a display rule (combos are hidden this way while switched off) */
 [hidden] { display: none !important; }
@@ -184,22 +183,17 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .home { position: relative; }
 .home .icon-btn.on { outline: 3px solid var(--main); }
 
-/* Practice ladder (Nov 24): a cut-away wizard tower. Stone walls; each floor is a room with a wooden ledge and
-   the bot in an arched window; tier bands (Apprentice stone, Adept violet, Master gold) split the floors; the
-   chosen floor's window is lit. */
 
 @keyframes spark { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 /* OUT (or the reconnect countdown) written in the empty HP bar. */
 .hp-out { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--title, inherit); font-weight: normal; letter-spacing: 0.05em; font-size: 15px; color: #fffaf0; opacity: 0.75; white-space: nowrap; pointer-events: none; } /* the HP numbers' title font: no small letter-spaced caps (skills.md) */
-.aim-zones { position: absolute; inset: 0; display: grid; z-index: 1; pointer-events: none; }
+.aim-zones { position: absolute; inset: 0; display: grid; z-index: 1; pointer-events: none; transform: scaleX(-1); } /* the camera box is mirrored: turn the zones and their words back */
 .aim-zones > div { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 22%; border-right: 1px dashed color-mix(in srgb, var(--aim) 35%, transparent); }
 .aim-zones > div:last-child { border-right: none; }
 .aim-zones > div span { font-weight: 700; font-size: 15px; opacity: 0.55; text-shadow: 0 1px 4px var(--shadow); }
 /* The side you're aiming at lights up; its name stays the same size (Dec 12). */
 .aim-zones > div.on { background: color-mix(in srgb, var(--aim) 26%, transparent); box-shadow: inset 0 0 0 2px var(--aim); }
 .aim-zones > div.on span { opacity: 1; color: var(--aim); }
-.aim-zones em { font-style: normal; }
-@media (max-width: 519px) { .aim-zones em { display: none; } }
 
 .room-teams { display: flex; gap: 10px; flex-wrap: wrap; }
 .room-team { min-width: 210px; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: 12px; background: var(--sub-alt); border-top: 4px solid var(--you); }
@@ -352,30 +346,6 @@ body.page-leaving .info-page > * {
 body.page-leaving .duel-page { animation: page-slide-out 180ms ease-in both; }
 @media (prefers-reduced-motion: reduce) { .duel-page, .info-page > *, body.page-leaving * { animation: none !important; } }
 
-/* Spellbook (Nov 25): cartoon book, parchment pages, ink outlines, colored chapter ribbons. Phone first: one page
-   (art on top, words below) that fills the screen; 900px+ opens into a two-page spread. */
-.book { position: relative; flex: 1; min-height: 0; perspective: 1600px; touch-action: pan-y; user-select: none; }
-.book-leaf { background: #fbf1d6; color: #2a2238; position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.book-leaf.left { flex: 1 1 50%; align-items: center; justify-content: center; border-radius: 10px 10px 0 0; padding: 30px 14px 10px;
-  background: radial-gradient(ellipse at 50% 45%, #fff8e6, #f3e2b8); }
-.book-leaf.right { flex: 1 1 50%; border-radius: 0 0 10px 10px; padding: 14px 18px; gap: 8px; border-top: 2px dashed #c9b38a; overflow-y: auto; scrollbar-width: none; }
-.book-leaf.right h2 { margin: 0; font-family: var(--title, inherit); font-weight: normal; font-size: 30px; line-height: 1; -webkit-text-stroke: 1.5px #1d1b2e; paint-order: stroke fill; }
-.book-how { margin: 0; font-weight: 800; font-size: 17px; line-height: 1.35; }
-.book-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
-.book-chips span { padding: 4px 10px; border: 2.5px solid #1d1b2e; border-radius: 999px; background: #ffd24d; font-weight: 800; font-size: 14px; color: #1d1b2e; }
-.book-chapter { position: absolute; top: 0; left: 14px; padding: 3px 10px 5px; font-size: 12px; font-weight: 800; letter-spacing: 0.02em;
-  color: #1d1b2e; border: 2.5px solid #1d1b2e; border-top: none; border-radius: 0 0 8px 8px; }
-.book-shape { width: min(150px, 22vh); height: min(150px, 22vh); filter: drop-shadow(0 3px 0 rgba(29, 27, 46, .35)); }
-@keyframes book-ink { from { opacity: 0.2; } }
-@media (min-width: 900px) {
-  .book-leaf.left { border-radius: 10px 0 0 10px; padding: 40px 24px 20px; box-shadow: inset -18px 0 24px -16px rgba(80, 50, 20, .35); }
-  .book-leaf.right { border-radius: 0 10px 10px 0; border-top: none; padding: 40px 34px 24px; gap: 14px; justify-content: center;
-    box-shadow: inset 18px 0 24px -16px rgba(80, 50, 20, .35); }
-  .book-leaf.right h2 { font-size: 44px; }
-  .book-how { font-size: 21px; }
-  .book-chips { margin-top: 6px; }
-  .book-shape { width: min(220px, 30vh); height: min(220px, 30vh); }
-}
 /* Spellbook over a match (Esc menu): fills the screen over a dark veil; the fight stays paused behind. */
 .book-overlay { position: fixed; inset: 0; z-index: 50; background: rgba(11, 12, 17, .72); /* see-through: your camera shows behind it in an arena */ display: flex; justify-content: center; }
 /* Same layout as the Spellbook from the home page (Dec 5): full height, fixed top bar, three columns. */
@@ -425,8 +395,6 @@ html[data-theme] .slab-choice button.on { background: #ffd24d; color: #1d1b2e; }
 @media (min-width: 900px) { .menu-card.pause-menu.dm { max-width: 540px; } }
 
 /* Nov 25 round 2: no pills, no small caps labels (skills.md "Game look"). */
-.book-chapter { text-transform: none; letter-spacing: 0.02em; font-family: var(--title, inherit); font-weight: normal; font-size: 15px; padding: 2px 12px 4px; border-radius: 0 0 6px 6px; }
-.book-chips span { border-radius: 6px; padding: 4px 10px; box-shadow: 0 3px 0 #1d1b2e; }
 .slab-ends small { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 700; }
 .slab-section h3 { text-transform: none; letter-spacing: 0.03em; font-size: 18px; }
 /* Settings groups open and close (Nov 30): the whole header is the button (44px tall), a caret turns when open. */
@@ -445,34 +413,11 @@ html[data-theme] .pm-tiles .pm-tile { width: 100%; min-width: 0; height: 78px; p
 .pm-tile svg { width: 26px; height: 26px; stroke-width: 2.5; }
 html[data-theme] .pm-tile.go { background: #5ad46a; color: #1d1b2e; }
 html[data-theme] .pm-tile.stop { background: #ff5470; color: #fff; }
-.book-leaf.left { justify-content: safe center; }
-.book-leaf > * { animation: book-ink 200ms ease-out backwards; }
-@keyframes book-ink { from { opacity: 0; } }
-.book-hand { object-fit: contain; display: block; }
 /* Spellbook Home/Back: the Paused menu's red Home tile, small, with its icon. */
 html[data-theme] .book-home { display: inline-flex; align-items: center; gap: 6px; background: #ff5470; color: #fff; padding: 6px 14px 6px 10px; font-size: 15px; }
 .book-home svg { width: 20px; height: 20px; stroke-width: 2.5; }
 /* Parry: hands and circles share one 1.6 s loop; the circles flash when the push lands (50%) and stay while held. */
 @keyframes parry-ring { 0%, 48% { opacity: 0; transform: translate(-50%, -50%) scale(0.95); } 52%, 85% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
-/* Spellbook status rows: the fight's icon, the name with how long it lasts, one line on what it does. */
-.book-status-list { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 420px; }
-.book-status-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.book-status-grid button { all: unset; box-sizing: border-box; display: grid; place-items: center; padding: 5px; border: 2px solid transparent; border-radius: 10px; background: rgba(42, 34, 56, 0.06); cursor: pointer; }
-.book-status-grid button.on { border-color: #2a2238; background: rgba(42, 34, 56, 0.14); }
-.book-status-grid .st-icon { width: 30px; height: 30px; }
-.book-status-grid .st-icon svg { width: 100%; height: 100%; }
-.book-lockouts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; color: #2a2238; }
-.book-lockouts li { display: flex; flex-direction: column; }
-.book-lockouts b { font-size: 14px; line-height: 1.2; }
-.book-lockouts em { font-style: normal; font-size: 12.5px; color: #7a4a00; margin-left: 4px; }
-.book-lockouts small { font-size: 12.5px; line-height: 1.25; color: #6a5a80; font-weight: 700; }
-.book-status-note { font-size: 12.5px; line-height: 1.3; color: #6a5a80; font-weight: 700; text-align: center; }
-.book-status-group { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #6a5a80; }
-
-/* Statuses spread on a phone: the icon grid takes only its own height, the details get the rest. */
-@media (max-width: 899px) { .book-leaf.left.status-left { flex: 0 0 auto; padding-bottom: 12px; } .book-leaf.right.status-right { flex: 1 1 auto; }
-  .book-status-grid { gap: 4px; } .book-status-grid button { padding: 3px; } .book-status-grid .st-icon { width: 26px; height: 26px; } }
-
 /* Dummy menu scroll (Nov 26): its own compositing layer, so scrolling it doesn't repaint the arena behind. */
 .dm-body { will-change: scroll-position; overscroll-behavior: contain; contain: paint; }
 /* Lobby HP (Nov 26): one black "375 HP ✎" box by the name; click anywhere on it to type (selects the number). */
@@ -568,23 +513,17 @@ html[data-theme] .duel .duel-side.you > .side-hud > .fighter .fighter-label { ju
 }
 /* Scrolling panels (Nov 26): no browser scrollbar anywhere in the game; when there's more below, a fade at
    the bottom edge and a small bouncing arrow say so (scrollHint.ts sets .more-below). */
-html[data-theme] :is(.dm-body, .menu-card, .book-leaf.right, .lobby-screen) { scrollbar-width: none; }
-html[data-theme] :is(.dm-body, .menu-card, .book-leaf.right, .lobby-screen)::-webkit-scrollbar { display: none; }
+html[data-theme] :is(.dm-body, .menu-card, .lobby-screen, .gd-modal-list, .gh-list) { scrollbar-width: none; }
+html[data-theme] :is(.dm-body, .menu-card, .lobby-screen, .gd-modal-list, .gh-list)::-webkit-scrollbar { display: none; }
 /* Nov 30: the arrow and fade take no room at all: their negative margin also cancels the panel's flex gap
    (--panel-gap, set by scrollHint.ts). They used to add one gap of height when they appeared, so the scroll jolted
    by that much at the top and bottom as they came and went. */
-:is(.dm-body, .menu-card, .book-leaf.right, .lobby-screen)::after { content: ''; position: sticky; bottom: 0; display: block; flex: none; align-self: stretch; height: 34px; margin-top: calc(-34px - var(--panel-gap, 0px)); pointer-events: none; z-index: 3;
+:is(.dm-body, .menu-card, .lobby-screen)::after { content: ''; position: sticky; bottom: 0; display: block; flex: none; align-self: stretch; height: 34px; margin-top: calc(-34px - var(--panel-gap, 0px)); pointer-events: none; z-index: 3;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23ffd24d' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center 60% / 22px no-repeat, linear-gradient(transparent, rgba(10, 6, 24, 0.35));
   filter: drop-shadow(0 1px 0 #1d1b2e) drop-shadow(0 0 3px rgba(0,0,0,.6)); animation: more-bob 1.2s ease-in-out infinite; }
-:is(.dm-body, .menu-card, .book-leaf.right, .lobby-screen):not(.more-below)::after { display: none; }
+:is(.dm-body, .menu-card, .lobby-screen):not(.more-below)::after { display: none; }
 @keyframes more-bob { 0%, 100% { background-position: center 55%, 0 0; } 50% { background-position: center 85%, 0 0; } }
-@media (prefers-reduced-motion: reduce) { :is(.dm-body, .menu-card, .book-leaf.right, .lobby-screen)::after { animation: none; } }
-/* Parchment panels (tutorial card, Spellbook page): an ink arrow and a fade into the paper. */
-:is(.book-leaf.right)::after {
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%232a2238' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center 60% / 24px no-repeat,
-    linear-gradient(rgba(243, 226, 184, 0), #f3e2b8 75%);
-  filter: none; }
-
+@media (prefers-reduced-motion: reduce) { :is(.dm-body, .menu-card, .lobby-screen)::after { animation: none; } }
 /* HUD scales with the window (Nov 26): phone sizes are the minimum (unchanged on phones); bigger screens grow
    it with the shorter side of the window (vmin), about 1.5x a phone's at 900 px tall, up to a cap. */
 html[data-theme] .duel .fighter-label { font-size: clamp(13px, 2.2vmin, 26px); }
@@ -593,15 +532,12 @@ html[data-theme] .duel .hp-bar { height: clamp(30px, 4.8vmin, 54px); }
 .duel .hp-charge { font-size: clamp(17px, 2.9vmin, 34px); }
 .duel .side-hud .sub-line { font-size: clamp(13px, 2vmin, 24px); }
 /* More above (the Tower opens at floor 1, its bottom): the same arrow, pointing up, pinned to the top edge. */
-:is(.dm-body, .menu-card, .book-leaf.right)::before { content: ''; position: sticky; top: 0; display: block; flex: none; align-self: stretch; height: 34px; margin-bottom: calc(-34px - var(--panel-gap, 0px)); pointer-events: none; z-index: 3;
+:is(.dm-body, .menu-card)::before { content: ''; position: sticky; top: 0; display: block; flex: none; align-self: stretch; height: 34px; margin-bottom: calc(-34px - var(--panel-gap, 0px)); pointer-events: none; z-index: 3;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 15l6-6 6 6' fill='none' stroke='%23ffd24d' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center 40% / 22px no-repeat, linear-gradient(rgba(10, 6, 24, 0.35), transparent);
   filter: drop-shadow(0 1px 0 #1d1b2e) drop-shadow(0 0 3px rgba(0,0,0,.6)); animation: more-bob-up 1.2s ease-in-out infinite; }
-:is(.dm-body, .menu-card, .book-leaf.right):not(.more-above)::before { display: none; }
+:is(.dm-body, .menu-card):not(.more-above)::before { display: none; }
 @keyframes more-bob-up { 0%, 100% { background-position: center 45%, 0 0; } 50% { background-position: center 15%, 0 0; } }
-:is(.book-leaf.right)::before {
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 15l6-6 6 6' fill='none' stroke='%232a2238' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center 40% / 24px no-repeat,
-    linear-gradient(#f3e2b8 25%, rgba(243, 226, 184, 0)); filter: none; }
-@media (prefers-reduced-motion: reduce) { :is(.dm-body, .menu-card, .book-leaf.right)::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :is(.dm-body, .menu-card)::before { animation: none; } }
 
 /* Quick chat (Nov 27): a bubble under the sender's name; the picker is a grid of lines. */
 .fighter { position: relative; }
@@ -680,50 +616,7 @@ html[data-theme] .fight-controls button.btn-stop { background: #2a1f22 !importan
   .power-dock { bottom: max(6px, env(safe-area-inset-bottom)); }
 }
 
-/* Team fights: the foes' frames, stacked. */
-.foe-stack { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; box-sizing: border-box; }
 
-/* Bots page (Dec 12): the whole screen. The picked bot on one side, a solid panel with the list on the
-   other (below it on narrow screens), Start battle always in view. Same flat look as Settings. */
-html[data-theme] .duel > .bots-page { position: absolute; inset: 0; z-index: 4; --panel: min(540px, 44vw); background: #14151c; text-align: left; }
-.bots-stage { position: absolute; top: 0; left: 0; bottom: 0; right: var(--panel); contain: strict; background: url(/backdrops/room-tower.webp) center bottom / cover; }
-.bots-panel { position: absolute; top: 0; right: 0; bottom: 0; width: var(--panel); box-sizing: border-box; padding: 24px 22px; display: flex; flex-direction: column; gap: 14px; background: #14151c; border-left: 3px solid var(--fav); }
-.bots-page .bot-pick { flex: none; }
-html[data-theme] .bots-page .bot-pick h2 { margin: 0; font: 700 36px/1.1 var(--title); letter-spacing: 0; text-transform: none; color: #fff; text-shadow: none; }
-.bots-page .bot-lv { font: 500 18px var(--title); color: #c9c7d6; }
-.bots-page .bot-quote { margin: 4px 0 0; min-height: 2.6em; font: 500 18px/1.3 var(--title); color: #a9a7b6; }
-.bots-page .bot-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); align-content: start; gap: 8px; padding: 3px;
-  will-change: scroll-position; overscroll-behavior: contain; contain: paint; scrollbar-width: thin; scrollbar-color: #34364a transparent; }
-html[data-theme] .bots-page .bot { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; background: #1d1f28; outline: 3px solid transparent; }
-html[data-theme] .bots-page .bot .portrait { display: block; width: 100%; height: auto; aspect-ratio: 1; }
-html[data-theme] .bots-page .bot b { flex: 1; display: grid; place-items: center; min-height: 34px; padding: 2px 4px; box-sizing: border-box; font: 700 16px/1.05 var(--title); color: #c9c7d6; text-align: center; }
-html[data-theme] .bots-page .bot:hover { background: #3f4259; }
-html[data-theme] .bots-page .bot:hover b { color: #fff; }
-html[data-theme] .bots-page .bot:hover .portrait { filter: brightness(1.2); }
-html[data-theme] .bots-page .bot.on { background: #34364a; outline-color: var(--fav); }
-html[data-theme] .bots-page .bot.on b { color: #fff; }
-html[data-theme] .bots-page .bot:focus-visible { outline-color: #fff; }
-html[data-theme] .bots-page .bot-start { all: unset; flex: none; box-sizing: border-box; cursor: pointer; height: 56px; display: grid; place-items: center; background: #2f7a47; color: #effbf2; font: 700 24px var(--title); }
-html[data-theme] .bots-page .bot-start:not(:disabled):hover { background: #3c9a5c; }
-html[data-theme] .bots-page .bot-start:focus-visible { outline: 3px solid #fff; }
-html[data-theme] .bots-page .bot-start:disabled { background: #2a2c38; color: #a9a7b6; cursor: default; }
-html[data-theme] body:has(.bots-page) .corner-bar { left: 10px !important; right: auto !important; top: 10px !important; bottom: auto !important; }
-@media (max-width: 899px) {
-  .bots-stage { bottom: auto; right: 0; height: 40%; }
-  .bots-panel { left: 0; top: 40%; width: auto; padding: 10px 12px max(12px, env(safe-area-inset-bottom)); gap: 8px; border-left: 0; border-top: 3px solid var(--fav); }
-  .bots-page .bot-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
-  html[data-theme] .bots-page .bot-pick h2 { font-size: 28px; }
-  .bots-page .bot-lv, .bots-page .bot-quote { font-size: 16px; }
-  html[data-theme] .bots-page .bot b { font-size: 14px; min-height: 32px; }
-}
-/* Phones sideways: side by side again. */
-@media (max-width: 899px) and (orientation: landscape) and (max-height: 520px) {
-  html[data-theme] .duel > .bots-page { --panel: 56%; }
-  .bots-stage { bottom: 0; right: var(--panel); height: auto; }
-  .bots-panel { left: auto; top: 0; width: var(--panel); border-top: 0; border-left: 3px solid var(--fav); }
-  .bots-page .bot-quote { display: none; }
-  html[data-theme] .bots-page .bot-start { height: 46px; }
-}
 
 @media (min-width: 520px) { .fight-controls .fight-controls-btns { flex-direction: row; } }
 /* Two buttons (forfeit, menu): side by side where there's room, stacked on narrow screens (.fight-controls-btns). */
@@ -983,6 +876,12 @@ html[data-theme] .gd-modal-list button.sb-basic { min-height: 44px; justify-cont
   .sb-book img { width: 48px; height: 54px; }
   .sb-book b { font-size: 18px; }
 }
+@media (max-height: 500px) {
+  .gd-modal-box { max-height: calc(100vh - 32px); }
+  html[data-theme] .gd-modal-list button.sb-book { min-height: 120px; padding: 8px; }
+  .sb-book img { width: 48px; height: 54px; }
+  .sb-head { margin-top: 0; }
+}
 
 /* Dec 16: the tutorial's fixed buttons ("?" for the current step, book for Spellbook) grouped on the bottom-left with Home and Menu. */
 .tut-side { position: fixed; left: max(10px, env(safe-area-inset-left)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 50px); z-index: 5; display: flex; flex-direction: row; gap: 6px; }
@@ -996,61 +895,6 @@ html[data-theme] .tut-side button:hover { background: #8fd3ff; color: #14151f; }
   .tut-side { left: max(10px, env(safe-area-inset-left)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 50px); gap: 6px; }
 }
 html[data-theme] .wb-foot button:disabled { opacity: .35; cursor: default; background: rgba(11, 9, 18, .7); color: #fff; }
-/* ===== Dec 16: the Spellbook page, in the tutorial Spellbook's look. One book in the middle: categories on the
-   left (across the top on a phone), the open category's spells as cards on the right. */
-html[data-theme] .sbk-page { min-height: 100dvh; box-sizing: border-box; padding: 72px 16px 16px; display: flex; flex-direction: column; align-items: center; max-width: none; }
-html[data-theme] .book-overlay .sbk-page { width: 100%; margin: 0; } /* Dec 19: the book sits in the middle of the arena */
-.sbk-box { width: min(980px, 100%); height: calc(100dvh - 88px); display: grid; grid-template-columns: 210px 1fr; background: #12131c; color: #f3f1ea; border: 2px solid #23243a; }
-.sbk-cats { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: #0d0e16; overflow-y: auto; }
-html[data-theme] .sbk-cats button { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; border: 2px solid #23243a; border-radius: 0; background: #181a28; color: #f3f1ea; box-shadow: none; text-align: left; cursor: pointer; font: 400 20px/1.1 var(--title, inherit); transform: none; }
-html[data-theme] .sbk-cats button:hover { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, #181a28); }
-html[data-theme] .sbk-cats button.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 30%, #181a28); }
-.sbk-cats img { width: 36px; height: 40px; object-fit: contain; padding: 2px; box-sizing: border-box; background: #fff; flex: none; }
-.sbk-cats, .sbk-body { scrollbar-width: none; } .sbk-cats::-webkit-scrollbar, .sbk-body::-webkit-scrollbar { display: none; } /* Dec 19: scrolls with no bar showing */
-.sbk-body { overflow-y: auto; padding: 14px 18px 24px; will-change: scroll-position; overscroll-behavior: contain; }
-.sbk-body h2 { margin: 0 0 10px; font: 800 32px/1 var(--title, inherit); color: var(--c); }
-.sbk-card { display: grid; grid-template-columns: auto 1fr; gap: 14px; padding: 12px 0; border-top: 1px solid #23243a; }
-.sbk-card:first-of-type { border-top: none; }
-.sbk-pics { display: flex; gap: 6px; align-items: flex-start; }
-.sbk-sign { width: 58px; height: 64px; object-fit: contain; padding: 4px; box-sizing: border-box; background: #fff; }
-.sbk-shape { display: grid; place-items: center; width: 64px; height: 64px; background: #0b0c13; border: 2px solid #23243a; }
-.sbk-shape svg { width: 52px; height: 52px; }
-.sbk-txt h3 { margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font: 400 24px/1.1 var(--title, inherit); color: var(--c); }
-.sbk-move { font: 400 16px/1 var(--title, inherit); color: #a9a7b6; }
-.sbk-txt p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; color: #dcdae6; }
-.sbk-txt p.sbk-how { color: #a9a7b6; font-size: 14px; }
-.sbk-txt dl { margin: 8px 0 0; display: grid; gap: 2px; }
-.sbk-txt dl div { display: flex; gap: 8px; font-size: 14px; }
-.sbk-txt dt { color: #a9a7b6; min-width: 120px; }
-.sbk-txt dd { margin: 0; color: #fff; font-weight: 600; }
-.sbk-extra { margin-top: 6px; }
-@media (max-width: 640px) {
-  html[data-theme] .sbk-page { padding: 62px 8px 10px; }
-  .sbk-box { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: calc(100dvh - 72px); }
-  .sbk-cats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; }
-  html[data-theme] .sbk-cats button { min-height: 40px; padding: 4px 6px; gap: 6px; font-size: 16px; }
-  .sbk-cats img { width: 24px; height: 28px; }
-  .sbk-body { padding: 10px 12px 18px; }
-  .sbk-body h2 { font-size: 26px; }
-  .sbk-card { grid-template-columns: 1fr; gap: 8px; }
-  .sbk-sign { width: 48px; height: 54px; } .sbk-shape { width: 54px; height: 54px; } .sbk-shape svg { width: 44px; height: 44px; }
-  .sbk-txt dt { min-width: 104px; }
-}
-@media (max-width: 640px) {
-  .sbk-cats img { display: none; }
-  html[data-theme] .sbk-cats button { justify-content: center; text-align: center; font-size: 16px; padding: 4px 2px; }
-  html[data-theme] .sbk-page { padding-bottom: 64px; }
-  .sbk-box { height: calc(100dvh - 126px); }
-}
-/* Dec 16: the teammate card (TeamInk.tsx). Desktop: a small box under their bar. Phone: bottom left, above the menu button. */
-.team-ink { position: relative; width: 150px; height: 84px; margin-top: 6px; background: rgba(12, 13, 20, .55); border: 2px solid color-mix(in srgb, var(--c) 55%, transparent); box-sizing: border-box; pointer-events: none; transition: border-color .15s; }
-.team-ink svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.team-ink b { position: absolute; left: 5px; bottom: 2px; font: 400 14px/1.1 var(--title, inherit); color: var(--c); text-shadow: 0 1px 3px #000; white-space: nowrap; max-width: calc(100% - 10px); overflow: hidden; text-overflow: ellipsis; }
-.team-ink.hit { border-color: #ff4d5a; box-shadow: 0 0 0 2px #ff4d5a, 0 0 14px #ff4d5a88; }
-@media (max-width: 640px) {
-  .team-ink { position: fixed; left: 8px; bottom: 76px; width: 96px; height: 60px; margin: 0; z-index: 3; opacity: .85; }
-  .team-ink b { font-size: 12px; }
-}
 
 /* Dec 18: a familiar that's out takes over its power chip (FamChip in SpellHud.tsx). Cheap: opacity/transform only. */
 .power-bar > span.pchip.fam::before { content: ""; position: absolute; inset: -3px; border-radius: 11px; box-shadow: 0 0 10px 1px var(--el); opacity: 0.25; pointer-events: none; animation: fam-on 2.4s ease-in-out infinite alternate; will-change: opacity; }
@@ -1076,19 +920,15 @@ html[data-theme] .sbk-cats button.on { border-color: var(--c); background: color
 .fam-spark { position: absolute; inset: 0; z-index: 2; animation: fam-orbit 3s linear infinite; pointer-events: none; }
 .fam-spark::after { content: ""; position: absolute; top: -2px; left: 50%; width: 6px; height: 6px; margin-left: -3px; background: #fff; box-shadow: 0 0 6px #ff9ad5; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
 @keyframes fam-orbit { to { transform: rotate(360deg); } }
-/* Their familiars: the same chips on their half, a bit smaller. */
-.duel-side.opp .power-dock.foe-fams .power-bar > span.pchip { width: 34px; height: 34px; }
+/* Intercept: the pack's chips meet in the middle of their side and grow (SpellHud useGuard), then go home. */
+.power-bar > span.pchip.fam { transition: transform 260ms cubic-bezier(.2, .9, .3, 1.15); }
+.duel.fx2d .power-bar > span.pchip.fam[data-guard] { transform: translate(var(--gx), var(--gy)) scale(1.65); opacity: 1; z-index: 5; }
+.power-bar > span.pchip.fam[data-guard]::before { opacity: 1; box-shadow: 0 0 0 2px var(--el), 0 0 14px 3px var(--el); animation: none; }
 
 /* Dec 19: the chips stay centred on your half unless the corner buttons need the room, then they slide right just enough
    to clear them. --ctl: the buttons' right edge plus a gap; --chips: half the width of the longest chip row (7 chips). */
-.duel.fx2d .duel-side.you:has(> .fight-controls) { --ctl: calc(max(10px, env(safe-area-inset-left)) + 102px); --chips: 158px; }
+.duel.fx2d .duel-side.you:has(> .fight-controls) { --ctl: calc(max(10px, env(safe-area-inset-left)) + 102px); --chips: calc(3.5 * var(--chip) + 18px); }
 html[data-power-pos="bottom"] .duel.fx2d .duel-side.you:has(> .fight-controls) > .power-dock { left: max(50%, calc(var(--ctl) + var(--chips))); }
-@media (max-width: 959px) {
-  .duel.fx2d .duel-side.you:has(> .fight-controls) { --chips: 137px; }
-  .duel.fx2d .power-bar > span.pchip { width: 34px; height: 34px; }
-}
-@media (max-height: 440px) { .duel.fx2d .power-bar > span.pchip { width: 32px; height: 32px; } }
-@media (max-width: 720px) { .duel.fx2d .duel-side.you:has(> .fight-controls) { --chips: 131px; } }
 @media (max-width: 799px) {
   .duel.fx2d .duel-side.you:has(> .fight-controls) { --ctl: calc(max(8px, env(safe-area-inset-left)) + 50px); }
   .duel.fx2d .fight-controls .fight-controls-btns { flex-direction: column; }
@@ -1116,3 +956,60 @@ html[data-theme] .wb-foot button { min-width: 44px; }
 /* What the tutorial is talking about lights up (Wisp.tsx sets data-point): an outline only, so nothing moves. */
 html[data-point="hp-foe"] .duel-side.opp .side-hud .hp-bar, html[data-point="hp-me"] .duel-side.you > .side-hud .hp-bar,
 html[data-point="power"] .duel-side.you > .power-dock .power-bar { outline: 3px solid #8fd3ff; outline-offset: 5px; }
+
+/* Split screen (Dec 19): team fights give every player their own window. Each team has half the screen, cut into equal
+   rows, one per player; alone on a side, you get the whole half. Side by side on a wide screen, foes on top upright. */
+.duel.fx2d.team { gap: 3px; background: #4b4e66; grid-template: repeat(var(--rows), minmax(0, 1fr)) / minmax(0, 1fr) minmax(0, 1fr); }
+.duel.fx2d.team > .duel-side { grid-row: var(--r) / span var(--s); grid-column: 1; }
+.duel.fx2d.team > .duel-side.opp { grid-column: 2; }
+html[data-theme] .duel.team > .duel-side.ally { background: linear-gradient(#16302f, #11201f) !important; }
+/* Your readied spell is aimed at them: their window's edge lights up in its colour. */
+.duel.team > .duel-side.aimed::after { content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none; box-shadow: inset 0 0 0 3px var(--aim), inset 0 0 26px color-mix(in srgb, var(--aim) 45%, transparent); }
+.duel.team .aim-zones > div { align-items: center; padding: 0; } .duel.team .aim-zones > div span { font-size: 18px; }
+.duel.team > .duel-side.down { filter: grayscale(1) brightness(.7); }
+html[data-power-pos] .duel.fx2d.team .power-dock { top: auto; right: auto; bottom: max(8px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); align-items: center; }
+html[data-power-pos] .duel.fx2d.team .power-dock .power-bar { flex-direction: row; }
+@media (max-width: 720px) and (orientation: portrait) {
+  .duel.fx2d.team { grid-template: repeat(calc(2 * var(--rows)), minmax(0, 1fr)) / minmax(0, 1fr); }
+  .duel.fx2d.team > .duel-side { grid-row: calc(var(--rows) + var(--r)) / span var(--s); grid-column: 1; }
+  .duel.fx2d.team > .duel-side.opp { grid-row: var(--r) / span var(--s); grid-column: 1; }
+}
+
+/* Dec 19: the fight HUD scales with the size of a player's window (never with the whole screen). --u is the smallest
+   window in this fight, so every bar and icon matches; --own is your own window, which only the power chips use.
+   Bars shrink the most, status icons less, power chips the least. */
+.duel.fx2d { --pw: 50vw; --ph: 100dvh; --n: var(--rows, 1); --u: min(var(--pw), calc(1.4 * var(--ph) / var(--crowd, 1))); }
+@media (max-width: 720px) and (orientation: portrait) { .duel.fx2d { --pw: 100vw; --ph: 50dvh; } }
+.duel.fx2d > .duel-side {
+  --own: min(var(--pw), calc(1.4 * var(--ph) * var(--s, 1) / var(--n)));
+  --bar: clamp(7px, calc(2px + 1.9 * var(--u) / 100), 20px);
+  --st: clamp(17px, calc(12px + 1.9 * var(--u) / 100), 28px);
+  --nm: clamp(13px, calc(8px + 1.6 * var(--u) / 100), 22px);
+  --chip: clamp(30px, calc(23px + 2.6 * var(--own) / 100), 46px);
+}
+html[data-theme] .duel.fx2d > .duel-side > .side-hud > .fighter { --bar-h: var(--bar) !important; }
+html[data-theme] .duel.fx2d > .duel-side .fighter-label { font-size: var(--nm) !important; }
+html[data-theme] .duel.fx2d > .duel-side .name-row, html[data-theme] .duel.fx2d > .duel-side .name-row .status-row { height: max(var(--st), calc(1.35 * var(--nm))); }
+html[data-theme] .duel.fx2d > .duel-side .side-hud .st-icon { width: var(--st) !important; height: var(--st) !important; border-width: max(1.5px, calc(var(--st) / 12)); border-radius: calc(var(--st) * .28); }
+.duel.fx2d > .duel-side .side-hud .st-icon svg { width: 68%; height: 68%; }
+.duel.fx2d > .duel-side .side-hud .st-icon b { right: 0; bottom: 0; font: 800 max(10px, calc(var(--st) * .46))/.9 var(--title); }
+.duel.fx2d > .duel-side .power-bar > span.pchip { width: var(--chip); height: var(--chip); }
+html[data-theme] .duel.fx2d > .duel-side .hp-bar .float.hp-num { font-size: clamp(18px, calc(11px + 3 * var(--u) / 100), 34px) !important; -webkit-text-stroke-width: clamp(4px, calc(var(--u) / 100), 6px) !important; }
+/* OUT / Reconnecting: a small tag over the middle of the bar, which is thinner than the words. */
+html[data-theme] .duel.fx2d > .duel-side .hp-out { inset: 50% auto auto 50%; transform: translate(-50%, -50%); padding: 1px 8px; font-size: max(13px, var(--nm)); line-height: 1.1; letter-spacing: 0; opacity: 1; z-index: 2; }
+
+/* Pick your target: two dummies share that half, so the card is short and sits under Dummy 2's bar, hiding neither. */
+.duel.fx2d .coach.two:not(.end) { top: auto; bottom: 8px; width: min(340px, 46vw); display: grid; grid-template: auto auto auto / 56px minmax(0, 1fr); grid-template-areas: "chap chap" "pic text" "foot foot"; gap: 4px 10px; padding: 6px 10px; align-items: center; }
+.duel.fx2d .coach.two .gd-chap { grid-area: chap; margin: -6px -10px 0; padding: 2px 10px 3px; font-size: 14px; }
+.duel.fx2d .coach.two .gd-pic { grid-area: pic; height: 58px; }
+.duel.fx2d .coach.two .gd-pic > img { height: 56px; max-width: 100%; padding: 3px; }
+.duel.fx2d .coach.two .gd-cam { width: 100%; height: auto; }
+.duel.fx2d .coach.two .gd-text { grid-area: text; min-height: 58px; }
+.duel.fx2d .coach.two .gd-title { font-size: 14px; }
+.duel.fx2d .coach.two .gd-do { margin: 0; font-size: 16px; }
+.duel.fx2d .coach.two :is(.gd-then, .gd-hint, .gd-miss) { margin-top: 1px; font-size: 14px; line-height: 1.15; }
+.duel.fx2d .coach.two .gd-moves { display: none; }
+.duel.fx2d .coach.two .gd-foot { grid-area: foot; }
+@media (max-width: 720px) and (orientation: portrait) {
+  .duel.fx2d .coach.two:not(.end) { bottom: calc(50% + 6px); width: min(340px, 92vw); }
+}

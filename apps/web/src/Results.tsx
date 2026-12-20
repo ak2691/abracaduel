@@ -1,10 +1,10 @@
 // The end of a fight (approved mockup-results.html, Dec 4): Victory or Defeat, then for Ranked the rank badge
 // popping in, the rating counting up, the bar showing what you gained (white) or lost (red) inside your division,
 // and the division ladder; then the match's numbers and three equal-height buttons (1 : 1.6 : 1).
+import { Motes } from './Motes'
 import { memo, useEffect, useState } from 'react'
 import { RankBadge } from './PlayMenu'
 import { PLACEMENTS, rankOf } from './ranks'
-import { ResultStage, type Podium } from './ResultStage'
 
 export type ResultButton = { label: string; onClick: () => void }
 export interface MatchStats {
@@ -32,15 +32,14 @@ function CountUp({ from, to }: { from: number; to: number }) {
 }
 
 export const Results = memo(function Results(props: {
-  podium: Podium
+  won: boolean
   rated: { before: number; after: number; games: number } | null
   stats: MatchStats
   left: ResultButton
   main: ResultButton
   right: ResultButton | null
 }) {
-  const { podium, rated, stats, left, main, right } = props
-  const won = podium.won
+  const { won, rated, stats, left, main, right } = props
   const c = won ? '#6be38a' : '#e0566b'
   const r = rated ? rankOf(rated.after) : null
   const placing = rated ? rated.games < PLACEMENTS : false
@@ -60,12 +59,12 @@ export const Results = memo(function Results(props: {
   const diff = rated ? rated.after - rated.before : 0
   const up = rated && !placing && rankOf(rated.before).label !== r!.label && rated.after > rated.before
   return (
-    <div className={`res ${won ? 'won' : 'lost'} ${rated ? 'rated' : ''}`} style={{ '--c': c, '--t': r?.color ?? '#ffd23f', '--room': `url(/backdrops/room-${podium.map}.webp)`, '--room-tall': `url(/backdrops/room-${podium.map}-tall.webp)` } as React.CSSProperties} role="dialog" aria-label={won ? 'Victory' : 'Defeat'}>
+    <div className={`res ${won ? 'won' : 'lost'} ${rated ? 'rated' : ''}`} style={{ '--c': c, '--t': r?.color ?? '#ffd23f' } as React.CSSProperties} role="dialog" aria-label={won ? 'Victory' : 'Defeat'}>
       <i className="res-bg" aria-hidden />
+      <Motes />
       <div className="top">
         <h2>{won ? 'Victory' : 'Defeat'}</h2>
       </div>
-      <ResultStage podium={podium} />
       <div className="res-foot">
       {rated && (
         <div className="rank">

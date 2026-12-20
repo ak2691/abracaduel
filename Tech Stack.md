@@ -17,8 +17,8 @@ What the project actually uses (updated Dec 16, 2026).
 - **Hand tracking:** MediaPipe Hand Landmarker (`@mediapipe/tasks-vision`), two hands, every camera frame (`trackers.ts`). Points get One Euro smoothing and a bad-frame guard (`smoothing.ts`).
 - **Signs:** small MLPs on hand landmarks in true pixel proportions (`recognition.ts`, `rules.ts`), with models per class in `public/models/` (`letters.json`, `summon_signs.json`, `enchanter_signs.json`).
 - **Drawings:** order-independent stroke MLPs (`shapes.ts`, `public/models/*shapes*.json`), plus exact geometric counting rules for signatures/combos (Meteor spikes, Sunfire points, Plasma petals, Storm bumps).
-- **Fight:** `combat.ts` is a pure simulation (no DOM, no timers; the caller passes the time), shared by the practice AI (`battle.ts`), dummies (`team.ts`), the server, and balance sims (`scripts/class-sim.ts`, `scripts/ladder-sim.ts`).
-- **Fight view & UI:** `SpellPage.tsx` runs the fight, HUD and overlays. Spell art is SVG and CSS (`effects2d.tsx`, `classFx2d.tsx`, `fx2d.css`); one small canvas draws the opponent's live line (`arena2d.ts`). Styles are in `App.css` and `redesign*.css`, with self-hosted Barlow Condensed + Rubik fonts. Wizard and bot pictures are saved images (`Still.tsx`).
+- **Fight:** `combat.ts` is a pure simulation (no DOM, no timers; the caller passes the time), shared by the bots (`bots.ts`), dummies (`team.ts`), the server, and balance sims (`scripts/class-sim.ts`).
+- **Fight view & UI:** `SpellPage.tsx` runs the fight, HUD and overlays. Spell art is SVG and CSS (`effects2d.tsx`, `classFx2d.tsx`, `fx2d.css`); one small canvas draws the opponent's live line (`arena2d.ts`). Styles are in `App.css` and `redesign*.css`, with self-hosted Barlow Condensed + Rubik fonts. Wizard pictures are saved images (`Still.tsx`).
 - **Sound:** Web Audio (`sfx.ts`): recorded effects in `public/sfx`, plus impacts and pencil sound synthesized in code.
 
 ## Online
@@ -31,6 +31,6 @@ What the project actually uses (updated Dec 16, 2026).
 
 - Type check: `npx tsc --noEmit -p tsconfig.app.json` in `apps/web` (plain `-p .` checks nothing).
 - Lint: `npm run lint --prefix apps/web` (CI fails on errors); build: `npm run build --prefix apps/web`.
-- Sims: `npm run sim --prefix apps/web` (ladder), `npm run sim:classes --prefix apps/web` (class balance).
+- Sims: `npm run sim:classes --prefix apps/web` (class balance).
 - UI changes: check phone size (375×812 portrait and short landscape) and desktop (`UI Design.md`).
 - **Online strokes:** sent as drawn at ≤60 msg/s (`online.ts` `STROKE_HZ`); server allows 90 msg/s per socket, bursts of 150.

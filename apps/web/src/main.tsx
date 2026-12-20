@@ -16,7 +16,6 @@ document.documentElement.dataset.theme = 'cartoon'
 const PRELOAD = [...'ACEFHILUW'].map((l) => `/asl/${l}.png`).concat(['claw', 'horns', 'fist', 'tips', 'l', 'v'].map((s) => `/hands/sign-${s}.png`), ['/hands/asl-five.png', '/hands/asl-one.png'])
 const preload = () => {
   PRELOAD.forEach((src) => (new Image().src = src))
-  LADDER.forEach((b) => (new Image().src = `/bots/${b.id}.webp`)) // bot portraits: ready before the Bots page opens
 }
 if ('requestIdleCallback' in window) requestIdleCallback(preload, { timeout: 3000 })
 else setTimeout(preload, 1500)
@@ -27,7 +26,6 @@ import './redesign-pages.css'
 import './redesign-profile.css'
 import './landscape.css'
 import App from './App.tsx'
-import { LADDER } from './battle'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

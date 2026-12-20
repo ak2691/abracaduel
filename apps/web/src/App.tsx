@@ -31,7 +31,6 @@ export default function App() {
   // Every page change: the old screen slides out first, then the new one slides in (TETR.IO-style); the
   // background stays put.
   const slideTo = (m: Page | null) => {
-    if (m === 'practice') return
     if (document.body.classList.contains('page-leaving')) return
     document.body.classList.add('page-leaving')
     setTimeout(() => {
@@ -134,7 +133,7 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
 /** The home bands, in order (Dec 16: Play biggest; Tutorial and Spellbook share the last row). Each shows a hand sign. */
 const BANDS: { page: Page; cls: string; name: string; sign: string; soon?: boolean }[] = [
   { page: 'online', cls: 'play', name: 'PLAY', sign: '/hands/sign-claw.png' },
-  { page: 'practice', cls: 'tower', name: 'BOTS', sign: '/asl/E.png', soon: true },
+  { page: 'practice', cls: 'tower', name: 'BOTS', sign: '/asl/E.png' },
   { page: 'dummy', cls: 'dummy', name: 'TRAINING DUMMY', sign: '/asl/F.png' },
   { page: 'tutorial', cls: 'tut', name: 'TUTORIAL', sign: '/hands/sign-ily.png' },
   { page: 'guide', cls: 'book', name: 'SPELLBOOK', sign: '/hands/sign-tips.png' },

@@ -229,8 +229,8 @@ export interface FamiliarView {
 }
 
 /** Per-class metadata so UI and menus don't switch on class id strings. */
-export const CLASS_META: Record<ClassId, { name: string }> = {
-  elementalist: { name: 'Elementalist' },
-  summoner: { name: 'Summoner' },
-  enchanter: { name: 'Enchanter' },
+export const CLASS_META: Record<ClassId, { name: string; color: string; sign: string }> = {
+  elementalist: { name: 'Elementalist', color: '#ff8a4a', sign: '/asl/F.png' },
+  summoner: { name: 'Summoner', color: '#9a86ff', sign: '/hands/sign-horns.png' },
+  enchanter: { name: 'Enchanter', color: '#7be06b', sign: '/hands/sign-ily.png' },
 }

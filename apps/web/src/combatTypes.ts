@@ -1,5 +1,5 @@
 // Shared combat constants, types, and pure timing helpers (re-exported by combat.ts).
-import { COMBO_CHARGES, COUNTER, COUNTERS_ON, PUNCHES, QUICK } from './spells'
+import { COMBO_CHARGES, COUNTER, COUNTERS_ON, QUICK } from './spells'
 import { SUMMON_CHARGES, type ClassId, type FamiliarId, type FamiliarView, type Stance } from './classes'
 
 export const MAX_HP = 350
@@ -139,12 +139,6 @@ export const ARC_FLY = 1.75
 export const ARC_PARRY_MS = 75
 
 export const flyMs = (shape: string, tier: keyof typeof FLY_MS, el: string) => (shape === COUNTER ? 240 : shape === QUICK ? 160 : el in COMBO_CHARGES ? COMBO_FLY_MS : FLY_MS[tier])
-export function flightOf(el: string, shape: string) {
-  if (el === 'glacier') return GLACIER_MS
-  const p = PUNCHES.indexOf(shape)
-  const tier: keyof typeof FLY_MS = p === 0 || shape === QUICK ? 'light' : p === 1 || shape === COUNTER || el === 'A' || !shape ? 'heavy' : 'signature'
-  return flyMs(shape, tier, el)
-}
 export const parryMs = (b: Pick<Bolt, 'tier' | 'el' | 'reflected'> & { lobK?: number; arc?: boolean }) => {
   if (b.reflected || b.el === 'dragon') return PARRY_WINDOW_MS
   const base = b.el in COMBO_CHARGES ? PARRY_WINDOWS.combo : PARRY_WINDOWS[b.tier]
@@ -260,6 +254,7 @@ export interface CombatView {
   mix: Record<Fid, string[]>
   ready: Record<Fid, { el: string; shape: string } | null>
   fizzled: Record<Fid, number>
+  dry?: Record<Fid, number> // fizzled because they threw without enough power (ms left)
   staggered: Record<Fid, number>
   locked: Record<Fid, number>
   recover: Record<Fid, number>

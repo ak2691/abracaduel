@@ -124,7 +124,6 @@ html[data-theme] .cam-gate :is(b, h2, h3), html[data-theme] .setup-card :is(b, h
 html[data-theme] .countdown { font-family: var(--title); font-weight: 800; text-shadow: 0 4px 24px rgba(0,0,0,.8); -webkit-text-stroke: 0; }
 html[data-theme] .cam-gate { background: #0b0c11 !important; } html[data-theme] .duel-side::before { background: none !important; }
 
-/* ---------- Tower (mockup-tower): dark room, stone floor rows, the open floor lit warm ---------- */
 html[data-theme] .lobby-screen { background: #0b0c11 !important; }
 
 /* Old themes put an offset text-shadow on every heading (read as a doubled title). Off everywhere redesigned. */
@@ -218,8 +217,8 @@ html[data-theme] .rd-home::before, html[data-theme] .rd-home::after { display: n
 html[data-theme] .h2-home:hover h1, html[data-theme] .rd-home:hover h1 { color: #fff !important; }
 
 /* Dec 4: no bouncing scroll arrows; the edge fade alone says there's more */
-:is(.dm-body, .menu-card, .book-leaf.right, .lobby-screen, .rd-floors)::before { background: linear-gradient(rgba(10, 11, 16, .7), transparent) !important; filter: none !important; animation: none !important; }
-:is(.dm-body, .menu-card, .book-leaf.right, .lobby-screen, .rd-floors)::after { background: linear-gradient(transparent, rgba(10, 11, 16, .7)) !important; filter: none !important; animation: none !important; }
+:is(.dm-body, .menu-card, .lobby-screen, .rd-floors)::before { background: linear-gradient(rgba(10, 11, 16, .7), transparent) !important; filter: none !important; animation: none !important; }
+:is(.dm-body, .menu-card, .lobby-screen, .rd-floors)::after { background: linear-gradient(transparent, rgba(10, 11, 16, .7)) !important; filter: none !important; animation: none !important; }
 
 /* Dec 4: dummy bar in muted colours */ /* Dec 6: same as the corner Home/Menu buttons */
 html[data-theme] .duel .fighter { column-gap: 6px !important; }
@@ -262,110 +261,36 @@ html[data-theme] .slab .slab-choice button.on { background: #34364a !important; 
   .rd-top { zoom: 1.3; }
 }
 
-/* ---------- Room page (Face-off, Dec 12): everyone stands in the arena, team against team. All still images. ---------- */
-html[data-theme] .lobby-screen.rd-room { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: row; align-items: stretch; gap: 0; padding: 56px 0 0; box-sizing: border-box; overflow: hidden; font-family: var(--title); text-align: center; color: #fffaf0;
-  background: var(--room) center bottom / cover !important; }
+/* ---------- Room page: team against team, a card per player, over your background photo. ---------- */
+html[data-theme] .lobby-screen.rd-room { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: row; align-items: stretch; gap: 0; padding: 56px 0 0; box-sizing: border-box; overflow: hidden; font-family: var(--title); text-align: center; color: #fffaf0; background: none !important; }
 html[data-theme] .lobby-screen.rd-room::before, html[data-theme] .lobby-screen.rd-room::after { display: none !important; }
-.fo { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 20px 18px; box-sizing: border-box; font: 500 18px/1.25 var(--title); }
-.fo-head { flex: none; display: flex; justify-content: center; gap: 10px; }
-.fo-map { display: flex; align-items: center; background: #0e0f15e8; }
-.fo-map span { width: 190px; padding: 0 12px; box-sizing: border-box; font: 700 22px/1.2 var(--title); }
-html[data-theme] .fo .fo-map .rd-btn { align-self: stretch; height: auto; width: 46px; min-height: 44px; padding: 0; display: grid; place-items: center; }
-.fo-map .rd-btn svg { width: 20px; height: 20px; }
-.fo-code { display: flex; align-items: center; gap: 14px; padding: 6px 6px 6px 18px; background: #0e0f15e8; color: #c9c7d6; white-space: nowrap; }
-.fo-code b { font: 700 40px/1 var(--title); color: #ffc29a; user-select: text; }
-.fo-stage { flex: 1; align-self: stretch; min-height: 0; display: flex; gap: 5%; max-width: 1240px; width: 100%; margin: 0 auto; }
-.fo-team { --t: #ffa45e; position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: row-reverse; padding-top: 30px; box-sizing: border-box; }
+.fo-stage { flex: 1; align-self: stretch; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 40px; max-width: 1100px; width: 100%; margin: 0 auto; }
+.fo-team { --t: #ffa45e; position: relative; flex: 1; min-width: 0; display: flex; flex-direction: row-reverse; justify-content: flex-start; gap: 10px; padding-top: 40px; box-sizing: border-box; }
 .fo-team.two { --t: #6bbcff; flex-direction: row; }
-.fo-title { position: absolute; top: 0; left: 8px; font: 700 26px/1.2 var(--title); color: var(--t); text-shadow: 0 1px 5px #000; }
-.fo-team.two .fo-title { left: auto; right: 8px; }
-.fo-seat { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.fo-seat + .fo-seat { padding-bottom: 26px; } /* partners stand a step back */
-.fo-wiz { position: relative; flex: 1; min-height: 0; container-type: size; }
-/* The pictures face left; the left team's are mirrored. */
-.fo-still { position: absolute; inset: 0; }
-.fo-still.left { transform: scaleX(-1); }
-.fo-wiz img { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); height: min(100cqh, 180cqw); aspect-ratio: 3 / 4; max-width: none; animation: fo-in 260ms ease-out; }
-/* The ring sits where the picture's feet are. Its size follows the picture's. */
-.fo-ring { --h: min(100cqh, 180cqw); position: absolute; left: 50%; bottom: calc(var(--h) * -.012); width: calc(var(--h) * .45); height: calc(var(--h) * .13); transform: translateX(-50%); border: 4px solid var(--t); border-radius: 50%; box-sizing: border-box; background: #0000002e; }
-.fo-seat.open .fo-ring { opacity: .5; }
-.fo-seat.mine .fo-ring { border-width: 6px; }
-.fo-seat.away img { filter: grayscale(1) brightness(.6); }
-@keyframes fo-in { from { opacity: 0; } }
-.fo-plate { flex: none; height: 124px; padding-top: 8px; display: flex; flex-direction: column; align-items: center; gap: 3px; box-sizing: border-box; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+.fo-seat { flex: 1 1 0; min-width: 0; max-width: 250px; min-height: 270px; box-sizing: border-box; padding: 18px 12px 14px; display: flex; flex-direction: column; align-items: center; background: #14151dea; border-top: 3px solid var(--t); }
+.fo-seat.mine { background: #1c1f2bf2; }
+.fo-seat .avatar { flex: none; width: 110px; height: 110px; }
+.fo-seat .avatar > b { font-size: 60px; }
 .fo-name { max-width: 100%; font: 700 25px/1.2 var(--title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fo-seat.mine .fo-name { color: #ffd24d; }
-.fo-cls-tag { font: 700 16px/1.2 var(--title); color: #9fd9ff; }
-html[data-theme] .fo .rd-btn.fo-cls { height: 28px; padding: 0 10px; font: 700 16px/1 var(--title); color: #9fd9ff; border-color: #3e4d66; background: rgba(16, 20, 32, .9); white-space: nowrap; }
-html[data-theme] .fo .rd-btn.fo-cls:hover { background: rgba(34, 44, 68, .96); border-color: #8fd8ff; color: #fff; }
-.fo-modal-bg { position: fixed; inset: 0; z-index: 40; background: rgba(6, 7, 12, .72); display: flex; align-items: center; justify-content: center; padding: 16px; }
-.fo-modal { width: min(360px, 100%); background: #12141e; border: 1px solid #3c4058; padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 16px 40px rgba(0, 0, 0, .6); }
-.fo-modal-head { display: flex; align-items: center; justify-content: space-between; }
-.fo-modal-head b { font: 700 24px/1 var(--title); color: #fff; }
-html[data-theme] .fo-modal .rd-btn.fo-modal-x { width: 44px; height: 44px; padding: 0; font-size: 22px; line-height: 1; }
-.fo-cls-list { display: flex; flex-direction: column; gap: 8px; }
-.fo-cls-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 12px; background: #1a1d2a; border: 1px solid #34384e; color: #f4f6fa; text-align: left; cursor: pointer; }
-.fo-cls-opt:hover { background: #24293d; border-color: #7c85a6; }
-.fo-cls-opt.on { background: #1d283b; border-color: #8fd8ff; }
-.fo-cls-opt b { font: 700 20px/1.15 var(--title); color: #fff; }
-.fo-cls-opt.on b { color: #ffd24d; }
-.fo-cls-opt span { font-size: 14px; color: #b8b6c7; }
 .fo-state { color: #d6d4e0; }
 .fo-state.on { color: #7df09a; }
-.fo-hp { font-weight: 700; }
-html[data-theme] .fo-hp.edit { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 9px; box-sizing: border-box; background: #0b0c11; border: 1px solid #454860; cursor: text; text-shadow: none; }
-html[data-theme] .fo-hp.edit:hover, html[data-theme] .fo-hp.edit:focus-within { border-color: #a9a7b6; }
-html[data-theme] .fo-hp.edit input, html[data-theme] .fo-hp.edit input:focus { all: unset; width: 3ch; text-align: right; font: 700 20px var(--title) !important; color: #fff; border: 0 !important; box-shadow: none !important; background: none !important; -moz-appearance: textfield; }
-.fo-hp.edit input::-webkit-outer-spin-button, .fo-hp.edit input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.fo-go { flex: none; min-height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; text-shadow: 0 1px 4px #000; }
-.fo-wait { font-size: 22px; padding-bottom: 20px; }
-html[data-theme] .fo .rd-btn { text-shadow: none; }
-html[data-theme] .fo .rd-btn.go { width: 280px; height: 60px; background: #2b7d4c; border-color: #7df09a; color: #fff; font-size: 30px; }
-html[data-theme] .fo .rd-btn.go.is-ready { background: #1d1f28; border-color: #34364a; color: #c9c7d6; }
-.rr-copy-wrap { position: relative; }
-/* Upright phones: team 2 at the back, team 1 in front. */
+/* Upright phones: one team above the other. */
 @media (max-width: 640px) and (orientation: portrait) {
-  html[data-theme] .lobby-screen.rd-room { background-image: var(--room-tall) !important; }
-  .fo { padding: 8px 8px 12px; gap: 4px; }
-  .fo-head { align-self: stretch; gap: 6px; }
-  .fo-code { padding: 4px 4px 4px 10px; gap: 8px; }
-  .fo-code span { display: none; }
-  .fo-code b { font-size: 30px; }
-  .fo-map { flex: 1; min-width: 0; max-width: 240px; }
-  .fo-map span { flex: 1; width: auto; min-width: 0; padding: 0 6px; font-size: 18px; line-height: 1.1; }
-  html[data-theme] .fo .fo-map .rd-btn { width: 44px; flex: none; }
-  .fo-stage { flex-direction: column-reverse; gap: 4px; }
-  .fo-team { justify-content: center; padding-top: 4px; }
-  .fo-team.two .fo-title { right: auto; left: 8px; }
-  .fo-title { font-size: 20px; }
-  .fo-seat { max-width: 50%; }
-  .fo-seat + .fo-seat { padding-bottom: 0; }
-  .fo-plate { height: 140px; padding-top: 4px; gap: 3px; }
+  .fo-stage { flex-direction: column; align-items: stretch; gap: 14px; }
+  .fo-team, .fo-team.two { flex: none; flex-direction: row; justify-content: center; gap: 8px; padding-top: 28px; }
+  .fo-seat { max-width: 50%; min-height: 0; padding: 10px 8px; }
+  .fo-seat .avatar { width: 64px; height: 64px; } .fo-seat .avatar > b { font-size: 36px; }
   .fo-name { font-size: 21px; }
-  html[data-theme] .fo .rd-btn.fo-cls { height: 40px; padding: 0 10px; font-size: 17px; }
-  html[data-theme] .fo .fo-hp.edit { height: 40px; }
-  .fo-go { min-height: 78px; }
-  html[data-theme] .fo .rd-btn.go { height: 52px; font-size: 26px; }
 }
-/* Phones sideways: code at the left, Ready at the right, so the wizards keep the height. */
+/* Phones sideways: code at the left, Ready under it, between the teams. */
 @media (max-height: 500px) and (orientation: landscape) {
-  .fo { position: relative; padding: 4px 12px 6px; }
-  .fo-head { position: absolute; z-index: 1; left: 50%; top: 4px; transform: translateX(-50%); flex-direction: column; gap: 4px; width: 190px; }
-  .fo-code { padding: 2px 2px 2px 10px; gap: 8px; justify-content: space-between; }
-  .fo-code span { display: none; }
-  .fo-map span { flex: 1; width: auto; min-width: 0; padding: 0 4px; font-size: 17px; line-height: 1.1; }
-  html[data-theme] .fo .fo-map .rd-btn { width: 44px; }
-  .fo-code b { font-size: 26px; }
-  .fo-title { font-size: 20px; }
-  .fo-plate { height: 96px; padding-top: 2px; gap: 1px; }
+  .fo-seat { min-height: 0; padding: 8px 6px; } .fo-team { padding-top: 26px; }
+  .fo-seat .avatar { width: 60px; height: 60px; } .fo-seat .avatar > b { font-size: 34px; }
   .fo-name { font-size: 19px; }
   .fo-state { font-size: 16px; line-height: 1.15; }
-  .fo-seat + .fo-seat { padding-bottom: 0; }
   .fo-stage { gap: 170px; }
-  .fo-go { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 170px; }
-  html[data-theme] .fo .rd-btn.go { width: 160px; height: 48px; font-size: 24px; }
 }
-@media (prefers-reduced-motion: reduce) { .fo-wiz img { animation: none; } }
 /* Camera gate and loading filler: the L hand sign, on the arena's dark colour */
 .cam-sign { display: block; width: 72px; height: 72px; background: #ffe14d; -webkit-mask: url(/asl/L.png) center / contain no-repeat; mask: url(/asl/L.png) center / contain no-repeat; }
 .cam-gate .cam-sign { margin: 0 auto 6px; }
@@ -416,7 +341,6 @@ html[data-theme] :is(.duel-side.opp) { background: #34353b !important; backgroun
 /* Dec 4: text boxes focus with a quiet neutral edge, never yellow */
 html[data-theme] :is(input, textarea, select):focus, html[data-theme] :is(input, textarea, select):focus-visible { outline: none !important; border-color: #6a6c80 !important; box-shadow: inset 0 0 0 1px #6a6c80 !important; }
 /* Super: hand pulls back (shrinks), holds while the ring fills, then pushes (grows) */
-.rr-copied { position: absolute; left: 50%; top: -8px; transform: translate(-50%, -100%); padding: 4px 10px; background: #2a4a33; border-top: 2px solid #6be38a; font: 700 16px var(--title); color: #c8f5d3; white-space: nowrap; pointer-events: none; animation: rd-in 160ms var(--ease); }
 /* Dec 4: line-height 1 plus overflow:hidden (ellipsis) cut off descenders (the g in Training dummy). */
 html[data-theme] .fighter-label { line-height: 1.3 !important; padding-bottom: 1px; }
 /* Dec 4: one drawing grey for every arena (fights, tutorial, dummy), between the dark UI and the old #34353b. */
@@ -471,10 +395,10 @@ html[data-theme] .privacy-page, html[data-theme] body:has(.privacy-page) { backg
 html[data-theme] .duel-page .countdown { position: fixed !important; left: 50% !important; top: 50% !important; transform: translate(-50%, -50%) !important; margin: 0 !important; z-index: 30; font: 700 clamp(90px, 18vmin, 180px)/1 var(--title) !important; color: #fff; -webkit-text-stroke: 0 !important; text-shadow: 0 6px 30px rgba(0, 0, 0, .7) !important; pointer-events: none; }
 /* Dec 4: the end of a fight eases in. The last hit stays in view for a moment, then your home background fades
    in behind the results, dimmed, and the results rise in. Buttons get a clear hover. */
-html[data-theme] .res-bg { position: absolute; inset: 0; z-index: -1; background: var(--room) center bottom / cover no-repeat; }
+html[data-theme] .res-bg { position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(10, 11, 18, .58), rgba(10, 11, 18, .58)), var(--photo) center / cover no-repeat; }
 html[data-theme] .res.lost .res-bg { filter: brightness(.62) saturate(.55); }
 html[data-theme] .res { isolation: isolate; }
-html[data-theme] .res > :not(.res-bg) { position: relative; }
+html[data-theme] .res > :not(.res-bg, .motes) { position: relative; }
 html[data-theme] .res { position: fixed !important; z-index: 30; background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--c) 18%, transparent), transparent 55%), #0a0b10 !important; animation: res-fade .9s ease-out .7s both !important; }
 html[data-theme] .res .top h2 { animation: res-title .8s cubic-bezier(.2, .9, .3, 1) 1.1s both !important; }
 @keyframes res-fade { from { opacity: 0; } }
@@ -510,8 +434,6 @@ html[data-theme] body :is(button, [role="button"]):not(.band):not(:disabled):act
 .dm.dz .dz-n { flex: none; min-width: 112px; font-weight: 700; }
 .dm.dz .dz-n:has(+ .dz-seg) { min-width: 0; }
 .dm.dz .dz-v { margin-left: auto; flex: none; min-width: 58px; text-align: right; padding: 2px 10px; background: #0b0c11; font-weight: 700; font-size: 17px; color: #fff; white-space: nowrap; }
-.dm.dz select.dz-pick { min-width: 0; max-width: 60%; text-align: left; border: 0; border-radius: 0; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
-.dm.dz select.dz-pick:hover { background: #1d1f28; }
 .dm.dz .dz-range { flex: 1; min-width: 0; height: 18px; margin: 0; background: transparent; appearance: none; -webkit-appearance: none; cursor: pointer; }
 .dm.dz .dz-range::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(#8fd8ff, #8fd8ff) 0 0 / var(--f) 100% no-repeat, #262734; }
 .dm.dz .dz-range::-moz-range-track { height: 4px; background: linear-gradient(#8fd8ff, #8fd8ff) 0 0 / var(--f) 100% no-repeat, #262734; }
@@ -554,10 +476,6 @@ html[data-theme] body :is(button, [role="button"]):not(.band):not(:disabled):act
 .dm.dz .dm-foot .dm-seg button:hover { background: #2a2c3a; color: #fff; }
 .dm.dz .dz-el { min-height: 0; height: auto; }
 html[data-theme] .dm.dz .dz-t input, html[data-theme] .dm.dz .dz-t input:focus, html[data-theme] .dm.dz .dz-t input:focus-visible { box-shadow: none !important; border: 0 !important; outline: none !important; border-radius: 0; } /* the theme rings every focused input; this box shows focus by its background */
-/* Settings hints (Dec 4 menus mockup): one line above the sections, filled by the setting under the pointer. */
-.hint-line { position: sticky; top: 0; z-index: 1; margin: 6px 0 8px; padding: 6px 4px; min-height: 2.6em; display: flex; align-items: center; justify-content: center; text-align: center;
-  background: #101117; font: 500 15px/1.3 var(--title, inherit); color: #77758a; }
-.hint-line.on { color: #e8e6f0; }
 /* In-fight menu buttons (Dec 4 menus mockup): Resume and the leaving button side by side on top, the rest paired below. */
 html[data-theme] .pause-menu .pm-tiles { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 6px; }
 html[data-theme] .pause-menu .pm-tiles .pm-tile { order: 2; min-width: 0; }
@@ -574,51 +492,47 @@ html[data-theme] .rd-back-low, .rd-back-low { display: none; }
   html[data-theme] body:has(.rd-back-low) .info-page { padding-bottom: 68px; }
 }
 
-/* ---------- Results, Dec 12: winners and losers standing on the map they fought on (.fo-* from the room page) ---------- */
-html[data-theme] .res { padding: 18px 24px 22px; gap: 4px; overflow: hidden; text-align: center; }
-html[data-theme] .res .top h2 { font: 800 92px/1.05 var(--title); text-shadow: 0 3px 14px #000 !important; }
-.res .fo-stage { max-width: 980px; gap: 4%; }
-.res .fo-stage.teams { max-width: 1280px; }
-.res .fo-team { padding-top: 0; }
-.res .fo-seat { align-items: center; }
-.res .fo-seat + .fo-seat { padding-bottom: 18px; }
-.res .fo-wiz { align-self: stretch; margin-bottom: 10px; }
-.res .fo-wiz img { animation: fo-in 400ms ease-out 1s both; }
-.res .fo-name { flex: none; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
-.res .win .fo-ring { border-color: #ffd24d; background: #ffd24d40; border-width: 6px; }
-.res .lose .fo-ring { border-color: #9b98aa; background: #0005; border-width: 3px; }
-.res .lose .fo-wiz img { filter: brightness(.82) saturate(.8); }
-.res-foot { flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 640px; max-width: 100%; }
+/* ---------- Results: the title, your numbers and the buttons together in the middle, over your background photo ---------- */
+html[data-theme] .res { padding: 18px 24px 22px; gap: 26px; justify-content: safe center; text-align: center; }
+html[data-theme] .res .top h2 { font: 800 120px/1.05 var(--title); text-shadow: 0 3px 14px #000 !important; }
+.res-foot { flex: none; display: flex; flex-direction: column; align-items: center; gap: 14px; width: 640px; max-width: 100%; }
 .res .kpis, .res .btns { width: 100%; margin-top: 0; }
 .res .kpi { background: #14151dea; }
 .res.rated .rank { display: grid; grid-template-columns: auto auto; column-gap: 14px; align-items: center; text-align: left; margin: 0; }
 .res.rated .rank .badge { grid-row: 1 / 3; } .res.rated .rank .badge .rank-badge { width: 84px; height: 84px; }
 .res.rated .rank h3 { align-self: end; } .res.rated .rank .pts { align-self: start; } .res.rated .rank .up { position: absolute; left: 100%; margin-left: 12px; white-space: nowrap; }
 @media (max-width: 640px) and (orientation: portrait) {
-  html[data-theme] .res { padding: 20px 10px 12px; }
-  html[data-theme] .res .top h2 { font-size: 68px; }
-  html[data-theme] .res .fo-stage.duo { flex-direction: row; gap: 0; }
-  .res .fo-stage.duo .fo-seat { max-width: none; }
-  html[data-theme] .res:has(.teams) .res-bg { background-image: var(--room-tall); }
-  html[data-theme] .res .fo-stage.teams { flex-direction: column; } /* the winners are in front */
-  html[data-theme] .res.won .fo-stage.teams { flex-direction: column-reverse; }
-  .res .fo-stage.teams .lose { flex: .75; }
-  .res .fo-seat + .fo-seat { padding-bottom: 0; }
+  html[data-theme] .res { padding: 20px 14px; }
+  html[data-theme] .res .top h2 { font-size: 84px; }
   .res .up { display: none; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  html[data-theme] .res { padding: 4px 14px 8px; gap: 0; }
-  html[data-theme] .res .top h2 { font-size: 46px; }
-  .res .fo-wiz { margin-bottom: 4px; } .res .fo-seat + .fo-seat { padding-bottom: 0; }
-  .res .fo-stage { gap: 4%; }
-  .res-foot { flex-direction: row; width: 100%; align-items: stretch; margin-top: 4px; }
-  .res .kpis { flex: 1; } .res .btns { flex: 1.3; }
-  .res .kpi { padding: 2px 10px; text-align: left; } .res .kpi span { font-size: 14px; } html[data-theme] .res .kpi b { font: 700 20px/1.1 var(--title); }
+  html[data-theme] .res { padding: 4px 14px 8px; gap: 14px; }
+  html[data-theme] .res .top h2 { font-size: 72px; }
+  .res-foot { gap: 10px; width: 560px; }
+  .res .kpis { display: flex; }
+  .res .kpi { padding: 4px 10px; } .res .kpi span { font-size: 14px; } html[data-theme] .res .kpi b { font: 700 20px/1.1 var(--title); }
   html[data-theme] .res .btn { height: 48px; padding: 0 8px; font-size: 20px; } html[data-theme] .res .btn.go { font-size: 22px; grid-column: auto; grid-row: auto; }
   .res .btns { grid-template-columns: 1fr 1.4fr 1fr; }
   .res .bar, .res .ladder, .res .badge { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .res, .res * { animation: none !important; } }
 /* Big screens: the same step up as the other pages. */
-@media (min-width: 1800px) and (min-height: 900px) { .res > :is(.top, .res-foot) { zoom: 1.2; } .res .fo-name { font-size: 30px; } }
-@media (min-width: 2400px) and (min-height: 1200px) { .res > :is(.top, .res-foot) { zoom: 1.5; } .res .fo-name { font-size: 38px; } }
+@media (min-width: 1800px) and (min-height: 900px) { .res > :is(.top, .res-foot) { zoom: 1.2; } }
+@media (min-width: 2400px) and (min-height: 1200px) { .res > :is(.top, .res-foot) { zoom: 1.5; } }
+
+/* Dec 19: results in the Home and Play style: heavy italic title, hatched buttons with a solid bottom line. */
+html[data-theme] .res .top h2 { font-style: italic; text-shadow: 6px 6px 0 rgba(0, 0, 0, .5) !important; }
+html[data-theme] .res .kpi { border-top: 0; border-bottom: 3px solid color-mix(in srgb, var(--c) 60%, #15131d); background: linear-gradient(160deg, #15131d 30%, color-mix(in srgb, var(--c) 20%, #15131d)); }
+html[data-theme] .res .kpi span { color: #c9c7d6; } html[data-theme] .res .kpi b { font-weight: 800; font-style: italic; }
+html[data-theme] .res .btn { --b: #c9c7d6; border: 0; border-bottom: 4px solid var(--b); font-weight: 800; font-style: italic; text-shadow: 2px 2px 0 rgba(0, 0, 0, .45);
+  background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .04) 0 2px, transparent 2px 9px), linear-gradient(100deg, #15131d, color-mix(in srgb, var(--b) 42%, #15131d)); }
+html[data-theme] .res .btn.home { --b: #a9a7ba; } html[data-theme] .res .btn.go { --b: #ff8a4a; } html[data-theme] .res .btn.rem { --b: #5fa8ff; }
+html[data-theme] .res .btn:is(.home, .go, .rem) { border-color: var(--b); background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .04) 0 2px, transparent 2px 9px), linear-gradient(100deg, #15131d, color-mix(in srgb, var(--b) 42%, #15131d)); }
+html[data-theme] .res .btn:hover { transform: none; box-shadow: none; }
+
+/* Dec 19: the Ready card in the game style; in a split fight the countdown sits on the card, not over someone's window. */
+html[data-theme] .duel-page .setup-card { border: 0; border-bottom: 4px solid #7df09a; border-radius: 0; box-shadow: 0 14px 40px rgba(0, 0, 0, .6); background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 9px), linear-gradient(170deg, #15131d 30%, #1d3327); }
+html[data-theme] .duel-page .setup-card button.setup-btn { border: 0; border-bottom: 4px solid #7df09a; min-width: 220px; height: 56px; font: italic 800 28px/1.2 var(--title); text-shadow: 2px 2px 0 rgba(0, 0, 0, .45); }
+html[data-theme] .setup-who { font-size: 16px; } html[data-theme] .setup-who li b { color: #c9c7d6; } html[data-theme] .setup-who li.ok b { color: #7df09a; }
+html[data-theme] .duel-page .duel.team .setup-count { position: static !important; transform: none !important; font-size: 56px !important; }

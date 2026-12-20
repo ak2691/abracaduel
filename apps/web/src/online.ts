@@ -3,8 +3,8 @@
 import { MAX_HP, POWER_DECAY_MS, POWER_FLOOR, POWER_STEP, LOB_PULL_MS, type CombatView, type Fid, type HexView } from './combat'
 import { type Arena, type OppCast, type Pt01 } from './battle'
 import type { ClassId } from './classes'
-import { loadOnlineClass, saveOnlineClass, loadMyLook } from './settings'
-import { COUNTDOWNS, HEX_COUNTDOWNS, type ClientMsg, type HandCmd, type MapId, type OppEvent, type PartyInfo, type QueueInfo, type SeatInfo, type ServerMsg, type StateFields } from './protocol'
+import { loadOnlineClass, saveOnlineClass } from './settings'
+import { COUNTDOWNS, HEX_COUNTDOWNS, type ClientMsg, type HandCmd, type OppEvent, type PartyInfo, type QueueInfo, type SeatInfo, type ServerMsg, type StateFields } from './protocol'
 import type { TeamSnapshot } from './team'
 import { chargeInfo, spellName } from './spells'
 import { loadMe } from './account'
@@ -24,8 +24,6 @@ export interface LobbyInfo {
   forfeit: { votes: number; needed: number; mine: boolean } | null // your team's forfeit vote, if one is going
   quick: boolean // this room was made by quick match
   ranked: boolean // ...for Ranked (rated, no rematch)
-  map: MapId | null // the host's map for the next match (null = random)
-  field: MapId // the map this match is played on (the server picks, so everyone's is the same)
   rated: { before: number; after: number; games: number; won: boolean } | null // your rating change from the last Ranked match
   name: string | null // what others see you as (your wizard name, or "Guest48213")
   guest: boolean
@@ -170,8 +168,6 @@ export class OnlineArena implements Arena {
     forfeit: null,
     quick: false,
     ranked: false,
-    map: null,
-    field: 'tower',
     rated: null,
     queue: { state: 'off' },
     party: null,
@@ -188,7 +184,7 @@ export class OnlineArena implements Arena {
     const ws = (this.ws = new WebSocket(wsUrl()))
     ws.onopen = () => {
       this.droppedAt = null
-      ws.send(JSON.stringify({ t: 'hello', token: this.token, look: loadMyLook(), cls: loadOnlineClass() } satisfies ClientMsg))
+      ws.send(JSON.stringify({ t: 'hello', token: this.token, cls: loadOnlineClass() } satisfies ClientMsg))
     }
     ws.onmessage = (e) => this.onMessage(JSON.parse(e.data) as ServerMsg)
     ws.onclose = () => {
@@ -274,9 +270,6 @@ export class OnlineArena implements Arena {
   setHp(seat: number, hp: number) {
     this.send({ t: 'hp', seat, hp })
   }
-  setMap(map: MapId | null) {
-    this.send({ t: 'map', map })
-  }
   /** Your class for queued matches and rooms; remembered on this device. */
   setClass(cls: ClassId) {
     saveOnlineClass(cls)
@@ -314,7 +307,7 @@ export class OnlineArena implements Arena {
         // During the setup countdown, updates only say who's Ready: the countdown keeps going.
         const counting = !!m.counting && was === 'countdown'
         const phase = counting ? 'countdown' : was === 'fighting' ? 'fighting' : was === 'over' && !m.seats.some((s) => s.ready) ? 'over' : 'lobby'
-        this.info = { ...this.info, chat: m.code === this.info.code ? this.info.chat : [], phase, code: m.code, seats: m.seats, you: m.you, host: m.host, countdownEnds: counting ? this.info.countdownEnds : null, quick: !!m.quick, ranked: !!m.ranked, map: m.map ?? null, field: m.field ?? 'tower' }
+        this.info = { ...this.info, chat: m.code === this.info.code ? this.info.chat : [], phase, code: m.code, seats: m.seats, you: m.you, host: m.host, countdownEnds: counting ? this.info.countdownEnds : null, quick: !!m.quick, ranked: !!m.ranked }
         if (!m.seats.some((s) => !s.here)) this.info.awayUntil = null
         return
       }

@@ -1,6 +1,5 @@
 // Training dummy settings menu (memoized: the arena keeps running behind it).
 import { memo, useState, type ReactNode } from 'react'
-import { LADDER, dummyTimes, wizardCastMs, type Difficulty } from './battle'
 import type { ClassId } from './classes'
 import { LOB_MIN_MS, LOB_PULL_MS } from './combat'
 import { DummySpells } from './DummySpells'
@@ -28,26 +27,11 @@ export const DummyMenu = memo(function DummyMenu(props: {
   onDone: () => void
 }) {
   const { cls, setCls, twoFoes, setTwoFoes, allyOn, setAlly, pools, setPool, pace, setPace, aids, setAids, onDone } = props
-  const total = (el: string, shape: string, pct = pace.castPct) => {
-    const sp = dummyTimes(el, shape, pct / 100)
-    return (sp.chargeMs + sp.drawMs + sp.readyMs) / 1000
-  }
-  const applyWizard = (id: string) => {
-    if (!id) return setPace({ ...pace, spellPct: {}, template: null, castPct: 100 })
-    const spellPct = Object.fromEntries(
-      ALL_DUMMY_SPELLS.map((k) => {
-        const [el, sh] = k.split(':')
-        const pct = (wizardCastMs(id as Difficulty, el, sh) / (total(el, sh, 100) * 1000)) * 100
-        return [k, Math.min(SPELL_PCT.max, Math.max(SPELL_PCT.min, Math.round(pct)))]
-      }),
-    )
-    setPace({ ...pace, spellPct, template: id, castPct: 100 })
-  }
   const setSpellPct = (k: string, pct: number | null) => {
     const spellPct = { ...pace.spellPct }
     if (pct === null) delete spellPct[k]
     else spellPct[k] = Math.min(SPELL_PCT.max, Math.max(SPELL_PCT.min, Math.round(pct * 10) / 10))
-    setPace({ ...pace, spellPct, template: null })
+    setPace({ ...pace, spellPct })
   }
   const [which, setWhich] = useState(0)
   const second = twoFoes && which === 1
@@ -73,17 +57,6 @@ export const DummyMenu = memo(function DummyMenu(props: {
         </div>
         <h3 className="dz-h">Behavior</h3>
         <div className="dz-rows">
-          <label className="dz-r">
-            <span className="dz-n">Match a wizard</span>
-            <select className="dz-v dz-pick" value={pace.template ?? ''} onChange={(e) => applyWizard(e.target.value)}>
-              <option value="">{Object.keys(pace.spellPct).length ? 'Custom' : 'Default speeds'}</option>
-              {LADDER.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </label>
           <StepRow label="Cast time" value={speedPct} min={CAST_PCT.min} max={CAST_PCT.max} step={25} show={`${speedPct / 100}×`} lo="Slow" hi="Fast" onChange={(v) => setPace({ ...pace, castPct: 10000 / v })} />
           <StepRow label="Rest" value={pace.gapMs} min={GAP_MS.min} max={GAP_MS.max} step={250} show={gap(pace.gapMs)} lo="Relentless" hi="Relaxed" onChange={(v) => setPace({ ...pace, gapMs: v })} />
           <StepRow label="Parry chance" value={pace.parryPct} min={0} max={100} step={5} show={`${pace.parryPct}%`} lo="Never" hi="Always" onChange={(v) => setPace({ ...pace, parryPct: v })} />
@@ -100,10 +73,10 @@ export const DummyMenu = memo(function DummyMenu(props: {
         <div className="dz-rows">
           <SwitchRow label="How many" on={twoFoes} onChange={setTwoFoes} off="One" onLabel="Two" />
           <SwitchRow label="Teammate" on={allyOn} onChange={setAlly} />
-          {twoFoes && <SwitchRow label="Editing spells of" on={which === 1} onChange={(on) => setWhich(on ? 1 : 0)} off="Left" onLabel="Right" />}
+          {twoFoes && <SwitchRow label="Editing spells of" on={which === 1} onChange={(on) => setWhich(on ? 1 : 0)} off="Dummy 1" onLabel="Dummy 2" />}
         </div>
         <h3 className="dz-h">
-          Spells{twoFoes ? ` (${which ? 'right' : 'left'} dummy)` : ''}
+          Spells{twoFoes ? ` (dummy ${which ? 2 : 1})` : ''}
         </h3>
         <DummySpells key={second ? 2 : 1} pool={pool} onChange={(p) => setPool(p, second)} spellPct={pace.spellPct} allPct={pace.castPct} onSpellPct={setSpellPct} />
       </div>

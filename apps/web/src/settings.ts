@@ -1,5 +1,4 @@
 // Player settings saved between visits (home Settings panel and the in-game Esc menu).
-import { LOOKS, isLook, type Look } from './protocol'
 import type { ClassId } from './classes'
 import type { Hand } from './recognition'
 import { COMBOS_ON, COMBO_SHAPE, elementOn, SIGNATURE, shapesFor } from './spells'
@@ -192,20 +191,20 @@ const DUMMY_PACE_KEY = 'spells-dummy-pace'
 export const CAST_PCT = { min: 50, max: 200 }
 export const GAP_MS = { min: 500, max: 8000, def: 2600 }
 // spellPct (Nov 26): each spell's own speed, % of its default cast ("el:shape" keys; missing = 100). castPct then
-// scales every spell on top. template: the tower wizard whose speeds were applied (cleared by a manual edit).
+// scales every spell on top.
 export const SPELL_PCT = { min: 25, max: 300 }
-export type DummyPace = { castPct: number; gapMs: number; parryPct: number; pullPct?: number; pullMs?: number; spellPct: Record<string, number>; template: string | null }
+export type DummyPace = { castPct: number; gapMs: number; parryPct: number; pullPct?: number; pullMs?: number; spellPct: Record<string, number> }
 const cleanSpellPct = (v: unknown): Record<string, number> =>
   v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'number').map(([k, x]) => [k, Math.min(SPELL_PCT.max, Math.max(SPELL_PCT.min, x as number))])) : {}
 export function loadDummyPace(): DummyPace {
   try {
     const v = JSON.parse(localStorage.getItem(DUMMY_PACE_KEY) ?? 'null')
     if (v && typeof v.castPct === 'number' && typeof v.gapMs === 'number')
-      return { castPct: Math.min(CAST_PCT.max, Math.max(CAST_PCT.min, v.castPct)), gapMs: Math.min(GAP_MS.max, Math.max(GAP_MS.min, v.gapMs)), parryPct: typeof v.parryPct === 'number' ? Math.min(100, Math.max(0, v.parryPct)) : 0, pullPct: typeof v.pullPct === 'number' ? Math.min(100, Math.max(0, v.pullPct)) : 0, pullMs: typeof v.pullMs === 'number' && v.pullMs >= 250 ? Math.min(1000, v.pullMs) : 0, spellPct: cleanSpellPct(v.spellPct), template: typeof v.template === 'string' ? v.template : null }
+      return { castPct: Math.min(CAST_PCT.max, Math.max(CAST_PCT.min, v.castPct)), gapMs: Math.min(GAP_MS.max, Math.max(GAP_MS.min, v.gapMs)), parryPct: typeof v.parryPct === 'number' ? Math.min(100, Math.max(0, v.parryPct)) : 0, pullPct: typeof v.pullPct === 'number' ? Math.min(100, Math.max(0, v.pullPct)) : 0, pullMs: typeof v.pullMs === 'number' && v.pullMs >= 250 ? Math.min(1000, v.pullMs) : 0, spellPct: cleanSpellPct(v.spellPct) }
   } catch {
     /* fall through */
   }
-  return { castPct: 100, gapMs: GAP_MS.def, parryPct: 0, spellPct: {}, template: null }
+  return { castPct: 100, gapMs: GAP_MS.def, parryPct: 0, spellPct: {} }
 }
 export function saveDummyPace(p: DummyPace) {
   try {
@@ -232,24 +231,6 @@ export function saveDummyAids(a: DummyAids) {
     /* not saved */
   }
 }
-
-/** Practice opponents' lines (speech bubbles): on unless turned off in the menu. */
-const CHATTER_KEY = 'spells-chatter'
-export function loadChatter() {
-  try {
-    return localStorage.getItem(CHATTER_KEY) !== '0'
-  } catch {
-    return true
-  }
-}
-export function saveChatter(on: boolean) {
-  try {
-    localStorage.setItem(CHATTER_KEY, on ? '1' : '0')
-  } catch {
-    /* not saved */
-  }
-}
-
 
 export function loadDummyAlly() {
   try {
@@ -283,18 +264,3 @@ export function saveGuideDone() {
   }
 }
 
-// Your wizard: a random school the first time, then always the same one.
-const LOOK_KEY = 'spells-wizard-look'
-let myLook: Look | null = null // also kept here, so it holds for the visit where storage is off
-export function loadMyLook(): Look {
-  if (myLook) return myLook
-  try {
-    const v = localStorage.getItem(LOOK_KEY)
-    if (isLook(v)) return (myLook = v)
-    myLook = LOOKS[Math.floor(Math.random() * LOOKS.length)]
-    localStorage.setItem(LOOK_KEY, myLook)
-  } catch {
-    myLook ??= LOOKS[Math.floor(Math.random() * LOOKS.length)]
-  }
-  return myLook
-}

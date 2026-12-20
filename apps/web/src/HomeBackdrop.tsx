@@ -1,6 +1,7 @@
 // Page background (Dec 4 redesign): one of the five element photos, dimmed, with a few drifting motes in the
 // element's colour. Picked once per load and kept mounted across page changes. The arena and Privacy hide it (CSS).
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Motes } from './Motes'
 
 const SETS: [name: string, mote: string, dx: number, dy: number, br: number][] = [
   ['fire', '#ff8a4a', 0, -1, 0.34],
@@ -28,23 +29,19 @@ export function HomeBackdrop() {
     return () => removeEventListener('backdrop-pick', on)
   }, [])
   const [name, mote, dx, dy, br] = SETS[pick]
-  const motes = useMemo(
-    () =>
-      Array.from({ length: 22 }, () => {
-        const sz = 2 + Math.random() * 3
-        return {
-          left: `${Math.random() * 100}%`, top: `${8 + Math.random() * 88}%`, width: sz, height: sz,
-          '--t': `${7 + Math.random() * 8}s`, '--d': `${-Math.random() * 12}s`,
-          '--dx': `${dx * 160 + (Math.random() - 0.5) * 60}px`, '--dy': `${dy * 160 + (Math.random() - 0.5) * 40}px`,
-        } as React.CSSProperties
-      }),
-    [dx, dy],
-  )
+  // The same photo and specks behind the Bots page, Match found and the results (--photo in their CSS, <Motes />).
+  useEffect(() => {
+    const root = document.documentElement.style
+    root.setProperty('--photo', `url(/backdrops/${name}.jpg)`)
+    root.setProperty('--mote', mote)
+    root.setProperty('--mdx', `${dx * 160}px`)
+    root.setProperty('--mdy', `${dy * 160}px`)
+  }, [name, mote, dx, dy])
   return (
-    <div className="home-backdrop" style={{ '--p': mote } as React.CSSProperties}>
+    <div className="home-backdrop">
       <div className="bdp" aria-hidden style={{ backgroundImage: `url(/backdrops/${name}.jpg)`, '--br': br } as React.CSSProperties} />
       <div className="bdp-tint" aria-hidden />
-      {motes.map((s, i) => <i key={i} className="mote" style={s} />)}
+      <Motes />
     </div>
   )
 }

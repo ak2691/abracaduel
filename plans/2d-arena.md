@@ -35,5 +35,5 @@ Replace the live 3D fight canvas with a lightweight 2D `<canvas>` (`Arena2D`) ov
 
 ## Dec 19: 3D removed
 - Deleted `arena3d/`, its mock pages, the hand-tracking worker and the trial trackers; uninstalled `three`.
-- Wizards and bots on pages are now saved images of the old models: `public/wizards` (7 looks) and `public/bots`, each with stand, win and lose poses.
+- Wizards and rendered rooms came off every page on Dec 19: pages use the background photo.
 - Settings that only changed 3D (trails, particles, frame cap) went too.

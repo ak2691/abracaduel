@@ -15,7 +15,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { WebSocketServer, type WebSocket } from 'ws'
 import type { ClassId } from '../apps/web/src/classes.ts'
 import { Combat, MAX_HP, canLob, type CombatView, type Fid, type Side } from '../apps/web/src/combat.ts'
-import { CLASS_IDS, COUNTDOWNS, HEX_COUNTDOWNS, QUICK_CHAT, HP_MAX, HP_MIN, MAP_IDS, ROOM_MAX, TEAM_MAX, isLook, type ClientMsg, type Look, type MapId, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
+import { CLASS_IDS, COUNTDOWNS, HEX_COUNTDOWNS, QUICK_CHAT, HP_MAX, HP_MIN, ROOM_MAX, TEAM_MAX, type ClientMsg, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
 import { hideShrouded, idsFor, viewMapped } from '../apps/web/src/teamView.ts'
 import { readStroke, type Pt, type ShapeModel } from '../apps/web/src/shapes.ts'
 import { db, setupDatabase, startCleanup } from './db.ts'
@@ -101,8 +101,6 @@ interface Room {
   raw: Record<string, string> // each state field as last built, on the server's ids (JSON): unchanged = nobody needs an update
   quick: boolean // made by quick match (no host settings; a title of its own)
   ranked: boolean // a Ranked match: rated when it ends, and no rematch
-  map: MapId | null // the host's map (null = random each match)
-  field: MapId // the map of the match being played (or last played)
   match: MatchRecord | null // the match being played, to save when it ends
   countdownEnds: number // server time the countdown ends (0 = none)
   wasShrouded?: boolean // true when any fighter was shrouded on the previous sendState
@@ -118,7 +116,6 @@ const rooms = new Map<string, Room>()
 const seatOfToken = new Map<string, { room: Room; seat: Seat }>()
 const tokenOfWs = new Map<WebSocket, string>()
 const clsOfWs = new WeakMap<WebSocket, ClassId>() // the class a player picked: every new seat starts as it
-const lookOfWs = new WeakMap<WebSocket, Look>() // a player's wizard: shown to their room, gone with the connection
 const wsOfToken = new Map<string, Set<WebSocket>>() // the reverse, so finding someone's sockets isn't a scan
 function bindToken(ws: WebSocket, token: string) {
   unbindWs(ws)
@@ -151,8 +148,8 @@ const others = (room: Room, seat: Seat) => room.seats.filter((s) => s !== seat)
 const teamSize = (room: Room, t: Side) => room.seats.filter((s) => s.team === t).length
 
 function sendLobby(room: Room) {
-  const seats = room.seats.map((s) => ({ team: s.team, ready: s.ready, hp: s.hp, cls: s.cls, here: !!s.ws, name: s.player?.name ?? guestName(s.token), portrait: s.player?.portrait, look: s.ws ? lookOfWs.get(s.ws) : undefined }))
-  room.seats.forEach((s, i) => send(s.ws, { t: 'lobby', code: room.code, seats, you: i, host: 0, quick: room.quick, ranked: room.ranked, counting: room.phase === 'countdown', map: room.map, field: room.field }))
+  const seats = room.seats.map((s) => ({ team: s.team, ready: s.ready, hp: s.hp, cls: s.cls, here: !!s.ws, name: s.player?.name ?? guestName(s.token), portrait: s.player?.portrait }))
+  room.seats.forEach((s, i) => send(s.ws, { t: 'lobby', code: room.code, seats, you: i, host: 0, quick: room.quick, ranked: room.ranked, counting: room.phase === 'countdown' }))
 }
 
 /** Each countdown (ms left) as its end time on the server's clock, so it holds still between events. */
@@ -384,9 +381,6 @@ function canStart(room: Room) {
 
 function startCountdown(room: Room) {
   room.phase = 'countdown'
-  // Random: any map but the one just played.
-  const rest = MAP_IDS.filter((m) => m !== room.field)
-  room.field = room.map ?? rest[Math.floor(Math.random() * rest.length)]
   room.seats.forEach((s) => touchToken(s.token))
   room.seats.forEach((s, i) => {
     s.fid = `f${i}`
@@ -899,7 +893,7 @@ function startQuickMatch(p: Proposal) {
   }
   const seat = (m: Member, team: Side): Seat => ({ token: m.token, ws: m.ws, awayTimer: null, team, ready: true, hp: MAX_HP, cls: clsOfWs.get(m.ws) ?? 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(m.ws), chatAt: 0 })
   const seats = [...playersOf(p.teams[0]).map((m) => seat(m, 'player')), ...playersOf(p.teams[1]).map((m) => seat(m, 'enemy'))]
-  const r: Room = { code: newCode(), seats, phase: 'lobby', combat: new Combat(), timer: null, pausedAt: null, raw: {}, quick: true, ranked: entries[0].mode === 'ranked', match: null, countdownEnds: 0, map: null, field: MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] }
+  const r: Room = { code: newCode(), seats, phase: 'lobby', combat: new Combat(), timer: null, pausedAt: null, raw: {}, quick: true, ranked: entries[0].mode === 'ranked', match: null, countdownEnds: 0 }
   rooms.set(r.code, r)
   r.seats.forEach((s) => seatOfToken.set(s.token, { room: r, seat: s }))
   sendLobby(r)
@@ -1153,7 +1147,6 @@ function relay(room: Room, from: Seat, ev: OppEvent) {
 function onMessage(ws: WebSocket, msg: ClientMsg) {
   if (msg.t === 'hello') {
     if (typeof msg.token === 'string' && msg.token.length >= 8 && msg.token.length <= 64) {
-      if (isLook(msg.look)) lookOfWs.set(ws, msg.look)
       if (msg.cls && CLASS_IDS.includes(msg.cls)) clsOfWs.set(ws, msg.cls)
       onHello(ws, msg.token)
     }
@@ -1180,7 +1173,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       if (at) removeSeat(at.room, at.seat, false)
       leaveQueue(ws, token)
       const seat: Seat = { token, ws, awayTimer: null, team: 'player', ready: false, hp: MAX_HP, cls: clsOfWs.get(ws) ?? 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
-      const r: Room = { code: newCode(), seats: [seat], phase: 'lobby', combat: new Combat(), timer: null, pausedAt: null, raw: {}, quick: false, ranked: false, match: null, countdownEnds: 0, map: null, field: MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] }
+      const r: Room = { code: newCode(), seats: [seat], phase: 'lobby', combat: new Combat(), timer: null, pausedAt: null, raw: {}, quick: false, ranked: false, match: null, countdownEnds: 0 }
       rooms.set(r.code, r)
       seatOfToken.set(token, { room: r, seat })
       sendLobby(r)
@@ -1263,10 +1256,6 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       room.seats.forEach((s) => (s.ready = false))
       return sendLobby(room)
     }
-    case 'map':
-      if (room.quick || !lobby || room.seats[0] !== seat || (msg.map !== null && !MAP_IDS.includes(msg.map))) return
-      room.map = msg.map // only looks: nobody has to ready up again
-      return sendLobby(room)
     case 'cls':
       if (!lobby || seat.cls === msg.cls) return
       seat.cls = msg.cls
