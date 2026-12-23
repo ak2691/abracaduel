@@ -23,9 +23,8 @@ export interface OppCast {
   phase: 'charge' | 'draw' | 'ready'
   shape?: string // the readied spell's shape (online), for short labels
   points: Pt01[] // their drawing so far, as fractions of `view`
-  // The box the points are in: a player's visible camera view (width / height), shown filling your
-  // panel the way their camera filled theirs ('cover'); the AI's square box, shown whole ('contain').
-  view: { aspect: number; fit: 'cover' | 'contain' }
+  // The box the points are in (width / height): a player's visible camera view, or the AI's square. Shown whole.
+  view: { aspect: number }
   progress: number | null // 0..1 through the cast (AI only: a real player has no fixed timing)
   pullAt?: number // online: when they started a Lob's pull back (local time)
   pull?: number // 0..1 through a Lob's pull back (training dummies only: online doesn't send it yet)
@@ -35,10 +34,14 @@ export interface Snapshot extends CombatView {
   enemyCast: OppCast | null
   running: boolean
   conn?: Record<Fid, 'away' | 'left'> // online: fighters whose player is disconnected (seat held) or gone
+  awayEnds?: Record<Fid, number> // online: when a disconnected fighter is out for good (performance.now() time)
   names?: Record<Fid, string> // online: each player's name (Nov 28: shown instead of "You" / "Opponent")
 }
 export interface Arena {
   update(now: number): Snapshot
+  /** Everyone else's spell in progress right now, by id. The canvas asks every screen frame (update() runs on a
+   *  slower timer), so a drawing shows the frame after its points arrive. Must stay cheap and change nothing. */
+  liveCasts(now: number): Record<Fid, OppCast | null>
   /** What your browser recognized. The fight's rules (combat.ts) decide what it does; online,
    *  that happens on the server only. */
   sign(el: string): void // a held letter that is an element
@@ -215,6 +218,9 @@ export abstract class SoloArena implements Arena {
   /** Its next spell (null = nothing to cast). */
   protected abstract pick(now: number): Cast | null
   abstract update(now: number): Snapshot
+  liveCasts(now: number): Record<Fid, OppCast | null> {
+    return { enemy: this.enemyView(now) }
+  }
 
   sign(el: string) {
     this.combat.sign('player', el, performance.now())
@@ -280,7 +286,7 @@ export abstract class SoloArena implements Arena {
       color: e.color,
       phase,
       points: e.points.slice(0, Math.max(0, Math.ceil(drawn * e.points.length))),
-      view: { aspect: 1, fit: 'contain' },
+      view: { aspect: 1 },
       progress: t / (e.ends - e.start),
       pull: e.pulled && now > e.ends - e.pulled ? Math.min(1, (now - (e.ends - e.pulled)) / LOB_PULL_MS) : undefined,
     }

@@ -120,7 +120,6 @@ export type ServerMsg =
  *  disconnected or gone. Sent as changes only: each 'state' message carries just the fields that differ
  *  from the last one sent to you (all of them after a countdown or a reconnect). */
 export interface StateFields extends CombatView {
-  paused: boolean
   conn: Record<Fid, 'away' | 'left'>
   names: Record<Fid, string> // each player's name (wizard name, or Guest12345), by the ids you see them as
 }

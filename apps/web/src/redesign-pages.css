@@ -49,6 +49,9 @@ html[data-theme] :is(.info-page, .lobby-screen, .dm-panel) input[type='checkbox'
 
 /* ---------- Room (custom game) and results ---------- */
 html[data-theme] .lobby-screen { position: relative; z-index: 5; }
+/* The connection card: centered over the whole scene (it sat in a strip along the top). */
+html[data-theme] .lobby-screen:not(.rd-room) { position: fixed; inset: 0; background: none !important; }
+html[data-theme] .lobby-screen:not(.rd-room) .lobby-card { max-width: 420px; }
 html[data-theme] body:has(.lobby-screen) .home-backdrop { display: block !important; z-index: 4; }
 html[data-theme] body:has(.lobby-screen) .duel-page { z-index: auto !important; }
 .duel-page:has(> :is(.play2, .lobby-screen)) > .duel { visibility: hidden; } /* the idle arena's HP bars were showing over Play and rooms */

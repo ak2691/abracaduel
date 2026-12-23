@@ -1297,10 +1297,12 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   // The fighter's frame (Nov 26): the name and status icons on one row, then the health bar. The charge is
   // written inside the bar (a word, so it reads without telling colors apart) and the bar glows its color.
   /** Written in a team fighter's empty HP bar: OUT (knocked out, or gone for good after a drop), or the
-   *  seat countdown while their player is reconnecting. */
+   *  time a disconnected player has left to come back (the fight goes on meanwhile). */
   const barTag = (side: Fid) => {
-    if (fight.conn?.[side] === 'away') return lobby?.awayUntil != null ? `Reconnecting ${Math.max(0, Math.ceil((lobby.awayUntil - clock) / 1000))} s` : 'Reconnecting'
-    return isTeam && fight.hp[side] <= 0 ? 'OUT' : null
+    if (isTeam && fight.hp[side] <= 0) return 'OUT'
+    if (fight.conn?.[side] !== 'away') return null
+    const ends = fight.awayEnds?.[side]
+    return ends === undefined ? 'Disconnected' : `Disconnected ${Math.max(0, Math.ceil((ends - clock) / 1000))} s`
   }
   const fighterHead = (side: Fid, name?: string) => {
     const ch = chargeOf(side)
@@ -1619,7 +1621,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         <GpuNotice storeKey={FIGHT_KEY} className="gpu-fight" />
         {netFight && lobby && <OnlineNotice lobby={lobby} clock={clock} />}
         {PERF_ON && <Fps2D />}
-        {inFight && !covered && <Arena2D fightRef={fightRef} />}
+        {inFight && !covered && <Arena2D arena={arena} />}
         <div className={`duel-side you${paneClass('player')}`} ref={youRef} data-fid="player" style={paneStyle('player')}>
           {/* Spells, impacts and status glows: effects2d.tsx and classFx2d.tsx. */}
           {fxOn && <StatusFx side="player" view={fight} />}
@@ -1894,8 +1896,9 @@ const Fps2D = memo(function Fps2D() {
   return <div ref={ref} className="fps-box" />
 })
 
-/** The opponent's live drawing (arena2d.ts). */
-const Arena2D = memo(function Arena2D({ fightRef }: { fightRef: React.RefObject<Snapshot> }) {
+/** The opponent's live drawing (arena2d.ts), read straight from the arena every screen frame: not from the
+ *  UI_TICK_MS snapshot, which would hold new points back and make the line grow unevenly. */
+const Arena2D = memo(function Arena2D({ arena }: { arena: React.RefObject<Arena> }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     let raf = 0
@@ -1912,10 +1915,10 @@ const Arena2D = memo(function Arena2D({ fightRef }: { fightRef: React.RefObject<
       }
       const ctx = c.getContext('2d')
       if (!ctx) return
-      drawArena2D(ctx, w, h, fightRef.current, c.parentElement!.querySelectorAll<HTMLElement>(':scope > .duel-side'))
+      drawArena2D(ctx, w, h, arena.current.liveCasts(performance.now()), c.parentElement!.querySelectorAll<HTMLElement>(':scope > .duel-side'))
     }
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
-  }, [fightRef])
+  }, [arena])
   return <canvas ref={ref} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 2 }} />
 })

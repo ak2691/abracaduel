@@ -1899,50 +1899,6 @@ export class Combat {
     this.knockOut(id, now)
   }
 
-  /** Pause support: push every running timer `ms` into the future. */
-  shift(ms: number) {
-    for (const s of this.ids) {
-      if (this.silencedUntil[s]) this.silencedUntil[s] += ms
-      this.fizzledUntil[s] += ms
-      this.dryUntil[s] += ms
-      this.parryLockUntil[s] += ms
-      this.lockedUntil[s] += ms
-      this.staggeredUntil[s] += ms
-      const c = this.charge[s]
-      if (c) {
-        c.since += ms
-        c.active += ms
-      }
-      const r = this.ready[s]
-      if (r) r.at += ms
-      for (const w of Object.values(this.loss[s])) w.at += ms
-      const ss = this.strokeStart[s]
-      if (ss !== null) this.strokeStart[s] = ss + ms
-      const st = this.static[s]
-      if (st) st.start += ms
-      const ch = this.chill[s]
-      if (ch) ch.until += ms
-      const sh = this.shield[s]
-      if (sh) sh.until += ms
-      if (this.doomAt[s]) this.doomAt[s] += ms
-      for (const f of this.pack[s]) {
-        f.breath += ms
-        f.strikeAt += ms
-        f.nextAt += ms
-      }
-      if (this.interceptUntil[s]) this.interceptUntil[s] += ms
-      const dust = this.dust[s]
-      if (dust) dust.until += ms
-      const pk = this.pecked[s]
-      if (pk) pk.next += ms
-      if (this.shroudUntil[s]) this.shroudUntil[s] += ms
-      for (const t of [this.guardUntil, this.exposedUntil, this.soakedUntil, this.groundedUntil, this.blessedUntil, this.fogUntil, this.noHealUntil, this.blightUntil]) if (t[s]) t[s] += ms
-    }
-    if (this.packTick) this.packTick += ms
-    for (const t of this.ticking) t.next += ms
-    for (const f of this.flying) f.landAt += ms
-  }
-
   /** Advance damage/heal over time. */
   update(now: number) {
     this.packs(now)

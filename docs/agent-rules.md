@@ -64,6 +64,8 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 - **A spell's art and effects use its charge's color** (Dec 19): Doom is Time's yellow, not purple.
 - **At most two buttons sit on the fight screen** (Dec 19). Training shows start/pause and Menu; everything else is a tile in the menu.
 - **Target rim, every mode** (Dec 21, owner): the row a foe's spell is aimed at gets a rim in that spell's colour from the cast until it lands or is parried (`TargetRim`): a dashed edge with no glow, so it never looks like a status (those are solid lines or glows). It stays steady: never ramp it toward impact or flash it at the parry window. It says who a spell is for, never when to parry. Two spells at once show two rings.
+- **A player's drawing never zooms or slides while it grows** (Dec 22, owner): its size depends only on the two windows, never on the drawing.
+- **A disconnect never stops the fight** (Dec 22, owner): it goes on, and that player's bar says so until they're back or out.
 - **No parry ring in online 1v1** (Dec 19, owner's choice). Only Training, the tutorial and 2v2 show it; in 1v1 you read the spell itself.
 - **Menu buttons don't show explaining text on hover**, and nothing shifts when you hover (Dec 19). They only light up.
 - **Never build a UI change first.** Show 2 or 3 named options (with mocks), recommend one, and wait for the user to pick. Only an exactly spelled-out small fix skips this.

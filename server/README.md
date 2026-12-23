@@ -23,7 +23,7 @@ What to know about hosting:
 
 ## Connections
 
-- Each player is identified by a token kept in their tab, so a refresh or a dropped connection rejoins the same seat within 15 s; the fight pauses meanwhile.
+- Each player is identified by a token kept in their tab, so a refresh or a dropped connection rejoins the same seat within 15 s; the fight goes on meanwhile, and after that they're out.
 - A heartbeat pings every 20 s: a connection that dies silently (a phone losing signal) is noticed within 20–40 s, then gets the same 15 s grace.
 - A bad message, or an error in one room, is logged and never stops the server.
 

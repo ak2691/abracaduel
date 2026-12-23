@@ -278,12 +278,15 @@ export function LobbyScreen(props: {
   homeRef.current = onHome
   const goHome = useCallback(() => homeRef.current(), [])
   const inRoom = (lobby.phase === 'lobby' || lobby.phase === 'over') && !!lobby.code
+  // Your own connection dropped: retrying by itself, then (after RETRY_FOR_MS) only when you ask.
+  let title = lobby.ranked ? 'Ranked match' : lobby.quick ? 'Casual match' : 'Custom game'
   let body: ReactNode = null
   switch (lobby.phase) {
     case 'reconnecting':
-      body = <span className="sub-line">Reconnecting…</span>
+      title = 'Reconnecting…'
       break
     case 'offline':
+      title = 'Connection lost'
       body = <button onClick={onReconnect}>Reconnect</button>
       break
     case 'connecting':
@@ -299,7 +302,7 @@ export function LobbyScreen(props: {
   return (
     <section className="lobby-screen">
       <div className="lobby-card">
-        <b className="lobby-title">{lobby.ranked ? 'Ranked match' : lobby.quick ? 'Casual match' : 'Custom game'}</b>
+        <b className="lobby-title">{title}</b>
         {body}
         {lobby.awayUntil !== null && <span className="note-line">A player disconnected. Their seat is held 15 s.</span>}
         {lobby.note && <span className="note-line">{lobby.note}</span>}
@@ -320,22 +323,20 @@ function FlagIcon() {
 
 const TOAST_MS = 4000
 
-/** During an online match: transient disconnect / pause / forfeit-vote toast. */
+/** During an online match: a short toast for a disconnect or a forfeit vote (the flag button stays lit for the vote). */
 export function OnlineNotice({ lobby, clock }: { lobby: LobbyInfo; clock: number }) {
   const f = lobby.forfeit
-  const kind = f && !f.mine ? 'forfeit' : lobby.awayUntil !== null ? 'away' : lobby.paused ? 'paused' : lobby.note ? `note:${lobby.note}` : ''
+  const kind = f && !f.mine ? 'forfeit' : lobby.awayUntil !== null ? 'away' : lobby.note ? `note:${lobby.note}` : ''
   const seen = useRef({ kind: '', at: 0 })
   if (seen.current.kind !== kind) seen.current = { kind, at: clock }
-  const fresh = kind === 'forfeit' || kind === 'paused' || clock - seen.current.at < TOAST_MS
+  const fresh = clock - seen.current.at < TOAST_MS
   const notice = !fresh
     ? null
     : kind === 'forfeit'
       ? `Your teammate wants to forfeit. Press the flag to agree.`
       : kind === 'away'
         ? 'A player disconnected'
-        : kind === 'paused'
-          ? 'Paused while a player reconnects'
-          : lobby.note
+        : lobby.note
   return notice ? <div className="online-toast">{notice}</div> : null
 }
 
@@ -349,8 +350,9 @@ export function ForfeitButton({ lobby, arena, onForfeit }: { lobby: LobbyInfo; a
       <span className="forfeit-count">{f.votes}/{f.needed}</span>
     </button>
   ) : (
-    <button className="small icon-btn forfeit-btn" onClick={() => (f ? arena?.forfeit() : onForfeit())} title="Forfeit" aria-label="Forfeit">
+    <button className={`small icon-btn forfeit-btn ${f ? 'asked' : ''}`} onClick={() => (f ? arena?.forfeit() : onForfeit())} title={f ? 'Your teammate wants to forfeit. Press to agree.' : 'Forfeit'} aria-label={f ? 'Your teammate wants to forfeit. Press to agree.' : 'Forfeit'}>
       <FlagIcon />
+      {f && <span className="forfeit-count">!</span>}
     </button>
   )
 }

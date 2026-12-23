@@ -139,18 +139,23 @@ export class TeamArena implements Arena {
       color: e.color,
       phase,
       points: e.points.slice(0, Math.max(0, Math.ceil(drawn * e.points.length))),
-      view: { aspect: 1, fit: 'contain' },
+      view: { aspect: 1 },
       progress: t / (e.ends - e.start),
       pull: e.pulled && now > e.ends - e.pulled ? Math.min(1, (now - (e.ends - e.pulled)) / LOB_PULL_MS) : undefined,
     }
+  }
+
+  liveCasts(now: number): Record<Fid, OppCast | null> {
+    const casts: Record<Fid, OppCast | null> = {}
+    for (const id of this.bots) casts[id] = this.attacking ? this.castView(id, now) : null
+    return casts
   }
 
   update(now: number): TeamSnapshot {
     this.combat.update(now)
     dummyParry(this.combat, FOES, this.parryPct, this.parrySeen, now)
     if (this.attacking) for (const id of this.bots) this.bot(id, now)
-    const casts: Record<Fid, OppCast | null> = {}
-    for (const id of this.bots) casts[id] = this.attacking ? this.castView(id, now) : null
+    const casts = this.liveCasts(now)
     return { ...hideShrouded(this.combat.view(now)), casts, enemyCast: casts.enemy ?? null, running: true }
   }
 }

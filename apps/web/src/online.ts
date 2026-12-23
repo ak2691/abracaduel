@@ -18,7 +18,6 @@ export interface LobbyInfo {
   you: number // your seat
   host: number // the seat that sets HP
   countdownEnds: number | null // performance.now() time
-  paused: boolean // fight paused: a whole team is reconnecting
   awayUntil: number | null // performance.now() time a disconnected player's seat is held until
   note: string | null // errors, "a player left"
   forfeit: { votes: number; needed: number; mine: boolean } | null // your team's forfeit vote, if one is going
@@ -144,9 +143,10 @@ export class OnlineArena implements Arena {
   private ends: Partial<Record<(typeof COUNTDOWNS)[number], Record<Fid, number>>> = {} // performance.now() end times (0 = none)
   private powerEnds: Record<Fid, Record<string, number>> | null = null // performance.now() time each weakened element is back to full
   private hexEnds: Record<Fid, HexView> | null = null // the Enchanter's clocks, as end times on our clock
-  private frozenAt: number | null = null // paused: countdowns hold at this time
   private boltT = new Map<number, number>() // when each spell in flight was thrown, on our clock (performance.now())
   private conn: Record<Fid, 'away' | 'left'> = {}
+  private awayEnds: Record<Fid, number> = {} // when each disconnected fighter's time to come back runs out (our clock)
+  private awayMs = 15_000 // how long they get (the server's 'away' message says)
   private myPullAt: number | null = null // your Lob's pull, as confirmed by the server (performance.now())
   private names: Record<Fid, string> = {} // players' names by fighter id (online)
   private casts: Record<Fid, OppCast | null> = {} // everyone else's spell in progress, by their id as you see them
@@ -162,7 +162,6 @@ export class OnlineArena implements Arena {
     you: 0,
     host: 0,
     countdownEnds: null,
-    paused: false,
     awayUntil: null,
     note: null,
     forfeit: null,
@@ -192,10 +191,10 @@ export class OnlineArena implements Arena {
       // Lost the connection: keep retrying with the same token; the server holds our seat.
       this.droppedAt ??= performance.now()
       if (performance.now() - this.droppedAt > RETRY_FOR_MS) {
-        this.info = { ...this.info, phase: 'offline', note: 'Disconnected from the server.' }
+        this.info = { ...this.info, phase: 'offline', awayUntil: null, note: null }
         return
       }
-      this.info = { ...this.info, phase: 'reconnecting' }
+      this.info = { ...this.info, phase: 'reconnecting', awayUntil: null, note: null } // you dropped: what others were doing is old news
       setTimeout(() => !this.closed && this.connect(), RETRY_MS)
     }
   }
@@ -285,7 +284,7 @@ export class OnlineArena implements Arena {
     this.outbox.length = 0
     this.casts = {}
     this.resetView()
-    this.info = { ...this.info, phase: 'menu', code: null, seats: [], paused: false, awayUntil: null, note: null }
+    this.info = { ...this.info, phase: 'menu', code: null, seats: [], awayUntil: null, note: null }
   }
 
   private onMessage(m: ServerMsg) {
@@ -331,6 +330,7 @@ export class OnlineArena implements Arena {
       case 'opp':
         return this.onOpp(m.from, m.ev)
       case 'away':
+        this.awayMs = m.ms
         this.info = { ...this.info, awayUntil: performance.now() + m.ms, note: null }
         return
       case 'back':
@@ -373,30 +373,17 @@ export class OnlineArena implements Arena {
     this.powerEnds = null
     this.hexEnds = null
     this.boltT.clear()
-    this.frozenAt = null
     this.conn = {}
+    this.awayEnds = {}
     this.names = {}
   }
 
   /** The server sends only what changed. Countdowns come as end times on its clock (`at` = its now);
-   *  they become end times on ours, so they run down here between updates and hold while paused. */
+   *  they become end times on ours, so they run down here between updates. */
   private onState(at: number, d: Partial<StateFields>) {
     const now = performance.now()
-    if (d.paused !== undefined) {
-      if (d.paused && this.frozenAt === null) this.frozenAt = now
-      else if (!d.paused && this.frozenAt !== null) {
-        const held = now - this.frozenAt
-        for (const r of [...Object.values(this.ends), ...Object.values(this.powerEnds ?? {})]) for (const id in r) if (r[id]) r[id] += held
-        for (const h of Object.values(this.hexEnds ?? {})) for (const k of HEX_COUNTDOWNS) if (h[k]) h[k] += held
-        for (const [id, t] of this.boltT) this.boltT.set(id, t + held)
-        this.view = { ...this.view, bolts: this.view.bolts.map((b) => ({ ...b, t: b.t + held })) }
-        this.frozenAt = null
-      }
-      this.info = { ...this.info, paused: d.paused }
-    }
-    const base = this.frozenAt ?? now
+    const base = now
     const { conn, power, names, ...rest } = d
-    delete rest.paused
     if (power) this.powerEnds = Object.fromEntries(Object.entries(power).map(([id, r]) => [id, Object.fromEntries(Object.entries(r).map(([el, end]) => [el, base + (end - at)]))]))
     for (const k of COUNTDOWNS) {
       const r = rest[k]
@@ -423,17 +410,17 @@ export class OnlineArena implements Arena {
     if (rest.notes) rest.notes = rest.notes.map((n) => ({ ...n, t: base + (n.t - at) }))
     if (rest.floats) rest.floats = rest.floats.map((f) => ({ ...f, t: base + (f.t - at) }))
     this.view = { ...this.view, ...rest }
-    if (conn) this.conn = conn
+    if (conn) {
+      this.conn = conn
+      this.awayEnds = Object.fromEntries(Object.keys(conn).filter((id) => conn[id] === 'away').map((id) => [id, this.awayEnds[id] ?? now + this.awayMs]))
+    }
     if (names) this.names = names
   }
 
   /** The fight now, with each countdown's ms left worked out from its end time. */
   private viewNow(): CombatView {
-    const t = this.frozenAt ?? performance.now()
+    const t = performance.now()
     const out: CombatView = { ...this.view }
-    // Paused: spells in flight hang where they are.
-    const held = performance.now() - t
-    if (held > 0 && out.bolts.length && this.frozenAt !== null) out.bolts = out.bolts.map((b) => ({ ...b, t: b.t + held }))
     for (const k in this.ends) {
       const r = this.ends[k as (typeof COUNTDOWNS)[number]]
       if (!r) continue
@@ -474,7 +461,7 @@ export class OnlineArena implements Arena {
 
   private onOpp(from: Fid, ev: OppEvent) {
     const colorOf = (el: string | null) => (el ? chargeInfo(el).color : '#cccccc')
-    const base = (el: string | null): OppCast => ({ el: el ?? '?', name: null, color: colorOf(el), phase: 'charge', points: [], view: { aspect: 16 / 9, fit: 'cover' }, progress: null })
+    const base = (el: string | null): OppCast => ({ el: el ?? '?', name: null, color: colorOf(el), phase: 'charge', points: [], view: { aspect: 16 / 9 }, progress: null })
     const cur = this.casts[from] ?? null
     const set = (c: OppCast | null) => (this.casts[from] = c)
     switch (ev.kind) {
@@ -483,9 +470,9 @@ export class OnlineArena implements Arena {
         return
       case 'stroke': {
         const o = cur ?? base(null)
-        // Fractions of what they saw in their window; shown filling this panel the same way.
+        // Fractions of what they saw in their window (`view`).
         const pts = ev.pts.map(([x, y]) => ({ x, y }))
-        set({ ...o, phase: 'draw', name: null, points: [...o.points, ...pts].slice(-600), view: { aspect: ev.a, fit: 'cover' } })
+        set({ ...o, phase: 'draw', name: null, points: [...o.points, ...pts].slice(-600), view: { aspect: ev.a } })
         return
       }
       case 'readied':
@@ -570,6 +557,11 @@ export class OnlineArena implements Arena {
     this.outbox = []
   }
 
+  /** The casts as they are now: strokes land here the moment the server passes them on. */
+  liveCasts(): Record<Fid, OppCast | null> {
+    return this.casts
+  }
+
   update(): TeamSnapshot {
     // The server's state wins: a readied spell that faded, or a charge that's gone (silenced, faded).
     for (const [id, o] of Object.entries(this.casts)) {
@@ -580,6 +572,6 @@ export class OnlineArena implements Arena {
     // A Lob's pull back: how far along (their pull was timed from when the server relayed it).
     const now = performance.now()
     const live = Object.fromEntries(Object.entries(this.casts).map(([id, c]) => [id, c?.pullAt !== undefined ? { ...c, pull: Math.min(1, (now - c.pullAt) / LOB_PULL_MS) } : c]))
-    return { ...this.viewNow(), casts: live, enemyCast: live.enemy ?? null, conn: this.conn, names: this.names, running: this.info.phase === 'fighting' }
+    return { ...this.viewNow(), casts: live, enemyCast: live.enemy ?? null, conn: this.conn, awayEnds: this.awayEnds, names: this.names, running: this.info.phase === 'fighting' }
   }
 }

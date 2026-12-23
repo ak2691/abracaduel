@@ -4,9 +4,8 @@
 //
 // A room holds up to 4 players on two teams (1v1, 1v2, 2v2). The first player is the host and sets
 // each player's HP. Players are identified by a token their browser keeps across refreshes (not by the
-// socket), so a dropped connection or a refresh can rejoin the same seat within GRACE_MS. If a whole
-// team is away the fight pauses; if a teammate is still fighting, it goes on without them. A player
-// who doesn't come back in time is out of the match and the room.
+// socket), so a dropped connection or a refresh can rejoin the same seat within GRACE_MS. The
+// fight never stops for them. A player who doesn't come back in time is out of the match and the room.
 import './env.ts' // first: loads server/.env before anything reads process.env
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
@@ -97,7 +96,6 @@ interface Room {
   phase: Phase
   combat: Combat
   timer: ReturnType<typeof setTimeout> | null // countdown or tick
-  pausedAt: number | null
   raw: Record<string, string> // each state field as last built, on the server's ids (JSON): unchanged = nobody needs an update
   quick: boolean // made by quick match (no host settings; a title of its own)
   ranked: boolean // a Ranked match: rated when it ends, and no rematch
@@ -180,9 +178,8 @@ const load = { states: 0, stateMs: 0, sent: 0 } // for STATS: sendState calls, t
 function sendState(room: Room) {
   const t0 = performance.now()
   load.states++
-  const at = room.pausedAt ?? Date.now()
+  const at = Date.now()
   const view = wireView(room.combat.view(at, true), at)
-  const paused = room.pausedAt !== null
   // Who's disconnected (seat held) or gone (seat removed), so their cards can say so.
   const conn: Record<Fid, 'away' | 'left'> = {}
   for (const f of view.fighters) {
@@ -198,7 +195,7 @@ function sendState(room: Room) {
   }
   // Most ticks nothing changed (countdowns are end times, so they hold still): then there's nothing to
   // work out per player, unless someone needs the whole state (just started, or a new socket).
-  const raw: Record<string, unknown> = { ...view, paused, conn }
+  const raw: Record<string, unknown> = { ...view, conn }
   for (const k of COUNTDOWNS) raw[k] = endTimes(view[k], at)
   const powerEnds = room.combat.powerEnds(at) // like the countdowns: when each weakened element is back to full power
   raw.power = powerEnds
@@ -232,12 +229,10 @@ function sendState(room: Room) {
     const mine: Record<Fid, 'away' | 'left'> = {}
     for (const id in conn) mine[map[id] ?? id] = conn[id]
     const names: Record<Fid, string> = {}
-    for (const x of room.seats) {
-      if (x.fid) names[map[x.fid] ?? x.fid] = x.player?.name ?? guestName(x.token)
-    }
+    for (const x of room.match?.players ?? []) names[map[x.fid] ?? x.fid] = x.name // someone who left keeps their name
     const mapped = viewMapped(view, map, flip)
     const clean = anyShroud ? hideShrouded(mapped) : mapped
-    const fields: StateFields = { ...clean, paused, conn: mine, names }
+    const fields: StateFields = { ...clean, conn: mine, names }
     for (const k of COUNTDOWNS) fields[k] = endTimes(fields[k], at)
     const mappedPower: Record<Fid, Record<string, number>> = {}
     for (const id in powerEnds) mappedPower[map[id] ?? id] = powerEnds[id]
@@ -394,7 +389,6 @@ function startCountdown(room: Room) {
     s.idMap = idsFor(room.combat.roster, s.fid!)
     s.flip = s.team !== 'player'
   }
-  room.pausedAt = null
   room.match = { startedAt: null, endedBy: 'knockout', players: room.seats.map((s) => ({ fid: s.fid!, team: s.team, userId: s.player?.userId ?? null, name: s.player?.name ?? guestName(s.token) })) }
   // Setup: everyone sees the arena (HP, opponents) and can try signing and drawing, which counts for nothing;
   // each presses Ready once their camera is on, and the countdown then drops to ALL_READY_MS.
@@ -438,37 +432,19 @@ function endFight(room: Room) {
   sendState(room)
   room.phase = 'over'
   room.seats.forEach((s) => (s.ready = false))
-  room.pausedAt = null
   sendLobby(room)
 }
 
 function tick(room: Room) {
   room.timer = null
   try {
-    if (room.pausedAt === null) {
-      const now = Date.now()
-      room.combat.update(now)
-    }
+    room.combat.update(Date.now())
     sendState(room)
     if (room.combat.winner) return endFight(room)
   } catch (err) {
     console.error(`room ${room.code}: tick failed`, err)
   }
   if (rooms.get(room.code) === room && room.phase === 'fighting') room.timer = setTimeout(() => tick(room), TICK_MS)
-}
-
-/** Paused while a whole team is away (nobody left on it who's connected and still in). */
-function updatePause(room: Room) {
-  if (room.phase !== 'fighting') return
-  const stuck = (['player', 'enemy'] as Side[]).some((t) => {
-    const team = room.seats.filter((s) => s.fid && s.team === t && !room.combat.isOut(s.fid))
-    return team.length > 0 && team.every((s) => !s.ws)
-  })
-  if (stuck && room.pausedAt === null) room.pausedAt = Date.now()
-  else if (!stuck && room.pausedAt !== null) {
-    room.combat.shift(Date.now() - room.pausedAt)
-    room.pausedAt = null
-  }
 }
 
 /** Forfeit is a team vote: everyone on the team still fighting and connected must vote (a teammate who
@@ -507,7 +483,6 @@ function removeSeat(room: Room, seat: Seat, forfeited: boolean) {
   if (fighting && seat.fid) {
     if (room.match) room.match.endedBy = 'left'
     room.combat.leave(seat.fid, Date.now())
-    updatePause(room)
     if (room.combat.winner) return endFight(room)
     if (checkForfeit(room)) return // they were the vote still missing
     sendState(room)
@@ -533,7 +508,13 @@ function onDisconnect(ws: WebSocket) {
     room.phase = 'lobby'
     room.seats.forEach((s) => (s.ready = false))
   }
-  updatePause(room)
+  if (room.phase === 'fighting' && seat.fid) {
+    // The fight goes on without them. Whatever they were casting goes, so no half-drawn line hangs on screens.
+    seat.ink = []
+    room.combat.clearCast(seat.fid)
+    relay(room, seat, { kind: 'cleared' })
+    relay(room, seat, { kind: 'charge', el: null })
+  }
   if (checkForfeit(room)) return
   others(room, seat).forEach((s) => send(s.ws, { t: 'away', ms: GRACE_MS }))
   sendLobby(room)
@@ -893,7 +874,7 @@ function startQuickMatch(p: Proposal) {
   }
   const seat = (m: Member, team: Side): Seat => ({ token: m.token, ws: m.ws, awayTimer: null, team, ready: true, hp: MAX_HP, cls: clsOfWs.get(m.ws) ?? 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(m.ws), chatAt: 0 })
   const seats = [...playersOf(p.teams[0]).map((m) => seat(m, 'player')), ...playersOf(p.teams[1]).map((m) => seat(m, 'enemy'))]
-  const r: Room = { code: newCode(), seats, phase: 'lobby', combat: new Combat(), timer: null, pausedAt: null, raw: {}, quick: true, ranked: entries[0].mode === 'ranked', match: null, countdownEnds: 0 }
+  const r: Room = { code: newCode(), seats, phase: 'lobby', combat: new Combat(), timer: null, raw: {}, quick: true, ranked: entries[0].mode === 'ranked', match: null, countdownEnds: 0 }
   rooms.set(r.code, r)
   r.seats.forEach((s) => seatOfToken.set(s.token, { room: r, seat: s }))
   sendLobby(r)
@@ -1122,14 +1103,13 @@ function onHello(ws: WebSocket, clientToken: string) {
   sendLobby(room)
   if (room.phase === 'fighting' && seat.fid) {
     send(ws, { t: 'start' })
-    updatePause(room)
     sendState(room)
   }
 }
 
 /** Another fighter's casting, to everyone else (by the id each of them knows that fighter as). */
 function relay(room: Room, from: Seat, ev: OppEvent) {
-  if (room.phase !== 'fighting' || room.pausedAt !== null || !from.fid) return
+  if (room.phase !== 'fighting' || !from.fid) return
   // Shrouded: their charge, strokes and readied spell stay on the server (only the throw itself is shown).
   if (ev.kind !== 'cast' && room.combat.shrouded(from.fid, Date.now())) return
   const fighters = room.combat.roster
@@ -1173,7 +1153,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       if (at) removeSeat(at.room, at.seat, false)
       leaveQueue(ws, token)
       const seat: Seat = { token, ws, awayTimer: null, team: 'player', ready: false, hp: MAX_HP, cls: clsOfWs.get(ws) ?? 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
-      const r: Room = { code: newCode(), seats: [seat], phase: 'lobby', combat: new Combat(), timer: null, pausedAt: null, raw: {}, quick: false, ranked: false, match: null, countdownEnds: 0 }
+      const r: Room = { code: newCode(), seats: [seat], phase: 'lobby', combat: new Combat(), timer: null, raw: {}, quick: false, ranked: false, match: null, countdownEnds: 0 }
       rooms.set(r.code, r)
       seatOfToken.set(token, { room: r, seat })
       sendLobby(r)
@@ -1269,10 +1249,10 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       return
   }
   // Casting: the browser only says what it recognized. The fight's rules decide what that does, on
-  // the server's clock (charges, readied spells, throws, fizzle lockouts, fades). Nothing while paused.
+  // the server's clock (charges, readied spells, throws, fizzle lockouts, fades).
   // Each decision goes out to everyone at once, not on the next tick (the tick is for what happens with
   // nobody acting: spells landing, burns, fades).
-  if (room.phase !== 'fighting' || room.pausedAt !== null || !seat.fid) return
+  if (room.phase !== 'fighting' || !seat.fid) return
   const side = seat.fid
   const now = Date.now()
   switch (msg.t) {

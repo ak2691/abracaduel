@@ -621,6 +621,13 @@ html[data-theme] .fight-controls button.btn-stop { background: #2a1f22 !importan
 @media (min-width: 520px) { .fight-controls .fight-controls-btns { flex-direction: row; } }
 /* Two buttons (forfeit, menu): side by side where there's room, stacked on narrow screens (.fight-controls-btns). */
 .fight-controls .forfeit-btn { position: relative !important; }
+/* A teammate voted to forfeit (Dec 22): the flag turns orange, gets a "!" and pulses until you agree or they take it back. */
+html[data-theme] .fight-controls .forfeit-btn.asked { background: #e8702a !important; border-color: #ffd9c2 !important; color: #fff !important; }
+html[data-theme] .fight-controls .forfeit-btn.asked:hover { background: #ff8a4a !important; border-color: #fff !important; }
+.fight-controls .forfeit-btn.asked::after { content: ''; position: absolute; inset: -5px; border: 3px solid #ff9a5c; pointer-events: none; animation: forfeit-ask 900ms ease-in-out infinite alternate; }
+.fight-controls .forfeit-btn.asked .forfeit-count { z-index: 1; width: 20px; height: 20px; padding: 0; font: 800 15px/20px var(--title); text-align: center; background: #fff; color: #b8420a; }
+@keyframes forfeit-ask { from { opacity: .15; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fight-controls .forfeit-btn.asked::after { animation: none; } }
 /* A foe's hold on a super, where the frame is narrow: just "1.3x", so its name stays readable. */
 .w-slow { display: none; }
 
