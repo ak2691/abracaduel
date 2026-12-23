@@ -5,6 +5,7 @@ import { Combat, LOB_PULL_MS, LOB_MIN_MS, canLob, type CombatView, type Fid } fr
 import { chargeInfo, signsFor, spellName } from './spells'
 import { samplePath } from './shapePaths'
 import type { ClassId } from './classes'
+import type { HandCmd } from './protocol'
 import { spiralPoints } from './shapes'
 
 export type { Side } from './combat'
@@ -45,8 +46,7 @@ export interface Arena {
   drew(shape: string | null): void // a finished stroke, as recognized (null = not a spell shape)
   cleared(): void // a stroke too short to count
   push(heldMs?: number, snap?: boolean, arc?: boolean): void // a push toward the camera (heldMs: Lob; snap: hand dropped, fast; arc: hand lifted, slow)
-  packCmd?(cmd: 'rally' | 'intercept'): void // Pack: the hand move after its line picks the command
-  enchCmd?(dir: 'push' | 'pull' | 'drop'): void // Enchanter: Push = Curse, Pull = Buff, Drop = Detonate
+  cmd(cmd: HandCmd): void // a class's own hand move: Pack's commands, Enchanter push/pull/drop, a familiar's pulled call, and who it replaces
   pull?(): void // a Lob's pull back started (online: the server times it and shows the opponent)
   pullStart?(): number | null // online: when the server confirmed your pull (your hold ring starts then; null = not yet)
   parry(): void // both hands pushed at once
@@ -92,6 +92,7 @@ const DRAW_MS: Record<string, number> = {
   wings: 1600,
   diamond: 1600,
   bowtie: 1700,
+  uruz: 1500,
   zed: 1400,
   tri_down: 1500,
   arch: 1400,
@@ -99,6 +100,10 @@ const DRAW_MS: Record<string, number> = {
   spike_bolt: 1800,
   closed_moon: 1600,
   pierced_diamond: 2000,
+  ember: 1100,
+  thorn: 1500,
+  vein: 1200,
+  bulwark: 1600,
 }
 /** Corner points (any box; fitted to 0..1 later) for the straight-line shapes, in drawing order. */
 const SHAPE_CORNERS: Record<string, [number, number][]> = {
@@ -196,7 +201,7 @@ export function dummyPick(pool: string[], shrouded: boolean): [string, string] {
   return from[Math.floor(Math.random() * from.length)].split(':') as [string, string]
 }
 /** A spell to cast, and the hand move that throws it (missing = a push). */
-export type Cast = { el: string; shape: string; how?: 'push' | 'pull' | 'drop' | 'intercept' }
+export type Cast = { el: string; shape: string; how?: 'push' | 'pull' | 'drop' | 'up' | 'intercept' }
 /** You against one opponent that casts whatever pick() says, at a set pace: the training dummy and the bots (bots.ts). */
 export abstract class SoloArena implements Arena {
   protected combat = new Combat()
@@ -226,11 +231,8 @@ export abstract class SoloArena implements Arena {
   uncharge() {
     this.combat.uncharge('player')
   }
-  packCmd(cmd: 'rally' | 'intercept') {
-    this.combat.packCommand('player', cmd, performance.now())
-  }
-  enchCmd(dir: 'push' | 'pull' | 'drop') {
-    this.combat.enchanterCommand('player', dir, performance.now())
+  cmd(cmd: HandCmd) {
+    this.combat.handCommand('player', cmd, performance.now())
   }
   push(heldMs = 0, snap = false, arc = false) {
     this.combat.push('player', performance.now(), heldMs, snap, arc)
@@ -262,8 +264,7 @@ export abstract class SoloArena implements Arena {
       this.enemy = null
       this.nextEnemyAt = now + this.gapMs * (1 + (Math.random() * 2 - 1) * ENEMY_JITTER)
       this.combat.drew('enemy', e.shape, now)
-      if (e.how === 'intercept') this.combat.packCommand('enemy', 'intercept', now)
-      else if (e.how === 'pull' || e.how === 'drop') this.combat.enchanterCommand('enemy', e.how, now)
+      if (e.how && e.how !== 'push') this.combat.handCommand('enemy', e.how, now)
       else this.combat.push('enemy', now, e.pulled ?? 0)
     }
   }
@@ -301,6 +302,7 @@ export class DummyArena extends SoloArena {
 
   protected pick(now: number): Cast | null {
     if (!this.pool.length) return null
+    if (this.lesson) this.combat.refillPower('enemy') // lesson familiars never leave, so a Raven would keep the dummy too drained to throw
     const [el, shape] = dummyPick(this.pool, this.combat.view(now).shroud.enemy > 0)
     return { el, shape }
   }

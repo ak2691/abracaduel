@@ -8,6 +8,8 @@ Replaces the `0–100` numeric power meter (and `25%` floor) with **4 discrete p
 - **Recharge:** **+0.5 pip every 4.0 s** (`1.0` pip / 8.0 s, empty → full in 32 s). Matches the old `3%/s` rate (`3.125%/s`) with a clean, learnable cadence. Grounded pauses recovery as before; Summoner familiar chips don't recover while that familiar is out.
 - **No casting below cost:** if a charge has fewer pips than the spell's cost, the cast is refused (chip flashes red + brief "Low power" cue on hand—never feels like a tracking miss).
 
+> **Dec 22, owner: the 3-pip "full effect" rule below is gone.** Every effect works at any power; damage still scales.
+
 ## Scaling & Full-Effect Threshold
 - **Damage / strength:** scales with the pips you **had** at cast time (`4.0` = 100%, `3.0` = 75%, `2.0` = 50%, `1.0` = 25%, `0.5` = 12.5%).
 - **Secondary effect cutoff ("Full effect"):** **≥ 3.0 pips** at cast time (3 of 4 quarters lit—replaces the old `70%` cutoff and the 3 white sparks). Below `3.0` pips, spells still deal scaled damage/healing, but secondary effects (Burn, Static, Quake knock, Tidal wash, Counter silence, etc.) don't trigger.
@@ -17,7 +19,8 @@ Replaces the `0–100` numeric power meter (and `25%` floor) with **4 discrete p
 | Class | Action | Cost | Min to Cast | Full Effect |
 | --- | --- | --- | --- | --- |
 | **Elementalist** | Light (line) | `0.5` pip (was 15%) | `0.5` pip | ≥ `3.0` pips (75%, was 70%) |
-| | Heavy & Signature | `1.0` pip (was 30%) | `1.0` pip | ≥ `3.0` pips |
+| | Heavy | `0.5` pip (Dec 21, was 1) | `0.5` pip | ≥ `3.0` pips |
+| | Signature | `1.5` pips (Dec 22, was 1) | `1.5` pips | ≥ `3.0` pips |
 | | Combo (2 elements) | `1.0` pip each | `1.0` pip in both | ≥ `3.0` pips |
 | | Counter / Interrupt | `1.0` pip | `1.0` pip | ≥ `3.0` pips (full silence) |
 | | Snap-drop (fast throw) | `+0.5` pip extra | spell cost + `0.5` | same as spell |

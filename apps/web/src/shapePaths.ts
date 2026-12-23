@@ -57,6 +57,12 @@ export const SHAPE_PATHS: Record<string, string> = {
   spike_bolt: 'M26 5 L12 20 L28 20 L14 35',
   closed_moon: 'M27 7 A14 14 0 1 0 27 33 A10 10 0 1 1 27 7 Z',
   pierced_diamond: 'M20 6 L33 20 L20 34 L7 20 Z M20 3 L20 37',
+  // Runesmith Elder Futhark runes (ml/synth_enchanter_shapes.py)
+  ember: 'M30 8 L10 20 L30 32',
+  uruz: 'M10 34 L10 7 L30 7 L30 34',
+  thorn: 'M14 5 L14 35 L14 26 L28 20 L14 14',
+  vein: 'M14 35 L14 5 L26 16',
+  bulwark: 'M20 35 L20 5 L20 20 L8 9 L20 20 L32 9',
 }
 
 export const SHAPE_STARTS: Record<string, [number, number]> = {
@@ -94,6 +100,11 @@ export const SHAPE_STARTS: Record<string, [number, number]> = {
   spike_bolt: [26, 5],
   closed_moon: [27, 7],
   pierced_diamond: [20, 6],
+  ember: [30, 8],
+  uruz: [10, 34],
+  thorn: [14, 5],
+  vein: [14, 35],
+  bulwark: [20, 35],
 }
 
 /** Points along a shape's guide path, in drawing order (browser only: uses an SVG element). */

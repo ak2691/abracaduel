@@ -9,8 +9,9 @@ export const TEAM_MAX = 2
 export const HP_MIN = 50 // Nov 25: was 100; custom games set any whole number in range
 export const HP_MAX = 700 // Nov 25: was 600
 
-/** Enchanter: Push = Curse, Pull = Buff, Drop = Detonate. Summoner's Pack: Rally or Intercept. */
-export type HandCmd = 'push' | 'pull' | 'drop' | 'rally' | 'intercept'
+/** Enchanter: Push = Curse, Pull = Buff, Drop = Shatter. Summoner's Pack: Rally or Intercept. */
+export const HAND_CMDS = ['push', 'pull', 'drop', 'rally', 'intercept', 'up', 'down'] as const // up, down: which familiar makes room for a call. drop, up: Chip the oldest or newest rune
+export type HandCmd = (typeof HAND_CMDS)[number]
 
 export type ClientMsg =
   | { t: 'hello'; token: string; cls?: ClassId } // first message: who you are (kept across refreshes, so you can rejoin)

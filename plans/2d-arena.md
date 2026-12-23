@@ -16,7 +16,7 @@ Replace the live 3D fight canvas with a lightweight 2D `<canvas>` (`Arena2D`) ov
 ## Phases
 1. **Core 2D Fight & Drawing:** live camera stroke + fade, readied spell badge, parry ring, left-side power chips rail, controls dock, Wisp on dummy side.
 2. **Elementalist 2D FX:** distinct per-element/tier projectiles (Fire comet, Ice shards, Lightning bolt, Earth boulder, Water wave, combos), arced lobs, snap-drops, counter flashes, curved side shields (Glacier, Guard, Aegis).
-3. **Summoner 2D Visuals:** familiars perched in an arc on their owner's half with HP rings, attack pulses, stance badges, Raven link tether, and Pack Rally/Intercept waves.
+3. **Summoner 2D Visuals:** familiars perched in an arc on their owner's half with HP rings, attack pulses, mode marks, Raven link tether, and Pack Rally/Intercept waves.
 4. **Enchanter 2D Visuals:** Hex Bomb countdown ring, Blight/Jinx/Siphon/Rage auras, Verdict drop & detonation, Aegis barrier + stored counter.
 5. **Default Switch & Cleanup:** make 2D the default fight renderer.
 

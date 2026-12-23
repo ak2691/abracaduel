@@ -1289,3 +1289,516 @@ freezes, knockdowns, power drain and curses. Doom has no hit, so it isn't interc
 power for it now costs the 0.5 s fizzle lockout and the charge, for every class.
 Quick sim, average skill, 200 fights: Summoner beats Elementalist 59% before, 50% after (+/-7). Enchanter beats Summoner
 24% before, 42% after. Both are closer to even. Beginner and expert weren't run.
+
+## Dec 20: push or pull calls, Fairy Glow (built)
+
+Familiars now pick their mode when called (push or pull), with no flip fee. That made the old numbers too good: with Drain
+free, the sim Summoner went from 46% to 90% against the Elementalist and 73% to 98% against the Enchanter.
+Trimmed: Raven Drain 1.8x to 1.2x, Dragon Spray 9 to 7 damage, Golem Rampart 2% to 3% life a point. Guard unchanged.
+Glow (8 HP a dust, on you) replaces Mend.
+
+Best plans, average skill, 200 fights (+/-7): beats the Elementalist 49% (54% with first modes only), the Enchanter 61%
+(71% with first modes only). No swing from the modes.
+
+One mode swapped at a time against a fixed set of plans, 360 to 500 fights each (+/-4 to 5). Compare with the top row only:
+
+| Summoner wins | Elem, average | Ench, average | Elem, expert | Ench, expert |
+|---|---|---|---|---|
+| First modes only | 82 | 76 | 74 | 57 |
+| Wolf Guard | 72 | 70 | 61 | 51 |
+| Dragon Spray | 83 | 76 | 80 | 63 |
+| Golem Rampart | 83 | 78 | 78 | 61 |
+| Fairy Glow | 78 | 71 | 68 | 54 |
+| Raven Drain | 87 | 84 | 84 | 70 |
+
+Watch: Drain still reads strong, but the sim plays Cancel badly (even a Drain with no extra drain beat it). Guard reads
+weak. Both need playtests before more changes.
+
+## Dec 20: Fairy Recharge, calls cost 2 pips (built)
+
+Glow is gone (it was damage reduction, the Golem's job). Recharge: each Fairy turn gives every resting familiar 10% power, up
+to 125%. A call costs 50% (was 37.5%).
+
+Best plans, average and expert, both foes, 300 fights each. The search swings a lot from run to run (one pairing can move by
+20 or more), so read the averages only:
+
+| Summoner wins | Average of 8 runs |
+|---|---|
+| 2 pips, a Recharge that gives nothing | 43% |
+| 2 pips, 7.5% a turn | 62% |
+| 2 pips, 10% a turn (kept) | 61% |
+| 1.5 pips, 10% a turn | 69% |
+
+At 12.5% a turn (first try) the Summoner won about 71% at 2 pips (4 runs). Fixed plans, 600 fights, 2 pips, Dust vs Recharge:
+average 77 / 75 vs 74 / 70, expert 55 / 50 vs 66 / 57 (Elementalist / Enchanter). Calling her three times as often was worse.
+So neither mode is a must, but Recharge leads for fast players. Watch it, and the 125% Dragon (a 90 blast), in playtests. The
+first things to lower are the 10% and then the 125% cap.
+
+## Dec 20: Golem Rampart, 3% back to 2% life a point (built)
+
+The owner found Rampart much weaker than Wall: at 3% it blocks about 33 in a whole life, and Wall can also throw for 36.
+Fixed plans, Golem pushed vs pulled, everything else first mode, 300 fights each (Wall / Rampart wins):
+
+| Rampart | Average vs Elementalist | Average vs Enchanter | Expert vs Elementalist | Expert vs Enchanter |
+|---|---|---|---|---|
+| 22 at 3% (was) | 70 / 80 | 68 / 74 | 42 / 45 | 48 / 48 |
+| **22 at 2% (kept)** | 71 / 81 | 69 / 73 | 42 / 54 | 48 / 53 |
+| 15 at 1.5% | 71 / 80 | 69 / 71 | 42 / 57 | 48 / 55 |
+| 10 free, order throws | 71 / 79 | 69 / 73 | 42 / 57 | 48 / 57 |
+| 10 free, no throw | 70 / 65 | 69 / 66 | 42 / 31 | 48 / 39 |
+
+The sim already liked Rampart more than the owner does, likely because its bots don't time Wall's throws well, so trust
+playtests over it here. The owner asked for only a slight buff: 2% is the smallest step that helps, and orders still throw.
+Without the throw it falls far behind, so the throw stays.
+
+## Dec 21: Summoner audit updates + Sigil Chain Enchanter (built)
+
+Summoner: Wolf Guard (0.8 s CD, 10 dmg, fires through blocks, hooks Fairy/Raven links, Order 13), Dragon Spray (burn-focused: 4 + 10 burn / 2.5 s, Order 8 + 16 burn), Raven Drain (4 s ring swoop strips 25% Parry + held charge & Grounds 3 s), Fairy Push Order (2 dust), Intercept (100% block + effects, no cap; familiars take hit damage as life).
+Enchanter: redesigned to Breakable Sigil Chains (4 Sigils: Fury 32, Blight 18 + 20 poison, Siphon 16 + 35% chain heal, Veil 18 + 25% chain amp + 25% drain; Push = Plant 25 HP wide, Pull = Fuse +15 HP tall; Ward Push = Aegis 34 scaled by power, no CD, Pull = Fortify 2× HP + 4th slot; Verdict fast `line` Push = Detonate 1.0/1.4/1.85/2.3×, Drop = Snap-Pop front Sigil).
+
+Short sim (2 rounds, 200 final duels, rough ~+/-5 to 7):
+
+| Matchup (first class wins) | Average | Expert |
+|---|---|---|
+| Summoner vs Elementalist | 56% (+/-7) | 90% (+/-4) |
+| Enchanter vs Elementalist | 15% (+/-5) | 4% (+/-3) |
+| Enchanter vs Summoner | 22% (+/-6) | 13% (+/-5) |
+
+Read:
+- **Summoner:** Average vs Elementalist is fair (56%), and all 5 Pull modes are now actively used (no dead Pulls). At Expert (90%), Burn Spray (4+10 burn every 2.5 s + 8+16 Order) + Raven Drain swoop (3 s Grounded + 25% Parry drain) snowballed hard; first levers to trim if playtests agree are Dragon Spray's burn (10/16 -> 6/10) and Raven Drain's Grounded length.
+- **Enchanter (Sigil Chains):** First prototype is way too fragile at 25 HP per Sigil — Elementalist signatures (24–38 dmg) one-shot Sigils and overflow into the next, leaving `det/plant` at 15–20%, and Expert 75% parries reflect combined Detonates back for 100+. Next levers before tuning: raise Sigil HP (e.g. 40–45) or prevent overflow across Sigils (one hit can shatter at most 1 Sigil), and give Planting a small chip or shield so Enchanter isn't completely zero-tempo while building.
+
+## Dec 21: Three-class tuning pass (built)
+
+Changes:
+- **Enchanter:** Sigil HP `25 -> 45`, Fuse HP `15 -> 25`, capped break to **at most 1 Sigil per hit** (no overflow), Planting fires an **8-dmg light spark** (`PLANT_CHIP`), Chain Mult `1.0 / 1.45 / 1.9 / 2.35×`, Detonate `heavy` speed (`700 ms`), Snap-Pop `light` speed (`320 ms`).
+- **Elementalist:** Lights/heavies bumped (E 10/24, F 8/20 + 5/10 burn, W 7/18, L 6/18, I 6/15), Signatures bumped (Meteor 36 + 20 burn, Prison 28, Thunderbolt 32, Earthquake 42, Tidal 28 + 32 heal).
+- **Summoner:** Trimmed only the two runaway Expert Pulls — Dragon Spray burn `10/16 -> 7/12`, Raven Drain Grounded `3 s -> 2 s`.
+
+Short sim (2 rounds, 200 final duels, rough ~+/-6 to 7):
+
+| Matchup (first class wins) | Before (Avg / Exp) | After (Avg / Exp) |
+|---|---|---|
+| Summoner vs Elementalist | 56% / 90% | **74% / 67%** |
+| Enchanter vs Elementalist | 15% / 4% | **36% / 35%** |
+| Enchanter vs Summoner | 22% / 13% | **62% / 52%** |
+
+Read: Much healthier across the board — no more 90% or 4% blowouts, forming a mild matchup triangle (Elementalist > Enchanter >= Summoner > Elementalist) with all 5 Summoner Pulls and all 4 Enchanter Sigils actively used. Ready for real-hand playtests before further number tweaks.
+
+## Dec 21: 40–60% convergence pass (built)
+
+Changes (pure numbers, no mechanics):
+- **Summoner:** `LIFE_DRAIN` `0.10 -> 0.11`, Raven Drain swoop `drainSteps 1 -> 0.75`, `drainGroundMs 2000 -> 1500`.
+- **Elementalist:** Lights/heavies `E 11/26, F 9/22, W 8/20, L 7/20, I 7/17`, Signatures `Meteor 40 + 22 burn, Prison 31, Thunderbolt 35, Earthquake 46, Tidal 31 + 34 heal`.
+- **Enchanter:** `SIGIL_HP 44`, `FUSE_HP 22`, `PLANT_CHIP 9`, `AEGIS_BREAK 28`, `FURY_PACK 0.15`, `CURSE_PACK_FADE 1.25`.
+
+Short sim (2 rounds, 200 final duels, ±6–7%):
+
+| Matchup (first class wins) | Average | Expert |
+|---|---|---|
+| Summoner vs Elementalist | 64% (±7) | 58% (±7) |
+| Enchanter vs Elementalist | 45% (±7) | 38% (±7) |
+| Enchanter vs Summoner | 71% (±6) | 63% (±7) |
+
+Read: Five of six cells are inside or within noise of the 40–60% target (`58%, 45%, 38%, 64%, 63%`). Only `Enchanter vs Summoner` average (`71%`) sits slightly above 60% (Aegis 28 still absorbs several small familiar hits). Good stopping point for real-hand playtesting.
+
+## Dec 21: Final 40–60% lock-in (built)
+
+Changes (pure numbers):
+- **Summoner:** `LIFE_DRAIN` `0.11 -> 0.115`, Dragon Spray burn `7/12 -> 6/10`.
+- **Enchanter:** `SIGIL_HP 44 -> 48`, `FUSE_HP 22 -> 24`, `CHAIN_MULT 1.0/1.5/1.95/2.4×`, `AEGIS_BREAK 28 -> 24`, `AEGIS_MS 5 s -> 4 s`, removed anti-Summoner-only multipliers (`FURY_PACK -> 0`, `CURSE_PACK_FADE -> 1`).
+
+Short sim (2 rounds, 200 final duels, ±7%):
+
+| Matchup (first class wins) | Average | Expert |
+|---|---|---|
+| Summoner vs Elementalist | **53%** (±7) | **41%** (±7) |
+| Enchanter vs Elementalist | **42%** (±7) | **46%** (±7) |
+| Enchanter vs Summoner | **52%** (±7) | **42%** (±7) |
+
+Read: **All 6 of 6 cells sit inside the 40–60% target band (41%–53%)** with no matchup triangle.
+
+## Dec 21: Golem Wall vs Rampart, blocked damage (before the angry Golem)
+
+The owner asked if Rampart is worth pulling. One Golem out alone, taking the same steady hits, no orders, until it leaves (damage blocked / seconds out):
+
+| Hits | Wall | Rampart now (2% life a point) | Rampart at 1% |
+|---|---|---|---|
+| 10 every 1.2 s | 20 / 7.2 | 30 / 4.7 | 48 / 6.0 |
+| 14 every 1.6 s | 42 / 8.3 | 29 / 4.8 | 44 / 6.4 |
+| 20 every 2.5 s | 40 / 9.3 | 28 / 5.0 | 40 / 7.0 |
+| 30 every 3.5 s | 44 / 9.8 | 22 / 5.6 | 31 / 7.0 |
+
+With one throw (36 in both modes) Rampart keeps blocking and Wall loses its stone: 24-26 against 10-14 on the two light rows, 20 each at 20 damage, 22 against 0 at 30. At 1% those are 38, 38, 36 and 22. This one-Golem test undersold Rampart: in full fights (next section) it was already ahead of Wall.
+
+## Dec 21: Rampart is the angry Golem (built)
+
+Owner's idea: it blocks every hit itself, and the more it blocks the harder its throw. One order throws (no second order to make a stone).
+Fixed plans, Golem always pushed vs always pulled, everything else first mode, 1000 fights each (about +/-3). Wall / Rampart wins:
+
+| Foe | Old (36 flat) skilled | Angry skilled | Old expert | Angry expert |
+|---|---|---|---|---|
+| Elementalist, light attacks | 87 / 96 | 87 / 94 | 58 / 88 | 58 / 76 |
+| Elementalist, mixed | 20 / 22 | 20 / 22 | 7 / 9 | 7 / 7 |
+| Elementalist, slow and big | 17 / 20 | 17 / 17 | 6 / 10 | 6 / 7 |
+| Runesmith (rerun after the Echo fix below) | 9 / 20 | 9 / 12 | 5 / 19 | 5 / 7 |
+| Summoner | 54 / 73 | 54 / 62 | 60 / 77 | 60 / 61 |
+
+Kept: 2% life a point, 5 + 2 per point, cap 60. The throw averaged 13-31. At 1% life with 10 + 1 per point it also won, but the
+throws were weak (15-24), so anger hardly mattered. The bots don't hold their attacks when they see Rampart, so people should
+do better against it than this. The plans are fixed, not tuned, so read only the gap between the two modes.
+
+## Dec 21: Runesmith vs Summoner, a broken sim (sim fixed, no numbers changed)
+
+The sim said Summoner beat Runesmith 84-88%. Wrong: Echo's new drawing (uruz) had no drawing time in class-sim.ts, so a sim
+Runesmith that picked Echo never finished the cast and stood still. The game's bots were fine (battle.ts has it, 1500 ms). The
+sim now uses 1500 and stops with an error if any spell has no time. Its Runesmith starting plans were also updated.
+
+Fixed sim, 4 seeds, 250 fights each (seeds swing by 20 or more). Runesmith wins:
+
+| Change | vs Summoner, average / expert | vs Elementalist, average / expert |
+|---|---|---|
+| None | 69 / 55 | 52 / 46 |
+| Old Rampart (36 flat throw) | 64 / 64 | not run |
+| Facet 24 to 12 | 44 / 38 | not run |
+| Facet 24 to 18 | 65 / 54 | 55 / 44 |
+| No Echo drain | 44 / 37 | not run |
+| Echo drain 25% to 15% | 46 / 59 | 51 / 31 |
+| Facet 20 and drain 20% | 56 / 50 | 50 / 33 |
+| No Echo damage boost | 57 / 57 | not run |
+
+Facet and Echo's drain carry the Runesmith against the Summoner. Trimming the drain costs too much against expert Elementalists,
+and Facet 18 changes nothing clearly. Kept as is; watch average-skill Runesmith vs Summoner in playtests.
+
+## Dec 21: Bots retuned, four levels (no spell numbers changed)
+
+Easy, Medium, Hard and Insane per class. The Runesmith bot was still paced for the old Enchanter: average players beat Hard
+44% of the time, against 70% (Elementalist) and 85% (Summoner). Now 74-76% for all three. Full table: `AI Difficulty.md`.
+
+- New sim: `npm run sim:bots` (`scripts/bot-sim.ts`), the real `BotArena` against class-sim's players.
+- Runesmith bot: uses the fourth slot after Temper, and no longer Tempers with no runes out.
+- Summoner bot: called familiars at half power, which kept them weak, so more speed hardly helped. It now waits for 80%.
+- Watch: Insane Elementalist draws a light in 0.42 s and a heavy in 1.25 s. The old Archwizard's were 0.4-0.5 and 1.5.
+
+## Dec 21: Every option needs a reason (built)
+
+The owner asked for every spell to have a clear reason to pick it.
+
+| Option | Problem | Change |
+|---|---|---|
+| Raven Drain | The best Raven in every case: its ring order also did a peck's damage and drain | The ring order does no damage and starts no peck drain |
+| Raven Cancel | No damage, and misses if they aren't casting | 8 damage when it catches a cast |
+| Wolf Guard | Only bites when you're hit, but hits shortened its life | Hits cost it no life. Bite 10 to 14, order 13 to 16 |
+| Chip | Shatter's cost without the multiplier | Full chain multiplier, half a Shatter's power |
+| Temper | Paid off only after a fourth rune | +30% damage for runes set off while tempered |
+| Heavies | A signature's power for much less damage | Half the power, 25% more damage (17-26 to 21-32) |
+| Steam | Weakest combo for one of the longest drawings | 40 to 50 damage, blocks 30 to 45 |
+| Echo | Close to a must-have | Boost 25% to 20%, drain 25% to 15% |
+| Summoner | Lost too much with the Raven change | Familiars fade 10.5% a second, was 11.5% |
+
+Bugs fixed: Steam's fog and Lightning and Storm static did nothing to a Runesmith's throws. They now miss and fizzle like everyone's.
+
+Wins, before (2 seeds) / after (3 seeds); seeds swing by 5 to 10:
+
+| | Average | Expert |
+|---|---|---|
+| Runesmith vs Elementalist | 53 / 52 | 62 / 53 |
+| Runesmith vs Summoner | 68 / 55 | 64 / 67 |
+| Summoner vs Elementalist | 53 / 46 | 34 / 34 |
+
+Points lost without the option (before 2 seeds, after 4 seeds over the last two rounds; under 3 is noise): Raven Cancel 3 to 9, Drain 27 to 17,
+Wolf Guard -1.5 to 2.5, Echo 35 to 25.
+
+Fixed plans, average of three foes and two skill levels:
+
+| Plan | Before | After |
+|---|---|---|
+| Runes: Shatter at three | 83 | 80 |
+| Runes: Temper, Shatter at four | 76 | 80 |
+| Runes: keep planting and Chipping | 13 | 63 |
+| Signatures only | not run | 78 |
+| Signatures and heavies | 73 (old damage, new cost) | 76 |
+| Signatures and Steam | 59 (40 damage, blocks 45) | 61 |
+
+The other combos in that test: Glacier 70, Plasma 67, Storm 60, Magma 59, Thermal 59. Lights 50: the sim can't show quick finishers or pokes.
+
+The sim drew an H in 2.4 s, the dummy's slowed-down time. It now uses 1.7 s, the pace of the other shapes.
+
+Still open: expert Summoners lose to both other classes (they did before too). The sim ignores the combos' shorter parry window, so it
+undersells them. Time real H and combo drawings before changing them again.
+
+## Dec 22: Every rune attacks with the whole chain (built)
+
+The owner's problem: runes did nothing until Shatter, so the class was a building simulator. Shatter did about 75% of its direct damage and the
+order of the runes made no difference. The owner's fix: each planted rune attacks with the whole chain, and older effects fade.
+
+| Part | Before | After |
+|---|---|---|
+| Planting | 9 damage | 7 damage plus the chain's effects: newest full, then 1/2, 1/4, 1/8 |
+| Effects at full | none | Ember +7, Thorn 8 poison, Vein heals 8, Echo a second hit at 30% |
+| Fuse | into the oldest rune, 2 per rune, no attack | into the newest, 1 per rune, attacks |
+| Rune damage in a Shatter or Chip | 32 / 18 / 16 / 18 | 19 / 11 / 10 / 11 (-40%). Ember, Thorn and Vein: 129 to 78 |
+| Echo's boost | 20% | 15% |
+| Temper | +30%, Shatter and Chip only | +50%, attacks too |
+
+Bug fixed: Shatter, Chip and Spark counted their power twice (75% power hit for 56%). Now 75% is 75%.
+
+Fixed plans, average of Elementalist and Summoner foes at two skill levels (seeds swing 5 to 10):
+
+| Plan | Before | After |
+|---|---|---|
+| Never use Spark | 11 | 26 |
+| Never use Spark, keep fusing | 9 | 42 |
+| Plant and Shatter | 68 | 73 |
+| Plant, fuse and Shatter | 68 | 76 |
+| Plant and Chip, never Shatter | 42 | 46 |
+| Plant, Temper and Shatter | 58 | 67 |
+| No Echo / no other rune | 46 / 59-61 | 50 / 57-62 |
+
+Best mixes, wins before / after (3 seeds): Runesmith vs Elementalist 51 / 43 average, 54 / 53 expert; vs Summoner 55 / 62 average, 66 / 63 expert.
+
+Tried and dropped: no fade (never using Spark won 69%), two fuses that attack at full (72%), Fuse without an attack (it cost 15 points).
+Rejected for now: slower flight for longer chains, as it makes the attacks harder to read. Vein is the weakest rune to lean on (49).
+
+## Dec 22: Does every class have an answer to every playstyle? (then one fix)
+
+31 narrow plans (one loop, repeated) against 16-20 ways to play each class. Equal hands on both sides, 80-120 fights each. Numbers are the
+best answer's wins, average / expert. The best of many is flattered by luck, so read them as rough.
+
+| Plan | Elementalist | Summoner | Runesmith |
+|---|---|---|---|
+| Elementalist: signatures in turn | 49 / 61 | 48 / 28 | 49 / 49 |
+| Elementalist: Prison, Quake, Bolt | 55 / 51 | 68 / 63 | 48 / 40 |
+| Elementalist: heavies only | 78 / 51 | 67 / 24 | 69 / 48 |
+| Runesmith: Shatter at three | 66 / 69 | 50 / 65 | 53 / 58 |
+| Runesmith: Temper, Shatter at four | 64 / 68 | 46 / 37 | 60 / 63 |
+| Runesmith: Temper, fuse, one huge Shatter | 75 / 77 | 36 / 48 | 60 / 65 |
+| Any of the nine Summoner loops | 93+ | 88+ | 95+ |
+
+- With nobody parrying, Summoner and Runesmith almost never beat signatures in turn (7% at best). Parry is the real answer there.
+- Holding Intercept for the big hit is the Summoner's answer to a huge Shatter: experts go from about 20 to 48.
+- Shatter at full power: Ember, Thorn, Vein 78 (182 with three fuses). Four tempered runes 211, with four fuses 450. Players have 350 HP.
+- Built: fused runes at half when set off, and a Shatter capped at 340 (a chain full of Ember still reached 431 with real power
+  costs). Tested before the cap: the 450 becomes 337 and the huge-Shatter plan wins about as often as before
+  (48 to 47, 75 to 72, 43 to 43, 69 to 69). Plant, fuse and Shatter drops 9 against average Summoners.
+
+## Dec 22: Signatures cost 1.5 pips, combos hit 10% harder (built)
+
+The Elementalist repeated Prison, Earthquake and Thunderbolt. A signature cost 1 pip, so the same one could be thrown twice at full effect. A
+combo costs 2 (1 from each element, unchanged), takes over twice as long to draw and hit only a bit harder. The owner's idea: dearer signatures.
+
+Combos: Magma 45+45 to 50+50, Storm 25 + 5x10 to 28 + 5x11, Glacier 100 to 110, Steam 50 to 55, Thermal 38+22 to 42+24, Plasma 46+20 to 51+22.
+
+Share of the Elementalist's casts before (average and skilled, 6 runs) / after (average to expert, 9 runs):
+
+| Against | Signatures | Its top three | Combos | Heavies | Wins |
+|---|---|---|---|---|---|
+| Runesmith | 89 / 74 | 84 / 57 | 2 / 1 | 7 / 22 | 62 / 58 |
+| Summoner | 78 / 20 | 61 / 19 | 1 / 32 | 8 / 45 | 60 / 57 |
+
+Bots, wins against the Elementalist bot before / after: average vs Hard 77 / 69, vs Insane 43 / 37; the rest within 4. No speeds changed.
+
+Watch: against a Runesmith combos are still hardly used, and against a Summoner some plans are nearly all heavies or nearly all combos.
+Tried: signatures at 2 pips (combos 41% of casts, but fights 50% longer), combos at 3 pips in total (never used).
+
+Better Summoners vs Runesmiths: the earlier 62 / 54 came from a stronger Summoner stuck with the weaker one's plan. Replanned: 81 / 68.
+
+## Dec 22: Are combos too weak? (sim fixed, no spell numbers changed)
+
+No. The sim treated every spell as equally easy to parry, but a combo's window is 100 ms (light 100, heavy 150, signature 200). With real
+windows, today's combos are used plenty, so the table above undersells them. Best mixes, average and skilled, 4 runs each:
+
+| Version | vs Runesmith: combos, wins | vs Summoner: combos, wins |
+|---|---|---|
+| Before today (signature 1 pip, old combo damage) | 2%, 38 | 54%, 48 |
+| Signature 1.5 pips only | 25%, 44 | 90%, 65 |
+| Now (and +10% combo damage) | 38%, 46 | 89%, 63 |
+| Another +15% | 89%, 57 | 93%, 71 |
+| Another +30% | 89%, 59 | 92%, 65 |
+| Now, combos drawn 20% faster | 66%, 66 | 92%, 75 |
+
+Only combos and light fillers wins 49-63 against Runesmith and 50-63 against Summoner. Repeating one combo against starting plans (average / skilled / expert):
+Plasma vs Runesmith 82 / 73 / 57, Glacier vs Summoner 65 / 71 / 87. Thermal and Steam are the weakest.
+
+Watch: combo drawing times are guesses (5.2-6.8 s for a newcomer), and they matter more than damage. Time real players first.
+
+## Dec 22: Combo parry window 125 ms, signatures +15%, Glacier 80 (built)
+
+Spamming combos was the best plan. Two causes: the 100 ms parry window (at 150 ms they fell from 78% of casts to 6% against a Runesmith), and
+Glacier against Summoners (40-65% of casts; unparryable, and it blocks everything thrown at it). Without combos the Elementalist won only 36
+and 23, so signatures got some of it back.
+
+| | Before | After |
+|---|---|---|
+| Combo parry window | 100 ms | 125 ms |
+| Meteor, Prison, Thunderbolt, Earthquake, Tidal Wave | 40, 31, 35, 46, 31 | 46, 36, 40, 53, 36 |
+| Glacier | 110 | 80 |
+
+Average players, 3 runs each, before / after:
+
+| Against | Combos | Signatures | Heavies | Wins |
+|---|---|---|---|---|
+| Runesmith | 78 / 2 | 14 / 73 | 6 / 20 | 52 / 45 |
+| Summoner | 89 / 61 | 4 / 28 | 5 / 9 | 60 / 57 |
+
+Bots, wins against the Elementalist bot before / after: beginners vs Medium 63 / 50, average vs Hard 69 / 71 and vs Insane 37 / 45. No speeds changed.
+
+Tried: 150 ms with signatures back at 1 pip (won 40 and 46), Glacier's ice at 15 or 20 HP (34-39 against Summoners).
+The sim goes all in on whatever is slightly best, so read these as what is too strong, not what people will cast. The owner draws Magma in 3.5 s at
+best and 4-5 s with a bad camera; the average sim player takes 3.7 s, but the skilled and expert ones (2.5 and 1.7 s) are too fast.
+
+## Dec 22: Combos get a signature's parry window and more damage (built)
+
+The owner's point: a combo is a big slow spell, so its reason should be damage, not a tiny parry window. Before this, Meteor (20 a second for an
+average player, unparried) beat every combo (Magma 18). Window 125 to 200 ms. Glacier stays at 80.
+
+| | Before | After | Damage a second |
+|---|---|---|---|
+| Magma | 50 + 50 burn | 58 + 58 | 20.4 (Meteor 19.9) |
+| Storm | 28 + 5x11 | 35 + 5x14 | 18 |
+| Thermal | 42 + 24 burn | 53 + 30 | 14 |
+| Plasma | 51 + 22 burn | 64 + 28 | 14 |
+| Steam | 55 | 69 | 12 |
+
+Magma first went to 63 + 63 (+25%, like the rest), but two full supers then did about 375 of 350 HP. At 58 they do at most 348.
+
+Average players: Elementalist wins 50 vs Runesmith (combos 2% of casts) and 49 vs Summoner (combos 74%, mostly Glacier), 3 runs each.
+Bots within 5 points of before. Tried: +50% damage (50 and 49, but two super Magmas kill easily).
+
+## Dec 22: Raven Drain drains every spell (built)
+
+The owner asked why the ring order went for Parry in particular when pecks already drain everything. It now takes 10% off every spell and Parry,
+and no longer stops power from coming back (it was 19% off Parry and the held charge, plus 1.5 s Grounded).
+Fixed plans that use the Raven a lot, five foes at two skill levels, 600 fights each, average wins:
+
+| Raven | Wins |
+|---|---|
+| Always Cancel | 52 |
+| Drain, old | 61 |
+| Drain, 19% off everything, still Grounds | 82 |
+| Drain, 10% off everything, still Grounds | 66 to 71 |
+| **Drain, 10% off everything, no Grounding** | **62** |
+| Drain, 7.5% off everything, no Grounding | 57 |
+
+Best plans, Summoner wins before / after (3 seeds, seeds swing up to 25): Elementalist 42 / 49 average, 54 / 53 expert; Runesmith 39 / 53 average, 37 / 55 expert.
+The sim's players don't time Cancel like a person would, so it undersells Cancel. No numbers changed on the Golem.
+
+## Dec 22, later: power in pips, Raven and Fairy numbers (built)
+
+The owner wants power said in pips (1 pip = 25%, 4 is full), never percent, so the odd amounts became half pips.
+
+| | Before | Now |
+|---|---|---|
+| Raven's peck drain, over 3 s | 0.6 pip | 0.5 pip |
+| Raven Drain's ring order | 0.4 pip off everything, no damage | 0.5 pip off everything and 5 damage |
+| Raven Cancel, when it catches a cast | 8 damage | 12 damage (pays for the weaker pecks) |
+| Fairy Recharge | 0.4 pip every 3.6 s | 0.5 pip every 4.5 s (the same rate) |
+| Echo's drain | 0.6 pip | 0.5 pip |
+| Plasma's drain | 1.8 pips | 2 pips |
+| Plasma and Tidal Wave's cutoffs | 70% | 3 pips (75%) |
+
+Fixed plans, five foes at two skill levels, 600 fights each, average wins: Raven Cancel 52 before, 48 now; Drain 62 before, 62 now.
+Fairy: Dust 37, Recharge 42 before and 45 now, a Recharge that gives nothing 19, no Fairy 34. So Recharge pays off, but nothing on
+screen said so: with four familiars resting, each turn is 2 pips in all, the price of one call. Now each resting familiar's chip
+glows pink and the pips it just got flash (`RECHARGE_SHOW_MS`).
+Best plans, 3 seeds, average / expert: Summoner beats Elementalist 51 / 51 and Runesmith 55 / 51. Runesmith beats Elementalist 55 / 64.
+
+Intercept can cover a teammate in 2v2 (pull with your hand on their side). It covers one person at a time and the caster's pack pays.
+
+## Dec 22, later: Facet stops one big hit, and is Chip worth it? (Facet built, Chip open)
+
+The owner found Facet (Bulwark's push) weak next to Temper: 24 blocked is little when a signature hits for 36 to 53. Now the hit that breaks a
+Facet is stopped too: all of it at 4 pips, with (1 - power) of the excess getting through below that, so cheap ones can't be spammed. It still
+sends nothing back when it breaks.
+
+Fixed plans, 800 fights each, average / expert wins (aegis weight 2, about a fifth of all casts):
+
+| Against | No Bulwark | Facet before | Facet now | Temper |
+|---|---|---|---|---|
+| Elementalist | 58 / 61 | 50 / 51 | 60 / 56 | 57 / 60 |
+| Summoner | 45 / 46 | 60 / 71 | 70 / 77 | 46 / 52 |
+| Runesmith | 74 / 71 | 73 / 72 | 79 / 78 | 73 / 69 |
+
+Temper adds about nothing in these plans. The sim doesn't plan ahead for a fourth rune, so it may undersell it.
+Best plans, 3 seeds, average / expert: Runesmith beats Elementalist 54 / 65 (was 55 / 64) and Summoner 43 / 47 (was 45 / 49).
+
+Chip: every plan that uses it does worse than the same plan with only Shatter (only Chip: 32 / 43 against Elementalists, only Shatter: 59 / 61).
+Even kept for a rune about to go, it costs a few points. Shatter gets the same bonus on every rune for one drawing. Tried, not built:
+half the price again does little; 50% more damage makes a Chip-heavy plan 59 / 72 against 67 / 75 for the same plan with Shatter; double
+damage makes it the better choice. So +50% is the suggestion, waiting on the owner.
+
+Bots, wins against the Runesmith bot (average player): Medium 95, Hard 77, Insane 32. Medium and Hard were 95 and 78 before, so no speeds changed.
+
+## Dec 22, later: is the 3-pip rule still needed, and Thorn Shatter (sims only, nothing built)
+
+The owner asked whether "needs 3 pips" still matters now that a spell can't be cast without the pips for it. Fixed plans that lean on one spell,
+1500 fights each against starting plans of all three classes, average and expert:
+
+| Spell | Cost | With the rule | Without it |
+|---|---|---|---|
+| Earthquake: foe's casts knocked away | 1.5 pips | 1 to 9% | 6 to 20% |
+| Earthquake: fights with 2 or more knocked in a row (Elementalist foe, average) | | 5% | 31% |
+| Lightning light and heavy (rule also off for Thunderbolt): time under static | 0.5 pip | 3 to 14% | 14 to 22% |
+| Thunderbolt: time under static | 1.5 pips | 2 to 5% | 7 to 11% |
+| Plasma: casts knocked away | 1 pip each | 3 to 11% | 6 to 15% |
+| Storm: time under static | 1 pip each | 9 to 13% | 9 to 14% |
+
+Win rates moved by 0 to 5 in most plans, 9 at most. So the rule is about how it feels to be stopped, not about who wins. Tidal Wave wasn't tested.
+Suggested: keep it on Earthquake, Lightning, Thunderbolt and Plasma. Storm doesn't need it.
+
+Thorn Shatter (`plans/runesmith-pass.md`, 9). Best plans, 4 seeds, Runesmith wins, average / expert:
+
+| Version | vs Elementalist | vs Summoner |
+|---|---|---|
+| Now | 52 / 63 | 47 / 44 |
+| Knocks away at 3+ runes, no Shatter poison there | 56 / 67 | 44 / 46 |
+| Knocks away, poison kept | 51 / 68 | 41 / 46 |
+
+All within noise (single seeds swing by up to 28). A plan that saves up for three runes knocks away 0.8 to 0.9 casts a fight (2 to 5% of them).
+Two in a row happened in 2% of fights at most. Its own 3-pip rule changed almost nothing: having to build three runes is the limit.
+Limits: sim players don't change what they draw when they see three runes, so the mind game isn't measured.
+
+## Dec 22, later: Chip keeps the chain's bonus, oldest or newest (built)
+
+The owner turned down a flat +50% on Chip (no reason for it a player could guess). Their idea instead: the chain keeps its bonus while you Chip,
+and you pick the rune: drop for the oldest, lift for the newest. A rune broken by a hit still lowers the bonus, so breaking runes still counts.
+Ember, Thorn, Vein: Chips do 37 + 21 + 20 = 78, the same as one Shatter (was 37 + 17 + 10).
+
+Fixed plans, 800 fights each, average / expert wins:
+
+| Against | Only Shatter | Only Chip, before | Only Chip, now | Shatter and some newest Chips |
+|---|---|---|---|---|
+| Elementalist | 59 / 59 | 33 / 43 | 35 / 44 | 57 / 57 |
+| Summoner | 58 / 71 | 16 / 52 | 19 / 50 | 58 / 71 |
+| Runesmith | 75 / 77 | 36 / 49 | 38 / 51 | 72 / 75 |
+
+So Chip is easier to explain but still loses to Shatter: it takes three signs, lines and hand moves for the damage Shatter does with one.
+The sim can't show saving a rune's effect for the right moment. Playtest before changing it again.
+Best plans, 3 seeds, average / expert: Runesmith beats Elementalist 53 / 64 (was 54 / 65) and Summoner 42 / 51 (was 43 / 47).
+Bots (average player): Medium 96, Hard 72, Insane 34. No speeds changed.
+
+## Dec 22, later: The bonus drops with each Chip (built, replaces the kept bonus above)
+
+The owner's call: the bonus always matches the runes you can see. Ember, Thorn, Vein, oldest first: 37 + 17 + 10 = 64, against 78 for one Shatter
+(56 newest first). Shatter does the most damage; a Chip is cheaper, faster, harder to parry and keeps the other runes. Oldest or newest stays.
+The kept bonus was worth 3 points at most, so class balance is as in the "before" columns above.
+Checked again, best plans, 3 seeds, average / expert: Runesmith beats Elementalist 51 / 63 and Summoner 48 / 54. Bots (average player): Medium 95, Hard 74, Insane 34.
+
+## Dec 22, later: no minimum power on the Elementalist, and Thorn Shatter (built)
+
+The owner's call: Earthquake, static, Storm, Plasma and Tidal Wave work fully at any power, to see how it plays. Prices were tried too.
+Best plans, 4 seeds, Elementalist wins, average / expert (all with Thorn Shatter):
+
+| Version | vs Runesmith | vs Summoner |
+|---|---|---|
+| With the 3-pip rule | 48 / 49 | 44 / 49 |
+| **No rule, same prices (built)** | **48 / 47** | **41 / 51** |
+| No rule, signatures 2 pips | 41 / 48 | 44 / 52 |
+| No rule, signatures 2 pips, combos 1.5 each | 44 / 48 | 45 / 52 |
+
+Dearer signatures don't help the Elementalist and cost average players against Runesmiths, so prices stay.
+A plan leaning on all three stopping signatures stops the foe (stun or static) 10 to 16% of the time and knocks away 7 to 11% of casts. Two in a
+row happened in 1 to 7% of fights. Only Earthquake again and again is worse: two in a row in 33% of average Elementalist mirrors.
+Final check on the game's own code: Elementalist beats Runesmith 48 / 48 and Summoner 38 / 50. Runesmith beats Summoner 53 / 42.
+Bots, 240 fights a cell, old rules against new: all within 5 points, so no speeds changed.
+Watch: average Elementalists against Summoners (weakest matchup, before and after), Earthquake twice in a row, and Lightning static at half a pip.

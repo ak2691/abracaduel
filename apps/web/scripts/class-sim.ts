@@ -10,7 +10,8 @@
 // Limits: plans are weights, not a person: no bluffing, no reading habits. Win rates are about the numbers and timings.
 // Tuning aids: set TWEAK='{"hit":{"dragon":0.6}}' etc. (see tweak()) to try numbers without editing the game.
 import { Combat } from '../src/combat'
-import { BITE, INTERCEPT_CAP, CADENCE_MS, ENCH, ENCHANTER_SHAPE, STANCE, FADE, HIT_LOSS, LINK, SUMMON_SHAPE, type FamiliarId } from '../src/classes'
+import { BITE, INTERCEPT_CAP, CADENCE_MS, ENCH, ENCHANTER_SHAPE, STANCE, FADE, HIT_LOSS, LINK, STONE_THROW, SUMMON_SHAPE, type FamiliarId } from '../src/classes'
+import { castSteps } from '../src/combatTypes'
 import { COMBO_MIX, COMBO_SHAPE, SIGNATURE, signsFor } from '../src/spells'
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- reads the fight's private state: a view per step would be far slower */
@@ -28,13 +29,16 @@ export const SKILLS: Record<string, Skill> = {
 }
 const SIGN = 700, MIX_SIGN = 400, PUSH = 500
 // Base drawing times: battle.ts DRAW_MS for the Elementalist; the Summoner's go by the same pace per line and corner.
-const DRAW: W = { line: 800, h: 2400, flame: 2500, cage: 2000, zigzag7: 2200, battlements: 2400, spiral: 2200, volcano: 5200, cloud: 5200, iceberg: 5200, puff: 5600, thermo: 5300, plasma: 6800, fangs: 1600, wings: 1600, diamond: 1600, bowtie: 1700, zed: 1400, star: 2000, aegis: 1800, hourglass: 2000, veil: 1600, blade: 1400, tri_down: 1500, arch: 1400, fig8: 1800, spike_bolt: 1800, closed_moon: 1600, pierced_diamond: 2000 } // Dec 16: the Enchanter's new drawings (missing ones never finished, so the sim Enchanter only cast Light Hex)
+// h is by the same pace as the rest (Dec 21): battle.ts's 2400 is slowed down so beginners can read the dummy's heavy.
+const DRAW: W = { line: 800, h: 1700, flame: 2500, cage: 2000, zigzag7: 2200, battlements: 2400, spiral: 2200, volcano: 5200, cloud: 5200, iceberg: 5200, puff: 5600, thermo: 5300, plasma: 6800, fangs: 1600, wings: 1600, diamond: 1600, bowtie: 1700, zed: 1400, star: 2000, aegis: 1800, hourglass: 2000, veil: 1600, blade: 1400, tri_down: 1500, arch: 1400, fig8: 1800, spike_bolt: 1800, closed_moon: 1600, pierced_diamond: 2000, ember: 1100, thorn: 1500, vein: 1200, bulwark: 1600, uruz: 1500 }
+// A spell with no time here never finishes its cast, and the sim player freezes on it (Dec 16 and Dec 21, both after a new drawing).
+for (const shape of [...Object.values(SIGNATURE), ...Object.values(COMBO_SHAPE), ...Object.values(SUMMON_SHAPE), ...Object.values(ENCHANTER_SHAPE)]) if (!DRAW[shape]) throw new Error(`class-sim: no drawing time for ${shape}`)
 const ELS = ['F', 'I', 'W', 'E', 'L']
 const BAN = (process.env.BAN ?? '').split(',') // leave these spells out, e.g. BAN=glacier,wolf
 const FAMS = (['wolf', 'dragon', 'golem', 'fairy', 'raven'] as FamiliarId[]).filter((f) => !BAN.includes(f))
 const COMBOS = Object.keys(COMBO_SHAPE).filter((c) => !BAN.includes(c))
 
-interface Act { el: string; shape: string; hold?: number; snap?: boolean; flip?: boolean; cmd?: 'rally' | 'intercept'; dir?: 'push' | 'pull' | 'drop'; name?: string; w: number }
+interface Act { el: string; shape: string; hold?: number; snap?: boolean; cmd?: 'rally' | 'intercept' | 'pull'; dir?: 'push' | 'pull' | 'drop' | 'up'; name?: string; w: number }
 const castMs = (a: Act, k: Skill) => {
   const n = signsFor(a.el).length
   return (n > 1 ? n * MIX_SIGN * (0.5 + k.speed / 2) : SIGN * k.speed) + DRAW[a.shape] * k.speed * (n > 1 ? k.combo : 1) + PUSH * k.speed * (a.snap ? 0.6 : 1) + (a.hold ?? 0)
@@ -42,30 +46,42 @@ const castMs = (a: Act, k: Skill) => {
 
 // ---- What each class weighs up ------------------------------------------------------------------
 export const ELEM: W = { light: 1, heavy: 1.6, snap: 0.4, super: 1, ...Object.fromEntries(ELS.map((e) => [`sig${e}`, 2])), ...Object.fromEntries(COMBOS.map((c) => [`c_${c}`, 2])), setup: 0.4, stop: 0.6, heal: 0.8, time: 0.8, rush: 0.3, wait: 0.2 }
-export const SUMM: W = { ...Object.fromEntries(FAMS.flatMap((f) => [[`call_${f}`, 3], [`ord_${f}`, 1.5], [`flipB_${f}`, 0.5], [`flipA_${f}`, 0.3]])), minCall: 0.6, replace: 0.15, breath: 0.6, dust: 0.5, rally: 1.5, intercept: 0.5, time: 0.5, orderLife: 0.25, wait: 0.2 }
+export const SUMM: W = { ...Object.fromEntries(FAMS.flatMap((f) => [[`call_${f}`, 3], [`ord_${f}`, 1.5], [`pull_${f}`, 1.5]])), minCall: 0.6, replace: 0.15, breath: 0.6, anger: 0.5, dust: 0.5, rally: 1.5, intercept: 0.5, time: 0.5, orderLife: 0.25, wait: 0.2 }
 
-const ECH = ['blight', 'ward', 'time', 'fury', 'veil', 'verdict']
-export const ENCHW: W = { cu_blight: 2, cu_ward: 2, cu_time: 1.2, cu_fury: 2, cu_veil: 1.5, exec: 1.2, det: 1.5, siphon: 0.8, aegis: 0.8, prolong: 0.8, rage: 0.8, mark: 0.8, ret: 0.8, time: 0.8, wait: 0.2 }
+const SIGS = ['fury', 'blight', 'time', 'veil'] as const
+export const ENCHW: W = { s_fury: 2.2, s_blight: 2, s_time: 1.6, s_veil: 2, fuse: 0.7, aegis: 1.2, fortify: 0.8, det: 2.2, snap: 0.8, snapNew: 0.2, over: 0.5, time: 0.8, wait: 0.2 }
 function enchActs(c: C, me: string, foe: string, now: number, w: W): Act[] {
   const p = (e: string) => c.powerOf(me, e, now)
-  const bomb = c.hexBomb[foe]?.until > now ? c.hexBomb[foe] : null
-  const has: Record<string, boolean> = { blight: c.blightUntil[foe] > now, ward: c.exposedUntil[foe] > now, time: c.doomAt[foe] > now, fury: !!bomb, veil: !!c.jinxed[foe] }
-  const curses = Object.values(has).filter(Boolean).length
+  const board = (c.sigils[me] ?? []) as { id: string; hp: number; hpMax: number; fuses: unknown[] }[]
+  const cap = c.fortified[me] ? ENCH.SIGIL_MAX_FORTIFY : ENCH.SIGIL_MAX
   const hurt = 1 - c.hp[me] / 350
-  const mine = (c.blightUntil[me] > now ? 1 : 0) + (c.exposedUntil[me] > now ? 1 : 0) + (c.jinxed[me] ? 1 : 0) + (c.chill[me]?.until > now ? 1 : 0) + (c.soakedUntil[me] > now ? 1 : 0) + (c.ticking.some((t: any) => t.side === me && t.left > 0 && t.amount < 0) ? 1 : 0)
   const busy = c.strokeStart[foe] !== null || !!c.ready[foe]
   const out: Act[] = []
-  for (const e of ECH) {
-    const sh = ENCHANTER_SHAPE[e as keyof typeof ENCHANTER_SHAPE]
-    if (e === 'verdict') {
-      out.push({ el: e, shape: sh, dir: 'push', name: 'execute', w: w.exec * p(e) * (0.4 + curses) })
-      out.push({ el: e, shape: sh, dir: 'pull', name: 'return', w: w.ret * p(e) * mine })
-      if (bomb) out.push({ el: e, shape: 'line', dir: 'drop', name: 'detonate', w: w.det * p(e) * (bomb.dmg / 16) })
-      continue
+  for (const e of SIGS) {
+    const sh = ENCHANTER_SHAPE[e]
+    const has = board.some((s) => s.id === e)
+    const mult = e === 'time' ? 0.6 + hurt * 1.4 : 1
+    // Dec 22: planting attacks too, so it's worth doing on a full chain (the oldest rune drops off).
+    out.push({ el: e, shape: sh, dir: 'push', name: `plant ${e}`, w: w[`s_${e}`] * p(e) * mult * (has ? 0.45 : 1) * (board.length < cap ? 1 : w.over) })
+    if (board.length > 0 && board.some((s) => s.fuses.length < ENCH.FUSE_MAX)) {
+      out.push({ el: e, shape: sh, dir: 'pull', name: `fuse ${e}`, w: w.fuse * w[`s_${e}`] * p(e) * mult })
     }
-    out.push({ el: e, shape: sh, dir: 'push', name: `curse ${e}`, w: w[`cu_${e}`] * p(e) * (has[e] ? 0.15 : 1) })
-    const buff = e === 'blight' ? w.siphon : e === 'ward' ? w.aegis * (busy ? 1.5 : 0.6) : e === 'time' ? w.prolong * curses * 0.6 : e === 'fury' ? w.rage * (c.hp[me] > 60 ? 1 : 0) : w.mark * (busy ? 1.5 : 0.5)
-    out.push({ el: e, shape: sh, dir: 'pull', name: `buff ${e}`, w: buff * p(e) * (e === 'blight' ? 0.5 + hurt : 1) })
+  }
+  const hasShield = !!c.shield[me] && c.shield[me].until > now
+  if (!hasShield) out.push({ el: 'ward', shape: ENCHANTER_SHAPE.ward, dir: 'push', name: 'aegis', w: w.aegis * p('ward') * (board.length ? 0.8 + board.length * 0.4 : 0.4) * (busy ? 1.4 : 0.7) })
+  if (board.length >= 2 && !c.fortified[me]) out.push({ el: 'ward', shape: ENCHANTER_SHAPE.ward, dir: 'pull', name: 'fortify', w: w.fortify * p('ward') * (board.length * 0.6) })
+  if (board.length > 0) {
+    const scale = board.length === 1 ? 0.3 : board.length === 2 ? 1.3 : board.length === 3 ? 3.2 : 5
+    out.push({ el: 'verdict', shape: 'line', dir: 'push', name: 'detonate', w: w.det * p('verdict') * scale * (busy ? 1.3 : 1) })
+    const bonus = ENCH.CHAIN_MULT[board.length - 1]
+    // chipWise: a Chip only for a rune that's about to go anyway (one more hit breaks it, or the next plant pushes it off).
+    const frontHurt = w.chipWise ? (board[0].hp <= 26 || board.length >= cap ? 4 : 0.05) : board[0].hp < board[0].hpMax ? 1.6 : 0.7
+    out.push({ el: 'verdict', shape: 'line', dir: 'drop', name: 'snap-pop', w: w.snap * p('verdict') * frontHurt * (board[0].fuses.length ? 1.5 : 0.8) * bonus })
+    // Chip the newest: worth it for what it does (Ember to finish), and it costs the chain's strongest rune.
+    const last = board[board.length - 1]
+    if (board.length > 1) out.push({ el: 'verdict', shape: 'line', dir: 'up', name: 'chip newest', w: (w.snapNew ?? 0) * p('verdict') * (last.fuses.length ? 1.5 : 0.8) * (c.hp[foe] < 90 && last.id === 'fury' ? 3 : 1) * bonus })
+  } else {
+    out.push({ el: 'verdict', shape: 'line', dir: 'push', name: 'spark', w: 0.2 * p('verdict') })
   }
   return out
 }
@@ -84,7 +100,7 @@ function elemActs(c: C, me: string, foe: string, now: number, w: W): Act[] {
     out.push({ el: e, shape: 'h', w: w.heavy * p(e) * big })
     out.push({ el: e, shape: 'h', snap: true, w: w.snap * p(e) * big })
     out.push({ el: e, shape: 'h', hold: 1000, w: w.super * p(e) * big })
-    out.push({ el: e, shape: SIGNATURE[e], w: w[`sig${e}`] * p(e) * big * (1 + ('IEL'.includes(e) ? w.stop * (busy || pack ? 1 : 0) : 0) + (e === 'W' ? w.heal * hurt : 0)) })
+    out.push({ el: e, shape: SIGNATURE[e], w: (p(e) < castSteps(e, SIGNATURE[e]) * 0.25 ? 0 : 1) * w[`sig${e}`] * p(e) * big * (1 + ('IEL'.includes(e) ? w.stop * (busy || pack ? 1 : 0) : 0) + (e === 'W' ? w.heal * hurt : 0)) })
   }
   for (const m of COMBOS) out.push({ el: m, shape: COMBO_SHAPE[m], w: w[`c_${m}`] * ((p(COMBO_MIX[m][0]) + p(COMBO_MIX[m][1])) / 2) * (1 + (chill ? w.setup : 0)) })
   return out
@@ -98,25 +114,22 @@ function summActs(c: C, me: string, foe: string, now: number, w: W): Act[] {
     const it = pack.find((x) => x.id === f)
     const p = c.powerOf(me, f, now)
     if (!it) {
-      if (p >= w.minCall && (pack.length < 2 || low.life < w.replace)) out.push({ el: f, shape: SUMMON_SHAPE[f], w: w[`call_${f}`] * p })
+      if (p >= w.minCall && (pack.length < 2 || low.life < w.replace)) out.push({ el: f, shape: SUMMON_SHAPE[f], w: w[`call_${f}`] * p }, { el: f, shape: SUMMON_SHAPE[f], cmd: 'pull', name: `pull ${f}`, w: w[`pull_${f}`] * p * (NO_PULL ? 0 : 1) })
       continue
     }
     if (it.life < 0.06) continue
     const breath = Math.min(1, (now - it.breath) / 8000)
     const dying = it.life < 0.22
     const pop = 1 + w.dust * dust
+    const angry = Math.min(STANCE.rampartMax, STANCE.rampartThrow + it.anger * STANCE.rampartAnger) // what the angry Golem would throw for
     const tired = it.life < w.orderLife && f !== 'dragon' ? 0.4 : 1
     const s =
-      f === 'wolf' ? (0.6 + it.step * 0.35) * pop
-      : f === 'dragon' ? (breath >= w.breath || (dying && breath > 0.3) ? 3 * breath ** 1.5 * pop : 0)
-      : f === 'golem' ? (it.stone ? 1.6 * pop : 0.5)
-      : f === 'fairy' ? (dust < 3 ? 0.7 : 0)
-      : now + 600 >= it.strikeAt ? 1.2 : 0.3 * pop
-    if (s && !(f === 'raven' && it.stance === 'b' && s >= 1.2)) out.push({ el: f, shape: 'line', w: w[`ord_${f}`] * s * it.power * tired })
-    // Stances: the search learns when each flip pays (busy foe for Guard, under fire for Rampart, chip for Mend...)
-    const busy = c.strokeStart[foe] !== null || !!c.ready[foe]
-    const ctx = f === 'wolf' ? (busy ? 1.4 : 0.7) : f === 'golem' || f === 'fairy' ? (pack.length > 1 ? 1 : 0.1) : 1
-    if (it.life > 0.25) out.push({ el: f, shape: 'h', flip: true, name: `flip ${f} ${it.stance === 'a' ? 'B' : 'A'}`, w: w[`flip${it.stance === 'a' ? 'B' : 'A'}_${f}`] * ctx })
+      f === 'wolf' ? (it.stance === 'b' ? 0.7 : 0.6 + it.step * 0.35) * pop
+      : f === 'dragon' ? (it.stance === 'b' ? 1.1 * pop : breath >= w.breath || (dying && breath > 0.3) ? 3 * breath ** 1.5 * pop : 0)
+      : f === 'golem' ? (it.stance === 'b' ? (angry >= w.anger * STANCE.rampartMax || it.life < 0.35 ? (1.6 * angry * pop) / STONE_THROW : 0) : it.stone ? 1.6 * pop : 0.5)
+      : f === 'fairy' ? (it.stance === 'b' ? (FAMS.some((x) => c.powerOf(me, x, now) < 1.2 && !pack.some((y) => y.id === x)) ? 0.7 : 0) : dust < 3 ? 0.9 : 0)
+      : now + 600 >= it.strikeAt ? 1.3 : 0.3 * pop
+    if (s) out.push({ el: f, shape: 'line', w: w[`ord_${f}`] * s * it.power * tired })
   }
   const v = c.powerOf(me, 'pack', now)
   const drake = pack.find((x) => x.id === 'dragon')
@@ -128,7 +141,20 @@ function summActs(c: C, me: string, foe: string, now: number, w: W): Act[] {
   return out
 }
 
+// Dec 22: a player's push lands around the right moment, off by some spread. `aim` is their chance on a heavy's 150 ms, so a
+// light or combo (100) is harder to parry and a signature (200) easier. Before this, combos looked much weaker than they are.
+const erf = (x: number) => { const t = 1 / (1 + 0.3275911 * x); return 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x) }
+const spread: Record<number, number> = {}
+const onTime = (aim: number, ms: number) => {
+  if (!spread[aim]) {
+    let lo = 5, hi = 1000
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (erf(75 / m / Math.SQRT2) > aim) lo = m; else hi = m }
+    spread[aim] = lo
+  }
+  return erf(ms / 2 / spread[aim] / Math.SQRT2)
+}
 // ---- A duel ---------------------------------------------------------------------------------------
+const NO_PULL = !!process.env.NO_PULL // NO_PULL=1: first modes only, to see what the second modes change
 const SALT = Number(process.env.SEED ?? 0) // SEED=1, 2...: the same search on other random fights
 let seed = 1
 const R = () => (seed = (seed * 48271) % 2147483647) / 2147483647
@@ -180,7 +206,7 @@ export function step(c: C, p: Pl, now: number, count: boolean) {
     p.seen.add(b.id)
     const tier = b.tier === 'light' || b.shape === 'line' ? 0 : b.tier === 'heavy' ? 1 : 2
     const busy = p.cast ? Math.min(1, (now - p.signAt) / Math.max(1, p.end - p.signAt)) : 0
-    if (!p.plan && R() < k.parry[tier] * (busy > 0.6 && tier < 2 ? 0.35 : 1)) p.plan = { id: b.id, at: b.t + b.fly - (R() < k.aim ? 50 : (b.parryMs ?? 100) + 60) }
+    if (!p.plan && R() < k.parry[tier] * (busy > 0.6 && tier < 2 ? 0.35 : 1)) p.plan = { id: b.id, at: b.t + b.fly - (R() < onTime(k.aim, b.parryMs ?? 100) ? 50 : (b.parryMs ?? 100) + 60) }
   }
   if (p.plan && now >= p.plan.at) {
     p.plan = null
@@ -234,11 +260,11 @@ export function step(c: C, p: Pl, now: number, count: boolean) {
   if (a.el === 'raven' && a.shape === 'line' && wait < 2500) {
     const f = c.pack[id].find((x: any) => x.id === 'raven')
     const s = c.strokeStart[foe]
-    if (f && (now < f.strikeAt || !((s !== null && now - s > k.react) || c.ready[foe]))) return
+    if (f && (now < f.strikeAt || (f.stance === 'a' && !((s !== null && now - s > k.react) || c.ready[foe])))) return // Drain needs no cast to catch
   }
-  if (a.cmd === 'intercept' && wait < 1800 && !c.bolts.some((b: any) => b.to === id && b.by === foe && !b.landed && !b.parried && now - b.t > k.react * 0.6 && b.tier !== 'light')) return
+  if ((a.cmd === 'intercept' || (a.name === 'aegis' && w.facetHold)) && wait < 1800 && !c.bolts.some((b: any) => b.to === id && b.by === foe && !b.landed && !b.parried && now - b.t > k.react * 0.6 && b.tier !== 'light')) return
   if (c.staticAt(id, now) === 'on' && R() < k.wit) return
-  const r = a.flip ? c.stanceCommand(id, now) : a.dir ? c.enchanterCommand(id, a.dir, now) : a.cmd ? c.packCommand(id, a.cmd, now) : c.push(id, now, a.hold ?? 0, a.snap ?? false)
+  const r = a.dir || a.cmd ? c.handCommand(id, a.dir ?? a.cmd, now) : c.push(id, now, a.hold ?? 0, a.snap ?? false)
   void r
   p.cast = null
   p.next = now + k.gap * (0.8 + R() * 0.4)
@@ -257,7 +283,7 @@ const rate = (me: Side, foes: Side[], mix: number[], n: number, s0: number, tie 
   }
   return t / n
 }
-const SHARE = new Set(['minCall', 'replace', 'breath', 'orderLife'])
+const SHARE = new Set(['minCall', 'replace', 'breath', 'anger', 'orderLife'])
 function mutate(w: W, big: number): W {
   const out = { ...w }
   for (const key of Object.keys(w)) {
@@ -301,10 +327,10 @@ function solve(m: number[][]): [number[], number[], number] {
   return [x, y, m.reduce((t, row, r) => t + x[r] * row.reduce((u, v, q) => u + v * y[q], 0), 0)]
 }
 const focus = (w: W, keys: string[]): W => Object.fromEntries(Object.entries(w).map(([n, v]) => [n, keys.some((q) => n.startsWith(q)) ? v * 5 : v]))
-const STARTS: Record<string, W[]> = {
+export const STARTS: Record<string, W[]> = {
   elementalist: [ELEM, focus(ELEM, ['sigI', 'sigE', 'sigL']), focus(ELEM, ['c_']), focus(ELEM, ['light', 'heavy']), focus(ELEM, ['c_glacier', 'sigL']), focus(ELEM, ['sigF', 'sigW', 'super'])],
-  enchanter: [ENCHW, focus(ENCHW, ['cu_', 'exec']), focus(ENCHW, ['cu_fury', 'det']), focus(ENCHW, ['rage', 'siphon']), focus(ENCHW, ['cu_time', 'cu_blight', 'prolong']), focus(ENCHW, ['mark', 'aegis', 'exec'])],
-  summoner: [SUMM, focus(SUMM, ['flipB_']), focus(SUMM, ['call_dragon', 'call_golem', 'ord_golem']), focus(SUMM, ['call_wolf', 'ord_wolf', 'call_raven']), focus(SUMM, ['call_fairy', 'call_dragon', 'rally']), focus(SUMM, ['call_raven', 'ord_raven', 'call_golem']), focus(SUMM, ['call_wolf', 'call_golem', 'intercept'])],
+  enchanter: [ENCHW, focus(ENCHW, ['s_', 'det']), focus(ENCHW, ['s_fury', 'snap']), focus(ENCHW, ['aegis', 'fortify', 's_time']), focus(ENCHW, ['fuse', 'snap']), focus(ENCHW, ['s_veil', 's_blight', 'det'])],
+  summoner: [SUMM, focus(SUMM, ['pull_']), focus(SUMM, ['call_dragon', 'call_golem', 'ord_golem']), focus(SUMM, ['call_wolf', 'ord_wolf', 'call_raven']), focus(SUMM, ['call_fairy', 'call_dragon', 'rally']), focus(SUMM, ['call_raven', 'ord_raven', 'call_golem']), focus(SUMM, ['call_wolf', 'call_golem', 'intercept'])],
 }
 export function matchup(k: Skill, rounds: number, finals: number, tries = Number(process.env.TRIES ?? 12), a = 'summoner', b = 'elementalist') {
   const S = STARTS[a].map((w) => ({ cls: a, w, k })), E = STARTS[b].map((w) => ({ cls: b, w, k }))
@@ -361,15 +387,16 @@ if (!process.env.CLASS_SIM_LIB) {
     for (const [cls, t] of Object.entries(tally)) {
       const sum = Object.values(t).reduce((x, y) => x + y, 0)
       console.log(`   ${cls}: ${Object.entries(t).sort((x, y) => y[1] - x[1]).slice(0, 12).map(([m, x]) => `${m} ${Math.round((x / sum) * 100)}%`).join(', ')}`)
-      const flips = Object.entries(t).filter(([m]) => m.startsWith('flip '))
-      if (flips.length) console.log(`   ${cls} flips: ${flips.sort((x, y) => y[1] - x[1]).map(([m, x]) => `${m.slice(5)} ${((x / sum) * 100).toFixed(1)}%`).join(', ')}`)
+      const pulls = Object.entries(t).filter(([m]) => m.startsWith('pull '))
+      if (pulls.length) console.log(`   ${cls} pulled calls: ${pulls.sort((x, y) => y[1] - x[1]).map(([m, x]) => `${m.slice(5)} ${((x / sum) * 100).toFixed(1)}%`).join(', ')}`)
       if (cls === 'enchanter' && sum > 0) {
         const pct = (x: number) => Math.round((x / sum) * 100)
         const spam = Object.entries(t).filter(([, x]) => pct(x) > 30).map(([m, x]) => `${m} (${pct(x)}%)`)
         const dead = Object.entries(t).filter(([, x]) => pct(x) < 3).map(([m, x]) => `${m} (${pct(x)}%)`)
-        const curses = (t['curse blight'] ?? 0) + (t['curse ward'] ?? 0) + (t['curse veil'] ?? 0) + (t['curse fury'] ?? 0) + (t['curse time'] ?? 0)
-        const execConv = curses > 0 ? Math.round(((t.execute ?? 0) / curses) * 100) : 0
-        console.log(`   enchanter audit: exec/curse ${execConv}%${spam.length ? ` | >30% spam: ${spam.join(', ')}` : ''}${dead.length ? ` | <3% dead: ${dead.join(', ')}` : ''}`)
+        const plants = (t['plant fury'] ?? 0) + (t['plant blight'] ?? 0) + (t['plant time'] ?? 0) + (t['plant veil'] ?? 0)
+        const pops = (t.detonate ?? 0) + (t['snap-pop'] ?? 0)
+        const conv = plants > 0 ? Math.round((pops / plants) * 100) : 0
+        console.log(`   enchanter audit: det/plant ${conv}%${spam.length ? ` | >30% spam: ${spam.join(', ')}` : ''}${dead.length ? ` | <3% dead: ${dead.join(', ')}` : ''}`)
       }
     }
   }

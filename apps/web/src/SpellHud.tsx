@@ -1,7 +1,8 @@
 // Fight HUD pieces & online match overlays extracted from SpellPage.tsx.
 import { memo, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ENCHANTER_CHARGES, SUMMON_CHARGES, signImg, type ClassId, type FamiliarView } from './classes'
-import { LOB_PULL_MS, PARRY_POWER } from './combat'
+import { ENCH, ENCHANTER_CHARGES, ENCHANTER_SHAPE, STANCE_NAME, SUMMON_CHARGES, signImg, type ClassId, type FamiliarView, type SigilView } from './classes'
+import { SHAPE_PATHS } from './shapePaths'
+import { LOB_PULL_MS, PARRY_POWER, pips as pipText, type Mark } from './combat'
 import { HomeButton } from './HomeCorner'
 import { OnlineArena, type LobbyInfo } from './online'
 import { PlayMenu } from './PlayMenu'
@@ -9,8 +10,8 @@ import { PowerChip } from './PowerChip'
 import { CHIP_PATH } from './chipShape'
 import { QUICK_CHAT } from './protocol'
 import { RoomPage } from './RoomPage'
-import { ELEMENTS, chargeInfo, elementOn } from './spells'
-import { FamiliarFace } from './classFx2d'
+import { ELEMENTS, chargeInfo, comboOf, elementOn } from './spells'
+import { FamiliarFace, ModeMark } from './classFx2d'
 
 export const QuickChat = memo(function QuickChat({ muted, say, setMuted, onBack }: { muted: boolean; say: (line: number) => void; setMuted: (on: boolean) => void; onBack: () => void }) {
   return (
@@ -77,8 +78,9 @@ function useGuard(bar: React.RefObject<HTMLDivElement | null>, on: boolean, pack
   }, [bar, on, pack])
 }
 
-/** 4-pip power bar: rounded-square chips with 4 clockwise quarter-pips (half-quarter = 0.5 pip) around each sign. */
-export const PowerChips = memo(function PowerChips({ cls, out, power, charging, guarding }: { guarding: boolean; cls: ClassId; out: FamiliarView[]; power: Record<string, number> | undefined; charging: string | null; shape: string | null }) {
+/** `mixing`: the first element of a combo is in. It's lit, and the elements that make no combo with it fade back.
+ *  4-pip power bar: rounded-square chips with 4 clockwise quarter-pips (half-quarter = 0.5 pip) around each sign. */
+export const PowerChips = memo(function PowerChips({ cls, out, power, over, leaving, charging, mixing, guarding, recharge }: { mixing: string | null; guarding: boolean; recharge?: Mark; over?: Partial<Record<string, number>>; leaving?: string | null; cls: ClassId; out: FamiliarView[]; power: Record<string, number> | undefined; charging: string | null; shape: string | null }) {
   const bar = useRef<HTMLDivElement>(null)
   useGuard(bar, guarding && out.length > 0, out.map((f) => f.id).join())
   if (!power) return null
@@ -87,43 +89,159 @@ export const PowerChips = memo(function PowerChips({ cls, out, power, charging, 
       {POWER_ORDERS[cls].map((e) => {
         const v = power[e] ?? 100
         const pips = Math.min(4, Math.max(0, Math.floor((v + 0.5) / 12.5) * 0.5))
-        const cur = e === charging
+        const cur = e === charging || e === mixing
+        const off = !!mixing && !cur && e !== PARRY_POWER && !comboOf([mixing, e])
         const fam = out?.find((f) => f.id === e)
-        if (fam) return <FamChip key={e} f={fam} />
+        if (fam) return <FamChip key={e} f={fam} leaving={leaving === e} />
         const low = pips < 1
         const color = e === PARRY_POWER ? '#e8f2ff' : chargeInfo(e).color
         const name = e === PARRY_POWER ? 'Parry' : chargeInfo(e).name
-        return <PowerChip key={e} sign={e === PARRY_POWER ? undefined : signImg(e)} name={name} color={color} pips={pips} className={`${cur ? 'cur' : ''}${low ? ' low' : ''}`} title={`${name} (${pips} / 4)`} />
+        return <PowerChip key={e} sign={e === PARRY_POWER ? undefined : signImg(e)} name={name} color={color} pips={pips} over={(over?.[e] ?? 0) / 25} gain={recharge?.gain?.[e]} gainId={recharge?.id} className={`${cur ? 'cur' : ''}${off ? ' off' : ''}${low ? ' low' : ''}`} title={`${name} (${pipText(Math.floor((v + (over?.[e] ?? 0) + 0.5) / 12.5) / 2)})`} />
       })}
     </div>
   )
 })
 
+// The angry Golem's cracks: one once it has blocked something, a second past half, so anger never reads by colour alone.
+const CRACK_A = 'M11 2 L14 8 L10 12 L15 17 L12 22'
+const CRACK_B = 'M25 6 L20 13 L24 18 L19 24 L22 30'
+
 /** Dec 18: a familiar that's out takes over its chip. Its face replaces the hand sign, the ring drains with its
  *  life, a slow glow says it's on, and a small cue says what it does next (Slay the Spire intents): the Wolf's
  *  bite count, the Dragon's breath filling the chip, the Raven's eye flashing when its strike is ready, the
- *  Golem's stone up, the Fairy's sparkle. Nothing grows past the chip. */
-function FamChip({ f }: { f: FamiliarView }) {
+ *  Golem's stone up (or, in Rampart, red and cracks rising as it gets angry), the Fairy's sparkle. A mark at the bottom says it's in its second mode, and a slash
+ *  that it leaves when you throw the call you've readied. */
+function FamChip({ f, leaving }: { f: FamiliarView; leaving?: boolean }) {
   const color = SUMMON_CHARGES[f.id].color
   const life = Math.max(0, Math.min(1, f.life))
-  const cls = `pchip fam fam-${f.id}${f.strike ? ' ready' : ''}${f.breath >= 0.9 ? ' hot' : ''}${life < 0.25 ? ' fading' : ''}`
+  const over = Math.max(0, f.life - 1) * 4 // called overcharged: the same white line as on its resting chip
+  const cls = `pchip fam fam-${f.id}${f.strike ? ' ready' : ''}${f.breath >= 0.9 || (f.anger ?? 0) >= 0.9 ? ' hot' : ''}${life < 0.25 ? ' fading' : ''}${leaving ? ' leaving' : ''}`
   return (
-    <span className={cls} title={`${SUMMON_CHARGES[f.id].name} (${Math.round(life * 100)}% life)`} style={{ '--el': color, '--breath': f.breath } as React.CSSProperties}>
+    <span className={cls} title={`${SUMMON_CHARGES[f.id].name}: ${STANCE_NAME[f.id][f.b ? 1 : 0]} (${Math.round(f.life * 100)}% life)`} style={{ '--el': f.anger ? `color-mix(in srgb, #ff3b2e ${Math.round(f.anger * 100)}%, ${color})` : color, '--breath': f.anger ?? f.breath } as React.CSSProperties}>
       <svg className="pchip-ring" viewBox="0 0 48 48" aria-hidden="true">
         <path d={CHIP_PATH} fill={`color-mix(in srgb, ${color} 22%, #110e1d)`} stroke="none" />
         <path d={CHIP_PATH} pathLength={100} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth={4.2} />
         {life > 0 && <path d={CHIP_PATH} pathLength={100} fill="none" stroke={color} strokeWidth={4.6} strokeDasharray={`${life * 100} 100`} />}
+        {over > 0 && <path d={CHIP_PATH} pathLength={100} fill="none" stroke="#fff" strokeWidth={1.8} strokeDasharray={`${Math.min(1, over) * 100} 100`} />}
       </svg>
       <span className="pchip-in pchip-face">
         {f.id === 'dragon' && !f.b && <i className="fam-breath" />}
         <FamiliarFace id={f.id} />
+        {!!f.anger && <i className="fam-breath fam-anger" />}
+        {!!f.anger && <svg className="fam-cracks" viewBox="0 0 32 32" aria-hidden="true"><path d={f.anger > 0.5 ? `${CRACK_A} ${CRACK_B}` : CRACK_A} /></svg>}
       </span>
       {f.id === 'wolf' && !f.b && <span className="fam-step" aria-hidden="true">{[0, 1, 2].map((k) => <i key={k} className={k <= f.step ? 'on' : ''} />)}</span>}
-      {f.id === 'golem' && f.stone && <span className="fam-stone" aria-hidden="true" />}
+      {f.id === 'golem' && f.stone && !f.b && <span className="fam-stone" aria-hidden="true" />}
       {f.id === 'fairy' && <span className="fam-spark" aria-hidden="true" />}
+      {f.b && <ModeMark id={f.id} />}
     </span>
   )
 }
+
+/** Runesmith Sigil Chain HUD (Dec 21 art pass): each sigil is a standing crystal with its rune carved in, joined by
+ *  chain links that glow brighter as the multiplier climbs. The crystal's light drains as it loses HP and it cracks at
+ *  two-thirds and one-third (so HP never reads by colour alone); a lost sigil bursts into shards at the front.
+ *  Side Totem Stack in 1v1 (flips if power-pos=right), Top Chain Arc in 2v2 / short landscape. */
+const CRYSTAL = 'M20 2 L32 15 L29 46 L20 55 L11 46 L8 15 Z'
+const CRACK_1 = 'M31 22 L24 27 L27 32 L21 36'
+const CRACK_2 = 'M9 30 L16 33 L13 39 L20 42 L18 49'
+const SHATTER_MS = 650
+type Ghost = { key: number; colors: string[]; end?: boolean } // end: it left from the newest end
+let ghostKey = 0
+/** Dec 22, owner's pick: the newest rune is the strongest, so it's the biggest and older ones shrink. Gentler than the real
+ *  fade (a half, a quarter), which would be unreadable on a phone. Three add up to the width of three normal ones. */
+const RUNE_SIZE = [1.15, 1, 0.85, 0.7]
+export const SigilChain = memo(function SigilChain({ sigils, fortified, shielded, side }: { sigils?: SigilView[]; fortified?: boolean; shielded?: boolean; side: 'you' | 'opp' }) {
+  const prev = useRef<SigilView[]>([])
+  const [ghosts, setGhosts] = useState<Ghost[]>([])
+  useLayoutEffect(() => {
+    const cur = sigils ?? []
+    const was = prev.current
+    prev.current = cur
+    const lost = was.length - cur.length
+    // Runes leave from the front (broken, Chip, an overflow), all at once (Shatter), or from the newest end (Chip, hand up).
+    if (lost <= 0) return
+    const same = (a: SigilView[]) => a.every((x, i) => x.id === cur[i].id && x.hpMax === cur[i].hpMax && x.hp >= cur[i].hp)
+    const end = cur.length > 0 && !same(was.slice(lost)) && same(was.slice(0, cur.length))
+    const g = { key: ++ghostKey, colors: (end ? was.slice(cur.length) : was.slice(0, lost)).map((x) => ENCHANTER_CHARGES[x.id].color), end }
+    setGhosts((gs) => [...gs, g])
+    // Not cleared on cleanup: `sigils` is a new array every tick, so that would cancel it and the shards would stay.
+    setTimeout(() => setGhosts((gs) => gs.filter((x) => x.key !== g.key)), SHATTER_MS)
+  }, [sigils])
+  const cur = sigils ?? []
+  if (!cur.length && !ghosts.length) return null
+  const mult = cur.length ? ENCH.CHAIN_MULT[Math.min(cur.length, ENCH.CHAIN_MULT.length) - 1] : 1
+  const glow = (mult - 1) / (ENCH.CHAIN_MULT[ENCH.CHAIN_MULT.length - 1] - 1)
+  return (
+    <div className={`sigil-chain ${side}${fortified ? ' fortified' : ''}${shielded ? ' shielded' : ''}`} style={{ '--glow': glow.toFixed(2) } as React.CSSProperties} aria-label="Planted runes">
+      {ghosts.map((g) => (
+        <span key={g.key} className={`sigil-ghosts${g.end ? ' end' : ''}`} aria-hidden="true">
+          {g.colors.flatMap((c, j) =>
+            [0, 1, 2, 3, 4].map((k) => {
+              const a = (k / 5) * Math.PI * 2 + j
+              return <i key={`${g.key}-${j}-${k}`} style={{ color: c, '--dx': `${Math.cos(a) * 34}px`, '--dy': `${Math.sin(a) * 34}px`, '--rot': `${k * 70}deg` } as React.CSSProperties} />
+            }),
+          )}
+        </span>
+      ))}
+      {cur.map((s, i) => {
+        const c = ENCHANTER_CHARGES[s.id].color
+        const hp = Math.max(0, Math.min(1, s.hp / Math.max(1, s.hpMax)))
+        const age = cur.length - 1 - i
+        const fuseList = s.fuses.length ? ` + ${s.fuses.map((f) => ENCHANTER_CHARGES[f].name).join(', ')}` : ''
+        const clip = `sg-${side}-${i}`
+        return (
+          <div key={`${s.id}-${i}`} className="sigil-slot">
+            {i > 0 && (
+              <svg className="sigil-link" viewBox="0 0 12 20" aria-hidden="true">
+                <rect x="3" y="0.5" width="6" height="11" rx="3" />
+                <rect x="3" y="8.5" width="6" height="11" rx="3" />
+              </svg>
+            )}
+            <span className={`sigil-node${age === 0 ? ' newest' : ''}`} style={{ '--el': c, '--k': RUNE_SIZE[Math.min(age, RUNE_SIZE.length - 1)] } as React.CSSProperties} title={`${ENCHANTER_CHARGES[s.id].name} Sigil${fuseList} (${s.hp}/${s.hpMax} HP)`}>
+              <svg className="sigil-crystal" viewBox="0 0 40 57" aria-hidden="true">
+                <defs>
+                  <clipPath id={clip}><rect x="0" y={57 * (1 - hp)} width="40" height="57" /></clipPath>
+                </defs>
+                {s.fuses.map((f, k) => (
+                  <path key={k} d={k ? 'M30 44 L38 36 L36 52 Z' : 'M10 44 L2 36 L4 52 Z'} fill={ENCHANTER_CHARGES[f].color} stroke="#fff" strokeWidth="0.8" strokeLinejoin="round" />
+                ))}
+                <path d={CRYSTAL} fill={`color-mix(in srgb, ${c} 38%, #0e0b18)`} />
+                <path d={CRYSTAL} fill={c} clipPath={`url(#${clip})`} opacity="0.9" />
+                <path d="M20 2 L20 55 M8 15 L20 22 L32 15" fill="none" stroke="#fff" strokeWidth="0.7" opacity="0.4" />
+                <g transform="translate(7.5 14.5) scale(0.62)" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={SHAPE_PATHS[ENCHANTER_SHAPE[s.id]]} stroke="#0e0b18" strokeWidth="8" />
+                  <path d={SHAPE_PATHS[ENCHANTER_SHAPE[s.id]]} stroke="#fff" strokeWidth="4" />
+                </g>
+                {hp < 0.67 && <path d={CRACK_1} className="sigil-crack" />}
+                {hp < 0.34 && <path d={CRACK_2} className="sigil-crack" />}
+                {fortified && <path d="M10.8 45 L29.2 45 L27.6 50 L12.4 50 Z" fill="#63d2ff" stroke="#fff" strokeWidth="0.8" />}
+                <path d={CRYSTAL} fill="none" stroke={c} strokeWidth="2.4" strokeLinejoin="round" />
+              </svg>
+            </span>
+          </div>
+        )
+      })}
+      {mult > 1 && <b className="sigil-mult">{mult}×</b>}
+    </div>
+  )
+})
+
+/** Dec 21, every mode: the row a foe's spell is aimed at gets a rim in that spell's colour, on from the cast until it
+ *  lands or is parried. Steady on purpose: no ramp toward impact and no flash at the parry window, so it says who it's
+ *  for, never when to parry. Two at once show as two rings (`colors` is "a,b", stable so the tick doesn't redraw it). */
+export const TargetRim = memo(function TargetRim({ colors }: { colors: string }) {
+  if (!colors) return null
+  // Dashed, with no glow: every status on the frame (Silence, Facet, Chill, Static, Doom, Hex Bomb) is a solid line or a
+  // glow, so a dashed edge only ever means "a spell is locked on to this row".
+  return (
+    <div className="target-rim" aria-hidden="true">
+      {colors.split(',').map((c, i) => (
+        <i key={c} style={{ inset: `${3 + i * 7}px`, color: c }} />
+      ))}
+    </div>
+  )
+})
 
 /** The other side's familiars, on their half where your chips sit on yours (only familiars: no pools). */
 export const FoeFamiliars = memo(function FoeFamiliars({ out, guarding }: { out: FamiliarView[] | undefined; guarding: boolean }) {
@@ -137,6 +255,11 @@ export const FoeFamiliars = memo(function FoeFamiliars({ out, guarding }: { out:
       </div>
     </div>
   )
+})
+
+/** 2v2: a teammate's pack covering this player with Intercept, in the middle of the covered player's window. */
+export const CoverPack = memo(function CoverPack({ out }: { out: FamiliarView[] }) {
+  return <div className="cover-pack"><div className="power-bar" aria-label="Protected by a teammate">{out.map((f) => <FamChip key={f.id} f={f} />)}</div></div>
 })
 
 /** Online lobby: Play menu, Room page, or reconnect/error card. */

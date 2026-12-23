@@ -49,10 +49,16 @@ export function viewMapped(v: CombatView, map: Record<Fid, Fid>, flip: boolean):
     const y = v.aim[x]
     aim[id(x)] = y ? id(y) : y
   }
+  const covering: Record<Fid, Fid | null> = {}
+  for (const x in v.covering) {
+    const y = v.covering[x]
+    covering[id(x)] = y ? id(y) : y
+  }
   return {
     ...(out as unknown as CombatView),
     fighters: v.fighters.map((f) => ({ ...f, id: id(f.id), team: team(f.team) })).sort((a, b) => (ORDER[a.id] ?? 99) - (ORDER[b.id] ?? 99)),
     aim,
+    ...(v.covering && { covering }),
     familiars: Object.fromEntries(Object.entries(v.familiars).map(([x, pack]) => [id(x), pack.map((f) => (f.to ? { ...f, to: id(f.to) } : f))])),
     marks: v.marks?.map((m) => ({ ...m, on: id(m.on), by: id(m.by) })),
     notes: v.notes.length ? v.notes.map((n) => ({ ...n, side: id(n.side) })) : v.notes,

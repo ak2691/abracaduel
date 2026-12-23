@@ -17,7 +17,7 @@ Pick one of three classes (**Elementalist**, **Summoner**, or **Enchanter**):
 
 Parry incoming spells by pushing both hands just before a hit.
 
-**Modes:** bots (Easy, Medium and Hard for each class), a training dummy, an interactive tutorial, and online play (Casual 1v1 and 2v2, custom rooms).
+**Modes:** bots (Easy, Medium, Hard and Insane for each class), a training dummy, an interactive tutorial, and online play (Casual 1v1 and 2v2, custom rooms).
 
 ## Privacy
 
@@ -67,15 +67,21 @@ Outside assets used in the game. Thank you to all of them.
 - Lightning: [storm clouds with heavy rain](https://unsplash.com/photos/H9nT7mYrtlM) by Steve Gribble
 
 **Sound effects** (only the sounds that ship in `public/sfx`)
-- [Kenney](https://www.kenney.nl) (CC0): Digital Audio, Impact Sounds, Interface Sounds and Sci-Fi Sounds packs.
-- [Sonniss](https://sonniss.com) Game Audio GDC Bundle 2024 (royalty-free): BluezoneCorp, Just Sound Effects (Water
+- [Kenney](https://www.kenney.nl) (CC0): Digital Audio, Impact Sounds, Interface Sounds, RPG Audio and Sci-Fi Sounds packs.
+- [Sonniss](https://sonniss.com) Game Audio GDC Bundle 2024 (royalty-free): BluezoneCorp, David Dumais, Just Sound Effects (Water
   in Motion), Mechanical Wave (Cinematic Feel, Glass, Sound Effects Collection), Orbital Emitter, Rescopic Sound
   (Distinct Whooshes, Parallax), Rogue Waves (Anime Studio), UberDuo (The Wood Stove Audio Prop Set).
 - [Freesound](https://freesound.org) (all CC0), by sound id: batchku 10461, beskhu 273870, nettimato 350343,
   Valerie-Vivegnis 837694, PhonosUPF 490841, Qvantor 878599 and 878608, LilMati 523760, rafaelzimrp 570853,
   qubodup 817464, kyles 637533, Za-Games 539972, pepingrillin 252092, NearTheAtmoshphere 683179, Planman 208111,
-  music_is_wiggly_air 784658, Leszek_Szary 171672, Daleonfire 506313, moto_harmony 200990.
+  music_is_wiggly_air 784658, Leszek_Szary 171672, Daleonfire 506313, moto_harmony 200990, and ids 443955, 714257, 878621.
   (Any sound: freesound.org/s/&lt;id&gt;)
+- Summoner and Runesmith sounds are layered from the packs above plus: [TomMusic](https://tommusic.itch.io) Free
+  Fantasy SFX Pack (royalty-free), [Chequered Ink](https://ci.itch.io/400-sounds-pack) 400 Sounds Pack (CC0), and wolf,
+  raven and bear recordings from the National Park Service's
+  [Yellowstone sound library](https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm) (public domain),
+  wolf and alligator recordings from the U.S. Fish and Wildlife Service (public domain), schots 439280 on Freesound
+  (tiger, CC0), and "Dragon bite" and "Dragon wheeze" by gregoryweir on PDSounds (public domain).
 
 **Letter training data**
 - ASL-HG: Md. Famidul Islam Pranto, Md. Rifatul Islam, Md. Ali Akbor, Nabonita Ghosh, Md. Rahatun Alam, Sudipto
@@ -87,8 +93,7 @@ Outside assets used in the game. Thank you to all of them.
 **Software and fonts**
 - Hand tracking: [MediaPipe](https://developers.google.com/mediapipe) by Google, with its hand landmarker model.
   Apache 2.0.
-- Fonts via [Fontsource](https://fontsource.org): Barlow Condensed, Kavoon, Lilita One, Nunito, Rubik, Pixelify
-  Sans, Press Start 2P. SIL Open Font License.
+- Fonts via [Fontsource](https://fontsource.org): Barlow Condensed, Rubik. SIL Open Font License.
 - Built with React, Vite, TypeScript, ws and node-postgres (MIT).
 
 All rights reserved. This code is shared for viewing only; it is not licensed for reuse.

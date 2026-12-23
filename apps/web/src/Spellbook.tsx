@@ -4,13 +4,13 @@
 // the game code. Styles: spellbook.css.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import {
-  GROUNDED_MS, TIDAL_WASH_CUTOFF, STATIC_CUTOFF, GLACIER_DMG, GLACIER_HP, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SOAK, STORM, SUNFIRE, THERMAL,
-  TWILIGHT_MS, DOOM_LIFT, BURN, CHILL, CHILL_MS, CHILL_HEAVY_MS, COUNTER_SILENCE_MS, FIZZLE_LOCK_MS, PRISON_CHILL,
-  PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, QUAKE_CUTOFF, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, POWER_FLOOR, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, LOB_PULL_MS, LOB_DMG, LOB_MIN_MS, LOB_FLY, SOAK,
+  GROUNDED_MS, GLACIER_DMG, GLACIER_HP, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SOAK, STORM, SUNFIRE, THERMAL,
+  TWILIGHT_MS, BURN, castSteps, METEOR_BURN, CHILL, CHILL_MS, CHILL_HEAVY_MS, COUNTER_SILENCE_MS, FIZZLE_LOCK_MS, PRISON_CHILL,
+  PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, pips, pips as pipText, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, LOB_PULL_MS, LOB_DMG, LOB_MIN_MS, LOB_FLY, SOAK,
   SIG_HIT, SCORCH_BONUS,
 } from './combat'
 import { COMBO, COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, COMBOS_ON, chargeInfo, COUNTERS_ON, MAGIC_ON, ELEMENTS, SIGNATURE } from './spells'
-import { ENCH, ENCHANTER_CHARGES, ENCHANTER_SHAPE, type EnchanterId, BITE, BLAST, BREATH_CURVE, BREATH_MS, CADENCE_MS, CALL_COST, CLASS_META, DUST_DMG, DUST_HEAL, DUST_MAX, FADE, GEM_DMG, HIT_LOSS, INTERCEPT_CAP, INTERCEPT_MS, LINK, LIFE_DOT, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, LIFE_RALLY, PACK_MAX, PECK_DRAIN, PECK_HEAL_MULT, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, SWOOP_LOCK_MS, signImg, type FamiliarId } from './classes'
+import { ALONE_FADE, ENCH, ENCHANTER_CHARGES, ENCHANTER_SHAPE, type EnchanterId, BITE, BLAST, BREATH_CURVE, BREATH_MS, CADENCE_MS, CALL_COST, CLASS_META, DUST_DMG, DUST_HEAL, DUST_MAX, FADE, GEM_DMG, HIT_LOSS, INTERCEPT_MS, LINK, LIFE_DOT, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, LIFE_RALLY, PACK_MAX, PECK, PECK_DRAIN, PECK_HEAL_MULT, PECK_TICKS, STANCE, STANCE_NAME, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, SWOOP_LOCK_MS, signImg, type FamiliarId } from './classes'
 import { PowerChip } from './PowerChip'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
 import { loadDrawHand } from './settings'
@@ -27,25 +27,25 @@ const ATTACK_DOES: Record<string, (p: 0 | 1) => string> = {
   I: (p) => `Chills them: the next hit they take does +${CHILL[p] * 100}%, for ${s(p ? CHILL_HEAVY_MS : CHILL_MS)}.`,
   W: () => `Heals you half the damage it deals. Soaks them: the next Lightning hit they take within ${s(SOAK.ms)} does +${SOAK.bonus * 100}%.`,
   E: (p) => `Grounds them: their power stops coming back for ${s(p ? GROUNDED_MS.heavy : GROUNDED_MS.light)}. Deals +${SCORCH_BONUS * 100}% to Burning targets.`,
-  L: (p) => `Static on them: ${STATIC_PULSES[p]} pulse${STATIC_PULSES[p] > 1 ? 's' : ''}, on 0.5 s, off 1 s. Their throws fizzle while it's on. Below ${STATIC_CUTOFF * 100}% power it still hits, with no static.`,
+  L: (p) => `Static on them: ${STATIC_PULSES[p]} pulse${STATIC_PULSES[p] > 1 ? 's' : ''}, on 0.5 s, off 1 s. Their throws fizzle while it's on.`,
 }
 
 const SIGS: Record<string, { name: string; dmg: number; does: string }> = {
-  F: { name: 'Meteor', dmg: SIG_HIT.flame, does: 'Burns them for 18 over 2.5 s. The most total damage of any signature.' },
+  F: { name: 'Meteor', dmg: SIG_HIT.flame, does: `Burns them for ${METEOR_BURN} over 2.5 s. The most total damage of any signature.` },
   I: { name: 'Frozen Prison', dmg: SIG_HIT.cage, does: `Stuns them for ${s(PRISON_SILENCE_MS)}, whatever their element, then chills: their next hit taken does +${PRISON_CHILL * 100}%, for ${s(CHILL_HEAVY_MS)}.` },
-  W: { name: 'Tidal Wave', dmg: SIG_HIT.spiral, does: !MAGIC_ON ? `Heals you ${TIDAL_HEAL}. At ${TIDAL_WASH_CUTOFF * 100}%+ power, washes away Fairy dust.` : `Heals you ${TIDAL_HEAL}. At ${TIDAL_WASH_CUTOFF * 100}%+ power, washes away their buffs (and Fairy dust): Blessed, Regenerating, Guarded and Shrouded. Their Aegis stores the hit, and is washed away too if any of the hit reached it.` },
-  E: { name: 'Earthquake', dmg: SIG_HIT.battlements, does: `Grounds them for ${s(GROUNDED_MS.quake)}. At ${QUAKE_CUTOFF * 100}%+ Earth power, also knocks off their charge and readied spell.` },
-  L: { name: 'Thunderbolt', dmg: SIG_HIT.zigzag7, does: `Static on them: 3 pulses, on 0.5 s, off 0.8 s. Their throws fizzle while it's on. Below ${STATIC_CUTOFF * 100}% power it still hits, with no static.` },
+  W: { name: 'Tidal Wave', dmg: SIG_HIT.spiral, does: !MAGIC_ON ? `Heals you ${TIDAL_HEAL}. Washes away Fairy dust.` : `Heals you ${TIDAL_HEAL}. Washes away their buffs (and Fairy dust): Blessed, Regenerating, Guarded and Shrouded. Their Aegis stores the hit, and is washed away too if any of the hit reached it.` },
+  E: { name: 'Earthquake', dmg: SIG_HIT.battlements, does: `Grounds them for ${s(GROUNDED_MS.quake)}. It also knocks away the spell they are preparing.` },
+  L: { name: 'Thunderbolt', dmg: SIG_HIT.zigzag7, does: `Static on them: 3 pulses, on 0.5 s, off 0.8 s. Their throws fizzle while it's on.` },
 }
 
 const COMBO_DOES: Record<string, { dmg: number; does: string }> = {
   magma: { dmg: MAGMA[0], does: `Burns them for ${MAGMA[1]} over 5 s.` },
-  storm: { dmg: STORM.hit, does: `Storm on them: ${STORM.count} pulses of ${STORM.pulse}, on 0.35 s, off 0.6 s. A throw while it's on fizzles and costs them ${STORM.zap}. Below ${STATIC_CUTOFF * 100}% power the pulses still hurt, but throws don't fizzle.` },
+  storm: { dmg: STORM.hit, does: `Storm on them: ${STORM.count} pulses of ${STORM.pulse}, on 0.35 s, off 0.6 s. A throw while it's on fizzles and costs them ${STORM.zap}.` },
   glacier: { dmg: GLACIER_DMG, does: `Arrives after ${s(GLACIER_MS)} and can't be parried. Until then it blocks everything your target throws at you. The ice has ${GLACIER_HP} HP, and only your target's attacks wear it down. The less ice left, the less it hits for.${COUNTERS_ON ? ' A Fire counterspell shatters it.' : ''}` },
   twilight: { dmg: 0, does: `For ${s(TWILIGHT_MS)}, you take ${TWILIGHT_GUARD * 100}% less damage and they take +${TWILIGHT_EXPOSE * 100}%.` },
   steam: { dmg: STEAM_HIT, does: `A cloud of steam blocks their attacks until it takes ${STEAM_SOAK} damage, for up to ${s(STEAM_MS)}.` },
   thermal: { dmg: THERMAL.hit, does: `Burns them for ${THERMAL.burn} and chills them: their next hit taken does +${THERMAL.chill * 100}%, for ${s(THERMAL.chillMs)}. The strongest chill.` },
-  plasma: { dmg: PLASMA.hit, does: `Burns them for ${PLASMA.burn}, takes ${PLASMA.drop * 100}% power off their elements and parry, and at ${PLASMA.cutoff * 100}% power or more knocks off their charge.` },
+  plasma: { dmg: PLASMA.hit, does: `Burns them for ${PLASMA.burn}, takes ${pips(PLASMA.drop / POWER_STEP)} off all their spells and Parry, and knocks away the spell they are preparing.` },
   sunfire: { dmg: SUNFIRE[0], does: `Burns them for ${SUNFIRE[1]} over 6 s and heals you the same.` },
   grave: { dmg: GRAVE.hit, does: `For ${s(GRAVE.ms)}, they can't heal and an Aegis stores nothing. A Heal clears it but heals nothing.` },
 }
@@ -53,14 +53,7 @@ const COMBO_DOES: Record<string, { dmg: number; does: string }> = {
 /** Effects that need a minimum power (combat.ts). A thrown spell that meets its cutoff shows a white-hot core
  *  in the arena; here it's a chip on the spell's page. Keyed "element:shape" or combo id. */
 const CUTOFF_CHIPS: Record<string, string> = {
-  'L:line': `Static: needs ${STATIC_CUTOFF * 100}%+ power`,
-  'L:h': `Static: needs ${STATIC_CUTOFF * 100}%+ power`,
-  [`L:${SIGNATURE.L}`]: `Static: needs ${STATIC_CUTOFF * 100}%+ power`,
-  ...(MAGIC_ON && { [`W:${SIGNATURE.W}`]: `Wash: needs ${TIDAL_WASH_CUTOFF * 100}%+ power` }),
-  [`E:${SIGNATURE.E}`]: `Knockdown: needs ${QUAKE_CUTOFF * 100}%+ power`,
-  'A:star': 'Clears curses: needs 100% power',
-  storm: `Fizzles: need ${STATIC_CUTOFF * 100}%+ power`,
-  plasma: `Knockdown: needs ${PLASMA.cutoff * 100}%+ power`,
+  'A:star': 'Clears curses: needs all 4 pips',
 }
 const cutStat = (key: string): [string, string][] => (CUTOFF_CHIPS[key] ? [['Needs', CUTOFF_CHIPS[key].replace(/^[^:]*: needs? /i, '')]] : [])
 
@@ -95,7 +88,7 @@ type Card = {
   notes?: string[]
   steps?: number
 }
-type Group = { name: string; sign?: string; color?: string; cols: 1 | 2 | 3 | 4; cards: Card[] }
+type Group = { name: string; sign?: string; color?: string; cols: 1 | 2 | 3 | 4; map?: boolean; cards: Card[] }
 type Cat = { id: string; name: string; color: string; pic: string; groups: Group[] }
 
 // ---- Basics ------------------------------------------------------------------------------------
@@ -119,7 +112,7 @@ const basics = (): Group[] => {
       cards: [
         { name: 'Super', signs: ['FIVE'], moves: ['Pull', 'Hold', 'Push'], then: true, does: 'With a heavy or bigger attack ready, pull back, hold, then push. The longer you hold, the harder and slower it flies.', stats: [['Hold', `${s(LOB_MIN_MS)} to ${s(LOB_PULL_MS)}`], ['Damage', `Up to ${LOB_DMG}×`], ['Flight', `Up to ${LOB_FLY}× slower`], ['Parried', 'Goes back without the extra damage']] },
         { name: 'Pick a target', signs: ['FIVE'], does: "Against two foes, move your open hand into the left or right part of the camera before you cast. Left hits the top one, right hits the bottom one." },
-        { name: 'Power', signs: ['F'], glyph: 'power', does: 'Every sign has its own power, and so does your parry. Casting lowers it and it comes back over time. Lower power hits softer and gives weaker effects.', stats: [['Light attack', `-${POWER_STEP * 50}%`], ['Any other cast or a parry', `-${POWER_STEP * 100}%`], ['Lowest', `${POWER_FLOOR * 100}%`], ['Comes back', `+${POWER_STEP * 100}% every ${s(POWER_DECAY_MS)}`]] },
+        { name: 'Power', signs: ['F'], glyph: 'power', does: 'Every sign has 4 pips of power, and so does your parry. Casting lowers it and it comes back over time. Lower power hits softer and gives weaker effects.', stats: [['Light or heavy', pips(castSteps('F', 'h'))], ['Signature', pips(castSteps('F', SIGNATURE.F))], ['Most other casts, or a parry', pips(1)], ['Comes back', `${pips(1)} every ${s(POWER_DECAY_MS)}`]] },
       ],
     },
   ]
@@ -136,9 +129,9 @@ const ELEMENTALIST: Group[] = [
       sign: el,
       cols: 3,
       cards: [
-        { ...cast, name: `${name} light`, tile: 'Light', shape: 'line', does: ATTACK_DOES[el](0), stats: [['Damage', `${PUNCH[el][0]}`], ['Speed', 'Fast'], ...cutStat(`${el}:line`)], steps: 0.5 },
-        { ...cast, name: `${name} heavy`, tile: 'Heavy', shape: 'h', does: ATTACK_DOES[el](1), stats: [['Damage', `${PUNCH[el][1]}`], ['Speed', 'Slower'], ...cutStat(`${el}:h`)], steps: 1 },
-        { ...cast, name: SIGS[el].name, shape: SIGNATURE[el], does: SIGS[el].does, stats: [['Damage', `${SIGS[el].dmg}`], ...cutStat(`${el}:${SIGNATURE[el]}`)], steps: 1 },
+        { ...cast, name: `${name} light`, tile: 'Light', shape: 'line', does: ATTACK_DOES[el](0), stats: [['Damage', `${PUNCH[el][0]}`], ['Speed', 'Fast'], ...cutStat(`${el}:line`)], steps: castSteps(el, 'line') },
+        { ...cast, name: `${name} heavy`, tile: 'Heavy', shape: 'h', does: ATTACK_DOES[el](1), stats: [['Damage', `${PUNCH[el][1]}`], ['Speed', 'Slower'], ...cutStat(`${el}:h`)], steps: castSteps(el, 'h') },
+        { ...cast, name: SIGS[el].name, shape: SIGNATURE[el], does: SIGS[el].does, stats: [['Damage', `${SIGS[el].dmg}`], ...cutStat(`${el}:${SIGNATURE[el]}`)], steps: castSteps(el, SIGNATURE[el]) },
       ],
     }
   }),
@@ -148,6 +141,7 @@ const ELEMENTALIST: Group[] = [
         color: '#e8e6f0',
         sign: COMBO,
         cols: 3 as const,
+        map: true,
         cards: Object.keys(COMBO_SHAPE).map((c): Card => ({ name: COMBO_CHARGES[c].name, color: COMBO_CHARGES[c].color, signs: [COMBO, ...COMBO_MIX[c]], shape: COMBO_SHAPE[c], moves: ['Push'], does: COMBO_DOES[c].does, stats: [...(COMBO_DOES[c].dmg ? [['Damage', `${COMBO_DOES[c].dmg}`] as Stat] : []), ...cutStat(c)], steps: 1 })),
       }]
     : []),
@@ -159,36 +153,60 @@ const ELEMENTALIST: Group[] = [
 ]
 
 // ---- Summoner ----------------------------------------------------------------------------------
-const FAMILIAR: Record<FamiliarId, { does: string; stats: Stat[] }> = {
+// Each familiar: its call pushed (first mode), its call pulled (second mode), and what its order does.
+type Job = { does: string; stats?: Stat[] }
+const FAMILIAR: Record<FamiliarId, { push: Job; pull: Job; order: Job }> = {
   wolf: {
-    does: 'Each bite that lands makes the next one harder. A parry starts it over.',
-    stats: [['Bites', BITE.join(', then ')], ['Every', s(CADENCE_MS.wolf)], ['Order', 'Bites now'], ['Linked', `The other familiar out acts ${LINK.wolf * 100}% more often`]],
+    push: { does: 'Attacks on its own. Each bite does more damage than the last one. If a bite is parried, it goes back to the weakest bite.', stats: [['Bites', BITE.join(', then ')], ['Every', s(CADENCE_MS.wolf)]] },
+    pull: { does: "Stops attacking on its own and bites your opponent whenever they hit you. Those hits don't cost the Wolf any life. Its bites also use up Fairy dust and help the Raven get its ring back.", stats: [['Bite', `${STANCE.guardBite} damage`], ['Ready every', s(STANCE.guardMs)]] },
+    order: { does: `Bites right away. In Guard mode, the bite does ${STANCE.guardOrder} damage.` },
   },
   dragon: {
-    does: 'Breathes in, then blasts. Tougher than the others.',
-    stats: [['Blast', `Up to ${BLAST}`], ['Breath', s(BREATH_MS)], ['Order', `Blasts now, but half a breath does ${pct(0.5 ** BREATH_CURVE)} of the damage`], ['Hits on you', `Cost it ${HIT_LOSS.dragon! * 100}% as much life`], ['Fades', `${pct(1 - FADE.dragon!)} slower`], ['Linked', 'Gives nothing']],
+    push: { does: 'Breathes in slowly and then does one big blast of fire.', stats: [['Blast', `Up to ${BLAST}`], ['Breath', s(BREATH_MS)]] },
+    pull: { does: 'Breathes small flames that burn your opponent, instead of one big blast.', stats: [['Each breath', `${STANCE.sprayDmg} hit, ${STANCE.sprayBurn} burn over 2 s`], ['Every', s(STANCE.sprayMs)]] },
+    order: { does: `Breathes fire early. The longer it has been breathing in, the more damage it does. In Spray mode, it does ${STANCE.sprayOrderDmg} damage and burns for ${STANCE.sprayOrderBurn} more.`, stats: [0.5, 0.75, 1].map((x): Stat => [`After ${s(BREATH_MS * x)}`, `${Math.round(BLAST * x ** BREATH_CURVE)} damage`]) },
   },
   golem: {
-    does: 'Puts up a stone that softens the next hit on you.',
-    stats: [['Stone', `-${STONE_BLOCK} off the next hit`], ['Thrown', `${STONE_THROW} damage`], ['Order', 'Throws the stone, or puts one up'], ['Linked', `Hits on you cost the other familiar out ${pct(1 - LINK.golem)} less life`]],
+    push: { does: 'Holds a stone that blocks part of the next hit you take. When it breaks, the Golem makes a new one.', stats: [['Stone', `-${STONE_BLOCK} off one hit`], ['New stone', s(CADENCE_MS.golem)]] },
+    pull: { does: 'Blocks part of every hit you take without using a stone. Blocking uses up its life and makes it angry.', stats: [['Blocks', `Up to ${STANCE.rampartBlock} a hit`], ['Cost', `${pct(STANCE.rampartCost)} life for each point`]] },
+    order: { does: "Throws its stone at your opponent. If it doesn't have one, it makes a new one instead. In Rampart mode, the angrier it is, the more damage its throw does. Then it calms down.", stats: [['Damage', `${STONE_THROW}`], ['In Rampart', `${STANCE.rampartThrow}, +${STANCE.rampartAnger} for each damage blocked, up to ${STANCE.rampartMax}`]] },
   },
   fairy: {
-    does: 'Dusts them. Gems, ordered attacks, Golem stone or Dragon blast set it off: more damage, and it heals you. Their parry clears it.',
-    stats: [['Each dust', `+${DUST_DMG} damage, +${DUST_HEAL} HP`], ['Most dust', `${DUST_MAX}`], ['Order', 'Adds 1 dust now'], ['Fades', `${pct(1 - FADE.fairy!)} slower`], ['Linked', `The other familiar out fades ${pct(1 - LINK.fairy)} slower, and its attacks set off dust without an order`]],
+    push: { does: "Sprinkles dust on your opponent. Attacks you order, gems, the other familiar's attacks and Dragon blasts use up the dust to do more damage and heal you. A parry removes it.", stats: [['Each dust', `+${DUST_DMG} damage, +${DUST_HEAL} HP`], ['Most dust', `${DUST_MAX}`], ['Every', s(CADENCE_MS.fairy)]] },
+    pull: { does: "Doesn't use dust. It gives power to every familiar you don't have out, up to a fifth pip. You can call familiars more often, and one called with more power hits harder and stays out longer.", stats: [['Each turn', `${pips(STANCE.recharge)} to each`], ['Every', s(STANCE.rechargeMs)], ['Most it can give', pips(4 + STANCE.over)], ['A call costs', pips(CALL_COST)]] },
+    order: { does: `Adds ${STANCE.fairyOrderDust} dust right away. In Recharge mode, it gives power right away.` },
   },
   raven: {
-    does: 'Pecks at their power and their healing. While its ring shows, an order cancels the spell they are drawing or holding.',
-    stats: [['Drains', `${PECK_DRAIN * 100}% of all their power each second`], ['Healing cut', pct(1 - PECK_HEAL_MULT)], ['Each peck', `${PECK_TICKS} s`], ['Order', 'Cancels with the ring, pecks without it'], ['Cancel lock', s(SWOOP_LOCK_MS)], ['Ready every', s(STRIKE_MS)], ['Linked', `Each attack from the other familiar out brings the ring back ${s(LINK.raven)} sooner`]],
+    push: { does: "Pecks your opponent, which drains their power and weakens their healing. When it has a ring, ordering it cancels the spell they're casting.", stats: [['Peck', `${PECK} damage`], ['Drains', `${pips(PECK_DRAIN.pips)} from every spell over ${PECK_TICKS} s`], ['Healing cut', pct(1 - PECK_HEAL_MULT)], ['Cancelling a spell', `${STANCE.cancelDmg} damage`], ['Ring ready every', s(STRIKE_MS)]] },
+    pull: { does: "Pecks your opponent, which drains their power and weakens their healing. When it has a ring, ordering it does a little damage and drains power from all of their spells at once, including Parry.", stats: [['Ring order', `${STANCE.drainDmg} damage`], ['Drains', `${pips(STANCE.drainSteps)} from every spell`], ['Ring ready every', s(STRIKE_MS)]] },
+    order: { does: 'When it has a ring, it cancels or drains, depending on its mode. Without a ring, it pecks right away.', stats: [["Can't cast after a cancel", s(SWOOP_LOCK_MS)]] },
   },
 }
 const packCast = { color: SUMMON_CHARGES.pack.color, signs: ['pack'], shape: 'line', steps: 1 }
 const SUMMONER: Group[] = [
+  ...(Object.keys(SUMMON_SHAPE) as FamiliarId[]).map((id): Group => {
+    const { name, color } = SUMMON_CHARGES[id]
+    const call = { color, signs: [id], shape: SUMMON_SHAPE[id], steps: CALL_COST }
+    const { push, pull, order } = FAMILIAR[id]
+    return {
+      name,
+      color,
+      sign: id,
+      cols: 3,
+      cards: [
+        { ...call, name: STANCE_NAME[id][0], moves: ['Push'], ...push },
+        { ...call, name: STANCE_NAME[id][1], moves: ['Pull'], ...pull },
+        { name: `${name} order`, tile: 'Order', color, signs: [id], shape: 'line', moves: ['Push'], does: order.does, stats: [...(order.stats ?? []), ['Cost', `${pct(LIFE_ORDER)} of its life`]] },
+      ],
+    }
+  }),
   {
-    name: 'Familiars',
+    name: 'All familiars',
     cols: 3,
     cards: [
-      ...(Object.keys(SUMMON_SHAPE) as FamiliarId[]).map((id): Card => ({ name: SUMMON_CHARGES[id].name, color: SUMMON_CHARGES[id].color, signs: [id], shape: SUMMON_SHAPE[id], moves: ['Push'], does: FAMILIAR[id].does, stats: FAMILIAR[id].stats, steps: CALL_COST })),
-      { name: 'Orders', color: SUMMON_CHARGES.wolf.color, signs: ['wolf'], shape: 'line', moves: ['Push'], does: 'Familiars fight on their own timer. Sign one again and draw a line to give it an order.', stats: [['Out at once', `${PACK_MAX}`], ['Life lost', `${Math.round(LIFE_DRAIN * 100)}% a second`], ['Each hit on you', `-${LIFE_HIT * 100}% life, ${LIFE_DOT * 100}% per tick`], ['Each order', `-${LIFE_ORDER * 100}% life`], ['A third call', 'Replaces the one with the least life'], ['Two out', 'Linked: each helps the other']] },
+      { name: 'Their life', tile: 'Life', glyph: 'ring', color: SUMMON_CHARGES.wolf.color, does: 'The line around a familiar is its life. It leaves when that runs out, and it keeps the mode you called it in.', stats: [['Out at once', `${PACK_MAX}`], ['Fades', `${pct(LIFE_DRAIN)} a second, ${pct(1 - ALONE_FADE)} slower when alone`], ['Dragon and Fairy', `Fade ${pct(1 - FADE.dragon!)} slower`], ['Damage you take', `-${LIFE_HIT * 100}% for each point, -${LIFE_DOT * 100}% for burns`], ['Dragon', `Loses ${pct(1 - HIT_LOSS.dragon!)} less to hits`]] },
+      { name: 'Make room', color: SUMMON_CHARGES.raven.color, signs: ['FIVE'], moves: ['Lift', 'Drop'], does: 'With two out, a new call replaces one. Before you push or pull, flick your open hand up for the left one or down for the right one. The slash shows who leaves.', stats: [['No flick', 'The one with the least life leaves']] },
+      { name: 'Pairs', signs: ['wolf', 'golem'], color: SUMMON_CHARGES.golem.color, does: 'With two out, each one helps the other, in either mode.', stats: [['Wolf', `The other acts ${LINK.wolf * 100}% more often`], ['Golem', `Hits on you cost the other ${pct(1 - LINK.golem)} less life`], ['Fairy', `The other fades ${pct(1 - LINK.fairy)} slower, and its attacks set off dust without an order`], ['Raven', `When the other acts, the Raven's ring comes back ${s(LINK.raven)} sooner`], ['Dragon', 'Gives nothing']] },
     ],
   },
   {
@@ -197,8 +215,8 @@ const SUMMONER: Group[] = [
     sign: 'pack',
     cols: 2,
     cards: [
-      { name: 'Rally', ...packCast, moves: ['Push'], does: 'Every familiar out acts now. Each empty slot throws a gem instead.', stats: [['Cost', `${LIFE_RALLY * 100}% life per familiar`], ['Gem', `${GEM_DMG} damage`]] },
-      { name: 'Intercept', ...packCast, moves: ['Pull'], does: 'Your familiars stand in front of you for the next direct hit. They take part of its damage, and none of its effects reach you.', stats: [['Blocks', `Half the hit, up to ${INTERCEPT_CAP.v}`], ['Lasts', `Up to ${s(INTERCEPT_MS)}, less at lower power`]] },
+      { name: 'Rally', ...packCast, moves: ['Push'], does: 'Orders all your familiars at once. Each empty familiar slot throws a gem instead.', stats: [['Cost', `${LIFE_RALLY * 100}% life per familiar`], ['Gem', `${GEM_DMG} damage`]] },
+      { name: 'Intercept', ...packCast, moves: ['Pull'], does: 'Your familiars take the next direct hit for you. They lose life, and you take no damage or effects from it. In 2v2, move your hand to your teammate\'s side of the camera before you pull to protect them instead.', stats: [['Blocks', 'All of the next direct hit and its effects'], ['Lasts', `Up to ${s(INTERCEPT_MS)}, less at lower power`]] },
     ],
   },
 ]
@@ -211,38 +229,37 @@ const rune = (id: EnchanterId, cards: Omit<Card, 'signs' | 'color'>[]): Group =>
 const PUSH: Move[] = ['Push']
 const PULL: Move[] = ['Pull']
 const ENCHANTER: Group[] = [
-  rune('blight', [
-    { name: 'Blight', moves: PUSH, does: 'Poisons them and halves their healing.', stats: [['Damage', `${ENCH.BLIGHT_HIT}`], ['Poison', `${ENCH.BLIGHT_TICK * ENCH.BLIGHT_TICKS} over ${s(ENCH.BLIGHT_MS)}`], ['Healing cut', pct(1 - ENCH.BLIGHT_HEAL)]] },
-    { name: 'Siphon', moves: PULL, does: 'Your hits heal you for part of their damage.', stats: [['Heals', `${pct(ENCH.SIPHON_PCT)} of damage dealt`], ['Lasts', s(ENCH.SIPHON_MS)]] },
+  rune('fury', [
+    { name: 'Ember Rune', moves: PUSH, does: 'Plants a rune that makes your attacks hit harder. It also does the most damage when you set it off.', stats: [['Attack', `+${ENCH.PLANT_EMBER} damage`], ['Set off', `${ENCH.FURY_DMG} damage`], ['Rune HP', `${ENCH.SIGIL_HP}`]] },
+    { name: 'Fuse Ember', moves: PULL, does: 'Adds this rune to your newest one instead of planting it. It attacks just like planting does, and you keep all your runes. It adds HP, but it still counts as one rune, and it has half its usual effect when you set it off.', stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
   ]),
-  rune('ward', [
-    { name: 'Expose', moves: PUSH, does: 'They take more damage from everything.', stats: [['Damage', `${ENCH.EXPOSE_HIT}`], ['Damage taken', `+${pct(ENCH.EXPOSE_MULT - 1)}`], ['Lasts', s(ENCH.EXPOSE_MS)]] },
-    { name: 'Aegis', moves: PULL, does: 'A shield that soaks the hits you take, then fires them back at the foe.', stats: [['Lasts', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} damage`], ['Again after', s(ENCH.AEGIS_MS + ENCH.AEGIS_CD)]] },
+  rune('blight', [
+    { name: 'Thorn Rune', moves: PUSH, does: 'Plants a rune that makes your attacks poison your opponent and cut their healing. The poison is stronger when you set the rune off. If you Shatter three or more runes and one is Thorn, it knocks away the spell your opponent is preparing instead of poisoning them.', stats: [['Attack', `${ENCH.PLANT_THORN} poison`], ['Set off', `${ENCH.BLIGHT_DMG} damage, ${ENCH.BLIGHT_POISON} poison`], ['Healing cut', pct(1 - ENCH.BLIGHT_HEAL)], ['Rune HP', `${ENCH.SIGIL_HP}`]] },
+    { name: 'Fuse Thorn', moves: PULL, does: 'Adds this rune to your newest one instead of planting it. It attacks just like planting does, and you keep all your runes. It adds HP, but it still counts as one rune, and it has half its usual effect when you set it off.', stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
   ]),
   rune('time', [
-    { name: 'Doom', moves: PUSH, does: 'A skull that dooms them. They take the hit unless they cast a strong spell before time runs out.', stats: [['Damage', `${ENCH.DOOM_DMG}`], ['Time to answer', s(ENCH.DOOM_MS)], ['Lifted by', `A cast at ${pct(DOOM_LIFT)}+ power`]] },
-    { name: 'Hasten', moves: PULL, does: 'Moves every timer and poison on them forward at once.', stats: [['Skips', s(ENCH.HASTEN_MS)]] },
-  ]),
-  rune('fury', [
-    { name: 'Hex Bomb', moves: PUSH, does: 'Plants a bomb that pops when its time runs out. Every hit you land first makes it bigger. If they parry the pop, it hits you.', stats: [['Damage', `${ENCH.BOMB_HIT}`], ['Bomb', `${ENCH.BOMB_BASE}, +${ENCH.BOMB_PER_HIT} per hit`], ['Pops after', s(ENCH.BOMB_MS)]] },
-    { name: 'Blood Rage', moves: PULL, does: 'Pay health to hit harder.', stats: [['Cost', `${ENCH.RAGE_COST} HP`], ['Damage', `+${pct(ENCH.RAGE_MULT - 1)}`], ['Lasts', s(ENCH.RAGE_MS)]] },
+    { name: 'Vein Rune', moves: PUSH, does: 'Plants a rune that heals you each time your attack lands. When you set it off, it heals you for part of all the damage your runes do together.', stats: [['Attack', `Heals ${ENCH.PLANT_VEIN}`], ['Set off', `${ENCH.SIPHON_DMG} damage, heals ${pct(ENCH.SIPHON_PCT)} of the total`], ['Rune HP', `${ENCH.SIGIL_HP}`]] },
+    { name: 'Fuse Vein', moves: PULL, does: 'Adds this rune to your newest one instead of planting it. It attacks just like planting does, and you keep all your runes. It adds HP, but it still counts as one rune, and it has half its usual effect when you set it off.', stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
   ]),
   rune('veil', [
-    { name: 'Jinx', moves: PUSH, does: 'Weakens all their hits and drains the charge they hold.', stats: [['Damage', `${ENCH.JINX_HIT}`], ['Their hits', `-${pct(1 - ENCH.JINX_CUT)}`], ['Charge drained', pct(ENCH.JINX_DRAIN)], ['Lasts', s(ENCH.JINX_MS)]] },
-    { name: 'Shroud', moves: PULL, does: 'Hides your health, charges and drawings from them.', stats: [['Lasts', s(ENCH.SHROUD_MS)]] },
+    { name: 'Echo Rune', moves: PUSH, does: "Plants a rune that makes your attack hit twice. When you set it off, it makes your other runes stronger and drains the power of your opponent's signs and Parry.", stats: [['Attack', `Second hit at ${pct(ENCH.PLANT_ECHO)}`], ['Set off', `${ENCH.VEIL_DMG} damage, all runes +${pct(ENCH.VEIL_AMP)}`], ['Drain', `${pips(ENCH.VEIL_DRAIN)} from every spell`], ['Rune HP', `${ENCH.SIGIL_HP}`]] },
+    { name: 'Fuse Echo', moves: PULL, does: 'Adds this rune to your newest one instead of planting it. It attacks just like planting does, and you keep all your runes. It adds HP, but it still counts as one rune, and it has half its usual effect when you set it off.', stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
+  ]),
+  rune('ward', [
+    { name: 'Facet', moves: PUSH, does: `Shields you and your runes until it has taken ${ENCH.AEGIS_BREAK} damage. At 4 pips, it stops the whole hit that breaks it, however big. With less power, part of that hit gets through.`, stats: [['Lasts', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} at full power`], ['Sends back', `Up to ${ENCH.AEGIS_MAX} if it doesn't break`]] },
+    { name: 'Temper', moves: PULL, does: 'Doubles the HP of all your runes, makes your attacks and your runes do more damage, and lets you have a fourth rune. It lasts until your runes are gone.', stats: [['Rune HP', `${ENCH.FORTIFY_MULT}×`], ['Damage', `+${pct(ENCH.TEMPER_AMP - 1)}`], ['Max runes', `${ENCH.SIGIL_MAX_FORTIFY}`]] },
   ]),
   rune('verdict', [
-    { name: 'Execute', moves: PUSH, does: 'A finisher that grows with every curse on them, and splashes onto their familiars.', stats: [['Damage', `${ENCH.EXEC_BASE}, +${ENCH.EXEC_PER_CURSE} per curse`], ['Curses', 'Blight, Expose, Jinx, a Hex Bomb, Doom'], ['Familiars', `${pct(ENCH.EXEC_PACK)} of it`]] },
-    { name: 'Purge', moves: PULL, does: 'Clears the curses on you and powers up your next hit.', stats: [['Next hit', `+${ENCH.PURGE_BASE}, +${ENCH.PURGE_PER_DEBUFF} per curse cleared`], ['Lasts', s(ENCH.PURGE_MS)]] },
-    { name: 'Detonate', shape: 'line', moves: ['Drop'], does: 'Sets off your Hex Bomb now, before they can time a parry.' },
+    { name: 'Shatter', shape: 'line', moves: PUSH, does: 'Sets off all your runes at once. The more runes you have, the more damage each one does. With no runes, it throws a small spark.', stats: [['With 1 to 4 runes', ENCH.CHAIN_MULT.map((x) => `${x}×`).join(', ')], ['Most damage', `${ENCH.SHATTER_MAX}`], ['With no runes', `${ENCH.SPARK_DMG}`]] },
+    { name: 'Chip', shape: 'line', moves: ['Drop', 'Lift'], does: "Sets off one rune and keeps the others. Drop your hand for your oldest rune, or lift it for your newest. It gets the damage bonus for every rune you have out, so the bonus drops with each Chip.", stats: [['Drop', 'Oldest rune'], ['Lift', 'Newest rune']], steps: ENCH.CHIP_COST },
   ]),
   {
-    name: 'Curses',
+    name: 'Rune chains',
     color: '#e8e6f0',
-    cols: 2,
+    cols: 1,
     cards: [
-      { name: 'Push or pull', color: ENCHANTER_CHARGES.veil.color, signs: ['FIVE'], moves: ['Push', 'Pull'], does: 'Each rune has two spells. Push it at the foe for damage and a curse, or pull it back for a buff on you.', stats: [['Curses', 'Count toward Execute'], ['Their clean parry', 'Shakes off one curse']] },
-      { name: 'Their familiars', color: ENCHANTER_CHARGES.blight.color, glyph: 'fade', does: 'While you have a curse on them, their familiars fade faster.', stats: [['Fading', `${ENCH.CURSE_PACK_FADE}× faster`]] },
+      { name: 'Every rune attacks', color: ENCHANTER_CHARGES.veil.color, signs: ['FIVE'], moves: ['Push', 'Pull'], does: 'Each time you plant or fuse a rune, you attack with all the runes you have. Your newest rune has its full effect, and the effects of older ones get weaker, so the order you plant them in matters.', stats: [['Attack', `${ENCH.PLANT_CHIP} damage plus effects`], ['Newest rune', 'Full effect, shown biggest'], ['Each older one', 'Half of the one after it']] },
+      { name: 'Your chain', color: ENCHANTER_CHARGES.veil.color, signs: ['ward'], does: "Only your oldest rune takes damage when you get hit. One hit can't break more than one rune, however big it is. If your chain is full, planting another rune makes you lose the oldest.", stats: [['Max runes', `${ENCH.SIGIL_MAX} (${ENCH.SIGIL_MAX_FORTIFY} with Temper)`], ['Rune HP', `${ENCH.SIGIL_HP}`]] },
     ],
   },
 ]
@@ -253,7 +270,7 @@ const DEFENSE: Group[] = [
     name: 'Parry',
     cols: 3,
     cards: [
-      { name: 'Parry', signs: ['FIVE', 'FIVE'], moves: ['Push'], does: 'Push both open hands at the camera just before a spell hits. It flies back at whoever threw it. Every class can parry.', stats: [['Light', `Last ${PARRY_WINDOWS.light} ms`], ['Heavy', `Last ${PARRY_WINDOWS.heavy} ms`], ['Signature', `Last ${PARRY_WINDOWS.signature} ms`], ['Spells landing together', 'One push catches them all']] },
+      { name: 'Parry', signs: ['FIVE', 'FIVE'], moves: ['Push'], does: 'Push both open hands at the camera just before a spell hits. It flies back at whoever threw it. Every class can parry.', stats: [['Light', `Last ${PARRY_WINDOWS.light} ms`], ['Heavy', `Last ${PARRY_WINDOWS.heavy} ms`], ['Signature', `Last ${PARRY_WINDOWS.signature} ms`], ['Combo', `Last ${PARRY_WINDOWS.combo} ms`], ['Spells landing together', 'One push catches them all']] },
       { name: 'Parry costs', tile: 'Cost', glyph: 'power', does: 'Parrying drops whatever you were casting. Each push, hit or miss, lowers your parry power: a weak parry sends less back and lets the rest hit you.', stats: [['Miss', `Staggered ${s(PARRY_MISS_MS)}`], ['Sent back again', 'Half power, then it breaks']], steps: 1 },
       { name: 'The ring', glyph: 'ring', does: 'In Training, the tutorial and 2v2, a ring closes in on your side as a spell flies at you. When it turns white, push.' },
     ],
@@ -264,7 +281,7 @@ const DEFENSE: Group[] = [
     cards: [
       { name: 'Elementalist', color: CLASS_META.elementalist.color, signs: ['F'], does: 'Defends with the parry alone, and every parry also deals the damage back. Frozen Prison, Earthquake and Thunderbolt stop their casts.' },
       { name: 'Summoner', color: CLASS_META.summoner.color, signs: ['golem'], does: "Familiars defend too. The Golem's stone softens the next hit, and Intercept has the pack block the next hit's effects.", stats: [['Golem stone', `-${STONE_BLOCK} damage`], ['Intercept', `Up to ${s(INTERCEPT_MS)}`]] },
-      { name: 'Enchanter', color: CLASS_META.enchanter.color, signs: ['ward'], does: 'Aegis soaks the hits you take and fires them back. Purge clears the curses on you.', stats: [['Aegis', `${s(ENCH.AEGIS_MS)}, breaks at ${ENCH.AEGIS_BREAK}`]] },
+      { name: 'Runesmith', color: CLASS_META.enchanter.color, signs: ['ward'], does: 'Facet protects your HP and your Runes. Temper doubles the HP of your Runes, makes them hit harder and lets you have a fourth one.', stats: [['Facet', `${s(ENCH.AEGIS_MS)}, breaks at ${ENCH.AEGIS_BREAK}`], ['One big hit', 'Stopped at 4 pips']] },
     ],
   },
   {
@@ -272,7 +289,7 @@ const DEFENSE: Group[] = [
     cols: 2,
     cards: [
       { name: 'Against a Summoner', tile: 'A Summoner', color: CLASS_META.summoner.color, signs: ['dragon'], does: "Parrying their attacks shakes off Fairy dust and starts a Wolf's bites over. Hitting the Summoner wears all their familiars down." },
-      { name: 'Against an Enchanter', tile: 'An Enchanter', color: CLASS_META.enchanter.color, signs: ['blight'], does: 'A clean parry of any Enchanter spell shakes off one curse: Expose first, then Blight, then Jinx. Lift Doom with a strong cast, and parry a Hex Bomb as it pops.' },
+      { name: 'Against a Runesmith', tile: 'A Runesmith', color: CLASS_META.enchanter.color, signs: ['blight'], does: 'Attack them to shatter their front Rune before their chain grows. Save a clean parry for a big Shatter to send the whole blast back. If they have three runes and one is Thorn, a Shatter can knock away your spell, so long drawings are risky.' },
     ],
   },
 ]
@@ -318,10 +335,6 @@ const STATUSES: Group[] = [
       status('dust', 'Dusted', "The Summoner's next hit does more and heals them.", [], ['The number on the icon is how much dust', 'Parry any of their attacks to clear it']),
       status('fog', 'Fogged', 'Your attacks miss.', [], ['The number on the icon is the damage it can still block']),
       status('blight', 'Blighted', 'Poisoned, and your healing is cut.', [['Healing cut', pct(1 - ENCH.BLIGHT_HEAL)], ['Lasts', s(ENCH.BLIGHT_MS)]]),
-      status('exposed', 'Exposed', 'Every hit you take does more damage.', [['Lasts', s(ENCH.EXPOSE_MS)]], [PCT, ONE]),
-      status('jinx', 'Jinxed', 'Your hits do less.', [['Your hits', `-${pct(1 - ENCH.JINX_CUT)}`], ['Lasts', s(ENCH.JINX_MS)]]),
-      status('doom', 'Doomed', 'Take a hit when time runs out.', [['Damage', `${ENCH.DOOM_DMG}`], ['Lift it', `Throw a spell at ${pct(DOOM_LIFT)}+ power`]]),
-      status('hexBomb', 'Hex Bomb', 'Goes off when its time is up. Each hit you take makes it bigger.', [['Pops after', s(ENCH.BOMB_MS)]], ['The number on the icon is its damage']),
       ...(MAGIC_ON ? [status('noHeal', 'No healing', "You can't heal, and an Aegis stores nothing.", [], ['A Heal clears it but heals nothing'])] : []),
     ],
   },
@@ -330,10 +343,7 @@ const STATUSES: Group[] = [
     color: '#6be38a',
     cols: 4,
     cards: [
-      status('aegis', 'Aegis', 'Soaks the hits you take, then fires them back.', [['Fires after', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} taken`]], ['The number on the icon is the damage it holds'], true),
-      status('shroud', 'Shrouded', "They can't see your charge, drawing, statuses or HP.", [['Lasts', s(ENCH.SHROUD_MS)]], [], true),
-      status('siphon', 'Siphon', 'Your hits heal you.', [['Heals', `${pct(ENCH.SIPHON_PCT)} of damage dealt`], ['Lasts', s(ENCH.SIPHON_MS)]], [], true),
-      status('rage', 'Blood Rage', 'Your hits do more.', [['Damage', `+${pct(ENCH.RAGE_MULT - 1)}`], ['Lasts', s(ENCH.RAGE_MS)]], [], true),
+      status('aegis', 'Aegis', 'Soaks the hits you take, then fires them back.', [['Fires after', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} at full power`]], ['The number on the icon is the damage it holds'], true),
       ...(MAGIC_ON
         ? [
             status('regen', 'Regenerating', 'Heals you every 0.5 s.', [], ['The heal numbers show each tick', ...(COUNTERS_ON ? ['An Unholy counterspell ends it'] : [])], true),
@@ -349,7 +359,7 @@ const cats = (): Cat[] => [
   { id: 'basics', name: 'Basics', color: '#ffd24d', pic: '/hands/asl-five.png', groups: basics() },
   { id: 'elementalist', name: 'Elementalist', color: CLASS_META.elementalist.color, pic: CLASS_META.elementalist.sign, groups: ELEMENTALIST },
   { id: 'summoner', name: 'Summoner', color: CLASS_META.summoner.color, pic: CLASS_META.summoner.sign, groups: SUMMONER },
-  { id: 'enchanter', name: 'Enchanter', color: CLASS_META.enchanter.color, pic: CLASS_META.enchanter.sign, groups: ENCHANTER },
+  { id: 'enchanter', name: 'Runesmith', color: CLASS_META.enchanter.color, pic: CLASS_META.enchanter.sign, groups: ENCHANTER },
   { id: 'defense', name: 'Defense', color: '#8fd8ff', pic: '/hands/sign-fist.png', groups: DEFENSE },
   { id: 'status', name: 'Statuses', color: '#ff8aa0', pic: '/asl/E.png', groups: STATUSES },
 ]
@@ -405,10 +415,48 @@ const Art = ({ c, trace }: { c: Card; trace?: boolean }) =>
 const payers = (c: Card) => (c.signs && c.signs.length > 2 ? c.signs.slice(1) : c.signs)
 /** What a spell costs, on the fight's own power chips: the quarters around the edge that it uses up. */
 const Cost = ({ c, pips }: { c: Card; pips: number }) => (
-  <span className="tm-cost" role="img" aria-label={c.steps ? `Costs ${POWER_STEP * 100 * c.steps}% power` : 'Full power'}>
+  <span className="tm-cost" role="img" aria-label={c.steps ? `Costs ${pipText(c.steps)}` : 'Full power'}>
     {payers(c)?.map((l) => <PowerChip key={l} sign={signImg(l)} name={signLabel(l)} color={chargeInfo(l).color} pips={pips} />) ?? <PowerChip name="Parry" color="#e8f2ff" pips={pips} />}
   </span>
 )
+
+/** Where the element map puts each element and combo, in % of its box. Fire mixes with all four, so it's in the middle;
+ *  the other two pairs are the top and bottom edges. */
+const MAP_EL: Record<string, [number, number]> = { W: [14, 13], L: [86, 13], I: [14, 87], E: [86, 87], F: [50, 50] }
+const MAP_COMBO: Record<string, [x: number, y: number, name: string]> = {
+  storm: [50, 11, 'Storm'], steam: [31, 31, 'Steam'], plasma: [69, 31, 'Plasma'], thermal: [30, 69, 'Thermal'], magma: [70, 69, 'Magma'], glacier: [50, 88, 'Glacier'],
+}
+const comboId = (c: Card) => Object.keys(MAP_COMBO).find((k) => COMBO_SHAPE[k] === c.shape)
+const spot = ([x, y]: readonly [number, number, ...unknown[]]) => ({ left: `${x}%`, top: `${y}%` })
+
+/** The combos as a map: five elements, with a line and a button for each pair that mixes. */
+const ComboMap = memo(function ComboMap({ cards, on, onPick }: { cards: Card[]; on?: string; onPick: (name: string) => void }) {
+  return (
+    <div className="tm-map">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+        {cards.map((c) => {
+          const [a, b] = payers(c)!.map((l) => MAP_EL[l])
+          return <line key={c.name} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={c.color} />
+        })}
+      </svg>
+      {Object.entries(MAP_EL).map(([l, at]) => (
+        <span key={l} className="tm-el" style={{ ...vars({ '--c': ELEMENTS[l].color }), ...spot(at) }}>
+          <Hand src={picOf(l)} />
+          {ELEMENTS[l].name}
+        </span>
+      ))}
+      {cards.map((c) => {
+        const at = MAP_COMBO[comboId(c)!]
+        return (
+          <button key={c.name} className={`tm-combo ${on === c.name ? 'on' : ''}`} style={{ ...vars({ '--c': c.color! }), ...spot(at) }} aria-pressed={on === c.name} aria-label={`${c.name}: ${payers(c)!.map((l) => ELEMENTS[l].name).join(' and ')}`} onClick={() => onPick(c.name)}>
+            <Shape shape={c.shape!} />
+            {at[2]}
+          </button>
+        )
+      })}
+    </div>
+  )
+})
 
 // ---- The page ----------------------------------------------------------------------------------
 const Tile = memo(function Tile({ c, color, corner, move, on, onPick }: { c: Card; color: string; corner: boolean; move?: string; on: boolean; onPick: (name: string) => void }) {
@@ -483,7 +531,7 @@ const Detail = memo(function Detail({ c, color }: { c: Card; color: string }) {
             <div>
               <dt>Power</dt>
               <dd>
-                -{POWER_STEP * 100 * c.steps}%{c.signs && c.signs.length > 2 ? ' of both elements' : ''} <Cost c={c} pips={c.steps} />
+                {pips(c.steps)}{c.signs && c.signs.length > 2 ? ' of both elements' : ''} <Cost c={c} pips={c.steps} />
               </dd>
             </div>
           )}
@@ -577,8 +625,9 @@ const Book = memo(function Book({ onLeave, inMatch }: { onLeave: () => void; inM
                 {g.sign && <Hand src={picOf(g.sign)} label={signLabel(g.sign)} />}
                 {g.name}
               </h3>
+              {g.map && <ComboMap cards={g.cards.filter(comboId)} on={wide ? c.name : undefined} onPick={pick} />}
               <div className={`tm-grid c${g.cols}`}>
-                {g.cards.map((x) => (
+                {(g.map ? g.cards.filter((x) => !comboId(x)) : g.cards).map((x) => (
                   <Tile key={x.name} c={x} color={groupColor(g)} corner={!g.sign || (x.signs?.length ?? 0) > 1} on={wide && x === c} move={new Set(g.cards.map((y) => y.moves?.[0])).size > 1 && g.sign ? x.moves?.[0] : undefined} onPick={pick} />
                 ))}
               </div>

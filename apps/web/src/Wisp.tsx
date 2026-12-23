@@ -6,8 +6,8 @@ export type Spot = 'hp-me' | 'hp-foe' | 'power'
 
 const SWALLOW_MS = 180 // the words shrink into the wisp (the .wisp-words transition), then the next ones grow out of it
 
-/** A new `stepKey`: it swallows the old words, then spits out the new ones. */
-export function Wisp({ at, color, children, foot, stepKey }: { at?: Spot; color: string; children: ReactNode; foot: ReactNode; stepKey: string }) {
+/** `quiet`: faded, so you watch the fight behind it. A new `stepKey`: it swallows the old words, then spits out the new ones. */
+export function Wisp({ at, color, children, foot, stepKey, quiet }: { quiet?: boolean; at?: Spot; color: string; children: ReactNode; foot: ReactNode; stepKey: string }) {
   const [gone, setGone] = useState(false)
   const shown = useRef<{ key: string; words: ReactNode }>({ key: stepKey, words: null })
   // While swallowing, the old words stay on screen; otherwise the live ones (a miss line can change mid-step).
@@ -32,7 +32,7 @@ export function Wisp({ at, color, children, foot, stepKey }: { at?: Spot; color:
     return () => void delete document.documentElement.dataset.point
   }, [at])
   return (
-    <div className={`wisp-layer ${gone ? 'gone' : 'spit'}`} style={{ '--el': color } as React.CSSProperties}>
+    <div className={`wisp-layer ${gone ? 'gone' : 'spit'} ${quiet ? 'quiet' : ''}`} style={{ '--el': color } as React.CSSProperties}>
       <div className="wisp" aria-hidden="true">
         <i className="wisp-glow" />
         <i className="wisp-head">

@@ -9,7 +9,7 @@ import { BadFrameGuard, LandmarkSmoother } from './smoothing'
 import { Spellbook } from './Spellbook'
 import { SettingsSections } from './SettingRows'
 import { loadEnchanterShapeModel, loadShapeModel, loadSummonShapeModel, readStroke, shapeFeatures, type Pt } from './shapes'
-import { BEATS, COMBO, COMBOS_ON, COUNTER, COUNTERS_ON, ELEMENTS, elementOn, chargeInfo, QUICK, isValidSpell, shapesFor, signsFor, COMBO_SHAPE, COMBO_MIX, elementOfSign } from './spells'
+import { BEATS, COMBO, COMBOS_ON, COUNTER, COUNTERS_ON, ELEMENTS, elementOn, chargeInfo, QUICK, isValidSpell, shapesFor, signsFor, COMBO_SHAPE, COMBO_MIX, elementOfSign, isMixCounter } from './spells'
 import { BotsPage } from './BotsPage'
 import { BotArena, LEVELS, LEVEL_NAME, botId, botName, type Bot } from './bots'
 import { PlayMenu } from './PlayMenu'
@@ -22,18 +22,18 @@ import { HAND_ICONS, HAND_WORDS } from './statusIcons'
 import { StatusRow, canActState, useShake } from './effects'
 import { LOB_PULL_MS, lobDmg, LOB_MIN_MS, lobK, INTERRUPT_LOCK_MS, PARRY_WINDOW_MS, canLob, canSnap, type Fid } from './combat'
 import { TeamArena, type TeamSnapshot } from './team'
-import { ENCHANTER_CHARGES, PACK, SUMMON_CHARGES, isEnchanterCharge, type ClassId } from './classes'
+import { ENCHANTER_CHARGES, ENCHANTER_SHAPE, PACK, SUMMON_CHARGES, SUMMON_SHAPE, isEnchanterCharge, isFamiliar, type ClassId } from './classes'
 import { pencil, play, useFightSfx } from './sfx'
 import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, GAP_MS, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, loadOnlineClass, saveOnlineClass, DUMMY_POOL2_KEY, loadDummyTwo, saveDummyTwo, loadDummyAlly, saveDummyAlly, loadDummyPace, saveDummyPace, loadDummyClass, saveDummyClass, loadDummyAids, saveDummyAids, type DummyAids, type DummyPace as Pace } from './settings'
 import { PERF_FULL, PERF_ON, addPerf, perf, resetPerf } from './perfStats'
 import { drawArena2D } from './arena2d'
 import { BoltLayer, Impacts, ParryRings, PreBake, StatusFx, setLocalBoltClock } from './effects2d'
 import './fx2d.css'
-import { QUICK_CHAT } from './protocol'
-import { growth, handOpen, isDropDown, isLiftUp, isFist, isOpen, isPull, isPush, isUpPush, palmSample, splitHands, type PalmSample, type Wrist } from './handInput'
+import { QUICK_CHAT, type HandCmd } from './protocol'
+import { flick, growth, handOpen, isDropDown, isLiftUp, isFist, isOpen, isPull, isPush, isUpPush, palmSample, splitHands, type PalmSample, type Wrist } from './handInput'
 import { BOOK, GEAR, Icon } from './HomeCorner'
 import { DummyMenu } from './DummyMenu'
-import { ArmorBar, FoeFamiliars, ForfeitButton, LobbyScreen, OnlineNotice, PowerChips, QuickChat, SlowFill } from './SpellHud'
+import { ArmorBar, CoverPack, FoeFamiliars, ForfeitButton, LobbyScreen, OnlineNotice, PowerChips, QuickChat, SigilChain, SlowFill, TargetRim } from './SpellHud'
 
 const RESET = 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5'
 import { OnlineArena, setOnlineFlag, type LobbyInfo } from './online'
@@ -78,6 +78,7 @@ const CHARGE_PROB = 0.75 // letter model confidence needed to charge an element.
 // where it was last seen. Only a hand gone this long (out of frame, put down) ends it.
 const TWO_LOST_MS = 3000
 // Push to throw: a readied spell is thrown when the hand grows this much on screen within the window.
+const FLICK_GAP_MS = 700 // after a flick picks who leaves, the hand coming back doesn't pick again
 const PUSH_WINDOW_MS = 300
 const UI_TICK_MS = 25 // how often the fight is advanced and redrawn
 const PENCIL_FAST = 0.2 // drawing sound: this much fingertip travel per frame (palm units) is full volume
@@ -297,7 +298,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     if (kind === 'watch') return setDummyAttacks(false) // a try passed: the dummy stops, the last spell still lands
     // Dec 16: Summoner steps keep your pack from one step to the next (resetting here wiped the Wolf every step).
     if (kind === 'drain' || kind === 'refill') return dummy.current.drain(kind === 'drain')
-    dummy.current.bomb = kind === 'bomb' // Detonate's step: a Hex Bomb to set off
+    dummy.current.bomb = kind === 'bomb' // Shatter's step: a Hex Bomb to set off
     dummy.current.poison = kind === 'poison' // Hasten's step: the dummy stays poisoned, so there's a timer to speed up
     if (kind === 'summon' || kind === 'fresh' || kind === 'cancel' || kind === 'hit') {
       if (kind === 'fresh') {
@@ -483,13 +484,13 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     if (net) goOnline()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, on open (mode never changes: the page is keyed by it)
   // Aiming with the zone your signing hand is in. Two enemies: left zone the left one, right zone the right one.
-  // With a teammate, heals, buffs and Shroud: your signing hand's own side is you, the other side your teammate.
+  // With a teammate, heals, buffs, Shroud and Intercept: your signing hand's own side is you, the other side your teammate.
   // (Read from a ref: the camera loop keeps the closure of an earlier render.)
   const sidesRef = useRef<{ foes: Fid[]; allies: Fid[] }>({ foes: [], allies: [] })
   const zoneTarget = (z: Zone, el: string | null, shape: string): Fid | null => {
     if (!el) return null
     const { foes: fs, allies: al } = sidesRef.current
-    if ((el === 'A' && shape !== COUNTER) || shape === 'veil') {
+    if ((el === 'A' && shape !== COUNTER) || shape === 'veil' || (el === PACK && shape === 'aegis')) {
       if (!al.length) return null // no teammate: on you
       const own: Zone = drawHandRef.current === 'right' ? 'left' : 'right'
       return z === own ? 'player' : al[0]
@@ -498,7 +499,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     return z === 'left' ? 'enemy' : 'enemy2'
   }
   // ?debug: cast a spell without the camera (for testing online play with two tabs).
-  const debugCast = (el: string, shape: string) => {
+  const debugPick = useRef<'up' | 'down' | null>(null) // ?debug: flick this way before every call
+  const debugCast = (el: string, shape: string, pull = false, move?: HandCmd) => {
     const a = arena.current
     const intercept = el === 'pack' && shape === 'aegis' // a line, then Pull
     for (const l of signsFor(el)) a.sign(l)
@@ -506,7 +508,9 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       a.stroke(shapePoints(shape), 1)
       setTimeout(() => a.drew(intercept ? 'line' : shape), 300)
     }
-    setTimeout(() => (intercept ? a.packCmd?.('intercept') : a.push()), 700)
+    const pick = debugPick.current
+    if (pick) setTimeout(() => a.cmd(pick), 600)
+    setTimeout(() => (intercept ? a.cmd('intercept') : move ? a.cmd(move) : pull ? a.cmd('pull') : a.push()), pick ? 2200 : 700)
   }
 
   useEffect(() => {
@@ -552,6 +556,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           }
         }
         let overlayDirty = true
+        let flickAt = 0 // when you last picked who leaves
         const overlayRo = new ResizeObserver(() => (overlayDirty = true))
         overlayRo.observe(canvas)
         overlayRo.observe(video)
@@ -909,6 +914,53 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
                 ctx.restore()
               }
             }
+            // Dec 21: building a combo: "Combo" (then the combo's name) and two letter pips above the casting hand.
+            if (!dim && !view.over && myCharge && (myCharge === COMBO || myCharge in COMBO_MIX || isMixCounter(myCharge))) {
+              const mix = view.mix.player
+              const word = myCharge === COMBO ? 'Combo' : chargeInfo(myCharge).name
+              const fs = Math.round(Math.max(15, 0.03 * W))
+              const pr = fs * 0.62
+              ctx.save()
+              ctx.font = `${fs}px ${titleFont}`
+              const tw = ctx.measureText(word).width
+              const gap = fs * 0.35
+              const total = tw + gap + pr * 4 + gap * 0.6
+              const top = Math.min(...lm.map((p) => p.y)) * H - fs * 1.1
+              ctx.translate(((lm[0].x + lm[9].x) / 2) * W, Math.max(fs, top))
+              ctx.scale(-1, 1) // the canvas is mirrored on screen
+              ctx.textAlign = 'left'
+              ctx.textBaseline = 'middle'
+              ctx.lineJoin = 'round'
+              ctx.lineWidth = Math.max(3, 0.006 * W)
+              ctx.strokeStyle = '#000'
+              ctx.strokeText(word, -total / 2, 0)
+              ctx.fillStyle = myCharge === COMBO ? '#fff' : chargeInfo(myCharge).color
+              ctx.fillText(word, -total / 2, 0)
+              ctx.textAlign = 'center'
+              ctx.font = `${Math.round(pr * 1.15)}px ${titleFont}`
+              for (let i = 0; i < 2; i++) {
+                const x = -total / 2 + tw + gap + pr + i * (pr * 2 + gap * 0.6)
+                const e = mix[i]
+                ctx.beginPath()
+                ctx.arc(x, 0, pr, 0, 2 * Math.PI)
+                if (e) {
+                  ctx.fillStyle = chargeInfo(e).color
+                  ctx.fill()
+                  ctx.lineWidth = 2
+                  ctx.strokeStyle = '#000'
+                  ctx.stroke()
+                  ctx.fillStyle = '#0d0b19'
+                  ctx.fillText(e, x, pr * 0.08)
+                } else {
+                  ctx.setLineDash([4, 3])
+                  ctx.lineWidth = 2
+                  ctx.strokeStyle = 'rgba(255,255,255,0.6)'
+                  ctx.stroke()
+                  ctx.setLineDash([])
+                }
+              }
+              ctx.restore()
+            }
             // A parry just landed: "Parried", "Double parry" or "Destroyed" on the hand, where you're looking.
             const pf = parryFlash.current
             const flash = !dim && pf && now - pf.t < PARRY_FLASH_MS ? pf.text : null
@@ -1132,28 +1184,32 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           // server will count. Offline: from your own pull.
           const ringAt = pullAt === null ? null : arena.current.pullStart ? arena.current.pullStart() : pullAt
           const ringHeld = ringAt !== null ? now - ringAt : 0
-          // Pack (Summoner): its line is drawn and the hand is open, so one hand move now picks the command.
-          if (!parried && myReady?.el === PACK && sizes.length > 1 && !committed) {
-            const cmd = isPull(sizes) ? 'intercept' : isPush(sizes) ? 'rally' : null
+          // A class's own hand move on what it readied. Pack: Push = Rally, Pull = Intercept. Enchanter: Push = Curse,
+          // Pull = Buff, Drop and Lift (Spark) = Chip the oldest or newest rune. A familiar's call: Pull = its second mode (Push goes below).
+          if (!parried && myReady && sizes.length > 1 && !committed) {
+            const { el, shape } = myReady
+            let cmd: HandCmd | null = null
+            if (el === PACK) cmd = isPull(sizes) ? 'intercept' : isPush(sizes) ? 'rally' : null
+            else if (isEnchanterCharge(el)) {
+              const sinking = el === 'verdict' && sizes[sizes.length - 1].y - sizes[0].y >= 0.25 * sizes[0].l
+              cmd = el === 'verdict' && isDropDown(sizes) ? 'drop' : el === 'verdict' && flick(sizes) === 'up' ? 'up' : sinking ? null : isPull(sizes) ? 'pull' : isPush(sizes) ? 'push' : null
+            } else if (isFamiliar(el) && shape === SUMMON_SHAPE[el] && isPull(sizes)) cmd = 'pull'
             if (cmd) {
-              arena.current.packCmd?.(cmd)
-              release = { el: PACK, since: null, thrown: now }
-              predicted.current = null
-              holdLetter = null
-              sizes = []
-            }
-          }
-          // Enchanter: Push = Curse, Pull = Offensive Buff / Blood Rage, Drop (Verdict) = Detonate.
-          if (!parried && myReady && isEnchanterCharge(myReady.el) && sizes.length > 1 && !committed) {
-            const sinking = myReady.el === 'verdict' && sizes[sizes.length - 1].y - sizes[0].y >= 0.25 * sizes[0].l
-            const dir = myReady.el === 'verdict' && isDropDown(sizes) ? 'drop' : sinking ? null : isPull(sizes) ? 'pull' : isPush(sizes) ? 'push' : null
-            if (dir) {
               dropDot()
-              arena.current.enchCmd?.(dir)
-              release = { el: myReady.el, since: null, thrown: now }
+              // Pack's line is aimed at a foe for Rally; an Intercept goes to you or your teammate, by where the hand is now.
+              if (cmd === 'intercept' && aimOnRef.current) arena.current.aim?.(zoneTarget(lm ? (leftShare(lm) >= 0.5 ? 'left' : 'right') : zone, PACK, 'aegis'))
+              arena.current.cmd(cmd)
+              release = { el, since: null, thrown: now }
               predicted.current = null
               holdLetter = null
               sizes = []
+            } else if (view.leaving?.player && now - flickAt > FLICK_GAP_MS && !isPush(sizes)) {
+              const way = flick(sizes)
+              if (way) {
+                arena.current.cmd(way)
+                flickAt = now
+                sizes = []
+              }
             }
           }
           // A push with nothing readied releases a stored Aegis (combat.ts release).
@@ -1291,10 +1347,14 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             </span>
           ))}
       </div>
+      {/* Dec 21: the Runesmith's rune strip sits right under the bar. */}
+      {fxOn && <SigilChain sigils={fight.sigils?.[side]} fortified={fight.fortified?.[side]} shielded={(fight.aegisMs?.[side] ?? 0) > 0} side={teamOf(side) === 'player' ? 'you' : 'opp'} />}
       <div className="status-icons">{fxOn && <StatusRow view={fight} side={side} hand={side === 'player'} max={99} />}</div>
     </div>
     )
   }
+  /** The colours of foes' spells still flying at `fid` (TargetRim), as one stable string. */
+  const incoming = (fid: string) => [...new Set(fight.bolts.filter((b) => b.to === fid && b.kind === 'hit' && !b.landed && !b.parried && teamOf(b.by) !== teamOf(fid)).map((b) => b.color))].join(',')
   // Team modes.
   const tf = fight as TeamSnapshot
   // The setup countdown before an online fight (Nov 28): shown on your side, with your camera's state.
@@ -1345,12 +1405,28 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const zoneLabel = (z: Zone) => {
     if (!myR) return ''
     const t = zoneTarget(z, myR.el, myR.shape)
-    return t ? nameOf(t) : nameOf(myTarget ?? 'player')
+    const main = t ? nameOf(t) : nameOf(myTarget ?? 'player')
+    // Pack does two things from one drawing: a push attacks a foe, a pull protects you or your teammate.
+    const safe = myR.el === PACK && zoneTarget(z, PACK, 'aegis')
+    return safe ? (
+      <small>
+        Push: {main}
+        <br />
+        Pull: {nameOf(safe)}
+      </small>
+    ) : (
+      main
+    )
   }
   const signLeft = drawHand === 'right'
+  /** A teammate's pack protecting `id` (Intercept). Their own pack moves out of its own row instead. */
+  const coverOf = (id: Fid) => {
+    const by = isTeam && fight.fighters.find((f) => f.id !== id && fight.covering?.[f.id] === id && fight.familiars[f.id]?.length)
+    return by ? <CoverPack out={fight.familiars[by.id]} /> : null
+  }
   // Where your signing hand picks who a spell goes to (over your camera box).
   const aimZones =
-    isTeam && myR && fight.running && zoneTarget('left', myR.el, myR.shape) !== null ? (
+    isTeam && myR && fight.running && (zoneTarget('left', myR.el, myR.shape) !== null || (myR.el === PACK && allies.length > 0)) ? (
       <div className="aim-zones" style={{ '--aim': chargeInfo(myR.el).color, gridTemplateColumns: signLeft ? '1fr 2fr' : '2fr 1fr' } as React.CSSProperties}>
         {(['left', 'right'] as Zone[]).map((z) => (
           <div key={z} className={z === aimZone ? 'on' : ''}>
@@ -1399,7 +1475,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           <button onClick={() => { setStatus('Starting camera…'); setCamTry((n) => n + 1) }}>Try again</button>
         </div>
       ) : (
-        status && <p className="status side-status">{status}</p>
+        status && !fight.over && <p className="status side-status">{status}</p>
       )}
       {/* Every online match (Nov 27, Custom too Nov 28): a 20 s setup, on your own side (it's your camera it
           waits for, and its problems show here). Try a sign or a line meanwhile (white, counts for nothing);
@@ -1521,6 +1597,21 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
               </button>
             )),
           )}
+          {cls === 'summoner' && (['up', 'down', null] as const).map((p) => (
+            <button key={`pick ${p}`} className="small" onClick={() => (debugPick.current = p)}>
+              pick {p ?? 'none'}
+            </button>
+          ))}
+          {cls === 'enchanter' && (['drop', 'up'] as const).map((m) => (
+            <button key={m} className="small" onClick={() => debugCast('verdict', 'line', false, m)}>
+              chip {m === 'up' ? 'newest' : 'oldest'}
+            </button>
+          ))}
+          {cls !== 'elementalist' && Object.entries(cls === 'summoner' ? SUMMON_SHAPE : ENCHANTER_SHAPE).map(([el, shape]) => (
+            <button key={`${el} pull`} className="small" onClick={() => debugCast(el, shape, true)}>
+              {el} pull
+            </button>
+          ))}
         </section>
       )}
 
@@ -1533,6 +1624,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           {/* Spells, impacts and status glows: effects2d.tsx and classFx2d.tsx. */}
           {fxOn && <StatusFx side="player" view={fight} />}
           {fxOn && <Impacts side="player" bolts={isTeam ? fight.bolts.filter((b) => b.to === 'player') : fight.bolts} />}
+          {fxOn && <TargetRim colors={incoming('player')} />}
+          {coverOf('player')}
           {fxOn && parryTimer && <ParryRings side="player" bolts={isTeam ? fight.bolts.filter((b) => b.to === 'player') : fight.bolts} windowMs={PARRY_WINDOW_MS} />}
           <div className="camera">
             <video ref={videoRef} playsInline muted />
@@ -1553,7 +1646,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
                   Your damage <b>{fight.dealt.player}</b>
                 </span>
               )}
-              <PowerChips guarding={(fight.intercept?.player ?? 0) > 0} cls={cls} out={fight.familiars.player} power={fight.power?.player ?? {}} charging={fight.ready.player?.el ?? fight.charge.player ?? null} shape={fight.ready.player?.shape ?? null} />
+              <PowerChips guarding={fight.covering?.player === 'player'} cls={cls} out={fight.familiars.player} power={fight.power?.player ?? {}} over={fight.extra?.player} recharge={fight.marks?.filter((m) => m.kind === 'recharge' && m.on === 'player').pop()} leaving={fight.leaving?.player} charging={fight.ready.player?.el ?? fight.charge.player ?? null} mixing={fight.charge.player === COMBO && fight.mix.player.length === 1 ? fight.mix.player[0] : null} shape={fight.ready.player?.shape ?? null} />
             </div>
           )}
           {/* Fight controls, bottom left, with Your damage on top. Two at most (Dec 19): everything else is in the menu. */}
@@ -1592,9 +1685,13 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             <div key={id} className={`duel-side ${friend ? 'ally' : 'opp'}${paneClass(id)}`} ref={id === 'enemy' ? oppRef : undefined} data-fid={id} style={paneStyle(id)}>
               {fxOn && <StatusFx side={id} view={fight} />}
               {fxOn && <Impacts side={friend ? 'player' : 'enemy'} bolts={isTeam ? fight.bolts.filter((b) => b.to === id) : fight.bolts} />}
+              {fxOn && <TargetRim colors={incoming(id)} />}
               {/* Dec 18: their familiars sit where your chips sit on yours. */}
-              {fxOn && <FoeFamiliars out={fight.familiars[id]} guarding={(fight.intercept?.[id] ?? 0) > 0} />}
-              <div className="side-hud">{fighterHead(id, isTeam ? nameOf(id) : undefined)}</div>
+              {fxOn && <FoeFamiliars out={fight.familiars[id]} guarding={fight.covering?.[id] === id} />}
+              {coverOf(id)}
+              <div className="side-hud">
+                {fighterHead(id, isTeam ? nameOf(id) : undefined)}
+              </div>
             </div>
           )
         })}

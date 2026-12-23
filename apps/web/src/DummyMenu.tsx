@@ -8,7 +8,7 @@ import { ALL_DUMMY_SPELLS, CAST_PCT, GAP_MS, SPELL_PCT, type DummyAids, type Dum
 const CLASS_TILES: { id: ClassId; name: string; icon: ReactNode }[] = [
   { id: 'elementalist', name: 'Elementalist', icon: <path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z" /> },
   { id: 'summoner', name: 'Summoner', icon: <g><circle cx="6" cy="9" r="2.2" /><circle cx="10" cy="5" r="2.2" /><circle cx="14" cy="5" r="2.2" /><circle cx="18" cy="9" r="2.2" /><path d="M12 10c3 0 6 4 6 7 0 2-2 3-3.5 3-1.2 0-1.6-.8-2.5-.8s-1.3.8-2.5.8C8 20 6 19 6 17c0-3 3-7 6-7z" /></g> },
-  { id: 'enchanter', name: 'Enchanter', icon: <path d="M12 2l2.6 6.6L21 9.5l-5 4.5 1.5 7L12 17.3 6.5 21 8 14 3 9.5l6.4-.9z" /> },
+  { id: 'enchanter', name: 'Runesmith', icon: <path d="M12 2l2.6 6.6L21 9.5l-5 4.5 1.5 7L12 17.3 6.5 21 8 14 3 9.5l6.4-.9z" /> },
 ]
 
 export const DummyMenu = memo(function DummyMenu(props: {

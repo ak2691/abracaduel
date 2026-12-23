@@ -46,6 +46,15 @@ export function isLiftUp(buf: PalmSample[]) {
   if (buf.length < 2) return false
   return buf[0].y - buf[buf.length - 1].y >= 0.55 * buf[0].l
 }
+/** A quick flick straight up or down at the same distance: picks which familiar makes room for a call. */
+export function flick(buf: PalmSample[]): 'up' | 'down' | null {
+  if (buf.length < 2) return null
+  const even = 1 + (getPushGrowth() - 1) * DROP_LEVEL
+  const k = buf[buf.length - 1].s / buf[0].s
+  if (k >= even || k <= 1 / even) return null // coming closer or going back: a push or a pull on its way
+  const dy = (buf[buf.length - 1].y - buf[0].y) / buf[0].l
+  return dy >= 0.55 ? 'down' : dy <= -0.55 ? 'up' : null
+}
 /** A pull: a push backwards (the palm shrank by the same share, evenly). Starts a charge (combat.ts LOB_PULL_MS). */
 export function isPull(buf: PalmSample[]) {
   if (buf.length < 2) return false

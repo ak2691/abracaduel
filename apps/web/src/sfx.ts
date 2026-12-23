@@ -2,19 +2,60 @@
 // fight changes (new throws, landings, ticks, fizzles, the result) into sounds.
 import { useEffect, useRef } from 'react'
 import type { CombatView, Side } from './combat'
+import type { Bolt, Mark } from './combatTypes'
 
+/** Signs with their own sound: Summoner familiars and Pack, Runesmith runes, Bulwark (ward) and Spark (verdict). */
+const OWN = ['wolf', 'dragon', 'golem', 'fairy', 'raven', 'pack', 'blight', 'time', 'fury', 'veil', 'ward', 'verdict'] as const
+const FAMS = ['wolf', 'dragon', 'golem', 'fairy', 'raven'] as const
+const RUNES = ['blight', 'time', 'fury', 'veil'] as const
 const NAMES = [
   'ui_click', 'ui_back', 'letter', 'lockin', 'match_start', 'countdown_tick', 'fizzle_tone', 'fizzle_poof',
-  'counter_cast', 'counter_hit', 'counter_miss', 'interrupt', 'hurt', 'heavy_layer', 'heartbeat', 'win', 'lose',
+  'counter_cast', 'counter_hit', 'counter_miss', 'interrupt', 'hurt', 'heartbeat', 'win', 'lose',
   'burn_tick', 'chill_tick', 'mend_tick', 'static_tick', 'regen_tick',
   ...['F', 'I', 'W', 'E', 'L'].flatMap((e) => [`${e}_cast`, `${e}_travel`, `${e}_impact`]),
   'A_impact', 'F_impact2',
   'charge', 'charge_F', 'charge_I', 'charge_W', 'charge_E', 'charge_L', 'charge_A', // 'charge': C (a combo)
   'E_impact2', 'sig_F', 'sig_I', 'sig_L', 'sig_E', 'sig_W',
+  ...OWN.map((o) => `${o}_charge` as const),
+  ...FAMS.flatMap((f) => [`${f}_call`, `${f}_travel`, `${f}_hit`] as const),
+  'dragon_blast_travel', 'dragon_blast_hit', 'golem_up', 'golem_block', 'fairy_pop', 'raven_swoop', 'raven_cancel', 'raven_drain',
+  'pack_rally', 'pack_intercept', 'pack_guard', 'gem_travel', 'gem_hit', 'familiar_gone',
+  ...RUNES.flatMap((r) => [`${r}_plant`, `${r}_hit`] as const),
+  'rune_travel', 'rune_fuse', 'rune_broken', 'facet_up', 'facet_block', 'facet_broke', 'temper',
+  'spark_travel', 'spark_hit', 'shatter_cast', 'shatter_travel', 'shatter_hit',
 ] as const
 export type Sfx = (typeof NAMES)[number]
 /** Spells with no sounds of their own borrow an element's, pitched (Unholy: low and eerie). */
-const SOUND_OF: Record<string, [string, number]> = { U: ['I', 0.6], magma: ['F', 0.8], storm: ['L', 0.85], glacier: ['I', 0.6], twilight: ['W', 0.7], steam: ['W', 0.9], thermal: ['I', 0.9], plasma: ['L', 0.7], sunfire: ['F', 1.1], grave: ['I', 0.5], wolf: ['E', 1.3], dragon: ['F', 0.75], golem: ['E', 0.8], fairy: ['A', 1.3], raven: ['L', 1.2] }
+const SOUND_OF: Record<string, [string, number]> = { U: ['I', 0.6], magma: ['F', 0.8], storm: ['L', 0.85], glacier: ['I', 0.6], twilight: ['W', 0.7], steam: ['W', 0.9], thermal: ['I', 0.9], plasma: ['L', 0.7], sunfire: ['F', 1.1], grave: ['I', 0.5] }
+
+/** What a Summoner or Runesmith attack sounds like: played as it's sent and as it lands. Null for every other spell. */
+function ownSounds(b: Bolt): { cast?: Sfx; travel: Sfx; hit: Sfx | null } | null {
+  if (b.el === 'pack') return { travel: 'gem_travel', hit: 'gem_hit' }
+  if (b.el === 'dragon' && b.tier === 'signature') return { travel: 'dragon_blast_travel', hit: 'dragon_blast_hit' }
+  if (b.el === 'raven' && b.name !== 'Peck') return { travel: 'raven_swoop', hit: null } // what it did sounds instead (a mark)
+  const fam = FAMS.find((f) => f === b.el)
+  if (fam) return { travel: `${fam}_travel`, hit: `${fam}_hit` }
+  const rune = RUNES.find((r) => r === b.el)
+  if (rune) return { travel: 'rune_travel', hit: `${rune}_hit` }
+  if (b.name === 'Aegis burst') return { travel: 'spark_travel', hit: 'spark_hit' } // what a Facet stored, sent back
+  if (b.el !== 'verdict') return null
+  return b.tier === 'heavy' ? { cast: 'shatter_cast', travel: 'shatter_travel', hit: 'shatter_hit' } : { travel: 'spark_travel', hit: 'spark_hit' }
+}
+/** Things that happen to someone rather than fly at them. */
+const MARK_SOUND: Record<Exclude<Mark['kind'], 'recharge'>, Sfx> = { stone: 'golem_block', cancel: 'raven_cancel', drain: 'raven_drain', dust: 'fairy_pop', guard: 'pack_guard' }
+/** Commands and runes announce themselves with a float: the sound goes with it. */
+const RUNE_OF: Record<string, (typeof RUNES)[number]> = { Thorn: 'blight', Vein: 'time', Ember: 'fury', Echo: 'veil' }
+function floatSound(text: string): Sfx | null {
+  if (text === 'Rally!') return 'pack_rally'
+  if (text === 'Facet!') return 'facet_up'
+  if (text === 'Facet broke') return 'facet_broke'
+  if (text === 'Tempered!') return 'temper'
+  if (text.startsWith('Fused ')) return 'rune_fuse'
+  const [name, what] = text.split(' ')
+  const rune = RUNE_OF[name]
+  if (!rune) return null
+  return what === 'Rune' ? `${rune}_plant` : what === 'shattered!' ? 'rune_broken' : null
+}
 
 const VOL_KEY = 'sfx-volume'
 let ctx: AudioContext | null = null
@@ -225,6 +266,7 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
   const seen = useRef(new Set<number>()) // bolts we've started
   const landed = useRef(new Set<number>()) // counters whose result we've played
   const floats = useRef(new Set<number>())
+  const marks = useRef(new Set<number>())
   const prev = useRef<(CombatView & { running?: boolean }) | null>(null)
   const beat = useRef(0)
 
@@ -239,8 +281,9 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
 
     // Your sign and your shape locking in.
     if (v.charge[me] && v.charge[me] !== p?.charge[me]) {
+      const own = OWN.find((o) => o === v.charge[me])
       const [c, pitch] = SOUND_OF[v.charge[me]!] ?? [v.charge[me]!.slice(-1), 1]
-      play((c === 'C' ? 'charge' : `charge_${c}`) as Sfx, { vol: 0.6, pitch })
+      play(own ? `${own}_charge` : ((c === 'C' ? 'charge' : `charge_${c}`) as Sfx), { vol: 0.6, pitch })
     }
     if (v.ready[me] && !p?.ready[me]) play('lockin', { vol: 0.6 })
 
@@ -262,6 +305,12 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
           play('counter_cast', interrupt ? { vol: 0.5, pitch: 1.35 } : { vol: 0.8 })
           continue // result plays when it lands
         }
+        const own = ownSounds(b)
+        if (own) {
+          if (own.cast) play(own.cast, { vol: 0.7 })
+          play(own.travel, { vol: 0.5 })
+          continue
+        }
         const [base, low] = SOUND_OF[b.el] ?? [b.el.slice(-1), 1]
         const el = base as 'F' | 'I' | 'W' | 'E' | 'L' | 'A'
         const big = b.tier === 'signature'
@@ -276,6 +325,12 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
       // It lands: the impact plays now (not scheduled at the throw, so a parried or shattered spell stays silent).
       if (b.kind === 'hit' && b.landed && !landed.current.has(b.id)) {
         landed.current.add(b.id)
+        const own = ownSounds(b)
+        if (own) {
+          if (own.hit) play(own.hit, { vol: 1 })
+          if (own.hit && b.el !== 'fairy' && b.from !== me) play('hurt', { vol: 0.5 }) // dust and swoops aren't blows
+          continue
+        }
         const [base, low] = SOUND_OF[b.el] ?? [b.el.slice(-1), 1]
         const el = base as 'F' | 'I' | 'W' | 'E' | 'L'
         const big = b.tier === 'signature'
@@ -284,7 +339,6 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
         play(`${el}_impact`, { vol: 1, pitch })
         if (el === 'E') play('E_impact2', { vol: big ? 1 : 0.6 })
         if (el === 'F') play('F_impact2', { vol: 0.8 })
-        if (heavy || big) play('heavy_layer', { vol: big ? 0.9 : 0.6 })
         if (big && el !== 'F') play(`sig_${el}` as Sfx, { vol: 0.9 })
         if (b.from !== me && !b.iceAt) play('hurt', { vol: 0.5 })
       }
@@ -297,9 +351,8 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
           play('interrupt', { vol: 1 })
           impact(0.35)
         } else {
-          // Counterspell: a heavy shield clang over a long, deep boom.
+          // Counterspell: a heavy shield clang over a deep thump.
           play('counter_hit', { vol: 0.9 })
-          play('heavy_layer', { vol: 0.8 })
           impact(1)
         }
       }
@@ -309,6 +362,11 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
     for (const f of v.floats) {
       if (floats.current.has(f.id)) continue
       floats.current.add(f.id)
+      const said = floatSound(f.text)
+      if (said) {
+        play(said, { vol: 0.8 })
+        continue
+      }
       const n = Number(f.text)
       if (f.text === 'Destroyed!') {
         // The end of a parry chain: the spell shatters (a bright crack, a ringing clang, a puff of dust).
@@ -324,6 +382,27 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
       else if (n > 0 && v.regen[f.side]) play('regen_tick', { vol: 0.4 })
       else if (n > 0) play('mend_tick', { vol: 0.5 })
     }
+
+    for (const m of v.marks ?? []) {
+      if (marks.current.has(m.id)) continue
+      marks.current.add(m.id)
+      if (m.kind !== 'recharge') play(MARK_SOUND[m.kind], { vol: m.kind === 'drain' ? 0.5 : 0.8 })
+    }
+
+    // Familiars coming and going, the Golem's stone, Intercept, and a Facet soaking a hit. Only mid-fight: a new round clears the board.
+    if (p && v.running && p.running && !v.over && !p.over)
+      for (const s of ids) {
+        const was = p.familiars[s] ?? []
+        const is = v.familiars[s] ?? []
+        for (const f of is) {
+          const old = was.find((x) => x.id === f.id)
+          if (!old) play(`${f.id}_call`, { vol: 0.8 })
+          else if (f.id === 'golem' && f.stone && !old.stone) play('golem_up', { vol: 0.6 })
+        }
+        if (was.some((x) => !is.some((f) => f.id === x.id))) play('familiar_gone', { vol: 0.6 })
+        if ((v.intercept?.[s] ?? 0) > 0 && !((p.intercept?.[s] ?? 0) > 0)) play('pack_intercept', { vol: 0.8 })
+        if (v.aegisStored[s] > p.aegisStored[s]) play('facet_block', { vol: 0.8 })
+      }
 
     // Chill mark applied, static pulse starting.
     for (const s of ids) {
@@ -346,6 +425,10 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
       const live = new Set(v.bolts.map((b) => b.id))
       for (const id of seen.current) if (!live.has(id)) seen.current.delete(id)
       for (const id of landed.current) if (!live.has(id)) landed.current.delete(id)
+    }
+    if (marks.current.size > 300) {
+      const live = new Set(v.marks?.map((m) => m.id))
+      for (const id of marks.current) if (!live.has(id)) marks.current.delete(id)
     }
     if (floats.current.size > 300) {
       const live = new Set(v.floats.map((f) => f.id))

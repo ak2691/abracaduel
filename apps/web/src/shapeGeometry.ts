@@ -171,12 +171,20 @@ export function sunTips(points: Pt[]) {
   return n
 }
 
-/** Plasma's petals: trips out from the middle that turn back before the ball (must be 3). */
+/** Plasma's petals: trips out from the middle that turn back before the ball (must be 3). Dec 21: hands rarely put the
+ *  middle in the exact centre, so it looks for the petals from several spots near it and keeps the most it finds. */
 export function plasmaPetals(points: Pt[]) {
   const q = resample(points, 200)
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
   for (const v of q) [x0, x1, y0, y1] = [Math.min(x0, v.x), Math.max(x1, v.x), Math.min(y0, v.y), Math.max(y1, v.y)]
-  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2
+  const size = Math.max(x1 - x0, y1 - y0) / 2 || 1
+  let best = 0
+  for (const dx of [-0.2, -0.1, 0, 0.1, 0.2])
+    for (const dy of [-0.2, -0.1, 0, 0.1, 0.2]) best = Math.max(best, petalsFrom(q, (x0 + x1) / 2 + dx * size, (y0 + y1) / 2 + dy * size))
+  return best
+}
+const HUB = 0.17 // a petal is back at the middle inside this share of the ball's radius
+function petalsFrom(q: Pt[], cx: number, cy: number) {
   const r = q.map((v) => Math.hypot(v.x - cx, v.y - cy))
   const max = Math.max(...r) || 1
   let n = 0
@@ -187,15 +195,38 @@ export function plasmaPetals(points: Pt[]) {
     const v = r[i] / max
     const step = i ? Math.hypot(q[i].x - q[i - 1].x, q[i].y - q[i - 1].y) / max : 0
     if (!out) {
-      if (v > 0.2) [out, top, len] = [true, v, step]
+      if (v > HUB) [out, top, len] = [true, v, step]
     } else {
       top = Math.max(top, v)
       len += step
-      if (v < 0.2) {
+      if (v < HUB) {
         if (top > 0.25 && len < 3.5) n++
         out = false
       }
     }
+  }
+  return n
+}
+
+/** Steam's humps: the dents between them, all the way round the puff (must be 8: 3 on top, 1 each side, 3 below). */
+export function puffHumps(points: Pt[]) {
+  const M = 160
+  const K = 4 // how far either side a turn is measured, and how far apart two dents must be
+  let q = resample(points, M)
+  const at = (i: number) => q[(i + M) % M]
+  for (let s = 0; s < 4; s++) q = q.map((v, i) => ({ x: (at(i - 1).x + 2 * v.x + at(i + 1).x) / 4, y: (at(i - 1).y + 2 * v.y + at(i + 1).y) / 4 }))
+  let area = 0
+  for (let i = 0; i < M; i++) area += q[i].x * at(i + 1).y - at(i + 1).x * q[i].y
+  // A dent turns against the way the loop goes.
+  const dent = q.map((v, i) => {
+    const a = at(i - K), b = at(i + K)
+    return -Math.sign(area) * wrap(Math.atan2(b.y - v.y, b.x - v.x) - Math.atan2(v.y - a.y, v.x - a.x))
+  })
+  let n = 0
+  for (let i = 0; i < M; i++) {
+    let peak = dent[i] > -0.1
+    for (let d = 1; peak && d <= K; d++) if (dent[(i + d) % M] > dent[i] || dent[(i - d + M) % M] >= dent[i]) peak = false
+    if (peak) n++
   }
   return n
 }
@@ -237,7 +268,7 @@ function stormParts(points: Pt[]) {
 export function cloudBumps(points: Pt[]) {
   const { q, h, y0, bottom } = stormParts(points)
   if (bottom === y0 || bottom > y0 + 0.7 * h) return 0
-  const prom = 0.15 * (bottom - y0)
+  const prom = 0.12 * (bottom - y0)
   const below = bottom + 0.04 * h
   let bestStart = 0, bestLen = 0, curStart = -1
   for (let i = 0; i <= q.length; i++) {
@@ -253,7 +284,8 @@ export function cloudBumps(points: Pt[]) {
     const v = q[i]
     if (seekTop) {
       lo = Math.min(lo, v.y)
-      if (v.y > lo + prom) [n, seekTop, hi] = [n + 1, false, v.y]
+      // A top has to stand clear of the cloud's flat bottom: a tilted bottom line isn't a bump (Dec 21).
+      if (v.y > lo + prom) [n, seekTop, hi] = [n + (lo < bottom - 0.25 * (bottom - y0) ? 1 : 0), false, v.y]
     } else {
       hi = Math.max(hi, v.y)
       if (v.y < hi - prom) [seekTop, lo] = [true, v.y]
@@ -267,6 +299,10 @@ export function boltCorners(points: Pt[]) {
   if (bottom === y0 || bottom > y0 + 0.7 * h) return -1
   const below = bottom + 0.04 * h
   const s = simplify(q, 0.055 * Math.max(w, h))
+  // A little flick where the finger lands or lifts isn't a bolt line (Dec 21).
+  const flick = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y) < 0.09 * Math.max(w, h)
+  if (s.length > 3 && flick(s[0], s[1])) s.shift()
+  if (s.length > 3 && flick(s[s.length - 1], s[s.length - 2])) s.pop()
   let n = 0
   for (let i = 1; i < s.length - 1; i++) {
     const t = Math.abs(wrap(Math.atan2(s[i + 1].y - s[i].y, s[i + 1].x - s[i].x) - Math.atan2(s[i].y - s[i - 1].y, s[i].x - s[i - 1].x)))
@@ -275,7 +311,12 @@ export function boltCorners(points: Pt[]) {
   return n
 }
 
-export const stormShape = (points: Pt[]) => cloudBumps(points) === 4 && boltCorners(points) === 2
+/** Exactly 4 bumps and a 3-line bolt. Dec 21: also tried turned a little (7 degrees) either way, so a tilted Storm counts. */
+export const stormShape = (points: Pt[]) =>
+  [0, -0.12, 0.12].some((a) => {
+    const p = a ? points.map((v) => ({ x: v.x * Math.cos(a) - v.y * Math.sin(a), y: v.x * Math.sin(a) + v.y * Math.cos(a) })) : points
+    return cloudBumps(p) === 4 && boltCorners(p) === 2
+  })
 
 /** Doom's curved blade detector. */
 export function bladeCurve(points: Pt[]) {

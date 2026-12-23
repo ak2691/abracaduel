@@ -1,14 +1,14 @@
-"""Enchanter hand signs, built from REAL hands (the ASL letter datasets), not a drawn skeleton.
+"""Runesmith (internal id: enchanter) hand signs, built from REAL tracked hands (ASL letter datasets).
 
-Classes:
-  blight   Fangs (Dec 16): index + middle hooked like a snake's fangs, thumb out; ring + pinky curled
-  ward     I Love You: thumb, index and pinky out, middle + ring folded (Dec 16: replaced the tripod pinch)
-  time     Mystic Ring: real F (thumb + index circle, middle/ring/pinky relaxed up)
-  fury     Three Up: real W (index, middle, ring up) with looser variants: spread wider, thumb off the pinky, pinky not fully down
-  veil     E (Dec 16, was U + thumb): real E, fingertips curled down onto the thumb.
-           U + thumb (straight fingers) and the 5-finger Claw are near-misses now.
-  verdict  One: real D, or ASL 1 (D's index with the thumb across or beside the curled fingers, tips untouched); NOT L
-  none     explicit near-misses (horns, claw, U + thumb, L with thumb out, U with thumb in, V spread, fists, open 5, 4, O, C, B, I, Y) + transitions
+Classes (all palm facing the camera):
+  blight   Thorn — "Fangs": index + middle hooked forward like fangs with thumb clearly out to the side; ring + pinky curled
+  ward     Bulwark — "Shield": real Fist (ASL A/S/T/M/N closed fist)
+  time     Vein — "Drop": real F (thumb + index tips touching in a small ring, other 3 fingers up)
+  fury     Ember — "Flame": real W (index, middle, ring up together, thumb holding pinky down) with loose variants
+  veil     Echo — "Fork": real V (index and middle up and spread apart)
+  verdict  Spark — "Gap": real L (index up, thumb out to the side, rest folded)
+  none     explicit near-misses (open 5, B flat palm, U pressed together, D/1 index without thumb,
+           E/O/C hollow/curled, 2-finger hook, claw, Y/I/R/K/P/G/H/Q) + transitions
 
 Coordinates: image-like (x right, y down, z negative toward the camera), true proportions, wrist at 0, palm = 1.
 """
@@ -16,66 +16,48 @@ Coordinates: image-like (x right, y down, z negative toward the camera), true pr
 import numpy as np
 
 import synth_none as sn
-import train_letters as tl
 from synth_summon_signs import FISTS, Maker, pools
 
 LABELS = ["blight", "ward", "time", "fury", "veil", "verdict", "none"]
-OTHER = FISTS + "BCHILOPQRUVY"  # includes L (wrong Verdict), U (wrong Veil), V, fists, B, O, C
+OTHER = "BCEGHIKOPQRUYDX"  # never includes W, F, V, L, or FISTS (A/S/T/M/N)
 
 
-class EnchanterMaker(Maker):
+class RunesmithMaker(Maker):
+    def _pick_any(self, g, letters: str):
+        avail = [c for c in letters if len(g.get(c, []))]
+        if not avail:
+            g = next(q for q in self.pools if any(len(q.get(c, [])) for c in letters))
+        return self.pick(g, letters)
+
     def fangs(self, g):
-        """Blight: Twin Hook with the thumb out to the side (snake fangs). Sometimes only partly out."""
-        p = self.twin_hook(g)
+        """Thorn (blight): 2-finger Fangs — index + middle hooked forward, thumb clearly out to the side (distinct from Echo V)."""
+        p = self.two_hook(g)
         q = p.copy()
         self.thumb_from(q, g, "L")
-        p[1:5] += (q[1:5] - p[1:5]) * (1.0 if self.rng.random() < 0.7 else self.rng.uniform(0.6, 1.0))
+        p[1:5] += (q[1:5] - p[1:5]) * (1.0 if self.rng.random() < 0.75 else self.rng.uniform(0.7, 1.0))
         return p
 
-    def real_e(self, g):
-        """Veil: real E, fingertips resting on the tucked thumb."""
-        if not len(g.get("E", [])):  # a signer without E: another signer's
-            g = next(q for q in self.pools if len(q.get("E", [])))
-        p = self.pick(g, "E")
-        return self.square_on(p) if self.rng.random() < 0.5 else p
-
-    def twin_hook(self, g):
-        """Blight: index + middle softly hooked forward like fangs, ring + pinky curled, thumb on side."""
+    def shield_fist(self, g):
+        """Bulwark (ward): real closed fist (ASL A, plus S/T/M/N natural fist variants)."""
         r = self.rng
-        p = self.pick(g, "UV")
-        axes = self.frame(p)
-        b1 = r.uniform(0.35, 0.75)
-        b2 = r.uniform(0.55, 1.05)
-        b3 = r.uniform(0.35, 0.85)
-        p[6:9] = self.finger(p, 5, r.uniform(-0.12, 0.04), (b1, b2, b3), axes)
-        p[10:13] = self.finger(p, 9, r.uniform(-0.02, 0.14), (b1 + r.normal(0, 0.08), b2 + r.normal(0, 0.08), b3), axes)
-        return self.view(self.square_on(p))
+        p = self._pick_any(g, "A" if r.random() < 0.65 else FISTS)
+        return self.square_on(p) if r.random() < 0.5 else p
 
-    def ily(self, g):
-        """Ward (Dec 16, was the tripod pinch): I Love You. A real Y (thumb and pinky out) with the same
-        signer's L index straight up; middle and ring stay folded."""
-        p = self.pick(g, "Y")
-        q = sn.align(self.pick(g, "L"), p)
-        p[5:9] = q[5:9]
-        return self.square_on(p) if self.rng.random() < 0.5 else p
-
-    def horns(self, g):
-        """Near-miss for Ward: I Love You with the thumb tucked in (index and pinky only)."""
-        p = self.ily(g)
-        self.thumb_from(p, g, "S")
-        return p
-
-    def mystic_ring(self, g):
-        """Time: real F (thumb + index circle, 3 fingers relaxed up)."""
-        p = self.pick(g, "F")
-        return self.square_on(p) if self.rng.random() < 0.5 else p
-
-    def three_up(self, g):
-        """Fury: real W (index, middle, ring up). Dec 16: real players' W wasn't read, so it also comes looser:
-        fingers spread wider, the thumb resting elsewhere (across the curled pinky, beside the palm), the pinky
-        not tucked all the way."""
+    def drop_ring(self, g):
+        """Vein (time): Drop — thumb & index tips touching in a small ring, other 3 fingers up (real F)."""
         r = self.rng
-        p = self.pick(g, "W")
+        p = self._pick_any(g, "F")
+        if r.random() < 0.3:  # slight natural spread on the 3 raised fingers
+            side = np.sign(p[17, 0] - p[9, 0]) or 1.0
+            e = r.uniform(0.03, 0.12)
+            for b, a in ((9, -e), (17, e)):
+                p[b + 1:b + 4] = sn.rot_z(p[b + 1:b + 4] - p[b], side * a) + p[b]
+        return self.square_on(p) if r.random() < 0.5 else p
+
+    def flame_w(self, g):
+        """Ember (fury): Flame — index, middle, ring up together, thumb holding pinky down (real W + looser variants)."""
+        r = self.rng
+        p = self._pick_any(g, "W")
         k = r.random()
         if k < 0.3:
             side = np.sign(p[17, 0] - p[5, 0]) or 1.0
@@ -85,60 +67,78 @@ class EnchanterMaker(Maker):
         elif k < 0.6:
             self.thumb_from(p, g, "SAE")
         elif k < 0.8:
-            q = self.pick(g, "B")
-            q = sn.align(q, p)
-            p[18:21] += (q[18:21] - p[18:21]) * r.uniform(0.1, 0.35)
+            q = sn.align(self._pick_any(g, "B"), p)
+            p[18:21] += (q[18:21] - p[18:21]) * r.uniform(0.1, 0.32)
         return self.square_on(p) if r.random() < 0.5 else p
+
+    def fork_v(self, g):
+        """Echo (veil): Fork — index and middle up and spread apart (real V)."""
+        r = self.rng
+        p = self._pick_any(g, "V")
+        if r.random() < 0.35:  # natural wider or tighter V spread (still clearly wider than U)
+            side = np.sign(p[9, 0] - p[5, 0]) or 1.0
+            e = r.uniform(-0.04, 0.12)
+            for b, a in ((5, -e), (9, e)):
+                p[b + 1:b + 4] = sn.rot_z(p[b + 1:b + 4] - p[b], side * a) + p[b]
+        return self.square_on(p) if r.random() < 0.5 else p
+
+    def gap_l(self, g):
+        """Spark (verdict): Gap — index finger up and thumb out to the side (real L)."""
+        r = self.rng
+        p = self._pick_any(g, "L")
+        if r.random() < 0.3:  # slight natural thumb angle variation (still clearly extended out)
+            side = np.sign(p[4, 0] - p[5, 0]) or -1.0
+            a = r.uniform(-0.14, 0.14)
+            p[2:5] = sn.rot_z(p[2:5] - p[1], side * a) + p[1]
+        return self.square_on(p) if r.random() < 0.5 else p
+
+    def two_hook(self, g):
+        """2-finger hook WITHOUT thumb out (near-miss for Thorn; also base pose for fangs)."""
+        r = self.rng
+        p = self._pick_any(g, "UV")
+        axes = self.frame(p)
+        b1, b2, b3 = r.uniform(0.35, 0.75), r.uniform(0.55, 1.05), r.uniform(0.35, 0.85)
+        p[6:9] = self.finger(p, 5, r.uniform(-0.10, 0.04), (b1, b2, b3), axes)
+        p[10:13] = self.finger(p, 9, r.uniform(-0.02, 0.12), (b1, b2, b3), axes)
+        return self.view(self.square_on(p))
 
     def two_thumb(self, g):
-        """Veil: real U (index + middle pressed together) with outstretched L thumb."""
-        p = self.pick(g, "U")
+        """Near-miss for Thorn/Echo: straight U/V fingers with thumb out (missing the fang hook)."""
+        p = self._pick_any(g, "U")
         self.thumb_from(p, g, "L")
         return self.square_on(p) if self.rng.random() < 0.5 else p
-
-    def one_up(self, g):
-        """Verdict: real D, or ASL 1 (Dec 16): D's index up with the thumb across or beside the curled fingers,
-        not touching their tips. Never L (thumb out)."""
-        r = self.rng
-        p = self.pick(g, "D")
-        k = r.random()
-        if k < 0.35:  # Dec 16: a full fist under the index, thumb wrapped over the curled fingers (real S / A / E)
-            src = sn.align(self.pick(g, "SAE" if k < 0.25 else "S"), p)
-            p[9:21] = src[9:21]
-            p[1:5] = src[1:5]
-        elif k < 0.7:
-            self.thumb_from(p, g, "SA")
-        return self.square_on(p) if r.random() < 0.5 else p
 
     def none_pose(self, g):
         r = self.rng
         k = r.random()
         if k < 0.18:
-            # Open 5 (strictly reserved for pen-up / none)
-            p = self.four(self.pick(g, "B"), g, r.uniform(0.08, 0.22))
+            # Open 5 (strictly reserved for pen-up / cast / parry)
+            p = self.four(self._pick_any(g, "B"), g, r.uniform(0.08, 0.22))
             self.thumb_from(p, g, "L")
             return self.square_on(p)
-        if k < 0.30:
-            # Explicit near-misses: L (thumb out, wrong Verdict) or U (thumb in, wrong Veil)
-            p = self.pick(g, "LU")
+        if k < 0.32:
+            # Explicit near-misses: D (straight index without L thumb) or U (fingers together, wrong Echo)
+            p = self._pick_any(g, "DU")
             return self.square_on(p) if r.random() < 0.5 else p
-        if k < 0.42:
-            # 5-finger Claw and straight U + thumb (Dec 16): near Fangs, so they must not read as Blight
-            return self.make("wolf") if r.random() < 0.5 else self.two_thumb(g)
-        if k < 0.50:
-            # Horns: index + pinky with the thumb in (wrong Ward)
-            return self.square_on(self.horns(g))
-        if k < 0.58:
-            # 4 fingers spread (wrong Blight / Ward)
-            return self.four(self.pick(g, "B"), g, r.uniform(0.05, 0.20))
-        p = self.pick(g, OTHER)
+        if k < 0.44:
+            # Explicit near-misses: E/O/C (curled/hollow, wrong Bulwark fist & wrong Vein ring)
+            p = self._pick_any(g, "EOC")
+            return self.square_on(p) if r.random() < 0.5 else p
+        if k < 0.54:
+            # Explicit near-misses: B flat palm / 4 spread (wrong Ember W & wrong Bulwark)
+            return self.four(self._pick_any(g, "B"), g, r.uniform(0.02, 0.18))
+        if k < 0.68:
+            # Explicit near-misses for Thorn Fangs: 2-finger hook with thumb tucked, straight U+thumb, or 5-finger Claw
+            j = r.random()
+            return self.two_hook(g) if j < 0.34 else self.two_thumb(g) if j < 0.67 else self.make("wolf")
+        p = self._pick_any(g, OTHER)
         return self.square_on(p) if r.random() < 0.4 else p
 
 
 def dataset(held: bool, per: int, seed: int):
-    m = EnchanterMaker(pools(held), seed)
+    m = RunesmithMaker(pools(held), seed)
     r = m.rng
-    fns = [m.fangs, m.ily, m.mystic_ring, m.three_up, m.real_e, m.one_up, m.none_pose]
+    fns = [m.fangs, m.shield_fist, m.drop_ring, m.flame_w, m.fork_v, m.gap_l, m.none_pose]
     X, Y = [], []
     for idx, fn in enumerate(fns):
         n = per * 2 if idx == len(fns) - 1 else per

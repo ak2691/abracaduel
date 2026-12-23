@@ -15,7 +15,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { WebSocketServer, type WebSocket } from 'ws'
 import type { ClassId } from '../apps/web/src/classes.ts'
 import { Combat, MAX_HP, canLob, type CombatView, type Fid, type Side } from '../apps/web/src/combat.ts'
-import { CLASS_IDS, COUNTDOWNS, HEX_COUNTDOWNS, QUICK_CHAT, HP_MAX, HP_MIN, ROOM_MAX, TEAM_MAX, type ClientMsg, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
+import { CLASS_IDS, COUNTDOWNS, HAND_CMDS, HEX_COUNTDOWNS, QUICK_CHAT, HP_MAX, HP_MIN, ROOM_MAX, TEAM_MAX, type ClientMsg, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
 import { hideShrouded, idsFor, viewMapped } from '../apps/web/src/teamView.ts'
 import { readStroke, type Pt, type ShapeModel } from '../apps/web/src/shapes.ts'
 import { db, setupDatabase, startCleanup } from './db.ts'
@@ -1146,7 +1146,7 @@ function relay(room: Room, from: Seat, ev: OppEvent) {
 
 function onMessage(ws: WebSocket, msg: ClientMsg) {
   if (msg.t === 'hello') {
-    if (typeof msg.token === 'string' && msg.token.length >= 8 && msg.token.length <= 64) {
+    if (typeof msg.token === 'string' && msg.token.length >= 8 && msg.token.length <= 64 && !msg.token.startsWith('user:')) { // 'user:' seats belong to signed-in accounts: a guest can't claim one
       if (msg.cls && CLASS_IDS.includes(msg.cls)) clsOfWs.set(ws, msg.cls)
       onHello(ws, msg.token)
     }
@@ -1348,7 +1348,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
     case 'cmd': {
       // A class's own hand move on its readied spell (nothing readied for it: the fight ignores it).
       const c = msg.cmd
-      const res = c === 'rally' || c === 'intercept' ? room.combat.packCommand(side, c, now) : c === 'push' || c === 'pull' || c === 'drop' ? room.combat.enchanterCommand(side, c, now) : null
+      const res = HAND_CMDS.includes(c) ? room.combat.handCommand(side, c, now) : null
       if (res === 'ok') relay(room, seat, { kind: 'cast' })
       else if (res === 'static') relay(room, seat, { kind: 'cleared' })
       room.combat.update(now)

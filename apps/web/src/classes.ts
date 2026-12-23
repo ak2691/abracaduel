@@ -30,13 +30,13 @@ export const SUMMON_SIGN_DESC: Record<string, { name: string; img: string; cue: 
   fairy: { name: 'Tips-to-Thumb', img: '/hands/sign-tips.png', cue: 'Palm upright, all 4 fingertips touching your thumb' },
   raven: { name: 'L', img: '/hands/sign-l.png', cue: 'Index finger up, thumb out to the side, the rest folded' },
   pack: { name: 'V', img: '/hands/sign-v.png', cue: 'Index and middle fingers up in a V, the other two folded' },
-  // Dec 15: the Enchanter's own signs (ml/synth_enchanter_signs.py). Their ENCHANTER_CHARGES letters are only internal codes.
-  blight: { name: 'Fangs', img: '/hands/sign-fangs.png', cue: 'Index and middle fingers hooked forward like fangs, thumb out, ring and pinky curled' }, // Dec 16: snake fangs; Veil moved to E so the two don't overlap
-  ward: { name: 'I Love You', img: '/hands/sign-ily.png', cue: 'Thumb, index and pinky out, middle and ring folded down' }, // Dec 16: was the Pinch, too close to Blight and Veil
-  time: { name: 'F', img: '/asl/F.png', cue: 'Thumb and index in a circle, the other three fingers up' },
-  fury: { name: 'W', img: '/asl/W.png', cue: 'Index, middle and ring fingers straight up' },
-  veil: { name: 'E', img: '/asl/E.png', cue: 'Start with an open hand, then curl your fingertips down onto your tucked thumb' }, // Dec 16: was U Thumb
-  verdict: { name: 'One', img: '/hands/asl-one.png', cue: 'Index finger straight up, thumb held against the curled fingers' },
+  // Dec 21: Runesmith signs (ml/synth_enchanter_signs.py). Internal ids stay enchanter keys.
+  blight: { name: 'Fangs', img: '/hands/sign-fangs.png', cue: 'Index and middle fingers hooked forward like fangs, thumb out to the side, ring and pinky curled' },
+  ward: { name: 'Shield', img: '/hands/sign-fist.png', cue: 'Closed fist facing the camera' },
+  time: { name: 'Drop', img: '/asl/F.png', cue: 'Thumb and index tips touching in a small ring, the other three fingers up' },
+  fury: { name: 'Flame', img: '/asl/W.png', cue: 'Index, middle and ring fingers up together, thumb holding the pinky down' },
+  veil: { name: 'Fork', img: '/hands/sign-v.png', cue: 'Index and middle fingers up and spread apart in a V' },
+  verdict: { name: 'Gap', img: '/hands/sign-l.png', cue: 'Index finger up and thumb out to the side in an L' },
 }
 /** The picture of a sign: a Summoner charge's own hand, an Enchanter charge's ASL letter, or an ASL letter. */
 export const signImg = (sign: string) =>
@@ -56,13 +56,11 @@ const PACK_NAMES: Record<string, string> = { line: 'Rally', aegis: 'Intercept' }
 
 /** What a Summoner charge can cast: a familiar's call and an order (line), or pack commands. */
 export const summonShapes = (el: string): string[] =>
-  el === PACK ? [...PACK_SHAPES] : isFamiliar(el) ? ['line', SUMMON_SHAPE[el], ...(STANCE.on ? [STANCE_SHAPE] : [])] : []
-/** Dec 15: the stance flip is the familiar's sign + an H (already in the Summoner shape model: it was the Wand's heavy). */
-export const STANCE_SHAPE = 'h'
+  el === PACK ? [...PACK_SHAPES] : isFamiliar(el) ? ['line', SUMMON_SHAPE[el]] : []
 
 const ORDERS: Record<FamiliarId, string> = { wolf: 'Wolf bite', dragon: 'Dragon blast', golem: 'Golem stone', fairy: 'Fairy dust', raven: 'Raven strike' }
 export const summonName = (el: string, shape: string) =>
-  el === PACK ? (PACK_NAMES[shape] ?? 'Pack') : isFamiliar(el) ? (shape === 'line' ? ORDERS[el] : shape === STANCE_SHAPE ? `${SUMMON_CHARGES[el].name} stance` : SUMMON_CHARGES[el].name) : el
+  el === PACK ? (PACK_NAMES[shape] ?? 'Pack') : isFamiliar(el) ? (shape === 'line' ? ORDERS[el] : SUMMON_CHARGES[el].name) : el
 
 // ---- Numbers --------------------------------------------------------------------------------
 
@@ -71,8 +69,8 @@ export const PACK_FIRST_MS = 800 // first action after calling a familiar
 /** Each familiar acts on its own cadence (ms) instead of sharing one turn. */
 export const CADENCE_MS: Record<FamiliarId, number> = { wolf: 2500, dragon: 8000, golem: 3200, fairy: 3600, raven: 3400 }
 // Life is a familiar's HP and time left; strength is locked to its letter's power when called.
-export const CALL_COST = 1.5 // power a call takes, in 30% steps; it starts coming back only once the familiar is gone
-export const LIFE_DRAIN = 0.1 // per second (Dec 14: was 0.08, to pay for links)
+export const CALL_COST = 2 // power a call takes, in quarters (Dec 20: was 1.5); it starts coming back only once the familiar is gone
+export const LIFE_DRAIN = 0.105 // per second (Dec 21: was 0.115; pays the Summoner back for the weaker Raven Drain)
 /** Dec 16: a familiar out on its own fades this much slower (0.6 made the Summoner too strong in sims), so the first one isn't half gone by the time its partner
  *  arrives. With two out, the drain is unchanged. */
 export const ALONE_FADE = 0.75
@@ -97,7 +95,7 @@ export const DUST_MS = 8000
 export const DUST_DMG = 12 // extra damage per dust when a gem, ordered, or big hit sets it off
 export const DUST_HEAL = 12 // ...and this much healing for the Summoner
 export const PECK = 8
-export const PECK_DRAIN = 0.05 // off every power the target has, each second...
+export const PECK_DRAIN = { pips: 0.5 } // Dec 22, in pips: off every power the target has, over PECK_TICKS seconds (was 0.6)...
 export const PECK_TICKS = 3 // ...this many times (a new peck restarts it, never stacks)
 export const PECK_HEAL_MULT = 0.5 // healing is halved while Raven's drain is active (breaks Golem+Fairy mirrors)
 export const SWOOP_LOCK_MS = 750 // the Raven's strike: their cast is gone and they can't start another for this long
@@ -116,114 +114,154 @@ export const LINK = {
   pops: true, // ...and its attacks set off dust even when not ordered
   raven: 1600, // ms sooner the Raven's cancel comes back each time the partner acts
 }
-/** Stances (Dec 15, plans/classes.md): each familiar has a second way to behave. The flip drawing isn't chosen yet. */
+/** How long a recharged chip stays lit (App.css pip-gain runs as long). */
+export const RECHARGE_SHOW_MS = 1200
+
+/** Modes (plans/classes.md): push a familiar's call for its first mode ('a'), pull it for its second ('b'). It keeps
+ *  that mode until it leaves (Dec 20: no flipping while it's out). */
 export const STANCE = {
-  on: true,
-  flipCost: 0.15, // life a flip takes
-  guardBite: 13, // Wolf Guard: bites whoever hits you, at this, never stacking (on its cadence)
-  sprayDmg: 9, // Dragon Spray: a small breath on each cadence, no big blast
-  sprayMs: 2200,
-  rampartCost: 0.02, // Golem Rampart: life per point it blocks (22 a hit at most; what it can't pay for hits you)
-  mend: 5, // Fairy Mend: HP you get back on each of its turns (a full dust pop heals 36: Mend must stay the smaller)
-  drainMult: 1.8, // Raven Drain: no cancel, its drain this much stronger
+  guardBite: 14, // Wolf Guard: bites whoever hits you (0.8 s CD), triggers links
+  guardOrder: 16, // Wolf Guard: Order bites for flat 16
+  guardMs: 800, // Wolf Guard: counter-bite cooldown
+  guardLoss: 0, // Dec 21, Wolf Guard: share of the usual life it loses when you're hit (getting hit is its job)
+  guardRavenMs: 1500, // Wolf Guard: min gap between counter-bites advancing Raven's ring
+  sprayDmg: 4, // Dragon Spray: burn-focused breath (4 direct + 6 burn over 2 s)
+  sprayBurn: 6,
+  sprayMs: 2500,
+  sprayOrderDmg: 8, // Dragon Spray: Order fires a bigger burn burst (8 + 10 burn)
+  sprayOrderBurn: 10,
+  rampartBlock: 22, // Golem Rampart: the most it takes off each hit
+  rampartCost: 0.02, // ...life per point it blocks, twice what damage that gets through costs it
+  rampartThrow: 5, // Dec 21, the angry Golem: what its order throws for when it isn't angry (it never holds a stone)...
+  rampartAnger: 2, // ...plus this much for each point it has blocked since its last throw...
+  rampartMax: 60, // ...up to this much in all
+  fairyOrderDust: 2, // Fairy Dust: Order applies 2 dust (auto applies 1)
+  recharge: 0.5, // Fairy Recharge: pips each resting familiar gains on each of her turns (Dec 22: was 0.4 every 3.6 s)
+  rechargeMs: 4500, // ...and how often she takes one
+  over: 1, // ...up to this many quarters past full (an overcharged familiar is called with more life and strength)
+  drainMult: 1, // Raven Drain: passive peck stays 5%/s
+  cancelDmg: 12, // Raven Cancel: damage when it catches a cast (Dec 22: was 8, for the pecks' smaller drain)
+  // Dec 21: the Drain swoop does no damage and starts no peck drain (it did a peck's of both, so Cancel was never worth it).
+  // Dec 22: it was 19% off Parry and the held charge, plus 1.5 s Grounded; the owner found the Parry part odd next to pecks that drain everything.
+  drainSteps: 0.5, // Raven Drain ring swoop: half a pip off every spell they have, Parry included
+  drainDmg: 5, // ...and a little damage, half a peck's (owner, Dec 22: an order that does no damage never feels worth it)
 }
 export type Stance = 'a' | 'b'
 export const STANCE_NAME: Record<FamiliarId, [string, string]> = {
   wolf: ['Hunt', 'Guard'],
   golem: ['Wall', 'Rampart'],
-  fairy: ['Dust', 'Mend'],
+  fairy: ['Dust', 'Recharge'],
   raven: ['Cancel', 'Drain'],
   dragon: ['Blast', 'Spray'],
 }
 export const INTERCEPT_MS = 2400 // Intercept: next direct hit is absorbed by the pack instead of the wizard's HP
-export const INTERCEPT_CAP = { v: 20, share: 0.5 } // Dec 15: takes half of one hit, at most 20 (it wiped Enchanter hits whole) // Dec 15: the most of one hit the pack can take for you; the rest still hits (Execute was wiped whole)
-export const INTERCEPT_MULT = 1.5 // pack takes 1.5x life damage when intercepting (saves HP, risks your board)
+export const INTERCEPT_CAP = { v: Infinity, share: 1 } // Dec 21: blocks 100% of the hit + effects (0 HP taken); familiars absorb the hit's damage as life instead
+export const INTERCEPT_MULT = 1 // familiars take normal hit-loss instead of the wizard taking HP damage
 
-// ---- Enchanter (V3 tuned prototype: Push = Curse, Pull = Buff, Drop = Detonate) -------------
+// ---- Enchanter (Dec 21: Breakable Sigil Chains — Push = Plant / Aegis / Shatter, Pull = Fuse / Fortify, Drop / Lift = Chip oldest / newest) ----
+
+export type SigilId = 'fury' | 'blight' | 'time' | 'veil'
+export const SIGIL_IDS: readonly SigilId[] = ['fury', 'blight', 'time', 'veil']
+export const isSigilId = (el: string): el is SigilId => el === 'fury' || el === 'blight' || el === 'time' || el === 'veil'
 
 export const ENCHANTER_CHARGES: Record<EnchanterId, SummonCharge> = {
-  blight: { name: 'Blight', color: '#7be06b', letter: 'B', reads: ['B'] },
-  ward: { name: 'Ward', color: '#63d2ff', letter: 'A', reads: ['A'] },
-  time: { name: 'Time', color: '#ffd166', letter: 'O', reads: ['O'] },
-  fury: { name: 'Fury', color: '#ff5f6d', letter: 'F', reads: ['F'] },
-  veil: { name: 'Veil', color: '#b58cff', letter: 'V', reads: ['V'] },
-  verdict: { name: 'Verdict', color: '#ff8a3d', letter: 'U', reads: ['U'] },
+  blight: { name: 'Thorn', color: '#7be06b', letter: 'B', reads: ['B'] },
+  ward: { name: 'Bulwark', color: '#63d2ff', letter: 'A', reads: ['A'] },
+  time: { name: 'Vein', color: '#ffd166', letter: 'O', reads: ['O'] }, // keeps internal id 'time' for ML sign/shape models
+  fury: { name: 'Ember', color: '#ff5f6d', letter: 'F', reads: ['F'] },
+  veil: { name: 'Echo', color: '#b58cff', letter: 'V', reads: ['V'] },
+  verdict: { name: 'Spark', color: '#ff8a3d', letter: 'U', reads: ['U'] },
 }
 
 export const ENCHANTER_SHAPE: Record<EnchanterId, string> = {
-  blight: 'tri_down',
-  ward: 'arch',
-  time: 'fig8',
-  fury: 'spike_bolt',
-  veil: 'closed_moon',
-  verdict: 'pierced_diamond',
+  blight: 'thorn',
+  ward: 'bulwark',
+  time: 'vein',
+  fury: 'ember',
+  veil: 'uruz', // Dec 21: was bowtie, the Fairy's drawing
+  verdict: 'line', // Dec 21: fast, easy drawing — building/protecting the chain is the skill
 }
 
 export const isEnchanterCharge = (el: string): el is EnchanterId => el in ENCHANTER_SHAPE
 
-/** What an Enchanter charge can cast: its signature rune. Verdict also takes a line (Detonate). */
+/** What an Enchanter charge can cast: its signature rune (Spark uses a fast line for Shatter & Chip). */
 export const enchanterShapes = (el: string): string[] =>
-  isEnchanterCharge(el) ? (el === 'verdict' ? ['line', ENCHANTER_SHAPE[el]] : [ENCHANTER_SHAPE[el]]) : []
+  isEnchanterCharge(el) ? [ENCHANTER_SHAPE[el]] : []
 
-const ENCH_CURSE_NAME: Record<EnchanterId, string> = {
-  blight: 'Blight',
-  ward: 'Expose',
-  time: 'Doom',
-  fury: 'Hex Bomb',
-  veil: 'Jinx',
-  verdict: 'Execute',
+const ENCH_SPELL_NAME: Record<EnchanterId, string> = {
+  blight: 'Thorn Rune',
+  ward: 'Facet',
+  time: 'Vein Rune',
+  fury: 'Ember Rune',
+  veil: 'Echo Rune',
+  verdict: 'Shatter',
 }
 export const enchanterName = (el: string, shape: string) =>
-  isEnchanterCharge(el) ? (shape === 'line' ? 'Detonate' : ENCH_CURSE_NAME[el]) : el
+  isEnchanterCharge(el) ? (el === 'verdict' && shape === 'line' ? 'Shatter' : ENCH_SPELL_NAME[el]) : el
 
 export const ENCH = {
-  BLIGHT_HIT: 17,
-  BLIGHT_TICK: 1,
-  BLIGHT_TICKS: 20, // Dec 15: 20 poison over 10 s, and the curse lasts exactly as long (6 s was too short to stack for Execute)
-  BLIGHT_MS: 10000, // the curse (healing cut, counts for Execute)
-  BLIGHT_HEAL: 0.5, // healing on a Blighted foe is cut to this share
-  SIPHON_MS: 5000,
-  SIPHON_PCT: 0.35,
-  EXPOSE_HIT: 32,
-  EXPOSE_MS: 8000,
-  EXPOSE_MULT: 1.3,
-  AEGIS_MS: 5000,
+  // Sigil board & chain scaling
+  SIGIL_HP: 48,
+  SIGIL_MAX: 3, // 4 when Fortify is active
+  SIGIL_MAX_FORTIFY: 4,
+  FUSE_HP: 24, // Pull (Fuse) adds +24 HP to the newest sigil (Dec 22: was the oldest)
+  FUSE_MAX: 1, // max fuses per sigil (Dec 22: was 2; packing the newest rune beat ever using Spark)
+  FUSE_SET_OFF: 0.5, // Dec 22: a fused rune's share when set off (Shatter, Chip): at full, four fused tempered runes hit for 450 of 350 HP
+  SHATTER_MAX: 340, // Dec 22, owner: never a one-shot from full HP (350); a chain full of Ember reached 431
+  // Dec 22: every rune planted or fused attacks with the whole chain. The newest rune's effect is at full strength,
+  // and each one further back is at half of the one after it.
+  PLANT_CHIP: 7, // the attack itself, whatever the runes
+  FADE: 0.5,
+  PLANT_EMBER: 7, // extra damage
+  PLANT_THORN: 8, // poison, and healing halved for PLANT_THORN_MS
+  PLANT_THORN_MS: 4000,
+  PLANT_VEIN: 8, // healing, if the attack lands
+  PLANT_ECHO: 0.3, // a second hit with this much of the attack
+  PLANT_ECHO_MS: 500, // how far behind it lands
+  CHAIN_MULT: [1, 1.5, 1.95, 2.4] as readonly number[], // 1 / 2 / 3 / 4 sigils in chain
+  SPARK_DMG: 14, // Shatter on an empty board
+  // Per-sigil base damage & chain effects. Dec 22: damage cut by 40% (was 32, 18, 16, 18), now that planting does its share.
+  FURY_DMG: 19,
+  FURY_PACK: 0, // Shatter already hits familiars via normal LIFE_HIT
+  BLIGHT_DMG: 11,
+  BLIGHT_POISON: 20, // over 4 s (8 ticks of 2.5 -> 20 total)
+  BLIGHT_TICKS: 8,
+  BLIGHT_MS: 8000, // anti-heal duration
+  BLIGHT_HEAL: 0.5,
+  THORN_KNOCK: 3, // Dec 22: a Shatter of this many runes, Thorn among them, knocks away their spell instead of poisoning
+  SIPHON_DMG: 10,
+  SIPHON_PCT: 0.35, // heals 35% of the ENTIRE chain's dealt damage
+  VEIL_DMG: 11,
+  VEIL_AMP: 0.15, // Was 0.25, then 0.2 (Dec 21): too close to a must-have. +20% bonus damage to the ENTIRE chain
+  VEIL_DRAIN: 0.5, // in pips, off every enemy charge & Parry (Dec 21: was 1; Dec 22: was 0.6)
+  // Ward (Push = Aegis, Pull = Fortify)
+  AEGIS_MS: 4000,
   AEGIS_MAX: 10,
-  AEGIS_CD: 5000, // Dec 15: another Aegis only AEGIS_MS + this after the last cast (it was up all fight vs Summoners)
-  AEGIS_BREAK: 43, // taking this much breaks it (the Elementalist's Aegis uses the same 45)
-  DOOM_MS: 3000,
-  DOOM_DMG: 30,
-  HASTEN_MS: 2000, // Time Pull: advances all active timers and DoTs on the foe by 2 s
-  BOMB_HIT: 24,
-  BOMB_BASE: 8,
-  BOMB_PER_HIT: 8,
-  BOMB_MS: 5000,
-  RAGE_COST: 12,
-  RAGE_MS: 5000,
-  RAGE_MULT: 1.35,
-  JINX_HIT: 32,
-  JINX_CUT: 0.72,
-  JINX_MS: 3000, // Dec 15: Jinx lasts this long (was one hit, which a pack shrugged off)
-  JINX_DRAIN: 0.15, // share of the foe's held charge Jinx drains
-  SHROUD_MS: 5000, // Veil Pull: 5 s stealth (hides HP, charges, drawings)
-  CURSE_PACK_FADE: 1.9, // Universal rule: while cursed by an Enchanter, the foe's familiars fade 1.9x faster
-  EXEC_BASE: 12,
-  EXEC_PER_CURSE: 24,
-  EXEC_PACK: 0.6, // Execute also splashes this share of its damage onto active familiars
-  EXEC_TIMERS: 1, // Execute also counts a ticking Hex Bomb and Doom as curses (without using them up)
-  PURGE_BASE: 8, // Verdict Pull: cleanses debuffs on you and empowers your next direct hit
-  PURGE_PER_DEBUFF: 8,
-  PURGE_MS: 5000,
+  AEGIS_BREAK: 24, // scales with Ward power; no arbitrary cooldown
+  TEMPER_AMP: 1.5, // Dec 21: runes do this much more while tempered, planting too (Dec 22), so Temper pays before the fourth rune is down
+  CHIP_COST: 0.5, // Dec 21: Spark power a Chip takes, in quarters (a Shatter takes 1)
+  FORTIFY_MULT: 2, // doubles all planted sigils' HP and opens the 4th slot
+  // Anti-pack universal rule while Blighted (1 = normal fade)
+  CURSE_PACK_FADE: 1,
 } as const
+
+/** A planted Enchanter sigil as the screen sees it. */
+export interface SigilView {
+  id: SigilId
+  hp: number
+  hpMax: number
+  fuses: SigilId[] // extra runes fused into this sigil (Pull)
+}
 
 /** A familiar as the screen sees it. */
 export interface FamiliarView {
   id: FamiliarId
-  life: number // 0..1
+  life: number // 0..1 (up to 1.25 when called overcharged)
   strike: boolean // Raven: its strike is ready
   stone: boolean
   step: number // Wolf: how hard the next bite is (0..2)
   breath: number // Dragon: 0..1
+  anger?: number // Golem in Rampart: 0..1, how close its throw is to its strongest
   to?: string // who it attacks, when there is more than one foe
   b?: boolean // Dec 15: in its second stance (STANCE_NAME)
 }
@@ -232,5 +270,5 @@ export interface FamiliarView {
 export const CLASS_META: Record<ClassId, { name: string; color: string; sign: string }> = {
   elementalist: { name: 'Elementalist', color: '#ff8a4a', sign: '/asl/F.png' },
   summoner: { name: 'Summoner', color: '#9a86ff', sign: '/hands/sign-horns.png' },
-  enchanter: { name: 'Enchanter', color: '#7be06b', sign: '/hands/sign-ily.png' },
+  enchanter: { name: 'Runesmith', color: '#7be06b', sign: '/hands/sign-fangs.png' },
 }

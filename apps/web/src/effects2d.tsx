@@ -2,11 +2,11 @@
 // Spell impact visuals: an element projectile flies across, then the target's half gets an element effect.
 // Strength sets the size: light (line) < heavy (H, counter, heal) < signature.
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
-import { type Bolt, type CombatView, type Fid, type Side } from './combat'
-import { COMBO_CHARGES, COMBO_MIX, COUNTER, ELEMENTS, PUNCHES, QUICK, chargeInfo, isMixCounter, shapesFor } from './spells'
+import { TORN, type Bolt, type CombatView, type Fid, type Side } from './combat'
+import { COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, elementOn, COUNTER, ELEMENTS, PUNCHES, QUICK, chargeInfo, isMixCounter, shapesFor } from './spells'
 import { bake } from './raster'
 import { loadFxTextures } from './fxTextures'
-import { CLASS_LOOKS, ClassStatusFx, SelfFx, classArt, classImpact, fxColor } from './classFx2d'
+import { CLASS_LOOKS, ClassStatusFx, SelfFx, classArt, classImpact, fxColor, Flame, FxFilters } from './classFx2d'
 
 const COUNT = { light: 6, heavy: 14, signature: 30 }
 /** A combo's impact uses both of its elements' particles. */
@@ -151,10 +151,10 @@ type Stop = [number, string, number?]
 const stops = (s: Stop[]) => s.map(([o, c, a], k) => <stop key={k} offset={o} stopColor={c} stopOpacity={a ?? 1} />)
 
 /** What flies: drawn facing right (flipped for the enemy). Bigger for heavies and signatures.
- *  Dec 5 textured look: no outlines or flat cartoon shapes. Gradients for form, noise-warped edges for fire,
- *  smoke and energy (the `warp`/`fine` filters), a grain texture on solid things (rock, ice, bone, steel), and
- *  only hair-thin lines for detail. Edges fade, so it hides less of their drawing. */
-function projectileArt(b: Bolt): ReactElement | null {
+ *  Dec 21 look, halfway between painted and flat: every shape has a clean outline, and the texture stays inside it
+ *  (`paint` for fire, water and energy, `grain` for rock, ice, bone and steel). Gradients for form, thin lines for detail. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function projectileArt(b: Bolt): ReactElement | null {
   // Familiars and Enchanter spells have their own art (classFx2d.tsx).
   if (b.kind !== 'counter') {
     const own = classArt(b)
@@ -164,32 +164,16 @@ function projectileArt(b: Bolt): ReactElement | null {
   const sig = b.tier === 'signature'
   const id = `p${b.id}`
   const blur = `url(#${id}b)`
-  const warp = `url(#${id}w)` // noisy, licking edges (fire, smoke, mist)
-  const fine = `url(#${id}f)` // a smaller ripple (energy, water, wisps)
+  const warp = `url(#${id}w)` // a slow wave (trails, mist)
+  const fine = `url(#${id}f)` // a smaller wave (energy, water, wisps)
   const grain = `url(#${id}g)` // a speckled surface texture for solid things
+  const paint = `url(#${id}m)` // painted light and dark streaks inside a shape
   const trail = `url(#${id}t)`
   const g = (n: string | number) => `url(#${id}${n})`
   /** Shared filters plus the trail gradient. */
   const defs = (c: string, mid: string) => (
     <defs>
-      <filter id={`${id}b`} filterUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
-        <feGaussianBlur stdDeviation="3" />
-      </filter>
-      <filter id={`${id}w`} filterUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
-        <feTurbulence type="fractalNoise" baseFrequency="0.09 0.18" numOctaves="4" seed="3" />
-        <feDisplacementMap in="SourceGraphic" scale="14" xChannelSelector="R" yChannelSelector="G" />
-        <feGaussianBlur stdDeviation="0.5" />
-      </filter>
-      <filter id={`${id}f`} filterUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
-        <feTurbulence type="fractalNoise" baseFrequency="0.14 0.3" numOctaves="3" seed="8" />
-        <feDisplacementMap in="SourceGraphic" scale="8" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-      <filter id={`${id}g`} x="0" y="0" width="100%" height="100%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="5" result="n" />
-        <feColorMatrix in="n" values="0.5 0 0 0 0.62 0.5 0 0 0 0.62 0.5 0 0 0 0.62 0 0 0 0 1" result="m" />
-        <feBlend in="SourceGraphic" in2="m" mode="multiply" result="x" />
-        <feComposite in="x" in2="SourceGraphic" operator="in" />
-      </filter>
+      <FxFilters id={id} />
       <linearGradient id={`${id}t`} x1="0" x2="1">
         <stop offset="0" stopColor={c} stopOpacity="0" />
         <stop offset="1" stopColor={mid} stopOpacity="0.7" />
@@ -225,31 +209,19 @@ function projectileArt(b: Bolt): ReactElement | null {
       <>
         {defs('#ff3d1f', '#ffb13d')}
         <defs>
-          <radialGradient id={`${id}1`} cx="0.75" cy="0.5" r="0.6">{stops([[0, '#ffd06a'], [0.4, '#ff7a24'], [0.75, '#c8341a', 0.8], [1, '#5a1408', 0]])}</radialGradient>
           <linearGradient id={`${id}2`} x1="0.2" y1="0" x2="0.8" y2="1">{stops([[0, '#7a5034'], [0.5, '#3e2618'], [1, '#1a0e08']])}</linearGradient>
         </defs>
-        <g filter={warp}>
-          <path d="M0 50 Q30 18 70 20 L70 80 Q30 82 0 50 Z" fill={trail} opacity="0.6" />
-          <ellipse cx="66" cy="50" rx="34" ry="30" fill={g(1)} />
-        </g>
+        <Flame id={id} transform="translate(0 -23) scale(1.04 1.46)" />
         {wisps(['#ffb347', '#ff8a2a', '#ffd06a'])}
         <path d="M54 32 L72 22 L90 32 L94 54 L82 72 L60 74 L50 56 Z" fill={g(2)} filter={grain} />
         <path d="M62 34 L66 42 L60 50 L64 58 M74 44 L82 52 L80 62 M66 64 L72 58" fill="none" stroke="#ff8a2a" strokeWidth="2" opacity="0.6" filter={blur} />
         <path d="M62 34 L66 42 L60 50 L64 58 M74 44 L82 52 L80 62 M66 64 L72 58" fill="none" stroke="#ffd060" strokeWidth="0.5" strokeLinejoin="round" />
       </>
     ) : (
-      // Fireball: a noise-licked flame with its hot heart toward the front, thin wisps and embers behind.
+      // Fireball: a clean-edged flame with its hot heart toward the front, embers behind.
       <>
         {defs('#ff5a1f', '#ff7a2a')}
-        <defs>
-          <radialGradient id={`${id}1`} cx="0.72" cy="0.5" r="0.6">{stops([[0, '#fff4c8'], [0.18, '#ffd06a'], [0.45, '#ff8a2a'], [0.75, '#c8341a', 0.8], [1, '#5a1408', 0]])}</radialGradient>
-        </defs>
-        <g filter={warp}>
-          <path d="M2 50 Q30 34 70 32 Q96 34 96 50 Q96 66 70 68 Q30 66 2 50Z" fill={trail} opacity="0.8" />
-          <ellipse cx="66" cy="50" rx="30" ry="21" fill={g(1)} />
-        </g>
-        {wisps(['#ffb347', '#ff8a2a', '#ffd06a'])}
-        <ellipse cx="74" cy="49" rx="9" ry="6" fill="#fff6d8" opacity="0.7" filter={fine} />
+        <Flame id={id} />
         <g fill="#ffb347"><circle cx="18" cy="38" r="0.7" /><circle cx="10" cy="60" r="0.5" /><circle cx="30" cy="66" r="0.6" /><circle cx="26" cy="33" r="0.4" /></g>
       </>
     )
@@ -264,21 +236,21 @@ function projectileArt(b: Bolt): ReactElement | null {
         <path d="M0 50 Q26 32 58 36 L58 64 Q26 68 0 50 Z" fill={trail} opacity="0.6" filter={warp} />
         <g fill="#e0501a" filter={fine}><circle cx="14" cy="58" r="1.6" /><circle cx="26" cy="63" r="2.2" /><circle cx="38" cy="60" r="2.8" /><circle cx="22" cy="44" r="1.3" /></g>
         <g className="wobble" style={{ transformOrigin: '66px 50px' }}>
-          <path d="M44 50 Q44 26 66 24 Q90 24 92 48 Q94 72 70 76 Q54 78 48 66 Q38 66 44 50 Z" fill={g(1)} filter={fine} />
+          <path d="M44 50 Q44 26 66 24 Q90 24 92 48 Q94 72 70 76 Q54 78 48 66 Q38 66 44 50 Z" fill={g(1)} filter={paint} />
           <path d="M80 62 Q84 58 86 54 M60 70 Q66 70 70 68 M50 44 Q52 38 56 36" fill="none" stroke="#2a0802" strokeWidth="0.6" opacity="0.7" strokeLinecap="round" />
         </g>
       </>
     )
   else if (b.el === 'steam')
-    // Steam: a rolling, wispy cloud, pale on top and grey-blue underneath, its edges torn by noise.
+    // Steam: a rolling, wispy cloud, pale on top and grey-blue underneath, in clean round puffs.
     art = (
       <>
         {defs('#cfd8df', '#ffffff')}
         <defs>
-          <radialGradient id={`${id}1`} cx="0.4" cy="0.3" r="0.7">{stops([[0, '#ffffff', 0.95], [0.5, '#d4dee6', 0.85], [1, '#8a9aaa', 0]])}</radialGradient>
+          <radialGradient id={`${id}1`} cx="0.4" cy="0.3" r="0.7">{stops([[0, '#ffffff'], [0.55, '#dbe4ea'], [1, '#9fb0be']])}</radialGradient>
         </defs>
         <path d="M0 50 Q30 30 60 34 L60 66 Q30 70 0 50 Z" fill={trail} opacity="0.5" filter={warp} />
-        <g className="spin" filter={warp}>
+        <g className="spin" filter={paint} opacity="0.94">
           {[[36, 44, 13], [42, 58, 15], [60, 60, 17], [50, 36, 16], [66, 44, 18]].map(([x, y, r], k) => (
             <circle key={k} cx={x} cy={y} r={r} fill={g(1)} />
           ))}
@@ -296,7 +268,7 @@ function projectileArt(b: Bolt): ReactElement | null {
           <linearGradient id={`${id}2`} x1="0" y1="0" x2="0.4" y2="1">{stops([[0, '#e8f7ff'], [0.5, '#8ccbef'], [1, '#2d6f9e']])}</linearGradient>
         </defs>
         <path d="M0 50 Q30 26 62 32 L62 68 Q30 74 0 50 Z" fill={trail} opacity="0.5" filter={warp} />
-        <path d="M68 22 A28 28 0 0 0 68 78 Z" fill={g(1)} filter={warp} />
+        <path d="M68 22 A28 28 0 0 0 68 78 Z" fill={g(1)} filter={paint} />
         <path d="M68 22 A28 28 0 0 1 68 78 Z" fill={g(2)} filter={grain} />
         <path d="M74 30 L80 40 M76 60 L84 54" fill="none" stroke="#f4fbff" strokeWidth="0.4" opacity="0.8" />
         <path d="M68 22 L62 36 L72 48 L62 60 L70 78" fill="none" stroke="#3a2040" strokeWidth="0.6" strokeLinejoin="round" opacity="0.8" />
@@ -308,11 +280,11 @@ function projectileArt(b: Bolt): ReactElement | null {
       <>
         {defs('#e83dff', '#ff9cff')}
         <defs>
-          <radialGradient id={`${id}1`} cx="0.45" cy="0.42" r="0.55">{stops([[0, '#fff0ff'], [0.3, '#ff9cff'], [0.7, '#b02ad8'], [1, '#4a0a6a', 0]])}</radialGradient>
+          <radialGradient id={`${id}1`} cx="0.45" cy="0.42" r="0.55">{stops([[0, '#fff0ff'], [0.3, '#ff9cff'], [0.7, '#b02ad8'], [1, '#5a1080']])}</radialGradient>
         </defs>
         <path d="M0 50 Q30 30 60 36 L60 64 Q30 70 0 50 Z" fill={trail} opacity="0.6" filter={warp} />
         <circle cx="62" cy="50" r="30" fill="#e83dff" opacity="0.4" filter={blur} />
-        <circle cx="62" cy="50" r="24" fill={g(1)} filter={fine} />
+        <circle cx="62" cy="50" r="24" fill={g(1)} filter={paint} />
         <g className="spin" style={{ transformOrigin: '62px 50px' }} filter={fine}>
           <path d="M62 50 Q52 36 62 26 Q72 36 62 50 Q48 54 42 64 Q56 66 62 50 Q76 54 82 64 Q68 66 62 50" fill="none" stroke="#ffd6ff" strokeWidth="0.6" opacity="0.9" />
         </g>
@@ -324,7 +296,7 @@ function projectileArt(b: Bolt): ReactElement | null {
       <>
         {defs('#ffb81f', '#ffd866')}
         <defs>
-          <radialGradient id={`${id}1`} cx="0.5" cy="0.5" r="0.5">{stops([[0, '#fffbe8'], [0.35, '#ffd866'], [0.7, '#ff9a1a'], [1, '#c85a08', 0]])}</radialGradient>
+          <radialGradient id={`${id}1`} cx="0.5" cy="0.5" r="0.5">{stops([[0, '#fffbe8'], [0.35, '#ffd866'], [0.7, '#ff9a1a'], [1, '#d8640c']])}</radialGradient>
         </defs>
         <path d="M0 50 Q30 30 60 36 L60 64 Q30 70 0 50 Z" fill={trail} opacity="0.6" filter={warp} />
         <circle cx="64" cy="50" r="30" fill="#ffc83a" opacity="0.45" filter={blur} />
@@ -335,7 +307,7 @@ function projectileArt(b: Bolt): ReactElement | null {
             return <line key={k} x1={64 + 18 * Math.cos(a)} y1={50 + 18 * Math.sin(a)} x2={64 + r1 * Math.cos(a)} y2={50 + r1 * Math.sin(a)} strokeWidth={k % 2 ? 0.5 : 0.8} />
           })}
         </g>
-        <circle cx="64" cy="50" r="20" fill={g(1)} filter={warp} />
+        <circle cx="64" cy="50" r="18" fill={g(1)} filter={paint} />
       </>
     )
   else if (b.el === 'grave')
@@ -368,7 +340,7 @@ function projectileArt(b: Bolt): ReactElement | null {
         </defs>
         <path d="M0 50 Q30 30 60 36 L60 64 Q30 70 0 50 Z" fill={trail} opacity="0.6" filter={warp} />
         <circle cx="64" cy="50" r="30" fill="#a07ad8" opacity="0.4" filter={blur} />
-        <g className="spin" style={{ transformOrigin: '64px 50px' }} filter={fine}>
+        <g className="spin" style={{ transformOrigin: '64px 50px' }} filter={paint}>
           <circle cx="64" cy="50" r="24" fill={g(1)} />
           <path d="M64 26 A24 24 0 0 1 64 74 A12 12 0 0 1 64 50 A12 12 0 0 0 64 26 Z" fill={g(2)} />
           <circle cx="64" cy="50" r="24" fill="none" stroke="#f2ecfb" strokeWidth="0.4" opacity="0.7" />
@@ -446,7 +418,7 @@ function projectileArt(b: Bolt): ReactElement | null {
           <linearGradient id={`${id}1`} x1="0" y1="1" x2="0.4" y2="0">{stops([[0, '#0e2e6a'], [0.6, '#2f7bdc'], [1, '#bfe0fa']])}</linearGradient>
         </defs>
         <g className="upright">
-          <path d="M2 98 L2 70 Q10 40 34 26 Q62 8 84 20 Q98 30 90 46 Q84 34 70 36 Q56 40 60 56 Q66 72 98 74 L98 98 Z" fill={g(1)} filter={fine} />
+          <path d="M2 98 L2 70 Q10 40 34 26 Q62 8 84 20 Q98 30 90 46 Q84 34 70 36 Q56 40 60 56 Q66 72 98 74 L98 98 Z" fill={g(1)} filter={paint} />
           <g filter={fine} fill="none" stroke="#eef7ff" strokeLinecap="round">
             <path d="M36 30 Q60 14 82 22" strokeWidth="0.6" opacity="0.8" />
             <path d="M20 50 Q30 36 44 30" strokeWidth="0.4" opacity="0.6" />
@@ -463,7 +435,9 @@ function projectileArt(b: Bolt): ReactElement | null {
           <radialGradient id={`${id}1`} cx="0.4" cy="0.35" r="0.65">{stops([[0, '#cfe6ff'], [0.35, '#6aaaf6'], [0.75, '#2a6ad0'], [1, '#0e2e6a']])}</radialGradient>
         </defs>
         <path d="M0 50 Q30 32 60 38 L60 62 Q30 68 0 50 Z" fill={trail} opacity="0.5" filter={warp} />
-        <circle cx="64" cy="50" r="26" fill={g(1)} filter={fine} />
+        <path d="M64 25 Q40 28 8 45 Q24 47 32 50 Q22 54 16 60 Q42 70 64 75 Z" fill="#2a6ad0" filter={paint} />
+        <circle cx="64" cy="50" r="26" fill={g(1)} filter={paint} />
+        <path d="M42 54 Q52 47 62 53 Q74 60 87 52 M47 64 Q57 59 68 65" fill="none" stroke="#bfe0ff" strokeWidth="1" opacity="0.6" strokeLinecap="round" />
         <path d="M48 38 Q58 26 74 30" fill="none" stroke="#f0f8ff" strokeWidth="0.7" opacity="0.8" strokeLinecap="round" />
         <path d="M80 62 Q74 70 64 72" fill="none" stroke="#9fd0ff" strokeWidth="0.4" opacity="0.6" strokeLinecap="round" />
         {wisps(['#9fd0ff', '#5a9cf0', '#cfe6ff'])}
@@ -572,8 +546,9 @@ function projectileArt(b: Bolt): ReactElement | null {
     art = (
       <>
         {defs(b.color, '#fff')}
-        <circle cx="60" cy="50" r="26" fill={b.color} opacity="0.5" filter={warp} />
-        <circle cx="57" cy="47" r="12" fill={b.color} filter={fine} />
+        <circle cx="58" cy="50" r="24" fill={b.color} opacity="0.5" filter={blur} />
+        <path d="M58 20 Q63 45 88 50 Q63 55 58 80 Q53 55 28 50 Q53 45 58 20 Z" fill={b.color} filter={paint} />
+        <path d="M58 34 Q61 47 74 50 Q61 53 58 66 Q55 53 42 50 Q55 47 58 34 Z" fill="#fff" opacity="0.7" />
       </>
     )
   return (
@@ -638,11 +613,13 @@ async function bakeLayers(key: string, svg: SVGSVGElement, color: string): Promi
 }
 
 // Swoop is in the key: it matches Peck in everything else, and the two used to show the same cached picture.
-const lookKey = (b: Pick<Bolt, 'kind' | 'el' | 'tier' | 'shape' | 'color' | 'name'>) => `${b.kind}|${b.el}|${b.tier}|${b.shape ?? ''}|${b.color}|${b.name === 'Swoop' ? 'swoop' : ''}`
+// So are a Shatter's runes: every chain of 2 or more is the same colour, and showed the first one's crystals (Dec 21).
+const lookKey = (b: Pick<Bolt, 'kind' | 'el' | 'tier' | 'shape' | 'color' | 'name' | 'runes'>) => `${b.kind}|${b.el}|${b.tier}|${b.shape ?? ''}|${b.color}|${b.name === 'Swoop' ? 'swoop' : ''}|${b.runes?.join() ?? ''}`
 /** Every spell look a fight can throw (the same kind, tier and color rules as combat.ts). */
-function allLooks(): Bolt[] {
+// eslint-disable-next-line react-refresh/only-export-components
+export function allLooks(): Bolt[] {
   const out: Bolt[] = []
-  for (const el of [...Object.keys(ELEMENTS), ...Object.keys(COMBO_CHARGES)])
+  for (const el of [...Object.keys(ELEMENTS), ...Object.keys(COMBO_CHARGES)].filter((e) => elementOn(e) || e in COMBO_SHAPE)) // not what's switched off (Angelic, Unholy and their combos)
     for (const shape of [...shapesFor(el), COUNTER, QUICK]) {
       const self = (el === 'A' && shape !== COUNTER) || shape === 'veil'
       const kind: Bolt['kind'] = shape === COUNTER || shape === QUICK ? 'counter' : self ? 'heal' : 'hit'
@@ -699,6 +676,7 @@ function Projectile({ b }: { b: Bolt }) {
   if (layers)
     return (
       <div className="projectile baked" aria-hidden="true">
+        {b.trail?.map((c, k) => <i key={`t${k}`} className="rune-trail" style={{ background: c, '--k': 0.5 ** k, '--at': k } as Vars} />)}
         {layers.map((l, k) => l.url && <img key={k} src={l.url} className={l.cls} style={{ transformOrigin: l.origin }} alt="" />)}
       </div>
     )
@@ -822,9 +800,10 @@ function Impact({ b, landed = false }: { b: Bolt; landed?: boolean }) {
     const bolts = b.tier === 'light' ? 3 : b.tier === 'heavy' ? 5 : 0
     add('lflash', { '--d': d(), '--t': b.tier === 'heavy' ? '420ms' : '300ms' })
     for (let k = 0; k < bolts; k++) {
-      let x = 20 + r() * 60
+      const lo = k % 2 ? 82 : 3 // down the two sides, never through the middle
+      let x = lo + r() * 15
       const pts = [`${x},0`]
-      for (let y = 10; y <= 100; y += 10) pts.push(`${(x = Math.max(2, Math.min(98, x + (r() - 0.5) * 22)))},${y}`)
+      for (let y = 10; y <= 100; y += 10) pts.push(`${(x = Math.max(lo, Math.min(lo + 15, x + (r() - 0.5) * 14)))},${y}`)
       parts.push(
         <Strike key={parts.length} className="crack" pts={jag(pts, r)} style={{ '--d': d(k * 70), '--t': '420ms' } as Vars} />,
       )
@@ -870,22 +849,24 @@ function Impact({ b, landed = false }: { b: Bolt; landed?: boolean }) {
 }
 
 /** Ongoing effects on one half: silence greys it out, static crackles the edges, chill frosts them,
- *  burn flickers from below, regen pulses green, and a knock-off drops rubble. */
+ *  burn flickers from below, regen pulses green, and a knock-off drops rubble (a Thorn Shatter's rips crystal up and out). */
 export function StatusFx({ side, view }: { side: Fid; view: CombatView }) {
   const silenced = view.silenced[side]
   const knocks = view.knocked[side]
   const seenKnocks = useRef(knocks)
-  const [knockId, setKnockId] = useState<number | null>(null)
+  const [knock, setKnock] = useState<{ id: number; torn: boolean } | null>(null)
+  const torn = view.notes.filter((n) => n.side === side && !n.ok).pop()?.name === TORN
   useEffect(() => {
-    if (knocks > seenKnocks.current) setKnockId(knocks)
+    if (knocks > seenKnocks.current) setKnock({ id: knocks, torn })
     seenKnocks.current = knocks
-  }, [knocks])
+  }, [knocks, torn])
   // Stunned: a glowing edge only (Dec 5: the title and bar went; the status icons on the hand and name row say it).
   const r = rng(side === 'player' ? 7 : 13)
   const st = view.static[side]
   return (
     <div className="status-fx">
-      {view.burning[side] && <div className="st-burn" />}
+      {/* Thorn's poison ticks too, but it has its own drip (ClassStatusFx), not fire. */}
+      {view.burning[side] && !(view.hex?.[side]?.blight ?? 0) && <div className="st-burn" />}
       {view.regen[side] && <div className="st-regen" />}
       {view.chill[side] > 0 && <div className="st-chill" />}
       {view.shroud[side] > 0 && <div className="st-shroud" />}
@@ -893,7 +874,7 @@ export function StatusFx({ side, view }: { side: Fid; view: CombatView }) {
       {view.storm[side] && (
         <div className={`st-storm ${st}`}>
           {st === 'on' && (
-            <Strike pts={jag([`${20 + r() * 60},0`, `${30 + r() * 40},30`, `${20 + r() * 60},55`, `${30 + r() * 40},100`], r, 5)} />
+            [4, 84].map((lo) => <Strike key={lo} pts={jag([0, 30, 55, 100].map((y) => `${lo + r() * 12},${y}`), r, 3)} />) // down the sides: the middle is for drawing
           )}
         </div>
       )}
@@ -909,12 +890,12 @@ export function StatusFx({ side, view }: { side: Fid; view: CombatView }) {
         </div>
       )}
       {silenced > 0 && <div className="st-silence" />}
-      {knockId !== null && (
-        <div key={knockId} className="st-knock" onAnimationEnd={() => setKnockId(null)}>
+      {knock && (
+        <div key={knock.id} className={`st-knock${knock.torn ? ' torn' : ''}`} onAnimationEnd={(e) => e.target === e.currentTarget && setKnock(null)}>
           {Array.from({ length: 10 }, (_, i) => (
-            <i key={i} style={{ '--x': `${r() * 160}px`, '--rot': `${r() * 400 - 200}deg`, '--s': `${6 + r() * 10}px`, '--d': `${r() * 120}ms` } as Vars} />
+            <i key={i} style={{ '--x': knock.torn ? `${5 + i * 10}%` : `${r() * 160}px`, '--rot': `${r() * 400 - 200}deg`, '--s': `${6 + r() * 10}px`, '--d': `${r() * 120}ms` } as Vars} />
           ))}
-          <span>Knocked down!</span>
+          <span>{knock.torn ? TORN : 'Knocked down!'}</span>
         </div>
       )}
       <ClassStatusFx side={side} view={view} />
@@ -953,12 +934,13 @@ function signature(b: Bolt, r: () => number, parts: ReactElement[]) {
     )
     parts.push(<div key={k()} className="sig-dark" />)
     for (let n = 0; n < 3; n++) {
-      let x = 30 + r() * 40
+      const lo = n % 2 ? 80 : 4 // down the two sides, never through the middle
+      let x = lo + r() * 16
       const pts = [`${x},-2`]
       const forks: string[] = []
       for (let y = 7; y <= 100; y += 7) {
-        pts.push(`${(x = Math.max(10, Math.min(90, x + (r() - 0.5) * 26)))},${y}`)
-        if (n === 0 && r() < 0.3) forks.push(`${x},${y} ${x + (r() - 0.5) * 30},${y + 10 + r() * 10}`)
+        pts.push(`${(x = Math.max(lo, Math.min(lo + 16, x + (r() - 0.5) * 16)))},${y}`)
+        if (n === 0 && r() < 0.3) forks.push(`${x},${y} ${x + (r() - 0.5) * 12},${y + 10 + r() * 10}`)
       }
       parts.push(
         <Strike key={k()} className={`sig-bolt ${n ? 'thin' : ''}`} pts={jag(pts, r, 4)} forks={forks.map((f) => jag(f.split(' '), r, 3))} />,
@@ -980,9 +962,9 @@ function signature(b: Bolt, r: () => number, parts: ReactElement[]) {
   if (b.el === 'E')
     // Earthquake: cracks run up from the ground.
     for (let c = 0; c < 4; c++) {
-      let x = 10 + c * 26 + r() * 10
+      let x = 5 + c * 28 + r() * 6
       const pts = [`${x},100`]
-      for (let y = 88; y >= 30 + r() * 30; y -= 8) pts.push(`${(x += (r() - 0.5) * 14)},${y}`)
+      for (let y = 88; y >= (c === 0 || c === 3 ? 35 : 74); y -= 7) pts.push(`${(x += (r() - 0.5) * 8)},${y}`)
       parts.push(
         <Strike key={k()} className="sig-crack earth" pts={jag(pts, r, 2.5)} style={{ '--d2': `${c * 60}ms` } as Vars} />,
       )
@@ -1033,9 +1015,9 @@ function special(b: Bolt, r: () => number, parts: ReactElement[], delay: number)
       break
     case 'plasma': {
       parts.push(<div key={k()} className="sig-dark" style={{ '--d': d(100) } as Vars} />)
-      let x = 50
+      let x = 90
       const pts = [`${x},-2`]
-      for (let y = 8; y <= 100; y += 8) pts.push(`${(x = Math.max(15, Math.min(85, x + (r() - 0.5) * 40)))},${y}`)
+      for (let y = 8; y <= 100; y += 8) pts.push(`${(x = Math.max(80, Math.min(97, x + (r() - 0.5) * 22)))},${y}`)
       parts.push(
         <Strike key={k()} className="sig-bolt plasma" pts={jag(pts, r, 4)} style={{ '--d': d(150) } as Vars} />,
       )

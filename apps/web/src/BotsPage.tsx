@@ -1,4 +1,4 @@
-// The Bots page (Dec 19): a fighter select over the whole screen. One panel per class, its three levels inside; your own
+// The Bots page (Dec 19): a fighter select over the whole screen. One panel per class, its four levels inside; your own
 // class and Start battle along the bottom. The camera waits for the fight.
 import { memo } from 'react'
 import './bots.css'

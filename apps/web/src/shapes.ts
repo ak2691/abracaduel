@@ -14,6 +14,7 @@ import {
   nullSign,
   pathLength,
   plasmaPetals,
+  puffHumps,
   resample,
   scytheTip,
   scytheTipOk,
@@ -215,6 +216,10 @@ export function recognizeShape(model: ShapeModel, points: Pt[]): ShapeMatch & { 
       return { name: 'none', score: top[0].prob, top, near: 'cloud', why }
     }
   }
+  // Steam (Dec 21): the network is unsure about uneven sizes, so 8 humps settle it.
+  const puff = top.find((t) => t.name === 'puff')?.prob ?? 0
+  if (real[0]?.name === 'puff' && puff < 0.9 && puff >= PUFF_MIN && puffHumps(points) === 8)
+    return { name: 'puff', score: 0.9, top: top.map((t) => (t.name === 'puff' ? { ...t, prob: 0.9 } : t)).sort((a, b) => b.prob - a.prob) }
   if (top[0].name === 'h' && !fullH(points)) return { name: 'none', score: top[0].prob, top, near: 'h', why: 'both posts need to run full height' }
   const scythe = top.find((t) => t.name === 'scythe')?.prob ?? 0
   if (real[0]?.name === 'scythe' && (top[0].name === 'scythe' || scythe >= 0.3)) {
@@ -230,6 +235,7 @@ export function recognizeShape(model: ShapeModel, points: Pt[]): ShapeMatch & { 
   return { name: top[0].name, score: top[0].prob, top }
 }
 
+const PUFF_MIN = 0.1 // Steam: below this it doesn't look like a puff at all
 const MATCH_SCORE = 0.7
 const SIGNATURE_SCORE = 0.9
 const CIRCLE_SCORE = 0.5

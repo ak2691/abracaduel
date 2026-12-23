@@ -539,13 +539,7 @@ export class OnlineArena implements Arena {
     this.send({ t: 'push', ...(snap && { snap }), ...(arc && { arc }) })
   }
   /** Dec 19: the class hand moves. Online never sent these, so the Enchanter couldn't cast and Pack did nothing. */
-  enchCmd(dir: 'push' | 'pull' | 'drop') {
-    this.cmd(dir)
-  }
-  packCmd(cmd: 'rally' | 'intercept') {
-    this.cmd(cmd)
-  }
-  private cmd(cmd: HandCmd) {
+  cmd(cmd: HandCmd) {
     this.send({ t: 'cmd', cmd })
   }
   /** When your Lob's hold ring starts: once the server confirmed the pull (null = not pulling). */

@@ -219,9 +219,9 @@ const DUMMY_AIDS_KEY = 'spells-dummy-aids'
 export type DummyAids = { parryTimer: boolean }
 export function loadDummyAids(): DummyAids {
   try {
-    return { parryTimer: true, ...JSON.parse(localStorage.getItem(DUMMY_AIDS_KEY) ?? '{}') }
+    return { parryTimer: false, ...JSON.parse(localStorage.getItem(DUMMY_AIDS_KEY) ?? '{}') }
   } catch {
-    return { parryTimer: true }
+    return { parryTimer: false }
   }
 }
 export function saveDummyAids(a: DummyAids) {

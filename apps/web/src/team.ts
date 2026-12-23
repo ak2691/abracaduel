@@ -3,6 +3,7 @@
 import { hideShrouded } from './teamView'
 import { signsFor } from './spells'
 import type { ClassId } from './classes'
+import type { HandCmd } from './protocol'
 import { LOB_MIN_MS, LOB_PULL_MS, Combat, canLob, type Fid, type FighterSpec } from './combat'
 import { DUMMY_EVERY_MS, dummyParry, dummyPick, dummySpell, signTimes, type Arena, type OppCast, type Snapshot } from './battle'
 
@@ -76,11 +77,8 @@ export class TeamArena implements Arena {
   uncharge() {
     this.combat.uncharge('player')
   }
-  packCmd(cmd: 'rally' | 'intercept') {
-    this.combat.packCommand('player', cmd, performance.now())
-  }
-  enchCmd(dir: 'push' | 'pull' | 'drop') {
-    this.combat.enchanterCommand('player', dir, performance.now())
+  cmd(cmd: HandCmd) {
+    this.combat.handCommand('player', cmd, performance.now())
   }
   push(heldMs = 0, snap = false, arc = false) {
     this.combat.push('player', performance.now(), heldMs, snap, arc)

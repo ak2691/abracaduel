@@ -46,7 +46,7 @@ html[data-theme] .bots-page .bot-start:hover { filter: brightness(1.2); }
   .bot-panel { min-height: 128px; padding: 10px 12px; }
   html[data-theme] .bot-panel h3 { font-size: 32px; }
   .bot-panel > .sign { left: auto; right: 12px; top: 8px; width: 84px; height: 84px; transform: none; }
-  .bot-levels { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .bot-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   html[data-theme] .bots-page .bot-levels button { flex-direction: column; justify-content: center; gap: 7px; height: 60px; padding: 0; font-size: 20px; line-height: 1.1; border-left: 0; border-bottom: 3px solid color-mix(in srgb, var(--c) 60%, transparent); }
   .pips i { width: 9px; height: 9px; }
   .bot-foot { grid-template-columns: 1fr; gap: 8px; }
@@ -63,8 +63,9 @@ html[data-theme] .bots-page .bot-start:hover { filter: brightness(1.2); }
   html[data-theme] .bot-panel h3 { font-size: 26px; }
   .bot-panel > .sign { left: auto; right: 8px; top: 3px; width: 40px; height: 40px; transform: none; }
   .bot-panels { gap: 8px; }
-  .bot-levels { gap: 4px; }
-  html[data-theme] .bots-page .bot-levels button { height: 44px; font-size: 20px; }
+  .bot-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  html[data-theme] .bots-page .bot-levels button { flex-direction: column; justify-content: center; gap: 5px; height: 50px; padding: 0; font-size: 20px; line-height: 1.1; }
+  .pips i { width: 8px; height: 8px; }
   .bot-foot { grid-template-columns: minmax(0, 1fr) 200px; gap: 8px; }
   html[data-theme] .bot-me h3 { font-size: 24px; margin-right: 4px; }
   html[data-theme] .bots-page .bot-me button { height: 50px; padding: 0 6px; gap: 5px; font-size: 18px; }
@@ -73,3 +74,5 @@ html[data-theme] .bots-page .bot-start:hover { filter: brightness(1.2); }
 }
 /* The drifting specks float over the panels: on a phone the panels cover nearly all of the background. */
 .bots-page > .motes { position: fixed; z-index: 2; }
+/* The fight behind this page hasn't started: its health bars (a layer above) stay out of the way. */
+.duel:has(> .bots-page) .side-hud { visibility: hidden; }

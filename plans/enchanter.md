@@ -1,4 +1,50 @@
-# Enchanter (Prototype Design — Dec 14, 2026)
+# Runesmith — Sigil Chains (Redesign — Dec 21, 2026)
+
+*(Display name: **Runesmith**. Keeps internal id `'enchanter'`, `ENCHANTER_CHARGES`, and existing ML sign/shape models so recognition and protocols stay compatible.)*
+
+## Core Identity: Breakable Sigil Chains
+Abracaduel's three classes each have a distinct core loop:
+- **Elementalist:** Direct hits, speed mix-ups (Snap/Arc/Super), and 2-element combos.
+- **Summoner:** Autonomous temporary board (2 familiars that act on their own timers + links).
+- **Runesmith:** Breakable **Sigils (crystals)** planted on your field that never fade or attack on their own. Every rune you plant attacks with the whole chain, the newest strongest (Dec 22). Protect them with Parry/Ward, stack them Wide (multiplier) or Tall (durability), and Detonate them in a chain reaction.
+
+## Core Rules
+- **Max 3 Sigils** on your field at once (4 with **Fortify**). No "1 per type" restriction — power wear naturally rewards mixing, while doubling up is legal.
+- **48 HP per Sigil**. Any unblocked direct hit on you damages your **front (oldest) Sigil** (at most 1 Sigil shattered per hit; no overflow). Parry or Ward Aegis protects your Sigils.
+- **Wide vs. Tall (Push vs. Pull on the 4 Sigil charges):**
+  - **Push (Plant / Wide):** Attacks (below) and adds a new 48 HP Sigil to the chain; on a full chain the oldest drops off. Raises the **Chain Multiplier** (`1.0× / 1.5× / 1.95× / 2.4×` for 1 / 2 / 3 / 4 Sigils).
+  - **Pull (Fuse / Tall):** Attacks too, and fuses that rune into your **newest Sigil** (+24 HP, one fuse per Sigil; Dec 22, was the oldest and 2). Does not raise the Chain Multiplier, but you lose no rune for it. A fused rune counts for half when set off, and a Shatter never does more than 340 (Dec 22).
+- **The attack (Dec 22, the owner's idea):** 7 damage plus the effects of every rune you have. The newest rune's effect is full, and each one further back is half of the one after it, so the planting order is your choice of attack. It is light and parryable. The numbers are `PLANT_*` and `FADE` in `classes.ts`; the code is `runeAttack` in `combat.ts`.
+  - Ember +7 damage. Thorn 8 poison over 4 s and healing halved for up to 4 s. Vein heals 8 if it lands. Echo sends a second hit at 30% half a second behind (left out when it would do under 2 damage).
+  - A Shatter of 3 or more runes with Thorn among them knocks away the spell the foe is preparing instead of poisoning (Dec 22, `runesmith-pass.md` 9).
+  - Never using Spark loses: the fade and your foe breaking the oldest rune see to it. Keep that true (`plans/balance.md`, Dec 22).
+- **Verdict (Trigger, fast `line` drawing):**
+  - **Push (`Detonate`):** Fires all planted Sigils as one combined parryable heavy blast with the full Chain Multiplier + all effects. (Empty board: 14-dmg spark.)
+  - **Drop / Lift (Chip):** Fires only your **oldest** (drop) or **newest** (lift) Sigil at light speed, for half a Shatter's Spark power, keeping the rest of your chain alive. The multiplier is always for the runes out right now (Dec 22, owner), so it drops with each Chip.
+  - No Pull on Verdict.
+
+## The 6 Charges (planned Runesmith names, signs & drawings)
+Reference sheets in this folder: [runesmith-signs.jpg](runesmith-signs.jpg) and [runesmith-runes.jpg](runesmith-runes.jpg).
+
+| Charge (internal id) | Sign *(palm to camera)* | Drawing | Role | Push | Pull / Drop |
+|---|---|---|---|---|---|
+| **Ember** (`fury`) | **Flame** *(index, middle, ring up, thumb over pinky — ASL W)* | `<` *(sideways V, two equal strokes)* | Core burst | Plant Blast Sigil (19 base dmg) | Fuse into the newest Sigil (+24 HP), attacking too |
+| **Thorn** (`blight`) | **Fangs** *(index & middle hooked forward, thumb out to the side, ring & pinky curled)* | `þ` *(tall line + small closed triangle on side, either way for camera mirror)* | Poison & anti-heal | Plant Venom Rune (11 dmg + 20 poison over 4 s, -50% heal for 8 s) | Fuse into the newest Sigil (+24 HP), attacking too |
+| **Vein** (`time`) | **Drop** *(thumb & index tips touching in a ring, other 3 up)* | `ᛚ` *(tall line + short top-right slant)* | Leech & sustain | Plant Leech Sigil (10 dmg + heals 35% of the *entire* chain's dealt damage) | Fuse into the newest Sigil (+24 HP), attacking too |
+| **Echo** (`veil`) | **Fork** *(index & middle up and spread — ASL V)* | `ᚢ` *(square arch, `uruz`; was the Fairy's bowtie until Dec 21)* | Amp & drain | Plant Amp Sigil (11 dmg + +15% bonus to *entire* chain + drains 15% of enemy charges & Parry) | Fuse into the newest Sigil (+24 HP), attacking too |
+| **Bulwark** (`ward`) | **Shield** *(closed fist — ASL A)* | `ᛉ` *(tall line with V arms rising from middle, 3 tips up)* | Protect / Expand | **Aegis:** 4 s shield (breaks at 24 scaled by power, but a full-power one stops the whole hit that breaks it; returns up to 10 if it doesn't break; no cooldown) | **Fortify:** doubles planted Sigils' HP, +50% damage while tempered (attacks too), and opens a 4th chain slot |
+| **Spark** (`verdict`) | **Gap** *(index up, thumb out — L shape)* | `/` *(one fast straight line)* | Trigger | **Detonate:** fires entire chain with Chain Multiplier | *(Drop = **Snap-Pop** front Sigil; no Pull)* |
+
+*(Trained & smoke-tested Dec 21: `enchanter_signs.json` 95.5–100% on unseen-signer real letters X/A/F/W/V/L with 0% false positives on D/U/C/B/O/Y; `enchanter_shapes.json` 99.9% on `ember`/`thorn`/`vein`/`uruz`/`bulwark` (retrained Dec 21 for `uruz`) + 18 explicit near-misses.)*
+
+## HUD (`SigilChain` in `SpellHud.tsx`)
+- One row to the right of the HP bar in every mode: oldest rune on the left, newest on the right, then the Shatter bonus.
+- **Big to small** (Dec 22, owner's pick): the newest rune is the strongest, so it's the biggest (115%), then 100%, 85% and 70% (80% on phones, so it stays readable). Three take the same width as three normal ones. The old white outline on the oldest rune is gone: the oldest is the smallest, next to the HP bar.
+- Fused runes show as small pips, HP as how full the crystal is plus cracks, and Facet as a pale blue frame around the row.
+
+---
+
+# Legacy Enchanter Notes (Dec 14–19, superseded by Sigil Chains above)
 
 ## 1. Core Identity: Where Enchanter Fits
 Abracaduel's three classes sit on a **setup spectrum**:

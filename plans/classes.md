@@ -1,6 +1,6 @@
 # Classes (updated Dec 16, 2026)
 
-All three classes — **Elementalist**, **Summoner**, and **Enchanter** (`plans/enchanter.md`) — are playable in Training and the Tutorial. Bots and online support for Summoner/Enchanter are next.
+All three classes — **Elementalist**, **Summoner**, and **Runesmith** (internal id `enchanter`, `plans/enchanter.md`) — are playable in Training and the Tutorial. Bots and online support for Summoner/Runesmith are next.
 
 ## Why
 More content and different ways to play, without more charges on one wizard. Each class has a small set of charges and its own feel. Aim for three classes; more would mean more balancing for little that's distinct.
@@ -8,8 +8,8 @@ More content and different ways to play, without more charges on one wizard. Eac
 | Class | How it wins |
 |---|---|
 | **Elementalist** | Direct hits, combos, and Super timing mix-ups |
-| **Enchanter** | Polarity casting: curses/timers + offensive buffs (`plans/enchanter.md`) |
-| **Summoner** | Managing temporary familiars, stances, and Pack commands |
+| **Runesmith** | Breakable Sigil chains: every rune attacks with the whole chain (newest strongest), plant Wide or fuse Tall, protect with Ward, Detonate/Snap-Pop with Verdict (`plans/enchanter.md`) |
+| **Summoner** | Managing temporary familiars, their modes, and Pack commands |
 
 ## Rules for every class (Decided)
 - Everyone can parry. Beyond that, each class defends in its own way.
@@ -41,11 +41,14 @@ another class. Reason: with no counterspells, nothing punished a heal and bot fi
   six combos (Magma, Storm, Glacier, Steam, Thermal Shock, Plasma).
 - **Loses:** Execute (the payoff for any effect), Doom, Shroud, Heal and its cleanse, Regen, Aegis, Twilight, Grave, Sunfire.
 - **Biggest gap:** a payoff. Burn in particular would set up nothing.
+- **The six combos follow one rule** (Dec 22, built): Fire mixes with everything, and the other four have one partner each.
+  The spellbook shows it as a map, and in a fight the elements that can't join fade on the power chips after the first one.
+  A second element with no combo is ignored. So the unused pairs below are a last resort.
 - Playtest the five-element version first. If it feels flat, fill that gap with one of the unused pairs (Earth + Water,
   Earth + Lightning, Ice + Lightning, Ice + Water).
 
 ## Elementalist without counterspells (Dec 13)
-- **Stops a cast:** Frozen Prison (stun), Earthquake (knocks the charge off, now from 70% Earth power instead of 100%),
+- **Stops a cast:** Frozen Prison (stun), Earthquake (knocks the charge off, at any power since Dec 22),
   Thunderbolt and Storm (static fizzles throws), Plasma. Nothing new was added: too much CC isn't wanted on this class.
 - **Defends with:** the parry, which also deals the damage back. Advancing Glacier can't be parried: its target breaks its
   30 HP of ice with any attack (Dec 14), and until then it blocks what they throw at its caster.
@@ -143,41 +146,45 @@ fades 30% slower, and its attacks set off dust without an order. Raven: each par
 sooner. Dragon: nothing. They were tuned so no pair is favoured (all within 86 to 111% of the average pair, see balance.md),
 and paid for by fading faster (10% a second, was 8%).
 
-**Stances (built Dec 15 for sims and Training; flip: the familiar's sign + an H)**
+**Two modes per familiar (built Dec 20, replaces the Dec 15 stance flip)**
 
-Stances carry over (Dec 15): a familiar remembers its last stance for the rest of the fight, so the next one you call comes out in it. A flip is a choice for the fight, not for a few seconds.
+Push a familiar's call for its first mode, pull it for its second. Same sign, drawing, time and power. It keeps that mode
+until it leaves. There is no flip, no fee and no remembered mode. Orders are push only; pulling one does nothing and
+keeps it ready. Lessons let you call one that's already out, to swap its mode.
 
-Flip drawing (Dec 15): an H. It's already in the Summoner shape model (it was the Wand's heavy, now unused), so nothing needs retraining, and players already know it from the Elementalist's heavies. Not checked with real strokes on the Summoner model yet.
+Why: a flip cost about 2 s of casting (20% of a familiar's life) plus a 15% fee, so a second mode had to be clearly
+better to be worth it, or nobody used it. Now the choice is made in the call itself and costs nothing extra.
 
-Stance visual (Dec 15, final for now): low clutter. Second stance: a small faint "2" on the ground beside the familiar's circle, in its colour; first stance shows nothing; the circle also turns the other way. Links: no thread and no icons; the pair's summon circles pulse together. What each link does is taught in the Summoner lesson.
-
-Built numbers: flip costs 15% life; Guard bites back for 13 on the Wolf's cadence; Rampart (Golem B, Dec 15, replaced Shelter) blocks up to 22 off every hit on you at 0.02 life a point, and what it can't pay for hits you (no endless blocking); an order still throws; Mend (Fairy B, replaced Tend) heals you 5 a turn, about 10 over a Fairy's life vs 36 from a full dust pop (dust stays the bigger reward). Shelter and Tend were cut because they saved familiar life that drains on a timer anyway (sims: picked under 1%); Drain is 1.8x stronger with no cancel; Spray hits for 9 every 2.2 s. See balance.md Dec 15.
-
-Why: most Summoner choices are about the pair (which two, when to Rally or Intercept). Once a familiar is out, its
-only choice of its own is the order, the same "act now" trade for all five. The user wants management to be about
-each familiar too, without adding more attacks (that's the Elementalist's identity). This replaces the Dec 14 rule
-of no more control over single familiars.
-
-Each familiar has two stances. One cast (sign + a short new drawing, e.g. a small circle) flips the one you sign.
-Flipping costs some life (number to tune), so switching back and forth has a price. Familiars arrive in stance A.
-The stance shows on the model (pose and glow colour), so the opponent can always read it.
-
-| Familiar | A (today) | B | Decision |
+| Familiar | Push | Pull | Pull it when |
 |---|---|---|---|
-| Wolf | Hunt: bites stack 8, 13, 19 | Guard: bites whoever hits you, no stacking | Pressure, or punish their attacks? |
-| Golem | Stone for you | Stone for its partner | Protect yourself, or your setup? |
-| Fairy | Dusts the foe | Tends its partner: fades slower, heals a little when a hit lands | Raise the payoff, or make it last? |
-| Raven | Ring, then cancel | Drain: no cancel, stronger power drain | Threaten one cast, or starve them? |
-| Dragon | Charges one big blast | Spray: small breaths often, no blast | One parryable spike, or steady chip? |
+| Wolf | Hunt: bites 8, 13, 19 every 2.5 s | Guard: bites whoever hits you for 14 (0.8 s CD; Order bites for 16; triggers links), and hits on you cost it no life | They land rapid hits |
+| Dragon | Blast: up to 72 after 8 s | Spray: burn-focused breath (4 direct + 10 burn over 2 s every 2.5 s; Order 8 + 16 burn) | They parry Blasts or hide behind shields |
+| Golem | Wall: 22 off the next hit, then a new stone | Rampart, the angry Golem (Dec 21): no stone. Up to 22 off every hit, for 2% of its life a point. Order throws for 5, +2 for each point blocked since the last throw, up to 60, then it's calm again. Dying loses the anger. Both players see it (red and cracks on its chip) | They attack a lot |
+| Fairy | Dust: on them, +12 damage and +12 HP each when set off (Order adds 2 dust) | Recharge: every resting familiar gains half a pip each turn (4.5 s), up to 5 pips | You want your best familiars back sooner, or stronger, and can give up damage now |
+| Raven | Cancel: the ring (4 s) cancels a cast for 12 damage, and pecks drain half a pip over 3 s | Drain: same pecks and ring; the ring order swoops (parryable) to take half a pip off every spell, Parry included, plus 5 damage (Dec 22) | They cast fast or turtle behind Parry |
 
-- **Rule:** each B is weaker overall than A but strong against one play style, so neither stance is the default.
-  Check with a short class sim per stance.
-- **Counterplay:** each stance has its own answer, the opponent sees which one is on, and you're open while you flip.
-- **Load:** two states per familiar, two familiars at most. Everything is on screen.
-- **Links:** they stay as they are. Check that no stance plus link pair becomes the default.
-- **Open:** the flip drawing, the life cost, whether a flip restarts the timer like an order does, and how Guard picks
-  a target in 2v2. Answer the `plans/ai-new-spells.md` questions and do a meta-fit check per stance before building.
-  The Summoner balance freeze still holds, so set numbers only once this is built and played.
+- **Dec 21, later (current numbers, `plans/balance.md`):** Guard bites 14, order 16, and no life lost to hits. Drain's ring order does no damage. Cancel does 8 when it catches a cast. Familiars fade 10.5% a second (was 11.5%).
+- **Dec 21 Summoner audit updates (earlier, some numbers replaced above):**
+  - **Wolf Guard:** 2.5 s CD -> 0.8 s CD, 10 dmg, fires even when Golem/Intercept softens the hit, hooks Fairy Dust pop & Raven ring (1.5 s cap on Raven ring), Order = flat 13.
+  - **Dragon Spray:** burn-focused (4 direct + 10 burn / 2 s every 2.5 s; Order = 8 direct + 16 burn) so it's distinct from Wolf Hunt.
+  - **Raven Drain:** keeps 5%/s passive peck, gains its own 4 s ring (so `LINK.raven` works); Order swoops to strip 25% off Parry + held charge and Grounds 3 s.
+  - **Fairy Push Order:** applies 2 dust (was 1) so ordering Fairy has a real payoff.
+  - **Pack Intercept:** blocks 100% of the next direct hit + all effects (no damage cap; you take 0 HP), and your familiars absorb the hit's damage as life instead of you.
+
+- **Recharge** (the owner's idea, replaced Mend and then Glow, which was just a second Golem). It adds to normal recovery,
+  which still stops at 100%; only she goes past it. An overcharged familiar is called with 125% life and strength, which
+  uses the overcharge up. She never recharges herself or a familiar that's out, so it can't keep one familiar out forever:
+  she has to rest too. Orders and Rally give a turn now. Answers: Grounded stops it, the Raven drains it away, and you can
+  press the Summoner while she does no damage. This is the one allowed exception to "nothing speeds up power recovery",
+  because it costs one of the two slots.
+- **A call costs 2 pips (50%)** (Dec 20, was 1.5), so calling the same familiar again soon hurts and refilling matters.
+- **Who leaves:** with two out and a call readied, flick the open hand up for the left familiar on your power bar or down for
+  the right one, then push or pull. No flick: the one with the least life leaves. A slash marks who leaves (only you see it).
+- **Rule:** a second mode is a different job, never a must-have. With no fee left, each one has to be a little weaker or
+  equal in general and better in its own case. Numbers in `balance.md` (Dec 20).
+- **Shown:** a white mark at the bottom of the familiar's chip, for both players (shield, flame, wall, bolt, drop). First
+  mode: no mark. Overcharge is a white line around the chip, resting or out.
+- **Links** work the same in either mode.
 
 **Familiars (accepted Dec 13, numbers to tune)**
 

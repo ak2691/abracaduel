@@ -68,8 +68,8 @@ html[data-theme] .home2 .home-browser  { position: relative; margin: 0 40px; max
 
 html[data-theme] .home2 .h2-bands  { position: relative; width: min(600px, calc(100% - 40px)); margin-left: 40px; padding: 84px 0 64px; display: flex; flex-direction: column; gap: 10px; }
 html[data-theme] .home2 .band  { position: relative; height: 88px; display: flex !important; align-items: center; overflow: hidden;
-  background: var(--bg); border-top: 2px solid var(--hi); box-shadow: 0 4px 0 rgba(0, 0, 0, .45); transition: transform 160ms var(--ease), filter 160ms; }
-html[data-theme] .home2 .band:hover  { filter: brightness(1.15); }
+  background: var(--bg); border-top: 2px solid var(--hi); box-shadow: 0 4px 0 rgba(0, 0, 0, .45); transform-origin: left center; transition: transform 160ms var(--ease), filter 160ms; }
+html[data-theme] .home2 .band:hover  { filter: brightness(1.15); transform: translateX(16px); }
 html[data-theme] .home2 .band:active  { transform: scale(.97); filter: brightness(1.25); }
 html[data-theme] .home2 .band::before  { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 300px;
   background: linear-gradient(135deg, transparent 38%, rgba(0, 0, 0, .28) 38%, rgba(0, 0, 0, 0) 85%); }

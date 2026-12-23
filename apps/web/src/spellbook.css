@@ -63,6 +63,16 @@ html[data-theme] #tome.in-match > .rd-top { position: fixed; margin: 0; }
 #tome .tm-stage .tm-cost { --k: 130px; }
 #tome dd .tm-cost { --k: 42px; margin: 2px 0 0 2px; }
 
+/* The combos as a map: Fire in the middle, a line for every pair that mixes. */
+#tome .tm-map { position: relative; height: 460px; background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .03) 0 2px, transparent 2px 9px), #1a1724; border-bottom: 3px solid var(--c); }
+#tome .tm-map > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#tome .tm-map line { stroke-width: 4; vector-effect: non-scaling-stroke; opacity: .75; }
+#tome .tm-el { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; width: 76px; padding: 2px 0; border-radius: 50%; background: #1a1724; text-shadow: 0 0 3px #1a1724, 0 0 3px #1a1724, 0 0 4px #1a1724; font: italic 800 20px/1 var(--title); color: color-mix(in srgb, var(--c) 60%, #fff); }
+#tome .tm-el .tm-hand { width: 58px; height: 62px; color: var(--c); }
+#tome .tm-book .tm-combo { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 2px; min-width: 72px; padding: 7px 9px 5px; border-bottom: 3px solid var(--c); background: color-mix(in srgb, var(--c) 26%, #15131d); font: italic 800 19px/1.1 var(--title); color: #fff; white-space: nowrap; }
+#tome .tm-combo .tm-shape { width: 44px; height: 44px; }
+#tome .tm-book .tm-combo.on { background: color-mix(in srgb, var(--c) 52%, #15131d); box-shadow: inset 0 0 0 3px #fff; border-bottom-color: #fff; }
+
 /* Statuses: the same framed icons a fight shows. */
 #tome .tm-st { display: grid; place-items: center; width: 68px; height: 68px; box-sizing: border-box; border: 3px solid #ff6b6b; background: rgba(0, 0, 0, .5); }
 #tome .tm-st.good { border-color: #6be38a; }
@@ -145,6 +155,9 @@ html[data-theme] #tome.in-match > .rd-top { position: fixed; margin: 0; }
   #tome .tm-name { font-size: 18px; padding: 2px 7px 6px; }
   #tome .tm-art { padding: 10px 6px 2px; }
   #tome .tm-detail { display: none; }
+  #tome .tm-map { height: 410px; }
+  #tome .tm-el { width: 60px; font-size: 18px; } #tome .tm-el .tm-hand { width: 48px; height: 52px; }
+  #tome .tm-book .tm-combo { min-width: 64px; padding: 6px 7px 4px; font-size: 17px; } #tome .tm-combo .tm-shape { width: 36px; height: 36px; }
   #tome .open .tm-detail { display: flex; position: absolute; inset: 0; z-index: 2; background: #0d0c13; }
   #tome .open :is(.tm-list, .tm-cats) { visibility: hidden; }
   #tome .tm-turn { position: fixed; right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); z-index: 11; display: flex; gap: 6px; }
@@ -169,6 +182,9 @@ html[data-theme] #tome.in-match > .rd-top { position: fixed; margin: 0; }
   #tome .tm-tile.many .tm-art { padding-top: 36px; }
   #tome .c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #tome .tm-art .tm-st { width: 54px; height: 54px; }
+  #tome .tm-map { height: 310px; }
+  #tome .tm-el { width: 48px; padding: 0; font-size: 16px; } #tome .tm-el .tm-hand { width: 36px; height: 40px; }
+  #tome .tm-book .tm-combo { min-width: 60px; padding: 4px 6px 2px; gap: 0; font-size: 16px; } #tome .tm-combo .tm-shape { width: 28px; height: 28px; }
   #tome .tm-art .tm-cost { --k: 54px; } #tome .tm-stage .tm-cost { --k: 92px; }
   #tome .tm-art .tm-st svg { width: 36px; height: 36px; }
   #tome .tm-card { padding: 8px 12px 12px; }

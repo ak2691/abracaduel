@@ -765,6 +765,11 @@ html[data-theme] .gh-foot button:hover { background: #444863; }
 /* Dec 16: the tutorial wisp (Wisp.tsx): a shadow head like the wizards' faces, trailing sparks. It flies between spots
    (left/top transition) and bobs. Its words have no card behind them, only an outline, so the fight shows through. */
 .wisp-layer { position: fixed; left: 75%; top: 26%; z-index: 5; width: 0; height: 0; pointer-events: none; }
+.wisp-layer { transition: opacity .25s; }
+.wisp-layer.quiet { opacity: .22; }
+/* Dec 21: over the dummy's half, under the wisp, while there's something to read. */
+.tut-dim { position: absolute; z-index: 5; left: 50%; right: 0; top: 0; bottom: 0; background: #08080f; opacity: .78; pointer-events: none; transition: opacity .25s; }
+.tut-dim.off { opacity: 0; }
 .wisp { position: absolute; left: -15px; top: -18px; width: 30px; height: 34px; animation: wisp-bob 2.4s ease-in-out infinite; }
 .wisp > i { position: absolute; display: block; }
 .wisp-glow { left: -13px; top: -10px; width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--el) 50%, transparent) 0%, transparent 66%); animation: wisp-pulse 2s ease-in-out infinite; }
@@ -785,9 +790,16 @@ html[data-theme] .gh-foot button:hover { background: #444863; }
 .power-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
 .power-bar > span.pchip { position: relative; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: none; border-radius: 0; background: transparent; box-shadow: none; flex: none; }
 .power-bar > span.pchip.low { opacity: 0.62; }
+.power-bar > span.pchip.off { opacity: 0.22; } /* mid-combo: makes no combo with the element already in */
 .power-bar > span.pchip.cur { outline: none; background: transparent; }
 .power-bar > span.pchip.cur::after { content: ""; position: absolute; inset: -3px; border-radius: 11px; border: 2px solid var(--el); box-shadow: 0 0 8px var(--el); pointer-events: none; }
 .power-bar .pchip-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* Fairy Recharge: the pips it just gave flash on each resting familiar (as long as RECHARGE_SHOW_MS). */
+.pchip-gain { animation: pip-gain 1.2s ease-out forwards; }
+.pchip-gain path { stroke: #ffd3ec; stroke-width: 7.5; }
+@keyframes pip-gain { 0% { opacity: 0; } 12%, 45% { opacity: 1; } 100% { opacity: 0; } }
+.power-bar > span.pchip.gained { opacity: 1; }
+.power-bar > span.pchip.gained::before { content: ""; position: absolute; inset: -3px; border-radius: 11px; box-shadow: 0 0 0 2px #ff9fd6, 0 0 12px 3px #ff9fd6; pointer-events: none; animation: pip-gain 1.2s ease-out forwards; }
 .power-bar .pchip-in { position: relative; z-index: 1; width: 62%; height: 62%; background: #fff; border-radius: 4px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .power-bar .pchip-in.pchip-shield { background: rgba(16, 14, 28, 0.92); }
 .power-bar .pchip-in .power-sign { width: 92%; height: 92%; margin: 0; background: transparent; border-radius: 0; object-fit: contain; }
@@ -816,6 +828,7 @@ html[data-power-pos="right"] .power-dock .power-bar { flex-direction: column; fl
   .duel.fx2d { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
   .duel.fx2d > .duel-side.opp { order: -1; }
   .duel.fx2d .wisp-layer { left: 50%; top: 15%; }
+  .duel.fx2d .tut-dim { left: 0; bottom: 50%; }
   .duel.fx2d .coach { left: 50%; top: 52px; bottom: auto; width: min(340px, 92vw); }
   .duel.fx2d .tut-side { right: max(8px, env(safe-area-inset-right)); top: 44px; bottom: auto; flex-direction: row; }
 }
@@ -905,6 +918,9 @@ html[data-theme] .wb-foot button:disabled { opacity: .35; cursor: default; backg
 .power-bar > span.pchip.fam.fading::before { animation-duration: 0.7s; }
 /* Dragon: its breath fills the chip from the bottom; near a full breath it flickers hot. */
 .pchip-face .fam-breath { position: absolute; inset: 0; background: linear-gradient(to top, rgba(255, 106, 31, 0.85), rgba(255, 208, 106, 0.5) 60%, transparent); transform-origin: bottom; transform: scaleY(var(--breath)); }
+/* Dec 21, the angry Golem: red heat rising over it, and glowing cracks. */
+.pchip-face .fam-anger { background: linear-gradient(to top, rgba(255, 30, 20, .62), rgba(255, 70, 40, .42) 80%, rgba(255, 170, 90, .75)); }
+.power-bar .pchip-face svg.fam-cracks { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #ffe9c2; stroke-width: 1.8; stroke-linejoin: round; }
 .pchip.fam.hot .fam-breath { animation: fam-hot 0.18s steps(2) infinite alternate; }
 @keyframes fam-hot { to { opacity: 0.6; } }
 /* Raven: the eye-flash when its strike is ready (a cancel is coming). */
@@ -914,6 +930,11 @@ html[data-theme] .wb-foot button:disabled { opacity: .35; cursor: default; backg
 .fam-step { position: absolute; bottom: -2px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; z-index: 2; }
 .fam-step i { width: 5px; height: 6px; background: rgba(255, 255, 255, 0.25); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .fam-step i.on { background: #fff; }
+/* Second mode (a pulled call): one mark in the same spot for every familiar. */
+.fam-mode { position: absolute; bottom: -6px; left: 50%; width: 17px; height: 17px; margin-left: -8.5px; z-index: 2; fill: #fff; stroke: #120c1c; stroke-width: 4; paint-order: stroke; stroke-linejoin: round; overflow: visible; }
+/* Makes room for the call you've readied: dimmed, with a slash. */
+.power-bar > span.pchip.fam.leaving .pchip-face { opacity: 0.45; }
+.power-bar > span.pchip.fam.leaving::after { content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 4px; margin-top: -2px; background: #fff; box-shadow: 0 0 0 1.5px #120c1c; transform: rotate(-45deg); z-index: 3; }
 /* Golem: a stone slab badge while its stone is up. */
 .fam-stone { position: absolute; top: -3px; right: -3px; width: 12px; height: 10px; z-index: 2; background: #c49a5c; border: 1.5px solid #120c1c; clip-path: polygon(15% 0, 100% 10%, 90% 100%, 0 85%); }
 /* Fairy: a spark circling the chip. */
@@ -923,6 +944,11 @@ html[data-theme] .wb-foot button:disabled { opacity: .35; cursor: default; backg
 /* Intercept: the pack's chips meet in the middle of their side and grow (SpellHud useGuard), then go home. */
 .power-bar > span.pchip.fam { transition: transform 260ms cubic-bezier(.2, .9, .3, 1.15); }
 .duel.fx2d .power-bar > span.pchip.fam[data-guard] { transform: translate(var(--gx), var(--gy)) scale(1.65); opacity: 1; z-index: 5; }
+/* 2v2: a teammate's pack covering you, in the middle of your window. */
+.cover-pack { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(1.65); z-index: 5; pointer-events: none; animation: cover-in 260ms cubic-bezier(.2, .9, .3, 1.15); }
+.cover-pack .power-bar { gap: 14px; }
+.cover-pack .power-bar > span.pchip.fam::before { opacity: 1; box-shadow: 0 0 0 2px var(--el), 0 0 14px 3px var(--el); animation: none; }
+@keyframes cover-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.6); } }
 .power-bar > span.pchip.fam[data-guard]::before { opacity: 1; box-shadow: 0 0 0 2px var(--el), 0 0 14px 3px var(--el); animation: none; }
 
 /* Dec 19: the chips stay centred on your half unless the corner buttons need the room, then they slide right just enough
@@ -966,6 +992,7 @@ html[data-theme] .duel.team > .duel-side.ally { background: linear-gradient(#163
 /* Your readied spell is aimed at them: their window's edge lights up in its colour. */
 .duel.team > .duel-side.aimed::after { content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none; box-shadow: inset 0 0 0 3px var(--aim), inset 0 0 26px color-mix(in srgb, var(--aim) 45%, transparent); }
 .duel.team .aim-zones > div { align-items: center; padding: 0; } .duel.team .aim-zones > div span { font-size: 18px; }
+.duel.team .aim-zones > div span small { display: block; font-size: 14px; line-height: 1.3; white-space: nowrap; }
 .duel.team > .duel-side.down { filter: grayscale(1) brightness(.7); }
 html[data-power-pos] .duel.fx2d.team .power-dock { top: auto; right: auto; bottom: max(8px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); align-items: center; }
 html[data-power-pos] .duel.fx2d.team .power-dock .power-bar { flex-direction: row; }
@@ -1012,4 +1039,82 @@ html[data-theme] .duel.fx2d > .duel-side .hp-out { inset: 50% auto auto 50%; tra
 .duel.fx2d .coach.two .gd-foot { grid-area: foot; }
 @media (max-width: 720px) and (orientation: portrait) {
   .duel.fx2d .coach.two:not(.end) { bottom: calc(50% + 6px); width: min(340px, 92vw); }
+}
+
+/* Dec 21: target rim (TargetRim in SpellHud.tsx). Above the arena art, under the HUD; never animates. */
+.target-rim { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.target-rim > i { position: absolute; border: 4px dashed currentColor; border-radius: 4px; }
+
+/* Dec 21: Runesmith rune strip. A small row of crystals in the HUD, straight under the health bar (and its status
+   icons) in every layout, so it never sits on the camera or the drawings. Front rune first, on the left. Sized off
+   the status-icon size so it shrinks with the window like the rest of the HUD. */
+.sigil-chain {
+  --rs: clamp(14px, calc(var(--st, 22px) * 0.7), 20px);
+  position: relative;
+  grid-area: status;
+  align-self: center;
+  justify-self: start;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  width: max-content;
+  max-width: 100%;
+  height: calc(var(--rs) * 1.42 + 2px); /* a normal rune's: the bigger newest one sticks out a little and moves nothing */
+  padding: 1px 3px;
+  pointer-events: none;
+}
+.sigil-slot { display: flex; flex-direction: row; align-items: center; }
+.sigil-link {
+  width: calc(var(--rs) * 0.3);
+  height: calc(var(--rs) * 0.5);
+  margin: 0 -1px;
+  transform: rotate(90deg);
+  fill: none;
+  stroke: color-mix(in srgb, #ffd9a8 calc(40% + var(--glow) * 60%), #6b6478);
+  stroke-width: 2.2;
+}
+.sigil-chain.fortified .sigil-link { stroke: #9fe4ff; }
+.sigil-node {
+  position: relative;
+  width: calc(var(--rs) * max(var(--k, 1), var(--kmin, 0)));
+  height: calc(var(--rs) * 1.42 * max(var(--k, 1), var(--kmin, 0)));
+  transition: width 180ms ease-out, height 180ms ease-out;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--el) 60%, transparent));
+  animation: sigil-pop-in 180ms ease-out;
+}
+/* Phones: the fourth rune stays big enough to read. */
+@media (max-width: 720px), (max-height: 500px) { .sigil-chain { --kmin: 0.8; } }
+.sigil-node.newest { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--el) 85%, #fff)); }
+.sigil-crystal { width: 100%; height: 100%; overflow: visible; }
+.sigil-crack { fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
+/* Facet up: a thin pale blue frame around the strip, so the runes read as covered too. */
+.sigil-chain::before { content: ''; position: absolute; inset: -2px; border: 1.5px solid #9fe4ff; border-radius: 5px; background: rgba(99, 210, 255, 0.12); opacity: 0; transition: opacity 120ms; }
+.sigil-chain.shielded::before { opacity: 1; }
+.sigil-mult {
+  margin-left: 4px;
+  font: 800 max(11px, calc(var(--rs) * 0.78))/1 var(--title);
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+.sigil-ghosts { position: absolute; left: calc(var(--rs) * 0.5); top: 50%; width: 0; height: 0; }
+.sigil-ghosts.end { left: calc(100% - var(--rs) * 0.5); }
+.sigil-ghosts i {
+  position: absolute;
+  width: 7px;
+  height: 4px;
+  margin: -2px -3.5px;
+  background: linear-gradient(160deg, #fff, currentColor 55%);
+  clip-path: polygon(0 50%, 22% 0, 100% 30%, 78% 100%);
+  animation: sigil-shard 650ms ease-out forwards;
+}
+@keyframes sigil-shard {
+  from { opacity: 1; transform: translate(0, 0) rotate(var(--rot)) scale(1.4); }
+  to { opacity: 0; transform: translate(calc(var(--dx) * 0.6), calc(var(--dy) * 0.6)) rotate(calc(var(--rot) + 180deg)) scale(0.5); }
+}
+@keyframes sigil-pop-in {
+  from { transform: scale(0.5); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
 }
