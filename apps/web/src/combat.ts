@@ -108,10 +108,10 @@ export class Combat {
 
   /** 1v1: `dummy`: the enemy can't be hurt (training dummy, infinite health). `trainee`: nor can you.
    *  Team modes: pass `fighters` (each with its own team and max HP). */
-  constructor(opts: { dummy?: boolean; trainee?: boolean; cls?: ClassId; fighters?: FighterSpec[] } = {}) {
+  constructor(opts: { dummy?: boolean; trainee?: boolean; cls?: ClassId; foeCls?: ClassId; fighters?: FighterSpec[] } = {}) {
     this.fighters = opts.fighters ?? [
       { id: 'player', team: 'player', maxHp: opts.trainee ? Infinity : MAX_HP, ...(opts.cls ? { cls: opts.cls } : {}) },
-      { id: 'enemy', team: 'enemy', maxHp: opts.dummy ? Infinity : MAX_HP },
+      { id: 'enemy', team: 'enemy', maxHp: opts.dummy ? Infinity : MAX_HP, ...(opts.foeCls ? { cls: opts.foeCls } : {}) },
     ]
     this.ids = this.fighters.map((f) => f.id)
     for (const f of this.fighters) {

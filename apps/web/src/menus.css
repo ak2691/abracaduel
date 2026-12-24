@@ -1,0 +1,145 @@
+/* Game menus (Dec 24, owner): the training dummy's panel, the fight Menu, Settings, and the fight's corner buttons. Flat
+   hatched tiles, heavy italic titles, tinted hand signs. No slanted ends and no underlines (owner), and small.
+   `!important` only where the pages' broad button rules win. */
+.gm { --bk: #15131d; font-family: var(--title); font-weight: 500; font-size: 17px; line-height: 1.25; color: #e8e6f0; text-align: left; }
+.gm * { box-sizing: border-box; }
+html[data-theme] body .gm button { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; margin: 0; min-width: 0; min-height: 0; cursor: pointer; letter-spacing: 0; text-transform: none; transition: none; }
+html[data-theme] body .gm .gm-hx {
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .04) 0 2px, transparent 2px 9px), linear-gradient(100deg, #15131d 0 30%, color-mix(in srgb, var(--c) 42%, #15131d)) !important; }
+html[data-theme] body .gm .gm-t { font: italic 800 24px/1.1 var(--title) !important; color: #fff; text-shadow: 2px 2px 0 rgba(0, 0, 0, .45) !important; white-space: nowrap; letter-spacing: 0; }
+.gm-sign { display: block; flex: none; background: var(--c); -webkit-mask: var(--sign) center / contain no-repeat; mask: var(--sign) center / contain no-repeat; }
+.gm-g2, .gm-g3, .gm-list { display: grid; gap: 4px; }
+.gm-g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gm-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Pick one: classes, 1v1 to 2v2, tabs, drawing hand */
+html[data-theme] body .gm .gm-pick { width: 100%; height: 66px; padding: 0 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+html[data-theme] body .gm .gm-pick.short { height: 38px; }
+html[data-theme] body .gm .gm-pick .gm-t { font-size: 18px !important; }
+.gm-pick .gm-sign { width: 36px; height: 36px; }
+.gm-pick.tall .gm-sign { width: 44px; height: 44px; }
+html[data-theme] body .gm .gm-pick.tall { height: 76px; }
+.gm-pick .gm-sign.flip { transform: scaleX(-1); }
+html[data-theme] body .gm .gm-hx:is(.gm-pick, .gm-sp):not(.on) { background: #191a23 !important; }
+html[data-theme] body .gm .gm-pick:not(.on) .gm-t { color: #a3a1b3; }
+.gm-pick:not(.on) .gm-sign { opacity: .45; }
+
+/* One setting per row */
+.gm-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 38px; padding: 0 5px 0 12px; background: #191a23; }
+.gm-row:has(input):hover { background: #1f202b; }
+.gm-row-name { font-weight: 700; font-size: 18px; white-space: nowrap; }
+.gm-row-value { min-width: 58px; padding-right: 6px; text-align: right; font-weight: 700; font-size: 18px; color: #fff; white-space: nowrap; }
+.gm-row > .gm-seg { grid-column: 2 / 4; justify-self: end; }
+.gm-row > p { grid-column: 1 / 4; margin: 0; padding: 0 6px 10px 0; font-size: 16px; color: #a9a7b6; }
+.gm-row:has(> p) { padding-top: 8px; gap: 4px; }
+.gm-row input[type='range'] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 38px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.gm-row input[type='range']::-webkit-slider-runnable-track { height: 12px; background: linear-gradient(#7fb0ff, #7fb0ff) 0 0 / var(--f) 100% no-repeat, #2a2c3a; }
+.gm-row input[type='range']::-moz-range-track { height: 12px; background: linear-gradient(#7fb0ff, #7fb0ff) 0 0 / var(--f) 100% no-repeat, #2a2c3a; }
+.gm-row input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 22px; margin-top: -5px; border: 0; border-radius: 0; background: #fff; }
+.gm-row input[type='range']::-moz-range-thumb { width: 8px; height: 22px; border: 0; border-radius: 0; background: #fff; }
+.gm-row input[type='range']:hover { filter: brightness(1.2); }
+.gm-row input[type='range']:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.gm-seg { display: flex; gap: 3px; }
+html[data-theme] body .gm .gm-seg button { height: 28px; padding: 0 12px; background: #262835 !important; font: 700 17px/1 var(--title) !important; color: #a3a1b3; white-space: nowrap; }
+html[data-theme] body .gm .gm-seg button.on { background: #3a5f9e !important; color: #fff; }
+
+/* The dummy's panel: over the empty corner, so the dummy stays in view and the arena stays clickable */
+.gm-dock { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+.gm-panel { position: absolute; left: max(14px, env(safe-area-inset-left)); top: calc(max(14px, env(safe-area-inset-top)) + 48px); width: clamp(320px, 34vw, 410px); max-height: calc(100dvh - 76px); display: flex; flex-direction: column; pointer-events: auto; background: #101117; box-shadow: 0 0 40px rgba(0, 0, 0, .55); animation: gm-in 160ms var(--ease, ease-out); }
+@keyframes gm-up { from { transform: translateY(30px); } }
+@keyframes gm-in { from { transform: translateY(-10px); } }
+.gm-head { flex: none; display: flex; align-items: center; gap: 4px; padding: 12px 16px 10px; }
+.gm-head b { flex: 1; min-width: 0; }
+html[data-theme] body .gm .gm-head b { font-size: 26px !important; }
+html[data-theme] body .gm button.gm-x { flex: none; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; background: #262835 !important; color: #fff; }
+.gm .gm-x svg { width: 21px; height: 21px; }
+.gm-tabs { flex: none; padding: 0 16px 12px; }
+.dm-body.gm-body { flex: 1 1 auto; padding: 2px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.gm-body > * { flex: none; }
+
+/* Its moves */
+.gm-el { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 4px; }
+html[data-theme] body .gm .gm-el-head { width: 100%; padding: 0; display: grid; place-items: center; background: #191a23 !important; }
+html[data-theme] body .gm .gm-el-head.on { background: color-mix(in srgb, var(--c) 22%, #15131d) !important; }
+.gm-el-head .gm-sign { width: 32px; height: 38px; }
+.gm-el-head:not(.on) .gm-sign { opacity: .35; }
+.gm-sp { position: relative; height: 64px; min-width: 0; overflow: hidden; }
+html[data-theme] body .gm .gm-sp-pick { position: absolute; inset: 0; width: 100%; height: 100%; padding: 6px 7px; display: flex; align-items: flex-end; text-align: left; background: none !important; color: #fff; }
+html[data-theme] body .gm .gm-sp-pick b { position: relative; font: 700 15px/1 var(--title); text-shadow: 0 1px 3px #000 !important; }
+.gm-sp-pick svg { position: absolute; right: 5px; top: 4px; width: 26px; height: 26px; fill: none; stroke: var(--c); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.gm-sp:not(.on) .gm-sp-pick svg { opacity: .3; }
+html[data-theme] body .gm .gm-sp:not(.on) b { color: #8d8ba0; }
+/* A dark box with an edge and a pencil: clearly something you can type in. */
+.gm-time { position: absolute; left: 4px; top: 4px; display: flex; align-items: center; height: 22px; padding: 0 5px; background: #0b0c11; box-shadow: inset 0 0 0 1px #555870; font-weight: 700; font-size: 15px; line-height: 1; color: #d9d7e6; cursor: text; }
+.gm-time:hover, .gm-time:focus-within { box-shadow: inset 0 0 0 1px #c9c7d6; color: #fff; }
+.gm-time svg { width: 11px; height: 11px; margin-left: 5px; fill: currentColor; opacity: .75; }
+.gm-time:hover svg { opacity: 1; }
+.gm-time span { margin-left: 1px; }
+html[data-theme] body .gm .gm-time input { width: 2.5ch; height: 20px; min-height: 0; margin: 0; padding: 0; border: 0 !important; border-radius: 0; outline: none !important; box-shadow: none !important; background: none; font: inherit; color: inherit; }
+.gm-time.custom { color: #ffe14d; }
+.gm-sp:not(.on) .gm-time:not(.custom) { color: #8d8ba0; }
+
+/* The fight Menu (and Leave, Forfeit, Quick chat): the same panel on the right as before, in the game's look */
+html[data-theme] body .menu-card.pause-menu { padding: 0 16px 16px !important; }
+html[data-theme] body .pause-menu .gm-head { padding: 12px 0 10px; }
+html[data-theme] body .pause-menu .leave-title { height: auto; margin: 0; padding: 0; border: 0; font: italic 800 26px/1.1 var(--title) !important; color: #fff !important; text-shadow: 2px 2px 0 rgba(0, 0, 0, .45) !important; }
+html[data-theme] body .pause-menu > .leave-title { padding: 14px 0 6px; }
+html[data-theme] body .pause-menu .leave-text { margin: 0; padding: 0; }
+html[data-theme] body .pause-menu .pm-tiles { gap: 4px; margin: 0; padding: 0 0 14px; border: 0; }
+html[data-theme] body .pause-menu .leave-text + .pm-tiles { padding-top: 14px; display: grid !important; }
+/* Leave and Forfeit ask first, in words. */
+html[data-theme] body .pause-menu .pm-tiles .pm-tile { height: 42px; padding: 0 14px; border: 0; background: #262835; color: #fff; font: italic 800 20px/1.1 var(--title); white-space: nowrap; }
+html[data-theme] body .pause-menu .pm-tiles .pm-tile.stop { background: #5a2530; }
+html[data-theme] body .pause-menu .gm-sets { padding-bottom: 6px; }
+.gm-sets { display: flex; flex-direction: column; gap: 14px; }
+.gm-page { width: 100%; max-width: 540px; margin: 0 auto; }
+
+/* The fight's buttons, in every mode: small symbols clear of everyone's window. Top left in the 2.5D arena (empty ground);
+   split screen has none, so there it's the far end of a foe's window, away from its name and never on your camera. */
+.corner-btns { --s: 40px; position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); z-index: 12; display: flex; gap: 6px; }
+/* Two by two, so a full rune chain beside their health still clears it. */
+.corner-btns.split { left: auto; right: max(14px, env(safe-area-inset-right)); flex-wrap: wrap; justify-content: flex-end; max-width: calc(var(--s) * 2 + 6px); }
+html[data-theme] body .corner-btns button { position: relative; flex: none; width: var(--s); height: var(--s); min-width: 0; min-height: 0; margin: 0; padding: 0 !important; display: grid; place-items: center; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: rgba(24, 25, 34, .9); color: #e8e6f0; opacity: 1; cursor: pointer; }
+html[data-theme] body .corner-btns svg { width: 22px; height: 22px; }
+html[data-theme] body .corner-btns button.go { background: #234a30; color: #c8f5d3; }
+html[data-theme] body .corner-btns button.stop { background: #5a2530; color: #ffd0d6; }
+html[data-theme] body .corner-btns button.on { background: #3a5f9e; color: #fff; }
+html[data-theme] body .corner-btns button:disabled { opacity: .45; cursor: default; }
+.dealt25 { position: absolute; right: max(18px, env(safe-area-inset-right)); top: max(18px, env(safe-area-inset-top)); z-index: 5; font: 700 20px/1.2 var(--title); color: #c9c7d6; text-shadow: 0 1px 4px #000, 0 0 2px #000; white-space: nowrap; pointer-events: none; }
+.dealt25.split { top: calc(max(14px, env(safe-area-inset-top)) + 94px); }
+.dealt25 b { color: #fff; font-weight: 800; }
+.duel .power-dock .dealt-dock { display: none; }
+/* Upright phones: two by two in the corner beside the foe's window, and your damage above your power. */
+@media (orientation: portrait) {
+  .corner-btns { --s: 36px; left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); flex-wrap: wrap; max-width: calc(var(--s) * 2 + 4px); gap: 4px; }
+  .corner-btns.split { right: 8px; }
+  .dealt25 { display: none; }
+  .duel .power-dock .dealt-dock { display: block; }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .gm-panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 67dvh; max-height: none; animation-name: gm-up; }
+  .gm-head { padding: 10px 12px; } .gm-tabs { padding: 0 12px 10px; } .dm-body.gm-body { gap: 12px; padding: 2px 12px max(14px, env(safe-area-inset-bottom)); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .corner-btns { --s: 36px; left: max(8px, env(safe-area-inset-left)); top: 8px; }
+  .corner-btns.split { right: max(8px, env(safe-area-inset-right)); }
+  .dealt25 { top: 8px; right: max(12px, env(safe-area-inset-right)); font-size: 17px; }
+  .dealt25.split { top: 92px; }
+  .gm-panel { left: max(8px, env(safe-area-inset-left)); top: 50px; max-height: calc(100dvh - 58px); }
+  .gm-panel .gm-head { padding: 6px 8px; }
+  html[data-theme] body .gm-panel .gm-head b { font-size: 24px !important; }
+  html[data-theme] body .gm-panel button.gm-x { width: 36px; height: 34px; }
+  .gm-panel .gm-tabs { padding: 0 8px 8px; }
+  html[data-theme] body .gm-panel .gm-pick.short { height: 38px; }
+  .gm-panel .dm-body.gm-body { padding: 0 8px 8px; gap: 8px; }
+  .gm-panel .gm-el { grid-template-columns: 36px minmax(0, 1fr); }
+  .gm-panel .gm-el-head .gm-sign { width: 26px; }
+  .gm-panel .gm-sp-pick svg { width: 19px; height: 19px; right: 3px; }
+  .gm-panel .gm-time { left: 3px; padding: 0 4px; }
+  .gm-panel .gm-time svg { margin-left: 3px; }
+  html[data-theme] body .gm-panel .gm-sp-pick { padding: 5px 6px; }
+  html[data-theme] body .gm-panel .gm-sp-pick b { font-size: 15px; }
+  .gm-panel .gm-row { grid-template-columns: 92px minmax(0, 1fr) auto; }
+}
+@media (prefers-reduced-motion: reduce) { .gm-panel { animation: none; } }

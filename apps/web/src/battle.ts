@@ -4,7 +4,7 @@ import { hideShrouded } from './teamView'
 import { Combat, LOB_PULL_MS, LOB_MIN_MS, canLob, type CombatView, type Fid } from './combat'
 import { chargeInfo, signsFor, spellName } from './spells'
 import { samplePath } from './shapePaths'
-import type { ClassId } from './classes'
+import { ENCH, PACK, SUMMON_SHAPE, isFamiliar, isSigilId, type ClassId, type FamiliarView } from './classes'
 import type { HandCmd } from './protocol'
 import { spiralPoints } from './shapes'
 
@@ -203,8 +203,58 @@ export function dummyPick(pool: string[], shrouded: boolean): [string, string] {
   const from = attacks.length ? attacks : pool
   return from[Math.floor(Math.random() * from.length)].split(':') as [string, string]
 }
-/** A spell to cast, and the hand move that throws it (missing = a push). */
-export type Cast = { el: string; shape: string; how?: 'push' | 'pull' | 'drop' | 'up' | 'intercept' }
+/** A spell to cast, and the hand move that throws it (missing = a push). `key`: the dummy move it is (its own speed). */
+export type Cast = { el: string; shape: string; how?: 'push' | 'pull' | 'drop' | 'up' | 'intercept'; key?: string }
+
+/** An order that will do something: the familiar isn't about to leave, and a Dragon has some breath to use. */
+export const orderWorks = (f: FamiliarView) => f.life > 0.1 && (f.id !== 'dragon' || !!f.b || f.breath > 0.3)
+
+const moveOf = (key: string): Cast => {
+  const [el, shape, how] = key.split(':')
+  return { el, shape, how: how as Cast['how'], key }
+}
+const anyOf = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]
+
+/** A training dummy's next move, of any class, from the ones it's allowed (dummyKits.ts). Null = it waits. A move that
+ *  needs something first (an order needs its familiar, a Fuse needs a rune) makes the dummy do that first. */
+export function dummyMove(combat: Combat, id: Fid, cls: ClassId, pool: string[], now: number): Cast | null {
+  if (!pool.length) return null
+  const view = combat.view(now)
+  if (cls === 'elementalist') {
+    const [el, shape] = dummyPick(pool, view.shroud[id] > 0)
+    return { el, shape }
+  }
+  combat.refillPower(id) // it casts what you picked, at the speed you set: never too tired to
+  const moves = pool.map(moveOf)
+  if (cls === 'summoner') {
+    const out = view.familiars[id] ?? []
+    const isOut = (el: string) => out.some((f) => f.id === el)
+    const call = (el: string): Cast[] => (isFamiliar(el) ? [{ el, shape: SUMMON_SHAPE[el], how: 'push', key: `${el}:${SUMMON_SHAPE[el]}:push` }] : [])
+    const calls = moves.filter((m) => isFamiliar(m.el) && m.shape !== 'line')
+    const orders = moves.filter((m) => isFamiliar(m.el) && m.shape === 'line')
+    const pack = moves.filter((m) => m.el === PACK)
+    // Familiars it may order but not call come out on their own; with only Pack picked, any of them does.
+    const extra = orders.filter((o) => !calls.some((c) => c.el === o.el)).flatMap((o) => call(o.el))
+    const callable = (calls.length || extra.length ? [...calls, ...extra] : Object.keys(SUMMON_SHAPE).flatMap(call)).filter((c) => !isOut(c.el))
+    const ready = [...orders.filter((o) => out.some((f) => f.id === o.el && orderWorks(f))), ...(out.length ? pack : [])]
+    if (callable.length && out.length < 2 && (!ready.length || Math.random() < 0.5)) return anyOf(callable)
+    return ready.length ? anyOf(ready) : null // its familiars go on attacking by themselves
+  }
+  const runes = view.sigils?.[id]?.length ?? 0
+  const tempered = !!view.fortified?.[id]
+  const full = runes >= (tempered ? ENCH.SIGIL_MAX_FORTIFY : ENCH.SIGIL_MAX)
+  const plants = moves.filter((m) => isSigilId(m.el) && m.how === 'push')
+  const fuses = moves.filter((m) => isSigilId(m.el) && m.how === 'pull')
+  const ward = moves.filter((m) => m.el === 'ward' && (m.how === 'push' || (runes > 0 && !tempered)))
+  const spark = runes ? moves.filter((m) => m.el === 'verdict') : []
+  const build = [...plants, ...(runes ? fuses : []), ...ward]
+  if (!runes && !plants.length && moves.some((m) => m.el !== 'ward' || m.how === 'pull')) {
+    const { el, shape } = moveOf(fuses.length ? anyOf(fuses).key! : 'fury:ember')
+    build.push({ el, shape, how: 'push', key: `${el}:${shape}:push` })
+  }
+  if (spark.length && (full || !build.length || (runes >= 2 && Math.random() < 0.35))) return anyOf(spark)
+  return build.length ? anyOf(build) : null
+}
 /** You against one opponent that casts whatever pick() says, at a set pace: the training dummy and the bots (bots.ts). */
 export abstract class SoloArena implements Arena {
   protected combat = new Combat()
@@ -257,9 +307,9 @@ export abstract class SoloArena implements Arena {
       const c = this.pick(now)
       if (!c) return
       const { el, shape, how } = c
-      const sp = dummySpell(el, shape, ((this.spellPct[`${el}:${shape}`] ?? 100) * this.castPct) / 10000)
+      const sp = dummySpell(el, shape, ((this.spellPct[c.key ?? `${el}:${shape}`] ?? 100) * this.castPct) / 10000)
       const signs = signsFor(el) // a combo: C, then its two letters right after, then it draws
-      const pulled = canLob(el, shape) && Math.random() * 100 < this.pullPct ? this.pullMs || LOB_MIN_MS + Math.random() * (LOB_PULL_MS - LOB_MIN_MS) : 0
+      const pulled = !how && canLob(el, shape) && Math.random() * 100 < this.pullPct ? this.pullMs || LOB_MIN_MS + Math.random() * (LOB_PULL_MS - LOB_MIN_MS) : 0
       this.enemy = { ...sp, start: now, ends: now + sp.chargeMs + sp.drawMs + sp.readyMs + pulled, signs: signTimes(sp, signs, now), pulled, how }
       this.combat.sign('enemy', signs[0], now)
     }
@@ -294,6 +344,7 @@ export abstract class SoloArena implements Arena {
 }
 export class DummyArena extends SoloArena {
   cls: ClassId = 'elementalist' // your class (takes effect on reset)
+  foeCls: ClassId = 'elementalist' // the dummy's class (takes effect on reset)
   lesson = false // the Summoner lesson: familiars don't tire (takes effect on reset)
   /** Lessons and the tutorial: familiars don't tire or die, starting now. */
   setLesson(on: boolean) {
@@ -302,18 +353,16 @@ export class DummyArena extends SoloArena {
   }
   protected combat = new Combat({ dummy: true, trainee: true })
   attacking = false
-  pool: string[] = [] // spells it may throw, as "element:shape" (set by the page)
+  pool: string[] = [] // moves it may use (dummyKits.ts; set by the page)
   parryPct = 0 // chance it parries a spell thrown at it (always on time)
   private parrySeen = new Set<number>()
 
   protected pick(now: number): Cast | null {
-    if (!this.pool.length) return null
     if (this.lesson) this.combat.refillPower('enemy') // lesson familiars never leave, so a Raven would keep the dummy too drained to throw
-    const [el, shape] = dummyPick(this.pool, this.combat.view(now).shroud.enemy > 0)
-    return { el, shape }
+    return dummyMove(this.combat, 'enemy', this.foeCls, this.pool, now)
   }
   reset() {
-    this.combat = new Combat({ dummy: true, trainee: true, cls: this.cls })
+    this.combat = new Combat({ dummy: true, trainee: true, cls: this.cls, foeCls: this.foeCls })
     this.combat.ageless = this.lesson
     this.enemy = null
     this.nextEnemyAt = performance.now() + 1000

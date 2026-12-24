@@ -1,8 +1,8 @@
 // Bots (Dec 21): Easy, Medium, Hard and Insane for each class. They cast random spells their class can cast right now;
 // the only difference between levels is how fast they go. No reading you, no parries. Speeds are set with
 // `npm run sim:bots` (AI Difficulty.md).
-import { SoloArena, type Cast, type Snapshot } from './battle'
-import { CLASS_META, ENCH, ENCHANTER_SHAPE, SUMMON_SHAPE, type ClassId, type EnchanterId, type FamiliarId, type FamiliarView } from './classes'
+import { SoloArena, orderWorks, type Cast, type Snapshot } from './battle'
+import { CLASS_META, ENCH, ENCHANTER_SHAPE, SUMMON_SHAPE, type ClassId, type EnchanterId, type FamiliarId } from './classes'
 import { castSteps, Combat, MAX_HP, POWER_STEP } from './combat'
 import { CLASS_IDS } from './protocol'
 import { COMBO_MIX, SIGNATURE, COMBO_SHAPE, MIXABLE } from './spells'
@@ -47,9 +47,6 @@ const CALL_POWER = 0.8
 const any = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]
 const ELS = Object.keys(SIGNATURE)
 const COMBOS = Object.keys(COMBO_SHAPE).filter((c) => COMBO_MIX[c].every((el) => MIXABLE.includes(el)))
-
-/** An order that will do something: the familiar isn't about to leave, and a Dragon has some breath to use. */
-const orderWorks = (f: FamiliarView) => f.life > 0.1 && (f.id !== 'dragon' || f.b || f.breath > 0.3)
 
 export class BotArena extends SoloArena {
   private bot: Bot = { cls: 'elementalist', level: 'easy' }

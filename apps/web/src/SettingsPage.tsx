@@ -19,7 +19,7 @@ export function SettingsPage({ onHome }: { onHome: () => void }) {
   return (
     <main className="page info-page settings-page">
       <PageTop low crumb="Settings" color="#c9c7d6" onBack={onHome} back="Home" />
-      <div className="settings-list">
+      <div className="gm-page">
         <SettingsSections
           drawHand={draw}
           onDrawHand={(n) => {

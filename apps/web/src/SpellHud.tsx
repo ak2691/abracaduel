@@ -151,7 +151,7 @@ function FamChip({ f, leaving, travel, mine = false }: { f: FamiliarView; leavin
 /** Runesmith Sigil Chain HUD (Dec 21 art pass): each sigil is a standing crystal with its rune carved in, joined by
  *  chain links that glow brighter as the multiplier climbs. The crystal's light drains as it loses HP and it cracks at
  *  two-thirds and one-third (so HP never reads by colour alone); a lost sigil bursts into shards at the front.
- *  Side Totem Stack in 1v1 (flips if power-pos=right), Top Chain Arc in 2v2 / short landscape. */
+ *  Side Totem Stack in 1v1, Top Chain Arc in 2v2 / short landscape. */
 const CRYSTAL = 'M20 2 L32 15 L29 46 L20 55 L11 46 L8 15 Z'
 const CRACK_1 = 'M31 22 L24 27 L27 32 L21 36'
 const CRACK_2 = 'M9 30 L16 33 L13 39 L20 42 L18 49'

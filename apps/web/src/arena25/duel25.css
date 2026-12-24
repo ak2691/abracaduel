@@ -71,11 +71,8 @@ html[data-theme] .duel.d25 > .duel-side.you > .side-hud { right: auto; width: mi
 .travel25.rune .edge { stroke: var(--el); stroke-width: 10; }
 .travel25.rune .core { stroke: #fff; stroke-width: 4; }
 
-/* Sideways: the corner buttons leave your camera and stand on the floor to its left. */
 @media (orientation: landscape) {
-  .duel.d25 > .duel-side.you > .fight-controls { left: auto; right: calc(100% + var(--eye) * 0.35); bottom: 0; align-items: flex-end; }
-  .duel.fx2d.d25 > .duel-side.you > .fight-controls .fight-controls-btns { flex-direction: column; }
-  html[data-power-pos="bottom"] .duel.fx2d.d25 .duel-side.you > .power-dock { left: 50% !important; }
+  html:root .duel.fx2d.d25 .duel-side.you > .power-dock { left: 50% !important; }
 }
 /* Landings are warmed up at the size they'll really be drawn (PreBake). */
 .duel.fx2d.d25 .fx-warm { width: 78vw; height: 61vh; }

@@ -24,7 +24,7 @@ import { LOB_PULL_MS, lobDmg, LOB_MIN_MS, lobK, INTERRUPT_LOCK_MS, PARRY_WINDOW_
 import { TeamArena, type TeamSnapshot } from './team'
 import { ENCHANTER_CHARGES, ENCHANTER_SHAPE, PACK, SUMMON_CHARGES, SUMMON_SHAPE, isEnchanterCharge, isFamiliar, runeCast, type ClassId } from './classes'
 import { pencil, play, useFightSfx } from './sfx'
-import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, GAP_MS, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, loadOnlineClass, saveOnlineClass, DUMMY_POOL2_KEY, loadDummyTwo, saveDummyTwo, loadDummyAlly, saveDummyAlly, loadDummyPace, saveDummyPace, loadDummyClass, saveDummyClass, loadDummyAids, saveDummyAids, type DummyAids, type DummyPace as Pace } from './settings'
+import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, GAP_MS, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, loadOnlineClass, saveOnlineClass, DUMMY_POOL2_KEY, loadDummyTwo, saveDummyTwo, loadDummyAlly, saveDummyAlly, loadDummyPace, saveDummyPace, loadDummyClass, saveDummyClass, loadDummyAids, saveDummyAids, loadFoeClasses, saveFoeClasses, type DummyAids, type DummyClasses, type DummyPace as Pace } from './settings'
 import { PERF_FULL, PERF_ON, addPerf, perf, resetPerf } from './perfStats'
 import { drawArena2D } from './arena2d'
 import { BoltLayer, Impacts, ParryRings, PreBake, StatusFx, setLocalBoltClock } from './effects2d'
@@ -169,9 +169,16 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const [dummyAttacks, setDummyAttacksState] = useState(false)
   // The tutorial has its own plain dummy: defaults only, never the training dummy's saved settings.
   const tut = mode === 'tutorial'
-  const [dummyPool, setDummyPoolState] = useState(() => (dummy.current.pool = tut ? ALL_DUMMY_SPELLS : loadDummyPool()))
+  // Each dummy's own class (Dec 24), and the moves it may use as that class.
+  const [foeCls, setFoeClsState] = useState<DummyClasses>(() => {
+    const c: DummyClasses = tut ? ['elementalist', 'elementalist'] : loadFoeClasses()
+    dummy.current.foeCls = c[0]
+    return c
+  })
+  const [dummyPool, setDummyPoolState] = useState(() => (dummy.current.pool = tut ? ALL_DUMMY_SPELLS : loadDummyPool(undefined, foeCls[0])))
   // A second enemy: the dummy fight becomes you against two dummies, each with its own spells.
   const team = useState(() => new TeamArena())[0]
+  team.foeCls = foeCls
   const [twoFoes, setTwoFoesState] = useState(() => mode === 'dummy' && loadDummyTwo())
   // Dec 16: a teammate dummy on your side (needs the two-dummy fight: it makes a 2v2).
   const [allyOn, setAllyState] = useState(() => (team.ally = mode === 'dummy' && loadDummyTwo() && loadDummyAlly()))
@@ -185,7 +192,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   })
   const clsRef = useRef(cls) // read by the camera loop
   const aimOnRef = useRef(false) // two foes to aim between (read by the camera loop)
-  const [dummyPool2, setDummyPool2State] = useState(() => (tut ? ALL_DUMMY_SPELLS : loadDummyPool(DUMMY_POOL2_KEY)))
+  const [dummyPool2, setDummyPool2State] = useState(() => (tut ? ALL_DUMMY_SPELLS : loadDummyPool(DUMMY_POOL2_KEY, foeCls[1])))
   team.pools = { enemy: dummyPool, enemy2: dummyPool2 }
   // Dummy pace (both dummies): cast time as a % of the default, and the time between casts.
   const [pace, setPaceState] = useState(() => (tut ? { castPct: 100, gapMs: GAP_MS.def, parryPct: 0, spellPct: {} } : loadDummyPace()))
@@ -208,11 +215,11 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   }
   const setDummyPool = (pool: string[], second = false) => {
     if (second) {
-      if (!tut) saveDummyPool(pool, DUMMY_POOL2_KEY)
+      if (!tut) saveDummyPool(pool, DUMMY_POOL2_KEY, foeCls[1])
       setDummyPool2State(pool)
     } else {
       dummy.current.pool = pool
-      if (!tut) saveDummyPool(pool)
+      if (!tut) saveDummyPool(pool, undefined, foeCls[0])
       setDummyPoolState(pool)
     }
   }
@@ -253,15 +260,27 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     setClsState(c)
     arena.current.reset?.()
   }
+  const setFoeCls = (c: ClassId, second: boolean) => {
+    const next: DummyClasses = second ? [foeCls[0], c] : [c, foeCls[1]]
+    saveFoeClasses(next)
+    setFoeClsState(next)
+    team.foeCls = next
+    dummy.current.foeCls = next[0]
+    const pool = loadDummyPool(second ? DUMMY_POOL2_KEY : undefined, c)
+    if (second) setDummyPool2State(pool)
+    else setDummyPoolState((dummy.current.pool = pool))
+    arena.current.reset?.()
+  }
   // The Training dummy menu (Nov 26): the page re-renders every frame (the fight clock), so the menu is memoized
   // and gets stable callbacks that call the latest setters; otherwise scrolling it lagged.
-  const menuLatest = useRef({ setTwoFoes, setAlly, setCls, setPool: setDummyPool, setPace, setAids })
-  menuLatest.current = { setTwoFoes, setAlly, setCls, setPool: setDummyPool, setPace, setAids }
+  const menuLatest = useRef({ setTwoFoes, setAlly, setCls, setFoeCls, setPool: setDummyPool, setPace, setAids })
+  menuLatest.current = { setTwoFoes, setAlly, setCls, setFoeCls, setPool: setDummyPool, setPace, setAids }
   const menuApi = useMemo(
     () => ({
       setTwoFoes: (on: boolean) => menuLatest.current.setTwoFoes(on),
       setAlly: (on: boolean) => menuLatest.current.setAlly(on),
       setCls: (c: ClassId) => menuLatest.current.setCls(c),
+      setFoeCls: (c: ClassId, second: boolean) => menuLatest.current.setFoeCls(c, second),
       setPool: (pool: string[], second: boolean) => menuLatest.current.setPool(pool, second),
       setPace: (p: Pace) => menuLatest.current.setPace(p),
       setAids: (a: DummyAids) => menuLatest.current.setAids(a),
@@ -1727,33 +1746,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
               <PowerChips guarding={fight.covering?.player === 'player'} cls={cls} out={deep ? NO_PACK : fight.familiars.player} power={fight.power?.player ?? {}} over={fight.extra?.player} recharge={fight.marks?.filter((m) => m.kind === 'recharge' && m.on === 'player').pop()} leaving={fight.leaving?.player} charging={fight.ready.player?.el ?? fight.charge.player ?? null} mixing={fight.charge.player === COMBO && fight.mix.player.length === 1 ? fight.mix.player[0] : null} shape={fight.ready.player?.shape ?? null} />
             </div>
           )}
-          {/* Fight controls, bottom left, with Your damage on top. Two at most (Dec 19): everything else is in the menu. */}
-          {inFight && (
-            <div className="fight-controls">
-              {mode === 'dummy' && (
-                <span className="dealt-line dealt-side" title="Total damage you've dealt since the last reset">
-                  Your damage <b>{fight.dealt.player}</b>
-                </span>
-              )}
-              <div className="fight-controls-row">
-                <div className="fight-controls-btns">
-                  {mode === 'dummy' && (
-                    <>
-                      <button className={`small icon-btn ${dummyAttacks ? 'btn-stop' : 'btn-go'}`} aria-label={dummyAttacks ? 'Pause attacks' : 'Start attacks'} title={dummyAttacks ? 'Pause the dummy' : 'Dummy attacks'} onClick={() => setDummyAttacks(!dummyAttacks)} disabled={!dummyPool.length && !(twoFoes && dummyPool2.length) && !dummyAttacks}>
-                        <Icon d={dummyAttacks ? 'M7 5h3v14H7z M14 5h3v14h-3z' : 'M8 5v14l11-7z'} />
-                      </button>
-                    </>
-                  )}
-                  {netFight && lobby && <ForfeitButton lobby={lobby} arena={online.current} onForfeit={askForfeit} />}
-                  <button className="small icon-btn menu-btn" onClick={() => setMenu('main')} title="Menu (Esc)" aria-label="Menu">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Everyone else: their health, statuses, familiars and live drawing (arena2d.ts draws it in their window). */}
@@ -1778,6 +1770,34 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             </div>
           )
         })}
+        {/* Dec 24, owner: small symbols, clear of everyone's window. The 2.5D arena leaves its top left corner empty; split
+            screen has no empty ground, so there they take the far end of a foe's window. */}
+        {inFight && (
+          <div className={`corner-btns ${deep ? '' : 'split'}`}>
+            {mode === 'dummy' && (
+              <>
+                <button className={dummyAttacks ? 'stop' : 'go'} aria-label={dummyAttacks ? 'Pause attacks' : 'Start attacks'} onClick={() => setDummyAttacks(!dummyAttacks)} disabled={!dummyPool.length && !(twoFoes && dummyPool2.length) && !dummyAttacks}>
+                  <Icon d={dummyAttacks ? 'M8 5v14 M16 5v14' : 'M8 5v14l11-7z'} />
+                </button>
+                <button className={menu === 'dummy' ? 'on' : ''} aria-label="Training dummy" onClick={() => setMenu(menu === 'dummy' ? null : 'dummy')}>
+                  <Icon d={GEAR} />
+                </button>
+                <button aria-label="Reset" onClick={() => arena.current.reset?.()}>
+                  <Icon d={RESET} />
+                </button>
+              </>
+            )}
+            {netFight && lobby && <ForfeitButton lobby={lobby} arena={online.current} onForfeit={askForfeit} />}
+            <button aria-label="Menu" onClick={() => setMenu('main')}>
+              <Icon d="M5 7h14M5 12h14M5 17h14" />
+            </button>
+          </div>
+        )}
+        {inFight && mode === 'dummy' && (
+          <span className={`dealt25 ${deep ? '' : 'split'}`}>
+            Your damage <b>{fight.dealt.player}</b>
+          </span>
+        )}
         {(isTeam || deep) && startCards}
 
         {fxOn && <BoltLayer bolts={fight.bolts} team={isTeam} deep={deep} />}
@@ -1827,35 +1847,23 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         <div className="menu-overlay" onClick={() => setMenu(null)}>
           {/* The in-match menu (Nov 24): Resume up top, settings as rows with switches, the rest as small buttons. */}
           <div className="menu-card pause-menu dm" onClick={(e) => e.stopPropagation()} ref={keepMenuScroll} onScroll={(e) => (menuScroll.current = e.currentTarget.scrollTop)}>
-            <b className="leave-title pm-title">Menu</b>
-            {/* Equal tiles, icon over a word (Nov 25): Resume first and green; leaving ones red. Up top (Nov 26),
-                so a phone never has to scroll to reach them; the settings below scroll. */}
-            <div className="pm-tiles">
-              <button className="pm-tile go" onClick={() => setMenu(null)}>
-                <Icon d="M8 5v14l11-7z" />
-                Resume
-              </button>
-              {mode === 'dummy' && (
-                <>
-                  <button className="pm-tile" onClick={() => setMenu('dummy')}>
-                    <Icon d={GEAR} />
-                    Dummy
-                  </button>
-                  <button className="pm-tile" onClick={() => { arena.current.reset?.(); setMenu(null) }}>
-                    <Icon d={RESET} />
-                    Reset
-                  </button>
-                </>
-              )}
+            {/* Symbols only (Dec 24, owner), beside the title: where they lead, then close. The settings are the rest. */}
+            <header className="gm gm-head">
+              <b className="leave-title pm-title">Menu</b>
               {mode !== 'tutorial' && (
-                <button className="pm-tile" onClick={() => setMenu('help')}>
+                <button className="gm-x" aria-label="Spellbook" onClick={() => setMenu('help')}>
                   <Icon d={BOOK} />
-                  Spellbook
+                </button>
+              )}
+              {net && lobby?.code && (
+                <button className="gm-x" aria-label="Quick chat" onClick={() => setMenu('chat')}>
+                  <Icon d="M4 5h16v11H9l-5 4z" />
                 </button>
               )}
               {mode === 'practice' && (fight.running || waitCam) && (
                 <button
-                  className="pm-tile stop"
+                  className="gm-x"
+                  aria-label="End match"
                   onClick={() => {
                     practice.current.stop()
                     setWaitCam(false)
@@ -1863,21 +1871,16 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
                     setMenu(null)
                   }}
                 >
-                  <Icon d="M6 6h12v12H6z" />
-                  End match
+                  <Icon d="M5 21V4 M5 4h13l-3 4.5 3 4.5H5" />
                 </button>
               )}
-              {net && lobby?.code && (
-                <button className="pm-tile" onClick={() => setMenu('chat')}>
-                  <Icon d="M4 5h16v11H9l-5 4z" />
-                  Quick chat
-                </button>
-              )}
-              <button className="pm-tile stop" onClick={() => (inRoom || inPracticeMatch ? setMenu('leave') : goHome())}>
+              <button className="gm-x" aria-label="Home" onClick={() => (inRoom || inPracticeMatch ? setMenu('leave') : goHome())}>
                 <Icon d="M3 11l9-8 9 8 M5 9v12h5v-6h4v6h5V9" />
-                Home
               </button>
-            </div>
+              <button className="gm-x" aria-label="Close" onClick={() => setMenu(null)}>
+                <Icon d="M6 6l12 12 M18 6L6 18" />
+              </button>
+            </header>
             <SettingsSections
               drawHand={drawHand}
               onDrawHand={(h) => (h !== drawHand ? swapDrawHand() : undefined)}
@@ -1886,10 +1889,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         </div>
       )}
       {menu === 'dummy' && (
-        <div className="menu-overlay" onClick={() => setMenu(null)}>
-          <div className="menu-card dm-card" onClick={(e) => e.stopPropagation()}>
-            <DummyMenu cls={cls} twoFoes={twoFoes} allyOn={allyOn} pools={dummyPools} pace={pace} aids={aids} {...menuApi} />
-          </div>
+        <div className="gm-dock">
+          <DummyMenu cls={cls} foeCls={foeCls} twoFoes={twoFoes} allyOn={allyOn} pools={dummyPools} pace={pace} aids={aids} {...menuApi} />
         </div>
       )}
       {menu === 'leave' && (

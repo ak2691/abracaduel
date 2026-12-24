@@ -25,6 +25,7 @@ import './redesign-play.css'
 import './redesign-pages.css'
 import './redesign-profile.css'
 import './landscape.css'
+import './menus.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

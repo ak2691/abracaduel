@@ -88,14 +88,14 @@ html[data-theme] .menu-card button:hover { filter: brightness(1.18); transform: 
 html[data-theme] .menu-card button:active { transform: scale(.97); }
 /* Dummy panel: a side panel from the right (from the bottom on phones), header and footer bands, rows on #252836 */
 html[data-theme] .menu-overlay:has(.dm-card) { display: flex; justify-content: flex-end; align-items: stretch; padding: 0; }
-html[data-theme] .menu-card.dm-card { width: min(440px, 100vw); max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border-top: 0; border-left: 3px solid #ff8a4a; display: flex; flex-direction: column; animation: dm-in 240ms var(--ease) both; }
+
 @keyframes dm-in { from { transform: translateX(40px); opacity: 0; } }
 html[data-theme] .dm-head, html[data-theme] .dm-foot { background: #13141b; border-bottom: 2px solid #2c2d3a; padding: 12px 16px; }
 html[data-theme] .dm-foot { border-bottom: 0; border-top: 2px solid #2c2d3a; }
 html[data-theme] .dm-done { background: color-mix(in srgb, #ff8a4a 32%, #13141b) !important; border-color: #ff8a4a !important; }
 @media (max-width: 640px) {
   html[data-theme] .menu-overlay:has(.dm-card) { align-items: flex-end; }
-  html[data-theme] .menu-card.dm-card { width: 100%; height: 82%; border-left: 0; border-top: 3px solid #ff8a4a; animation-name: dm-up; }
+  
   @keyframes dm-up { from { transform: translateY(40px); opacity: 0; } }
 }
 
@@ -230,27 +230,27 @@ html[data-theme] .duel .duel-side > .side-hud > .fighter > .hp-bar { max-width: 
 html[data-theme] .duel .duel-side > .side-hud > .fighter { column-gap: 8px !important; }
 
 /* ---------- Settings controls (mockup-menus, Dec 4) ---------- */
-html[data-theme] .slab-section { border-radius: 0 !important; background: #191a22 !important; border: 0 !important; border-top: 2px solid #2c2d3a !important; box-shadow: none !important; }
-html[data-theme] .slab-head { font: 700 26px var(--title) !important; color: #c9c7d6 !important; background: none !important; border: 0 !important; box-shadow: none !important; }
-html[data-theme] .slab { display: flex !important; align-items: center; flex-wrap: wrap; gap: 12px; padding: 8px 10px !important; margin-top: 4px; background: #13141b !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-html[data-theme] .slab:hover { background: #1b1c25 !important; }
-html[data-theme] .slab-label { flex: none; width: 130px; font: 700 19px var(--title) !important; color: #e8e6f0 !important; }
-html[data-theme] .slab-track { flex: 1; min-width: 0; }
-html[data-theme] .slab-value { flex: none; min-width: 74px; text-align: right; padding: 3px 8px; background: #0d0e13 !important; border: 0 !important; border-radius: 0 !important; font: 700 19px var(--title) !important; color: #fff !important; box-shadow: none !important; }
-html[data-theme] .slab-ends { display: flex; justify-content: space-between; font: 500 14px var(--title); color: #8d8ba0; }
-html[data-theme] .slab-ends small { font: inherit !important; color: inherit !important; }
-html[data-theme] .slab-hint { flex-basis: 100%; margin: 0; font: 500 15px var(--title) !important; color: #a9a7b6 !important; }
-html[data-theme] .slab input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 20px; margin: 4px 0; background: linear-gradient(90deg, #8fd8ff var(--fill), #1d1f28 var(--fill)) center / 100% 6px no-repeat !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; cursor: pointer; }
-html[data-theme] .slab input[type=range]::-webkit-slider-runnable-track { background: none !important; border: 0 !important; height: 20px; box-shadow: none !important; }
-html[data-theme] .slab input[type=range]::-moz-range-track { background: none !important; border: 0 !important; }
-html[data-theme] .slab input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 20px; margin-top: 0; background: #e8e6f0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-html[data-theme] .slab input[type=range]::-moz-range-thumb { width: 12px; height: 20px; background: #e8e6f0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-html[data-theme] .slab-choice { flex: 1; display: flex !important; gap: 3px; background: none !important; border: 0 !important; padding: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-html[data-theme] .slab-choice button { all: unset; cursor: pointer; flex: 1; text-align: center; padding: 6px 0; font: 700 18px var(--title); background: #1d1f28; color: #8d8ba0; border: 1px solid #2c2d37; }
-html[data-theme] .slab-choice button.on { background: #34364a; color: #fff; border-color: #8fd8ff; box-shadow: none; }
-html[data-theme] .slab-choice button:hover:not(.on) { color: #c9c7d6; }
-html[data-theme] .slab .slab-choice button { background: #1d1f28 !important; color: #8d8ba0 !important; border: 0 !important; border: 1px solid #2c2d37 !important; border-radius: 0 !important; box-shadow: none !important; }
-html[data-theme] .slab .slab-choice button.on { background: #34364a !important; color: #fff !important; border-color: #8fd8ff !important; box-shadow: none !important; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* Dec 4: pages scale up on big desktop windows (capped) */
 @media (min-width: 1500px) and (min-height: 820px) {
@@ -304,8 +304,8 @@ html[data-theme] .lobby-screen.rd-room::before, html[data-theme] .lobby-screen.r
 html[data-theme] .duel-side video { background: #0b0c11 !important; }
 
 /* Dec 4: selected choice gets an even outline on all four sides */
-html[data-theme] .slab .slab-choice button { border: 2px solid transparent !important; box-shadow: none !important; }
-html[data-theme] .slab .slab-choice button.on { border: 2px solid #8fd8ff !important; box-shadow: none !important; }
+
+
 
 /* ---------- Privacy (mockup-privacy, Dec 4) ---------- */
 html[data-theme] .privacy-page { position: fixed; inset: 0; padding: 0 !important; max-width: none !important; background: #0b0c11 !important; font-family: var(--title); }
@@ -350,8 +350,8 @@ html[data-theme] .fighter-label { line-height: 1.3 !important; padding-bottom: 1
 /* Dec 4: one drawing grey for every arena (fights, tutorial, dummy), between the dark UI and the old #34353b. */
 html[data-theme] :is(.duel-side.opp) { background: #27282e !important; background-image: none !important; }
 /* Dec 4: menu sections separated like the Settings page. */
-html[data-theme] .pause-menu .slab-section { margin-top: 8px; }
-html[data-theme] .pause-menu .pm-tiles + .slab-section { margin-top: 14px; }
+
+
 /* Dec 4 arena readability. The old cartoon --ink is light in the redesign, which gave hit text and the opponent's
    drawing white outlines. Dark outline + soft shadow reads on any camera background and on the grey side. */
 html[data-theme] .float { -webkit-text-stroke: 6px #0b0c11 !important; paint-order: stroke fill; text-shadow: 0 2px 8px rgba(0, 0, 0, .7) !important; }
@@ -411,7 +411,7 @@ html[data-theme] .res .kpis { animation-delay: 1.6s !important; } html[data-them
 html[data-theme] .res .btn:hover { filter: brightness(1.3) !important; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, .6), inset 0 0 0 2px rgba(255, 255, 255, .18); }
 /* Menu buttons: same clear hover. */
 html[data-theme] .pause-menu .pm-tiles .pm-tile:hover { filter: brightness(1.3) !important; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .18); }
-html[data-theme] .pause-menu .slab-head:hover { filter: brightness(1.25); }
+
 /* The countdown: centred in the right (opponent) half on wide screens, the screen centre on phones. */
 @media (min-width: 641px) { html[data-theme] .duel-page .countdown { left: 75% !important; } }
 @media (max-width: 640px) { html[data-theme] .duel-page .countdown { top: 75% !important; } }
@@ -430,56 +430,54 @@ html[data-theme] body :is(button, [role="button"]):not(.band):not(:disabled):act
 
 /* Training dummy settings (Dec 4 mockup, built Dec 5): plain gray headings, one-line rows with the value in a
    dark box, spells as checkbox rows with an editable time box. */
-.dm.dz .dz-h { margin: 14px 0 4px; font-family: var(--title, inherit); font-weight: 700; font-size: 20px; color: #8d8ba0; border: 0; padding: 0; }
-.dm.dz .dz-h::before { content: none; }
-.dm.dz .dz-rows { display: flex; flex-direction: column; gap: 3px; }
-.dm.dz .dz-r { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; background: #16171e; font-size: 18px; color: #e8e6f0; }
-.dm.dz .dz-r:hover { background: #1b1c25; }
-.dm.dz .dz-n { flex: none; min-width: 112px; font-weight: 700; }
-.dm.dz .dz-n:has(+ .dz-seg) { min-width: 0; }
-.dm.dz .dz-v { margin-left: auto; flex: none; min-width: 58px; text-align: right; padding: 2px 10px; background: #0b0c11; font-weight: 700; font-size: 17px; color: #fff; white-space: nowrap; }
-.dm.dz .dz-range { flex: 1; min-width: 0; height: 18px; margin: 0; background: transparent; appearance: none; -webkit-appearance: none; cursor: pointer; }
-.dm.dz .dz-range::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(#8fd8ff, #8fd8ff) 0 0 / var(--f) 100% no-repeat, #262734; }
-.dm.dz .dz-range::-moz-range-track { height: 4px; background: linear-gradient(#8fd8ff, #8fd8ff) 0 0 / var(--f) 100% no-repeat, #262734; }
-.dm.dz .dz-range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 16px; margin-top: -6px; background: #fff; border: 0; border-radius: 0; }
-.dm.dz .dz-range::-moz-range-thumb { width: 12px; height: 16px; background: #fff; border: 0; border-radius: 0; }
-.dm.dz .dz-range:hover::-webkit-slider-thumb { background: #8fd8ff; }
-.dm.dz .dz-range:hover::-moz-range-thumb { background: #8fd8ff; }
-.dm.dz .dz-cls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
-.dm.dz .dz-cls button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 12px 4px 10px; border: 0; border-radius: 0; background: #16171e; box-shadow: none; font: inherit; font-family: var(--title, inherit); font-weight: 700; font-size: 16px; color: #8d8ba0; cursor: pointer; }
-.dm.dz .dz-cls button svg { width: 34px; height: 34px; fill: currentColor; }
-.dm.dz .dz-cls button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dm.dz .dz-cls button:hover { background: #1d1f28; color: #e8e6f0; }
-.dm.dz .dz-cls button.on { background: #2a1a12; color: #ffc29a; }
-.dm.dz .dz-seg { margin-left: auto; display: flex; gap: 2px; }
-.dm.dz .dz-seg button { min-width: 52px; padding: 3px 12px; border: 0; border-radius: 0; background: #0b0c11; font: inherit; font-weight: 700; font-size: 16px; color: #55546a; cursor: pointer; box-shadow: none; }
-.dm.dz .dz-seg button:hover { color: #c9c7d6; background: #1d1f28; }
-.dm.dz .dz-seg button.on { background: #2a1a12; color: #ffc29a; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* Spells */
-.dm.dz .dz-spells section { margin-bottom: 4px; }
-.dm.dz .dz-el { display: flex; align-items: baseline; gap: 8px; width: 100%; margin: 10px 0 4px; padding: 0; border: 0; background: none; box-shadow: none; text-align: left;
-  font-family: var(--title, inherit); font-weight: 700; font-size: 19px; color: var(--c); cursor: pointer; }
-.dm.dz .dz-el small { margin-left: auto; font-family: inherit; font-weight: 500; font-size: 15px; color: #8d8ba0; }
-.dm.dz .dz-el:hover small { color: #c9c7d6; }
-.dm.dz .dz-sp { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 0; background: #16171e; margin-bottom: 3px; }
-.dm.dz .dz-sp:hover { background: #1b1c25; }
-.dm.dz .dz-pick-sp { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 8px; border: 0; border-radius: 0; background: none; box-shadow: none;
-  font: inherit; font-size: 18px; color: #e8e6f0; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
-.dm.dz .dz-sp.off .dz-pick-sp { color: #55546a; }
-.dm.dz .dz-ck { width: 18px; height: 18px; flex: none; border: 2px solid var(--c); box-sizing: border-box; }
-.dm.dz .dz-sp:not(.off) .dz-ck { background: var(--c); }
-.dm.dz .dz-t { display: flex; align-items: center; flex: none; padding: 1px 8px; background: #0b0c11; font-weight: 700; font-size: 16px; color: #c9c7d6; cursor: text; }
-.dm.dz .dz-t:hover { background: #1d1f28; }
-.dm.dz .dz-t input { width: 3.2ch; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: right; outline: none; }
-.dm.dz .dz-t span { margin-left: 3px; }
-.dm.dz .dz-t:focus-within { background: #1d1f28; }
-.dm.dz .dz-t.custom { color: #ffe14d; }
-.dm.dz .dz-sp.off .dz-t { color: #55546a; }
-.dm.dz .dm-foot .dm-seg { gap: 2px; border: 0; box-shadow: none; background: none; }
-.dm.dz .dm-foot .dm-seg button { padding: 6px 12px; border: 0; border-radius: 0; background: #1d1f28; box-shadow: none; font-weight: 700; color: #c9c7d6; }
-.dm.dz .dm-foot .dm-seg button:hover { background: #2a2c3a; color: #fff; }
-.dm.dz .dz-el { min-height: 0; height: auto; }
-html[data-theme] .dm.dz .dz-t input, html[data-theme] .dm.dz .dz-t input:focus, html[data-theme] .dm.dz .dz-t input:focus-visible { box-shadow: none !important; border: 0 !important; outline: none !important; border-radius: 0; } /* the theme rings every focused input; this box shows focus by its background */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* the theme rings every focused input; this box shows focus by its background */
 /* In-fight menu buttons (Dec 4 menus mockup): Resume and the leaving button side by side on top, the rest paired below. */
 html[data-theme] .pause-menu .pm-tiles { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 6px; }
 html[data-theme] .pause-menu .pm-tiles .pm-tile { order: 2; min-width: 0; }

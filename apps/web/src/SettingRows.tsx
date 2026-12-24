@@ -1,58 +1,42 @@
-// Game-style setting rows (Nov 25, reference: TETR.IO's config): each setting is its own slab with the name on
-// the left in the title font, a full-width control in the middle (end words under a slider), and the exact
-// value in a box on the right. Used by the in-match menu and home Settings.
+// Setting rows (Dec 24, menus.css): the name on the left, a thick slider or a few choices, and the value on the right.
+// Used by the fight Menu, home Settings and the training dummy's panel.
 import { useState, type ReactNode } from 'react'
-import { PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getPushGrowth, getSignDelay, setPushGrowth, setSignDelay, loadFpsSetting, getPowerPos, setPowerPos, type PowerPos } from './settings'
+import { PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getPushGrowth, getSignDelay, setPushGrowth, setSignDelay, loadFpsSetting } from './settings'
 import { setFpsSetting } from './perfStats'
 import { getVolume, play, setVolume } from './sfx'
 
-export function SlabSlider(p: { label: string; min: number; max: number; value: number; lo: string; hi: string; unit?: string; step?: number; show?: string; onChange: (v: number) => void; onRelease?: () => void; children?: ReactNode }) {
-  const fill = ((p.value - p.min) / (p.max - p.min)) * 100
+export function GameRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="slab">
-      <span className="slab-label">{p.label}</span>
-      <div className="slab-track">
-        <input
-          type="range"
-          min={p.min}
-          max={p.max}
-          step={p.step ?? 1}
-          value={p.value}
-          aria-label={p.label}
-          style={{ '--fill': `${fill}%` } as React.CSSProperties}
-          onChange={(e) => p.onChange(+e.target.value)}
-          onPointerUp={p.onRelease}
-        />
-        <div className="slab-ends">
-          <small>{p.lo}</small>
-          <small>{p.hi}</small>
-        </div>
-      </div>
-      <b className="slab-value">
-        {p.show ?? (
-          <>
-            {p.value}
-            <small>{p.unit ?? '%'}</small>
-          </>
-        )}
-      </b>
-      {p.children && <div className="slab-hint">{p.children}</div>}
+    <div className="gm-row">
+      <span className="gm-row-name">{label}</span>
+      {children}
     </div>
   )
 }
 
-export function SlabChoice<T extends string>(p: { label: string; value: T; options: { v: T; name: string }[]; onChange: (v: T) => void }) {
+export function GameSlider(p: { label: string; min: number; max: number; value: number; step?: number; show: string; onChange: (v: number) => void; onRelease?: () => void }) {
+  const fill = ((p.value - p.min) / (p.max - p.min)) * 100
   return (
-    <div className="slab">
-      <span className="slab-label">{p.label}</span>
-      <div className="slab-choice" role="group" aria-label={p.label}>
+    <label className="gm-row">
+      <span className="gm-row-name">{p.label}</span>
+      <input type="range" min={p.min} max={p.max} step={p.step ?? 1} value={p.value} style={{ '--f': `${fill}%` } as React.CSSProperties}
+        onChange={(e) => p.onChange(Math.min(p.max, Math.max(p.min, +e.target.value)))} onPointerUp={p.onRelease} />
+      <span className="gm-row-value">{p.show}</span>
+    </label>
+  )
+}
+
+export function GameSwitch<T extends string>(p: { label: string; value: T; options: { v: T; name: string }[]; onChange: (v: T) => void }) {
+  return (
+    <GameRow label={p.label}>
+      <span className="gm-seg" role="group" aria-label={p.label}>
         {p.options.map((o) => (
           <button key={o.v} className={o.v === p.value ? 'on' : ''} aria-pressed={o.v === p.value} onClick={() => p.onChange(o.v)}>
             {o.name}
           </button>
         ))}
-      </div>
-    </div>
+      </span>
+    </GameRow>
   )
 }
 
@@ -60,29 +44,13 @@ export function SlabChoice<T extends string>(p: { label: string; value: T; optio
 export function FpsCounterSlab() {
   const [mode, setMode] = useState(loadFpsSetting)
   return (
-    <SlabChoice
+    <GameSwitch
       label="Frame counter"
       value={mode}
       options={[{ v: 'off', name: 'Off' }, { v: 'fps', name: 'FPS' }, { v: 'full', name: 'Details' }]}
       onChange={(v) => {
         setMode(v)
         setFpsSetting(v)
-      }}
-    />
-  )
-}
-
-/** Dec 18: where the 4-pip power chips sit in fights. */
-export function PowerPosSlab() {
-  const [pos, setPos] = useState<PowerPos>(getPowerPos)
-  return (
-    <SlabChoice
-      label="Power bar"
-      value={pos}
-      options={[{ v: 'left', name: 'Left' }, { v: 'bottom', name: 'Bottom' }, { v: 'right', name: 'Right' }]}
-      onChange={(v) => {
-        setPos(v)
-        setPowerPos(v)
       }}
     />
   )
@@ -95,9 +63,9 @@ export function GpuTipSlab() {
   const ua = navigator.userAgent
   if (/Android|iPhone|iPad|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return null
   return (
-    <div className="slab gpu-tip">
-      <span className="slab-label">Choppy?</span>
-      <p className="slab-hint">Make sure your browser runs on your computer's dedicated graphics card (GPU), not the built-in one. Set it to high performance in your system's graphics settings, then restart the browser.</p>
+    <div className="gm-row">
+      <span className="gm-row-name">Choppy?</span>
+      <p>Make sure your browser runs on your computer's dedicated graphics card (GPU), not the built-in one. Set it to high performance in your system's graphics settings, then restart the browser.</p>
     </div>
   )
 }
@@ -105,13 +73,12 @@ export function GpuTipSlab() {
 export function PushSlab() {
   const [pct, setPct] = useState(() => Math.round((getPushGrowth() - 1) * 100))
   return (
-    <SlabSlider
+    <GameSlider
       label="Push"
       min={PUSH_MIN}
       max={PUSH_MAX}
       value={pct}
-      lo="Gentle"
-      hi="Big shove"
+      show={`${pct}%`}
       onChange={(v) => {
         setPct(v)
         setPushGrowth(1 + v / 100)
@@ -123,15 +90,13 @@ export function PushSlab() {
 export function SignDelaySlab() {
   const [ms, setMs] = useState(getSignDelay)
   return (
-    <SlabSlider
+    <GameSlider
       label="Sign delay"
       min={0}
       max={SIGN_DELAY_MAX}
       step={10}
       value={ms}
-      unit="ms"
-      lo="Instant"
-      hi="Steady"
+      show={`${ms} ms`}
       onChange={(v) => {
         setMs(v)
         setSignDelay(v)
@@ -143,13 +108,12 @@ export function SignDelaySlab() {
 export function VolumeSlab() {
   const [vol, setVol] = useState(() => Math.round(getVolume() * 100))
   return (
-    <SlabSlider
+    <GameSlider
       label="Volume"
       min={0}
       max={100}
       value={vol}
-      lo="Quiet"
-      hi="Loud"
+      show={`${vol}%`}
       onChange={(v) => {
         setVol(v)
         setVolume(v / 100)
@@ -159,42 +123,27 @@ export function VolumeSlab() {
   )
 }
 
-/** A settings group (Nov 30): a header you tap to open or close it. Closed at first, so the menu is a short list. */
-export function SlabSection({ title, children, startOpen = false }: { title: string; children: ReactNode; startOpen?: boolean }) {
-  const [open, setOpen] = useState(startOpen)
-  return (
-    <section className={`slab-section ${open ? 'open' : ''}`}>
-      <h3>
-        <button className="slab-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {title}
-          <svg className="slab-caret" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-      </h3>
-      {open && children}
-    </section>
-  )
-}
-
-
-/** Shared settings sections (Controls, Display, Sound) used on both the Settings page and the in-match menu. */
+/** Every setting at once (Dec 24: nothing folded away), on both the Settings page and the fight Menu. */
 export function SettingsSections({ drawHand, onDrawHand }: { drawHand: 'left' | 'right'; onDrawHand: (h: 'left' | 'right') => void }) {
   return (
-    <>
-      <SlabSection title="Controls" startOpen>
-        <SlabChoice label="Draw with" value={drawHand} options={[{ v: 'left', name: 'Left' }, { v: 'right', name: 'Right' }]} onChange={onDrawHand} />
+    <div className="gm gm-sets">
+      <div className="gm-g2" role="group" aria-label="Draw with" style={{ '--c': '#ffd24d', '--sign': 'url(/hands/asl-one.png)' } as React.CSSProperties}>
+        {(['left', 'right'] as const).map((h) => (
+          <button key={h} className={`gm-pick gm-hx tall ${h === drawHand ? 'on' : ''}`} aria-pressed={h === drawHand} onClick={() => onDrawHand(h)}>
+            <i className={`gm-sign ${h === 'left' ? 'flip' : ''}`} aria-hidden="true" />
+            <span className="gm-t">Draw with {h}</span>
+          </button>
+        ))}
+      </div>
+      <div className="gm-list">
         <PushSlab />
         <SignDelaySlab />
-      </SlabSection>
-      <SlabSection title="Display">
-        <PowerPosSlab />
+        <VolumeSlab />
+      </div>
+      <div className="gm-list">
         <FpsCounterSlab />
         <GpuTipSlab />
-      </SlabSection>
-      <SlabSection title="Sound">
-        <VolumeSlab />
-      </SlabSection>
-    </>
+      </div>
+    </div>
   )
 }

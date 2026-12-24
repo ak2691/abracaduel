@@ -1,19 +1,23 @@
-// Training dummy settings menu (memoized: the arena keeps running behind it).
-import { memo, useState, type ReactNode } from 'react'
-import type { ClassId } from './classes'
+// Training dummy panel (Dec 24: corner panel with three short tabs, so the dummy stays in view while you change it).
+// Memoized: the arena keeps running behind it.
+import { memo, useState } from 'react'
+import { CLASS_META, type ClassId } from './classes'
 import { LOB_MIN_MS, LOB_PULL_MS } from './combat'
+import { DUMMY_MOVES } from './dummyKits'
 import { DummySpells } from './DummySpells'
-import { ALL_DUMMY_SPELLS, CAST_PCT, GAP_MS, SPELL_PCT, type DummyAids, type DummyPace } from './settings'
+import { Icon } from './HomeCorner'
+import { GameRow, GameSlider, GameSwitch } from './SettingRows'
+import { CAST_PCT, GAP_MS, SPELL_PCT, type DummyAids, type DummyClasses, type DummyPace } from './settings'
 
-const CLASS_TILES: { id: ClassId; name: string; icon: ReactNode }[] = [
-  { id: 'elementalist', name: 'Elementalist', icon: <path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z" /> },
-  { id: 'summoner', name: 'Summoner', icon: <g><circle cx="6" cy="9" r="2.2" /><circle cx="10" cy="5" r="2.2" /><circle cx="14" cy="5" r="2.2" /><circle cx="18" cy="9" r="2.2" /><path d="M12 10c3 0 6 4 6 7 0 2-2 3-3.5 3-1.2 0-1.6-.8-2.5-.8s-1.3.8-2.5.8C8 20 6 19 6 17c0-3 3-7 6-7z" /></g> },
-  { id: 'enchanter', name: 'Runesmith', icon: <path d="M12 2l2.6 6.6L21 9.5l-5 4.5 1.5 7L12 17.3 6.5 21 8 14 3 9.5l6.4-.9z" /> },
-]
+const CLASSES: ClassId[] = ['elementalist', 'summoner', 'enchanter']
+const TABS = ['Dummy', 'Spells', 'You'] as const
+const BLUE = { '--c': '#5a96ff' } as React.CSSProperties
 
 export const DummyMenu = memo(function DummyMenu(props: {
   cls: ClassId
   setCls: (c: ClassId) => void
+  foeCls: DummyClasses
+  setFoeCls: (c: ClassId, second: boolean) => void
   twoFoes: boolean
   setTwoFoes: (on: boolean) => void
   allyOn: boolean
@@ -26,95 +30,89 @@ export const DummyMenu = memo(function DummyMenu(props: {
   setAids: (a: DummyAids) => void
   onDone: () => void
 }) {
-  const { cls, setCls, twoFoes, setTwoFoes, allyOn, setAlly, pools, setPool, pace, setPace, aids, setAids, onDone } = props
+  const { cls, setCls, foeCls, setFoeCls, twoFoes, setTwoFoes, allyOn, setAlly, pools, setPool, pace, setPace, aids, setAids, onDone } = props
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Dummy')
+  const [which, setWhich] = useState(0)
+  const second = twoFoes && which === 1
+  const pool = pools[second ? 1 : 0]
+  const its = foeCls[second ? 1 : 0]
   const setSpellPct = (k: string, pct: number | null) => {
     const spellPct = { ...pace.spellPct }
     if (pct === null) delete spellPct[k]
     else spellPct[k] = Math.min(SPELL_PCT.max, Math.max(SPELL_PCT.min, Math.round(pct * 10) / 10))
     setPace({ ...pace, spellPct })
   }
-  const [which, setWhich] = useState(0)
-  const second = twoFoes && which === 1
-  const pool = pools[second ? 1 : 0]
-  const gap = (ms: number) => `${(ms / 1000).toFixed(ms % 1000 ? 2 : 0).replace(/0$/, '')} s`
   const speedPct = Math.round(10000 / pace.castPct / 25) * 25
-  return (
-    <div className="dm dz">
-      <header className="dm-head">
-        <b className="leave-title">Dummy settings</b>
-      </header>
-      <div className="dm-body">
-        <h3 className="dz-h">You</h3>
-        <div className="dz-rows">
-          <div className="dz-cls">
-            {CLASS_TILES.map((t) => (
-              <button key={t.id} className={cls === t.id ? 'on' : ''} onClick={() => setCls(t.id)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true">{t.icon}</svg>
-                <span>{t.name}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <h3 className="dz-h">Behavior</h3>
-        <div className="dz-rows">
-          <StepRow label="Cast time" value={speedPct} min={CAST_PCT.min} max={CAST_PCT.max} step={25} show={`${speedPct / 100}×`} lo="Slow" hi="Fast" onChange={(v) => setPace({ ...pace, castPct: 10000 / v })} />
-          <StepRow label="Rest" value={pace.gapMs} min={GAP_MS.min} max={GAP_MS.max} step={250} show={gap(pace.gapMs)} lo="Relentless" hi="Relaxed" onChange={(v) => setPace({ ...pace, gapMs: v })} />
-          <StepRow label="Parry chance" value={pace.parryPct} min={0} max={100} step={5} show={`${pace.parryPct}%`} lo="Never" hi="Always" onChange={(v) => setPace({ ...pace, parryPct: v })} />
-          <StepRow label="Supers" value={pace.pullPct ?? 0} min={0} max={100} step={5} show={`${pace.pullPct ?? 0}%`} lo="Never" hi="Always" onChange={(v) => setPace({ ...pace, pullPct: v })} />
-          {(pace.pullPct ?? 0) > 0 && (
-            <StepRow label="Super hold" value={pace.pullMs || LOB_MIN_MS - 50} min={LOB_MIN_MS - 50} max={LOB_PULL_MS} step={50} show={pace.pullMs ? `${pace.pullMs / 1000} s` : 'Random'} lo="Random" hi={`${LOB_PULL_MS / 1000} s`} onChange={(v) => setPace({ ...pace, pullMs: v < LOB_MIN_MS ? 0 : v })} />
-          )}
-        </div>
-        <h3 className="dz-h">Help</h3>
-        <div className="dz-rows">
-          <SwitchRow label="Parry timer" on={aids.parryTimer} onChange={(on) => setAids({ ...aids, parryTimer: on })} />
-        </div>
-        <h3 className="dz-h">Dummies</h3>
-        <div className="dz-rows">
-          <SwitchRow label="How many" on={twoFoes} onChange={setTwoFoes} off="One" onLabel="Two" />
-          <SwitchRow label="Teammate" on={allyOn} onChange={setAlly} />
-          {twoFoes && <SwitchRow label="Editing spells of" on={which === 1} onChange={(on) => setWhich(on ? 1 : 0)} off="Dummy 1" onLabel="Dummy 2" />}
-        </div>
-        <h3 className="dz-h">
-          Spells{twoFoes ? ` (dummy ${which ? 2 : 1})` : ''}
-        </h3>
-        <DummySpells key={second ? 2 : 1} pool={pool} onChange={(p) => setPool(p, second)} spellPct={pace.spellPct} allPct={pace.castPct} onSpellPct={setSpellPct} />
-      </div>
-      <footer className="dm-foot">
-        <span className="dm-count">
-          <b>{pool.length}</b> of {ALL_DUMMY_SPELLS.length} spells on
-        </span>
-        <span className="dm-seg" role="group" aria-label="Select spells">
-          <button onClick={() => setPool(ALL_DUMMY_SPELLS, second)}>All</button>
-          <button onClick={() => setPool([], second)}>None</button>
-        </span>
-        <button className="dm-done" onClick={onDone}>
-          Done
+  const size = !twoFoes ? '1v1' : allyOn ? '2v2' : '1v2'
+  const setSize = (s: string) => {
+    if (s === size) return
+    if (s === '1v1') setTwoFoes(false)
+    else if (s === '2v2') setAlly(true)
+    else if (allyOn) setAlly(false)
+    else setTwoFoes(true)
+  }
+  const pick = (names: readonly string[], on: string, set: (n: string) => void) => (
+    <div className={names.length === 2 ? 'gm-g2' : 'gm-g3'} style={BLUE}>
+      {names.map((n) => (
+        <button key={n} className={`gm-pick gm-hx short ${n === on ? 'on' : ''}`} aria-pressed={n === on} onClick={() => set(n)}>
+          <span className="gm-t">{n}</span>
         </button>
-      </footer>
+      ))}
+    </div>
+  )
+  const classPick = (on: ClassId, set: (c: ClassId) => void) => (
+    <div className="gm-g3">
+      {CLASSES.map((id) => (
+        <button key={id} className={`gm-pick gm-hx ${id === on ? 'on' : ''}`} style={{ '--c': CLASS_META[id].color, '--sign': `url(${CLASS_META[id].sign})` } as React.CSSProperties} aria-pressed={id === on} onClick={() => set(id)}>
+          <i className="gm-sign" aria-hidden="true" />
+          <span className="gm-t">{CLASS_META[id].name}</span>
+        </button>
+      ))}
+    </div>
+  )
+  const who = twoFoes && pick(['Dummy 1', 'Dummy 2'], `Dummy ${which + 1}`, (n) => setWhich(n === 'Dummy 2' ? 1 : 0))
+  return (
+    <div className="gm gm-panel" role="dialog" aria-label="Training dummy">
+      <header className="gm-head">
+        <b className="gm-t">Training dummy</b>
+        <button className="gm-x" aria-label="Close" onClick={onDone}>
+          <Icon d="M6 6l12 12 M18 6L6 18" />
+        </button>
+      </header>
+      <div className="gm-tabs">{pick(TABS, tab, (n) => setTab(n as typeof tab))}</div>
+      <div className="dm-body gm-body" key={tab}>
+        {tab === 'Dummy' && (
+          <>
+            {pick(['1v1', '1v2', '2v2'], size, setSize)}
+            {who}
+            {classPick(its, (c) => c !== its && setFoeCls(c, second))}
+            <div className="gm-list">
+              <GameSlider label="Cast speed" value={speedPct} min={CAST_PCT.min} max={CAST_PCT.max} step={25} show={`${speedPct / 100}×`} onChange={(v) => setPace({ ...pace, castPct: 10000 / v })} />
+              <GameSlider label="Rest" value={pace.gapMs} min={GAP_MS.min} max={GAP_MS.max} step={250} show={`${+(pace.gapMs / 1000).toFixed(2)} s`} onChange={(v) => setPace({ ...pace, gapMs: v })} />
+              <GameSlider label="Parries" value={pace.parryPct} min={0} max={100} step={5} show={`${pace.parryPct}%`} onChange={(v) => setPace({ ...pace, parryPct: v })} />
+              {/* Supers are the Elementalist's only. */}
+              {its === 'elementalist' && <GameSlider label="Supers" value={pace.pullPct ?? 0} min={0} max={100} step={5} show={`${pace.pullPct ?? 0}%`} onChange={(v) => setPace({ ...pace, pullPct: v })} />}
+              {its === 'elementalist' && (pace.pullPct ?? 0) > 0 && (
+                <GameSlider label="Super hold" value={pace.pullMs || LOB_MIN_MS - 50} min={LOB_MIN_MS - 50} max={LOB_PULL_MS} step={50} show={pace.pullMs ? `${pace.pullMs / 1000} s` : 'Random'} onChange={(v) => setPace({ ...pace, pullMs: v < LOB_MIN_MS ? 0 : v })} />
+              )}
+              <GameSwitch label="Parry timer" value={aids.parryTimer ? 'on' : 'off'} options={[{ v: 'off', name: 'Off' }, { v: 'on', name: 'On' }]} onChange={(v) => setAids({ ...aids, parryTimer: v === 'on' })} />
+            </div>
+          </>
+        )}
+        {tab === 'Spells' && (
+          <>
+            {who}
+            <DummySpells key={`${second}${its}`} cls={its} pool={pool} onChange={(p) => setPool(p, second)} spellPct={pace.spellPct} allPct={pace.castPct} onSpellPct={setSpellPct} />
+            <GameRow label={`${pool.length} on`}>
+              <span className="gm-seg">
+                <button onClick={() => setPool(DUMMY_MOVES[its], second)}>All</button>
+                <button onClick={() => setPool([], second)}>None</button>
+              </span>
+            </GameRow>
+          </>
+        )}
+        {tab === 'You' && classPick(cls, (c) => c !== cls && setCls(c))}
+      </div>
     </div>
   )
 })
-
-function StepRow(props: { label: string; value: number; min: number; max: number; step: number; show: string; lo: string; hi: string; onChange: (v: number) => void }) {
-  const { label, value, min, max, step, show, lo, hi, onChange } = props
-  return (
-    <label className="dz-r" title={`${lo} to ${hi}`}>
-      <span className="dz-n">{label}</span>
-      <input className="dz-range" type="range" min={min} max={max} step={step} value={value} style={{ '--f': `${((value - min) / (max - min)) * 100}%` } as React.CSSProperties} onChange={(e) => onChange(Math.min(max, Math.max(min, Number(e.target.value))))} />
-      <span className="dz-v">{show}</span>
-    </label>
-  )
-}
-
-function SwitchRow({ label, on, onChange, off = 'Off', onLabel = 'On' }: { label: string; on: boolean; onChange: (on: boolean) => void; off?: string; onLabel?: string }) {
-  return (
-    <div className="dz-r">
-      <span className="dz-n">{label}</span>
-      <span className="dz-seg" role="group" aria-label={label}>
-        <button className={on ? '' : 'on'} aria-pressed={!on} onClick={() => onChange(false)}>{off}</button>
-        <button className={on ? 'on' : ''} aria-pressed={on} onClick={() => onChange(true)}>{onLabel}</button>
-      </span>
-    </div>
-  )
-}

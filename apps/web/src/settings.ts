@@ -1,7 +1,8 @@
 // Player settings saved between visits (home Settings panel and the in-game Esc menu).
 import type { ClassId } from './classes'
+import { DUMMY_MOVES } from './dummyKits'
 import type { Hand } from './recognition'
-import { COMBOS_ON, COMBO_SHAPE, elementOn, SIGNATURE, shapesFor } from './spells'
+import { SIGNATURE } from './spells'
 
 export const DRAW_HAND_KEY = 'spells-draw-hand'
 export function loadDrawHand(): Hand {
@@ -83,40 +84,18 @@ export function saveFpsSetting(v: FpsSetting) {
   }
 }
 
-// Dec 18: where the power chips sit during a fight (left rail, right rail, or bottom center).
-export type PowerPos = 'left' | 'right' | 'bottom'
-const POWER_POS_KEY = 'spells-power-pos'
-let powerPos: PowerPos = (() => {
-  try {
-    const v = localStorage.getItem(POWER_POS_KEY)
-    return v === 'left' || v === 'right' || v === 'bottom' ? v : 'bottom'
-  } catch {
-    return 'bottom'
-  }
-})()
-if (typeof document !== 'undefined') document.documentElement.dataset.powerPos = powerPos
-export const getPowerPos = () => powerPos
-export function setPowerPos(v: PowerPos) {
-  powerPos = v
-  if (typeof document !== 'undefined') document.documentElement.dataset.powerPos = v
-  try {
-    localStorage.setItem(POWER_POS_KEY, v)
-  } catch {
-    /* not saved */
-  }
-}
-
-// Training dummy: which spells it may throw when attacking, as "element:shape" ("F:line", "A:star", ...).
+// Training dummy: which moves it may use when attacking (dummyKits.ts), saved for each class.
 export const DUMMY_POOL_KEY = 'spells-dummy-pool'
-export const DUMMY_ELEMENTS = ['F', 'I', 'W', 'E', 'L', 'A', 'U'].filter(elementOn)
-export const DUMMY_COMBOS = COMBOS_ON ? Object.keys(COMBO_SHAPE) : []
-export const ALL_DUMMY_SPELLS = [...DUMMY_ELEMENTS, ...DUMMY_COMBOS].flatMap((el) => shapesFor(el).map((sh) => `${el}:${sh}`))
+export const ALL_DUMMY_SPELLS = DUMMY_MOVES.elementalist
+/** The Elementalist's list keeps its old name, so saved choices carry over. */
+const poolKey = (key: string, cls: ClassId) => (cls === 'elementalist' ? key : `${key}-${cls}`)
 export const DUMMY_POOL2_KEY = 'spells-dummy-pool-2' // the second enemy's spells
 export const DUMMY_TWO_KEY = 'spells-dummy-two' // '1' = a second enemy
 export const DUMMY_ALLY_KEY = 'spells-dummy-ally' // '1' = a teammate dummy too (Dec 16)
-export function loadDummyPool(key = DUMMY_POOL_KEY): string[] {
+export function loadDummyPool(key = DUMMY_POOL_KEY, cls: ClassId = 'elementalist'): string[] {
   try {
-    const v = JSON.parse(localStorage.getItem(key) ?? 'null')
+    const v = JSON.parse(localStorage.getItem(poolKey(key, cls)) ?? 'null')
+    if (Array.isArray(v) && cls !== 'elementalist') return DUMMY_MOVES[cls].filter((x) => v.includes(x))
     if (Array.isArray(v)) {
       // Older saves used "F:signature" (the element's signature shape) and had no Angelic or Unholy: those start on.
       const old = v.some((x) => typeof x === 'string' && x.endsWith(':signature'))
@@ -128,11 +107,11 @@ export function loadDummyPool(key = DUMMY_POOL_KEY): string[] {
   } catch {
     /* fall through */
   }
-  return ALL_DUMMY_SPELLS
+  return DUMMY_MOVES[cls]
 }
-export function saveDummyPool(pool: string[], key = DUMMY_POOL_KEY) {
+export function saveDummyPool(pool: string[], key = DUMMY_POOL_KEY, cls: ClassId = 'elementalist') {
   try {
-    localStorage.setItem(key, JSON.stringify(pool))
+    localStorage.setItem(poolKey(key, cls), JSON.stringify(pool))
   } catch {
     /* not saved */
   }
@@ -165,6 +144,25 @@ export function loadDummyClass(): ClassId {
 export function saveDummyClass(cls: ClassId) {
   try {
     localStorage.setItem(DUMMY_CLASS_KEY, cls)
+  } catch {
+    /* not saved */
+  }
+}
+
+const FOE_CLASS_KEY = 'spells-dummy-foe-class' // the two dummies' own classes (Dec 24)
+export type DummyClasses = readonly [ClassId, ClassId]
+const asClass = (v: unknown): ClassId => (v === 'summoner' || v === 'enchanter' ? v : 'elementalist')
+export function loadFoeClasses(): DummyClasses {
+  try {
+    const v = JSON.parse(localStorage.getItem(FOE_CLASS_KEY) ?? '[]')
+    return [asClass(v?.[0]), asClass(v?.[1])]
+  } catch {
+    return ['elementalist', 'elementalist']
+  }
+}
+export function saveFoeClasses(c: DummyClasses) {
+  try {
+    localStorage.setItem(FOE_CLASS_KEY, JSON.stringify(c))
   } catch {
     /* not saved */
   }
