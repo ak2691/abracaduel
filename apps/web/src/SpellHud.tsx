@@ -1,5 +1,5 @@
 // Fight HUD pieces & online match overlays extracted from SpellPage.tsx.
-import { memo, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ENCH, ENCHANTER_CHARGES, ENCHANTER_SHAPE, STANCE_NAME, SUMMON_CHARGES, signImg, type ClassId, type EnchanterId, type FamiliarView, type SigilView } from './classes'
 import { SHAPE_PATHS } from './shapePaths'
 import { LOB_PULL_MS, PARRY_POWER, pips as pipText, type Mark } from './combat'
@@ -164,6 +164,7 @@ const RUNE_SIZE = [1.15, 1, 0.85, 0.7]
 /** `cast` (2.5D): the last rune cast, as "float id|rune|fuse or plant". A new one travels in from the hand, and a planted
  *  crystal only shows once its rune gets there. */
 export const SigilChain = memo(function SigilChain({ sigils, fortified, shielded, side, cast }: { sigils?: SigilView[]; fortified?: boolean; shielded?: boolean; side: 'you' | 'opp'; cast?: string }) {
+  const uid = useId() // several chains can be on screen at once
   const prev = useRef<SigilView[]>([])
   const [coming, setComing] = useState<{ key: string; id: EnchanterId; at: number; fuse: boolean } | null>(null)
   const seen = useRef('')
@@ -214,7 +215,7 @@ export const SigilChain = memo(function SigilChain({ sigils, fortified, shielded
         const hp = Math.max(0, Math.min(1, s.hp / Math.max(1, s.hpMax)))
         const age = cur.length - 1 - i
         const fuseList = s.fuses.length ? ` + ${s.fuses.map((f) => ENCHANTER_CHARGES[f].name).join(', ')}` : ''
-        const clip = `sg-${side}-${i}`
+        const clip = `sg-${uid}-${i}`
         return (
           <div key={`${s.id}-${i}`} className={`sigil-slot${i === hidden ? ' coming' : ''}`}>
             {i > 0 && (

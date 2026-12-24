@@ -1,4 +1,4 @@
-/* The real 1v1 fight in 2.5D (.duel.d25). Only the two windows move: the fight's own parts stay inside them.
+/* The real fight in 2.5D (.duel.d25). Only the windows move: the fight's own parts stay inside them.
    Everything that animates uses transform or opacity only. */
 .duel.fx2d.d25 { display: block; background: #15131d; --eye: clamp(26px, 5.2vmin, 58px); overflow: hidden; }
 .stage25 { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -115,5 +115,55 @@ html[data-theme] .duel.d25 > .duel-side.you > .side-hud { right: auto; width: mi
 @media (max-height: 500px) and (orientation: landscape) {
   .duel.fx2d.d25 > .duel-side.opp { top: 15%; height: 19%; }
   html[data-theme] .duel.d25 > .duel-side.opp > .side-hud .status-icons { position: absolute; right: calc(100% + var(--eye) * 1.1); top: 0; }
+}
+/* ---- Team fights: 2v2, 1v2 and 2v1. Yours is still the biggest window; your teammate stands on your left, turned a
+   little toward the foes. `a`: teammates, `f`: foes (SpellPage). */
+.duel.fx2d.d25.duo > .duel-side.opp { top: 12%; width: 19%; height: 18%; }
+.duel.fx2d.d25.duo > .duel-side.foe1 { left: 26%; }
+.duel.fx2d.d25.duo > .duel-side.foe2 { left: 55%; animation-duration: 6.1s; animation-delay: -2.4s; }
+.duel.fx2d.d25.duo.a1 > .duel-side.you { left: 31%; right: 8.5%; top: 39%; height: 58%; }
+.duel.fx2d.d25.duo.a1 > .duel-side.foe1 { left: 34%; }
+.duel.fx2d.d25.duo.a1 > .duel-side.foe2 { left: 62%; }
+.duel.fx2d.d25.duo.a1.f1 > .duel-side.foe1 { left: 50%; }
+.duel.fx2d.d25.duo > .duel-side.ally { left: 4%; top: 43%; width: 22.5%; height: 29%; z-index: 1; --eye: clamp(24px, 4.8vmin, 52px); --bar: clamp(7px, 1.3vmin, 13px); transform: perspective(900px) rotateY(16deg); }
+.duel.d25.duo > .duel-side.ally > .foe-ink25 { position: absolute; inset: 0; width: 100%; height: 100%; background: radial-gradient(ellipse at center, #2f4348, #17222a 85%); }
+/* Creatures and runes: foe 1's on the outer side, your teammate's on the ground in front of them. */
+.duel.d25.duo.f2 > .duel-side.foe1 > .beside25 { left: auto; right: calc(100% + var(--eye) * 0.6); }
+.duel.d25.duo > .duel-side.ally > .beside25 { left: 50%; top: calc(100% + var(--eye) * 0.3); transform: translateX(-50%); }
+.duel.fx2d.d25.duo > .duel-side.ally > .beside25 .power-bar > span.pchip { --chip: clamp(30px, 6.4vmin, 58px); }
+.duel.d25.duo > .duel-side.ally > .beside25 .sigil-chain { --rs: clamp(20px, 4.4vmin, 38px); }
+.duel.fx2d.d25.duo > .duel-side:not(.you) > .cover-pack .power-bar > span.pchip { --chip: clamp(24px, 5vmin, 44px); }
+.duel.fx2d.d25.duo.a1 .fx-warm { width: 60vw; height: 58vh; }
+.duel.duo.a1 .setup-overlay { inset: 39% 8.5% 3% 31%; } /* over your own window */
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .duel.fx2d.d25.duo > .duel-side.opp { top: 14%; height: 15%; }
+  .duel.fx2d.d25.duo > .duel-side.you, .duel.fx2d.d25.duo.a1 > .duel-side.you { top: 42%; height: 55%; }
+  .duel.fx2d.d25.duo > .duel-side.ally { top: 45%; }
+  .duel.duo.a1 .setup-overlay { inset: 0 8.5% 0 31%; } /* taller than your window here */
+}
+/* Upright phone: no room beside you, so your teammate stands just above your window, on the left. */
+@media (orientation: portrait) {
+  .duel.fx2d.d25.duo > .duel-side.opp { top: 12.5%; width: 40%; height: 12.5%; --eye: clamp(22px, 6.4vw, 36px); }
+  .duel.fx2d.d25.duo > .duel-side.foe1, .duel.fx2d.d25.duo.a1 > .duel-side.foe1 { left: 6%; }
+  .duel.fx2d.d25.duo > .duel-side.foe2, .duel.fx2d.d25.duo.a1 > .duel-side.foe2 { left: 54%; }
+  .duel.fx2d.d25.duo.a1.f1 > .duel-side.foe1 { left: 30%; }
+  .duel.fx2d.d25.duo > .duel-side.ally { left: 5%; top: 35%; width: 44%; height: 13.5%; --eye: clamp(22px, 7vw, 40px); }
+  .duel.fx2d.d25.duo.a1 > .duel-side.you { left: 5%; right: 5%; top: 53%; height: 45%; }
+  /* Your name, health and creatures go to the right of your teammate, on your own top edge. */
+  html[data-theme] .duel.d25.duo.a1 > .duel-side.you > .side-hud { left: auto; right: calc(var(--eye) * 0.75); width: 36%; }
+  .duel.d25.duo.a1 > .duel-side.you > .beside25 { bottom: calc(100% + var(--eye) * 1.15); }
+  .duel.d25.duo > .duel-side.opp > .beside25, .duel.d25.duo.f2 > .duel-side.foe1 > .beside25 { left: 50%; right: auto; bottom: auto; top: calc(100% + var(--eye) * 0.3); transform: translateX(-50%); }
+  .duel.d25.duo > .duel-side.opp > .beside25 .power-bar { flex-direction: row; }
+  .duel.d25.duo > .duel-side.opp > .beside25 .sigil-chain, .duel.d25.duo > .duel-side.opp > .beside25 .sigil-slot { flex-direction: row; }
+  .duel.d25.duo > .duel-side.opp > .beside25 .sigil-link { transform: rotate(90deg); margin: 0 -1px; }
+  .duel.d25.duo > .duel-side.ally > .beside25 { left: calc(100% + var(--eye) * 0.6); top: 0; transform: none; }
+  .duel.fx2d.d25.duo > .duel-side:is(.opp, .ally) > .beside25 .power-bar > span.pchip { --chip: clamp(28px, 8.4vw, 54px); }
+  /* Their statuses go right of the name: above it is where the first foe's creatures stand. */
+  html[data-theme] .duel.d25.duo > .duel-side.ally > .side-hud .status-icons { position: absolute; left: 66%; bottom: calc(var(--bar) + 5px); flex-wrap: nowrap; }
+  html[data-theme] .duel.d25.duo .duel-side.ally > .side-hud > .fighter .fighter-label { max-width: 64%; }
+  .duel.fx2d.d25.duo.a1 .fx-warm { width: 90vw; height: 45vh; }
+  .duel.duo.a1 .setup-overlay { inset: 53% 5% 2%; }
+  .duel.duo .corner-btns { max-width: none; flex-wrap: nowrap; } /* one row: the first foe's name is right below */
 }
 @media (prefers-reduced-motion: reduce) { .duel.fx2d.d25 > .duel-side.opp, .frame25 .eye-lid { animation: none; } }

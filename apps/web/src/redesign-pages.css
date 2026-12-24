@@ -537,4 +537,4 @@ html[data-theme] .res .btn:hover { transform: none; box-shadow: none; }
 html[data-theme] .duel-page .setup-card { border: 0; border-bottom: 4px solid #7df09a; border-radius: 0; box-shadow: 0 14px 40px rgba(0, 0, 0, .6); background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 9px), linear-gradient(170deg, #15131d 30%, #1d3327); }
 html[data-theme] .duel-page .setup-card button.setup-btn { border: 0; border-bottom: 4px solid #7df09a; min-width: 220px; height: 56px; font: italic 800 28px/1.2 var(--title); text-shadow: 2px 2px 0 rgba(0, 0, 0, .45); }
 html[data-theme] .setup-who { font-size: 16px; } html[data-theme] .setup-who li b { color: #c9c7d6; } html[data-theme] .setup-who li.ok b { color: #7df09a; }
-html[data-theme] .duel-page .duel.team .setup-count { position: static !important; transform: none !important; font-size: 56px !important; }
+html[data-theme] .duel-page .duel:is(.team, .duo) .setup-count { position: static !important; transform: none !important; font-size: 56px !important; }

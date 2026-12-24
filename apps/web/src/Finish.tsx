@@ -92,7 +92,7 @@ export const Finish = memo(function Finish({ info, deep = false }: { info: Finis
             const d = 26 + ((i * 37) % 24)
             return <i key={i} className="fin-shard" style={{ '--dx': `${(Math.cos(a) * d).toFixed(1)}vmax`, '--dy': `${(Math.sin(a) * d).toFixed(1)}vmax`, '--rot': `${(a * 180) / Math.PI}deg`, '--s': `${18 + ((i * 29) % 34)}px` } as CSSProperties} />
           })}
-          {b && <div className={`fin-art from-${b.from}`}><Projectile b={b} view={deep ? (b.to === 'player' ? 'front' : 'away') : undefined} /></div>}
+          {b && <div className={`fin-art from-${b.from}`}><Projectile b={b} view={deep ? (b.from === 'enemy' ? 'front' : 'away') : undefined} /></div>}
           {b && <b className="fin-name">{b.name}</b>}
         </div>
       )}

@@ -1444,11 +1444,11 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const isTeam = ((mode === 'dummy' || mode === 'tutorial') && twoFoes) || online2
   const parryTimer = mode === 'dummy' ? aids.parryTimer : mode === 'tutorial' || isTeam // the parry rings (and Too early / Too late on a miss)
   parryTimerRef.current = parryTimer
-  // 2.5D (this branch): every 1v1 but the tutorial, whose cards are laid out for the two halves.
-  const deep = !isTeam && inFight && mode !== 'tutorial'
+  // 2.5D (this branch): every fight but the tutorial, whose cards are laid out for the two halves.
+  const deep = inFight && mode !== 'tutorial'
   const clsOf = (id: Fid): ClassId => fight.fighters.find((f) => f.id === id)?.cls ?? (id === 'player' ? cls : mode === 'practice' ? bot.cls : 'elementalist')
   const share = (id: Fid) => (fight.maxHp[id] === Infinity ? 1 : Math.max(0, fight.hp[id] / (fight.maxHp[id] || 1)))
-  const lookOf = (id: Fid): Look => (fight.bolts.some((b) => !b.landed && !b.parried && b.kind === 'hit') ? (id === 'player' ? 'up' : 'down') : 'ahead')
+  const lookOf = (id: Fid): Look => (fight.bolts.some((b) => !b.landed && !b.parried && b.kind === 'hit') ? (teamOf(id) === 'player' ? 'up' : 'down') : 'ahead')
   const lastRune = (id: Fid) => {
     for (let i = fight.floats.length - 1; i >= 0; i--) {
       const f = fight.floats[i]
@@ -1465,6 +1465,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   )
   const foes = isTeam ? fight.fighters.filter((f) => f.team === 'enemy').map((f) => f.id) : []
   const allies = isTeam ? fight.fighters.filter((f) => f.team === 'player' && f.id !== 'player').map((f) => f.id) : []
+  /** 2.5D team fights: who stands where (duel25.css). `a`: teammates, `f`: foes. */
+  const layout25 = deep && isTeam ? ` duo a${allies.length} f${foes.length}` : ''
   sidesRef.current = { foes, allies }
   aimOnRef.current = foes.length >= 2 || allies.length > 0
   const nameOf = (id: Fid) => {
@@ -1707,7 +1709,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         </section>
       )}
 
-      <section className={`duel fx2d${isTeam ? ' team' : ''}${deep ? ' d25' : ''}`} style={isTeam ? ({ '--rows': rows, '--crowd': Math.max(foes.length, mine.length) } as React.CSSProperties) : undefined}>
+      <section className={`duel fx2d${isTeam && !deep ? ' team' : ''}${deep ? ' d25' : ''}${layout25}`} style={isTeam ? ({ '--rows': rows, '--crowd': Math.max(foes.length, mine.length) } as React.CSSProperties) : undefined}>
         <GpuNotice storeKey={FIGHT_KEY} className="gpu-fight" />
         {netFight && lobby && <OnlineNotice lobby={lobby} clock={clock} />}
         {PERF_ON && <Fps2D />}
@@ -1752,8 +1754,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         {(isTeam ? [...allies, ...foes] : ['enemy']).map((id) => {
           const friend = allies.includes(id)
           return (
-            <div key={id} className={`duel-side ${friend ? 'ally' : 'opp'}${paneClass(id)}`} ref={id === 'enemy' ? oppRef : undefined} data-fid={id} style={paneStyle(id)}>
-              {deep && <Frame25 foe cls={clsOf(id)} hp={share(id)} casting={!!fight.enemyCast} look={lookOf(id)} />}
+            <div key={id} className={`duel-side ${friend ? 'ally' : 'opp'}${deep && isTeam && !friend ? ` foe${foes.indexOf(id) + 1}` : ''}${paneClass(id)}`} ref={id === 'enemy' ? oppRef : undefined} data-fid={id} style={paneStyle(id)}>
+              {deep && <Frame25 foe cls={clsOf(id)} hp={share(id)} casting={!!(isTeam ? tf.casts?.[id] : fight.enemyCast)} look={lookOf(id)} />}
               {deep && !covered && <FoeInk arena={arena} id={id} />}
               {deep && <Fade25 out={share(id) <= 0} />}
               {deep && fxOn && beside(id)}

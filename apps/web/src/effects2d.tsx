@@ -7,7 +7,7 @@ import { COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, elementOn, COUNTER, ELEMENTS, PU
 import { bake } from './raster'
 import { loadFxTextures } from './fxTextures'
 import { handSpot } from './castFx'
-import { FAR, depthFlight } from './arena25/layout'
+import { FAR, MATE, depthFlight } from './arena25/layout'
 import { OFF_CENTRE, depthArt, type View } from './arena25/depthArt'
 import { SHATTER_STEP_MS } from './fxTiming'
 import { ENCHANTER_CHARGES, PACK, isFamiliar, type ClassId } from './classes'
@@ -138,8 +138,10 @@ const byHand = (b: Bolt) => b.by === 'player' && b.kind === 'hit' && !b.reflecte
 /** One flying spell. In team fights, and for anything that starts somewhere of its own (your hand, the spot where it was
  *  parried), its path is measured once as it appears: each fighter's window is marked data-fid.
  *  `rune` and `nth`: one crystal of a Shatter. `caught`: the spell this one was before a parry turned it round. */
-/** 2.5D: you see the back of what flies away from you and the face of what comes at you. */
-const viewOf = (b: Pick<Bolt, 'to'>): View => (b.to === 'player' ? 'front' : 'away')
+/** 2.5D: you see the back of what flies away from your side and the face of what comes at you or your teammate. */
+const viewOf = (b: Pick<Bolt, 'from'>): View => (b.from === 'enemy' ? 'front' : 'away')
+/** 2.5D: how far away a window stands. */
+const depthOf = (el: Element) => (el.classList.contains('you') ? 1 : el.classList.contains('ally') ? MATE : FAR)
 const ECHOES = [0, 1, 2, 3]
 
 function FlyingBolt({ b, team, deep, rune, nth = 0, caught }: { b: Bolt; team: boolean; deep?: boolean; rune?: string; nth?: number; caught?: Bolt }) {
@@ -164,13 +166,14 @@ function FlyingBolt({ b, team, deep, rune, nth = 0, caught }: { b: Bolt; team: b
     const midY = team ? 0.5 : 0.46
     let [x0, y0] = palm ? at(from, palm.x, palm.y) : at(from, 0.5, midY)
     const [x1, y1] = at(to, 0.5, midY)
-    let start = b.by === 'player' ? 1 : FAR
+    const near = depthOf(from)
+    const far = depthOf(to)
+    let start = near
     if (caught && deep) {
       // The same turn in depth: how far away it had got, and where that is on the line between the two windows.
       const k = Math.min(1, (b.t + since - caught.t) / Math.max(1, caught.fly))
-      start = caught.by === 'player' ? 1 + (FAR - 1) * k : FAR - (FAR - 1) * k
-      const near = (1 / start - 1 / FAR) / (1 - 1 / FAR) // 1 at your window, 0 at theirs
-      const p = b.by === 'player' ? near : 1 - near
+      start = far + (near - far) * k
+      const p = (1 / start - 1 / far) / (1 / near - 1 / far)
       x0 = x1 + (x0 - x1) * p
       y0 = y1 + (y0 - y1) * p
     } else if (caught) {
@@ -186,7 +189,7 @@ function FlyingBolt({ b, team, deep, rune, nth = 0, caught }: { b: Bolt; team: b
     setHand(!!palm)
     if (deep) {
       const wait = nth * SHATTER_STEP_MS
-      const frames = depthFlight({ x: x0, y: y0 }, { x: x1, y: y1 }, start, b.to === 'player' ? 1 : FAR)
+      const frames = depthFlight({ x: x0, y: y0 }, { x: x1, y: y1 }, start, far)
       const duration = Math.max(1, b.fly - wait)
       ref.current!.animate(frames, { duration, delay: wait, fill: 'forwards' }).currentTime = since
       // Its trail: soft lights on the same flight a moment later, so they shrink into the distance like the spell does.
@@ -195,10 +198,10 @@ function FlyingBolt({ b, team, deep, rune, nth = 0, caught }: { b: Bolt; team: b
       })
     }
     // Drawn upright, it only leans the way it's going.
-    const lean = Math.max(-24, Math.min(24, (((deg + (b.to === 'player' ? -90 : 90) + 540) % 360) - 180) * 0.5))
+    const lean = Math.max(-24, Math.min(24, (((deg + (b.from === 'enemy' ? -90 : 90) + 540) % 360) - 180) * 0.5))
     setPath({ '--lean': `${lean}deg`, '--x0': `${x0}px`, '--y0': `${y0}px`, '--x1': `${x1}px`, '--y1': `${y1}px`, '--turn': `${deg}deg`, '--up': `${-deg}deg`, '--lx': `${-Math.sin(a) * off}px`, '--ly': `${Math.cos(a) * off}px` })
   }, [team, deep, b.by, b.to]) // eslint-disable-line react-hooks/exhaustive-deps -- measured once, as it appears
-  const aside = path && b.to !== 'player' && b.by !== 'player' // not yours, not at you: smaller, out of the way
+  const aside = path && !deep && b.to !== 'player' && b.by !== 'player' // not yours, not at you: smaller, out of the way
   const late = nth * SHATTER_STEP_MS
   const look = rune ? { ...b, name: 'Shatter', runes: [rune], color: rune } : b
   return (

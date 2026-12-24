@@ -963,9 +963,9 @@ html[data-point="power"] .duel-side.you > .power-dock .power-bar { outline: 3px 
 .duel.fx2d.team > .duel-side.opp { grid-column: 2; }
 html[data-theme] .duel.team > .duel-side.ally { background: linear-gradient(#16302f, #11201f) !important; }
 /* Your readied spell is aimed at them: their window's edge lights up in its colour. */
-.duel.team > .duel-side.aimed::after { content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none; box-shadow: inset 0 0 0 3px var(--aim), inset 0 0 26px color-mix(in srgb, var(--aim) 45%, transparent); }
-.duel.team .aim-zones > div { align-items: center; padding: 0; } .duel.team .aim-zones > div span { font-size: 18px; }
-.duel.team .aim-zones > div span small { display: block; font-size: 14px; line-height: 1.3; white-space: nowrap; }
+.duel:is(.team, .duo) > .duel-side.aimed::after { content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none; box-shadow: inset 0 0 0 3px var(--aim), inset 0 0 26px color-mix(in srgb, var(--aim) 45%, transparent); }
+.duel:is(.team, .duo) .aim-zones > div { align-items: center; padding: 0; } .duel:is(.team, .duo) .aim-zones > div span { font-size: 18px; }
+.duel:is(.team, .duo) .aim-zones > div span small { display: block; font-size: 14px; line-height: 1.3; white-space: nowrap; }
 .duel.team > .duel-side.down { filter: grayscale(1) brightness(.7); }
 html:root .duel.fx2d.team .power-dock { top: auto; right: auto; bottom: max(8px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); align-items: center; }
 html:root .duel.fx2d.team .power-dock .power-bar { flex-direction: row; }

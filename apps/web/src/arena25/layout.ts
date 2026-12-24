@@ -15,6 +15,7 @@ export function layoutFor(W: number, H: number): Layout {
 export type Point = { x: number; y: number }
 
 export const FAR = 5 // how many times farther away the opponent is than your own window
+export const MATE = 2.2 // your teammate's window, beside you and a little ahead
 
 /** A straight flight at constant speed through depth, as keyframes. Size is 1 / distance, and the screen position
  *  follows the same rule, so a spell coming at you starts slow and small and then rushes. */
