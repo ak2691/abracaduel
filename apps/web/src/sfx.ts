@@ -3,11 +3,14 @@
 import { useEffect, useRef } from 'react'
 import type { CombatView, Side } from './combat'
 import type { Bolt, Mark } from './combatTypes'
+import { HOLD_MS, SHATTER_STEP_MS } from './fxTiming'
 
 /** Signs with their own sound: Summoner familiars and Pack, Runesmith runes, Bulwark (ward) and Spark (verdict). */
 const OWN = ['wolf', 'dragon', 'golem', 'fairy', 'raven', 'pack', 'blight', 'time', 'fury', 'veil', 'ward', 'verdict'] as const
 const FAMS = ['wolf', 'dragon', 'golem', 'fairy', 'raven'] as const
 const RUNES = ['blight', 'time', 'fury', 'veil'] as const
+/** Each combo's own throw and landing: both of its elements' sounds, mixed into one (made from the files above). */
+const COMBO_SFX = ['magma', 'steam', 'thermal', 'plasma', 'storm', 'glacier'] as const
 const NAMES = [
   'ui_click', 'ui_back', 'letter', 'lockin', 'match_start', 'countdown_tick', 'fizzle_tone', 'fizzle_poof',
   'counter_cast', 'counter_hit', 'counter_miss', 'interrupt', 'hurt', 'heartbeat', 'win', 'lose',
@@ -23,6 +26,7 @@ const NAMES = [
   ...RUNES.flatMap((r) => [`${r}_plant`, `${r}_hit`] as const),
   'rune_travel', 'rune_fuse', 'rune_broken', 'facet_up', 'facet_block', 'facet_broke', 'temper',
   'spark_travel', 'spark_hit', 'shatter_cast', 'shatter_travel', 'shatter_hit',
+  'parry', ...COMBO_SFX.flatMap((c) => [`${c}_cast`, `${c}_impact`] as const),
 ] as const
 export type Sfx = (typeof NAMES)[number]
 /** Spells with no sounds of their own borrow an element's, pitched (Unholy: low and eerie). */
@@ -277,7 +281,12 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
 
     // Match start / end.
     if (isMatch && v.running && p && !p.running) play('match_start', { vol: 0.6 })
-    if (v.over && !p?.over) play(v.over === me ? 'win' : 'lose', { vol: 0.9 })
+    if (v.over && !p?.over) {
+      // A finishing blow lands heavy, and the win or loss waits for it (Finish.tsx).
+      const ko = v.fighters.some((f) => f.team !== v.over && v.hp[f.id] <= 0)
+      if (ko) impact(1, HOLD_MS)
+      play(v.over === me ? 'win' : 'lose', { vol: 0.9, delay: ko ? 1000 : 0 })
+    }
 
     // Your sign and your shape locking in.
     if (v.charge[me] && v.charge[me] !== p?.charge[me]) {
@@ -308,12 +317,20 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
         const own = ownSounds(b)
         if (own) {
           if (own.cast) play(own.cast, { vol: 0.7 })
+          // A chain goes out rune by rune (effects2d.tsx), so it's heard rune by rune too.
+          if (b.name.startsWith('Shatter') && b.runes) for (let i = 1; i < b.runes.length; i++) play('spark_travel', { vol: 0.45, pitch: 0.85 + 0.08 * i, delay: i * SHATTER_STEP_MS })
           play(own.travel, { vol: 0.5 })
           continue
         }
         const [base, low] = SOUND_OF[b.el] ?? [b.el.slice(-1), 1]
         const el = base as 'F' | 'I' | 'W' | 'E' | 'L' | 'A'
         const big = b.tier === 'signature'
+        const combo = COMBO_SFX.find((c) => c === b.el)
+        if (b.lobK) thump({ from: 110, to: 45, ms: 420, vol: 0.5 * b.lobK }) // a super leaves with weight
+        if (combo) {
+          play(`${combo}_cast`, { vol: 0.75 })
+          continue
+        }
         if (el === 'A') {
           play('A_impact', { vol: 0.8 })
           continue
@@ -335,6 +352,13 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
         const el = base as 'F' | 'I' | 'W' | 'E' | 'L'
         const big = b.tier === 'signature'
         const heavy = b.tier === 'heavy'
+        if (b.lobK) impact(0.4 + 0.5 * b.lobK)
+        const combo = COMBO_SFX.find((c) => c === b.el)
+        if (combo) {
+          play(`${combo}_impact`, { vol: 1 })
+          if (b.from !== me && !b.iceAt) play('hurt', { vol: 0.5 })
+          continue
+        }
         const pitch = (heavy ? 0.85 : big ? 0.8 : 1) * low
         play(`${el}_impact`, { vol: 1, pitch })
         if (el === 'E') play('E_impact2', { vol: big ? 1 : 0.6 })
@@ -373,6 +397,10 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
         play('counter_hit', { vol: 0.9, pitch: 1.3 })
         play('fizzle_poof', { vol: 0.9, pitch: 0.8 })
         impact(0.6)
+        continue
+      }
+      if (/parry!$|^Parried!$/.test(f.text)) {
+        play('parry', { vol: f.side === me ? 1 : 0.6 })
         continue
       }
       if (!Number.isFinite(n)) continue

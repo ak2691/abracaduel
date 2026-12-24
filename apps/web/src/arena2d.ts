@@ -2,13 +2,14 @@
 // (effects2d.tsx, classFx2d.tsx); familiars sit on the power chips (SpellHud.tsx).
 import type { OppCast } from './battle'
 
-function drawEnemyDrawing(
+export function drawCast(
   ctx: CanvasRenderingContext2D,
   cast: OppCast | null | undefined,
   fx: number,
   fy: number,
   fw: number,
   fh: number,
+  thick = 1, // line width, thinner in a small window
 ) {
   if (!cast || cast.points.length < 2) return
   // Their whole view, shown whole. The size and place depend only on the two windows, never on the drawing, so the
@@ -35,16 +36,16 @@ function drawEnemyDrawing(
   ctx.lineJoin = 'round'
 
   // Soft outer glow + crisp colored stroke + bright core
-  ctx.lineWidth = 12
+  ctx.lineWidth = 12 * thick
   ctx.strokeStyle = cast.color
   ctx.globalAlpha = 0.28
   ctx.stroke()
 
-  ctx.lineWidth = 5.5
+  ctx.lineWidth = 5.5 * thick
   ctx.globalAlpha = 0.95
   ctx.stroke()
 
-  ctx.lineWidth = 2.2
+  ctx.lineWidth = 2.2 * thick
   ctx.strokeStyle = '#ffffff'
   ctx.globalAlpha = 0.85
   ctx.stroke()
@@ -63,6 +64,6 @@ export function drawArena2D(ctx: CanvasRenderingContext2D, w: number, h: number,
     const ph = el.offsetHeight
     const side = Math.min(36, pw * 0.05)
     const top = ph < 300 ? 44 : 72 // clear of their health bar
-    drawEnemyDrawing(ctx, cast, el.offsetLeft + side, el.offsetTop + top, pw - side * 2, ph - top - Math.min(30, ph * 0.05))
+    drawCast(ctx, cast, el.offsetLeft + side, el.offsetTop + top, pw - side * 2, ph - top - Math.min(30, ph * 0.05))
   }
 }

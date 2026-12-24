@@ -22,23 +22,30 @@ import { HAND_ICONS, HAND_WORDS } from './statusIcons'
 import { StatusRow, canActState, useShake } from './effects'
 import { LOB_PULL_MS, lobDmg, LOB_MIN_MS, lobK, INTERRUPT_LOCK_MS, PARRY_WINDOW_MS, canLob, canSnap, type Fid } from './combat'
 import { TeamArena, type TeamSnapshot } from './team'
-import { ENCHANTER_CHARGES, ENCHANTER_SHAPE, PACK, SUMMON_CHARGES, SUMMON_SHAPE, isEnchanterCharge, isFamiliar, type ClassId } from './classes'
+import { ENCHANTER_CHARGES, ENCHANTER_SHAPE, PACK, SUMMON_CHARGES, SUMMON_SHAPE, isEnchanterCharge, isFamiliar, runeCast, type ClassId } from './classes'
 import { pencil, play, useFightSfx } from './sfx'
 import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, GAP_MS, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, loadOnlineClass, saveOnlineClass, DUMMY_POOL2_KEY, loadDummyTwo, saveDummyTwo, loadDummyAlly, saveDummyAlly, loadDummyPace, saveDummyPace, loadDummyClass, saveDummyClass, loadDummyAids, saveDummyAids, type DummyAids, type DummyPace as Pace } from './settings'
 import { PERF_FULL, PERF_ON, addPerf, perf, resetPerf } from './perfStats'
 import { drawArena2D } from './arena2d'
 import { BoltLayer, Impacts, ParryRings, PreBake, StatusFx, setLocalBoltClock } from './effects2d'
 import './fx2d.css'
+import './castFx.css'
+import { FIZZLE_FADE_MS, PARRY_GLOW_MS, PULL_IN_MS, READY_WAIT_MS, drawKi, drawParryGlow, drawPullIn, drawReadyRing, setHandSpot } from './castFx'
+import { FINISH_MS, Finish, finishOf, type FinishInfo } from './Finish'
 import { QUICK_CHAT, type HandCmd } from './protocol'
 import { flick, growth, handOpen, isDropDown, isLiftUp, isFist, isOpen, isPull, isPush, isUpPush, palmSample, splitHands, type PalmSample, type Wrist } from './handInput'
 import { BOOK, GEAR, Icon } from './HomeCorner'
 import { DummyMenu } from './DummyMenu'
-import { ArmorBar, CoverPack, FoeFamiliars, ForfeitButton, LobbyScreen, OnlineNotice, PowerChips, QuickChat, SigilChain, SlowFill, TargetRim } from './SpellHud'
+import { ArmorBar, CoverPack, FoeFamiliars, ForfeitButton, LobbyScreen, OnlineNotice, PowerChips, QuickChat, SigilChain, SlowFill, StandingPack, SuperAura, TargetRim } from './SpellHud'
 
 const RESET = 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5'
 import { OnlineArena, setOnlineFlag, type LobbyInfo } from './online'
 import { Tutorial, type TryKind } from './Tutorial'
 import { GpuNotice } from './GpuNotice'
+import { Backdrop25, Fade25, FoeInk, Frame25 } from './arena25/Stage'
+import { ARENAS } from './arena25/arenas'
+import type { Look } from './arena25/Card'
+import './arena25/duel25.css'
 import { FIGHT_KEY } from './gpu'
 
 // ?debug: cast with buttons, no camera needed. Local dev server only (npm run dev): the deployed build
@@ -342,7 +349,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     return p && now - p.t < PREDICT_MS ? p.el : real
   }
   const seenNotes = useRef(new Set<number>())
-  const parryFlash = useRef<{ text: string; t: number } | null>(null) // your last landed parry, shown on your hand
+  const parryFlash = useRef<{ text: string; t: number; color: string } | null>(null) // your last landed parry, shown on your hands
   const parryMiss = useRef<string | null>(null) // your last missed parry's "Too early" / "Too late" (parry timer on), shown under the stagger ring
   const parryTimerRef = useRef(false)
   // Shake the health bar of whoever a spell lands on (see effects.tsx).
@@ -354,6 +361,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   useFightSfx(fight, 'player', mode === 'practice' || net)
   const [lobby, setLobby] = useState<LobbyInfo | null>(null)
   const [clock, setClock] = useState(0)
+  const [finish, setFinish] = useState<FinishInfo | null>(null) // the finishing blow, while it plays
   const charge = shownCharge(clock, fight.charge.player)
   const [joinCode, setJoinCode] = useState('')
   // The fight is advanced and redrawn every UI_TICK_MS (same as the online server's tick).
@@ -363,6 +371,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     let enemyDrewAt = -1e9
     let drawnAt = -1e9
     let wasOver = false
+    let finishTimer = 0
     let lastLobby: LobbyInfo | null = null
     const id = setInterval(() => {
       const t = performance.now()
@@ -378,6 +387,15 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       // Practice: the result screen turns on in the same render that ends the fight (a render later, the
       // tower would flash in between).
       if (snap.over && !wasOver && mode === 'practice') setReview(true)
+      // The last spell plays out in full before the results come up (none for a forfeit).
+      if (snap.over && !wasOver) {
+        const f = finishOf(snap)
+        setFinish(f)
+        if (f) finishTimer = window.setTimeout(() => setFinish(null), FINISH_MS)
+      } else if (!snap.over && wasOver) {
+        clearTimeout(finishTimer)
+        setFinish(null)
+      }
       wasOver = !!snap.over
       const ec = snap.running && !(snap.shroud.enemy > 0) ? snap.enemyCast : null
       const n = ec?.phase === 'draw' || ec?.phase === 'ready' ? ec.points.length : 0
@@ -393,7 +411,10 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       const fresh = snap.notes.filter((n) => n.side === 'player' && !seenNotes.current.has(n.id))
       if (redraw) seenNotes.current = new Set(snap.notes.map((n) => n.id)) // between menu redraws, notes wait
       const caught = fresh.filter((n) => n.name === 'Parried!' || n.name === 'Destroyed!')
-      if (caught.length && redraw) parryFlash.current = { text: caught.length > 1 ? (caught.length === 2 ? 'Double parry' : `${caught.length}× parry`) : caught[0].name.slice(0, -1), t }
+      if (caught.length && redraw) {
+        const spell = snap.bolts.filter((b) => b.parried && b.to === 'player').pop()
+        parryFlash.current = { text: caught.length > 1 ? (caught.length === 2 ? 'Double parry' : `${caught.length}× parry`) : caught[0].name.slice(0, -1), t, color: spell?.color ?? '#cfd6e4' }
+      }
       const pm = fresh.find((n) => n.name === 'Parry missed')
       if (pm && redraw) parryMiss.current = pm.detail.startsWith('Too ') ? pm.detail.split(',')[0] : null
       if (!redraw) return
@@ -408,6 +429,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     }, UI_TICK_MS)
     return () => {
       clearInterval(id)
+      clearTimeout(finishTimer)
       pencil('me', 0)
       pencil('enemy', 0)
       online.current?.close()
@@ -586,7 +608,11 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         let palmSum = 0
         let pencilSpeed = 0 // drawing sound: smoothed fingertip speed (palm units per frame)
         let lastPointT = 0
-        let fade: { pts: Pt[]; color: string; t: number } | null = null
+        // The drawing just finished. `el`: a real spell, whole until the fight readies it, then (`at`) pulled into your
+        // palm. Without `el` it failed: it greys and fades where it is, and nothing else happens.
+        let fade: { pts: Pt[]; color: string; t: number; el?: string; at?: number } | null = null
+        let readyAt = -1e9 // when the drawing reached your palm (or the spell was ready, with no hand to go to)
+        let palmAt: { x: number; y: number; r: number } | null = null // your casting palm, last seen
         let sizes: PalmSample[] = [] // recent palm measurements (push detection)
         let sizesOpen = false // whether those were taken with the hand open
         let handLock: { k: string; peak: number } | null = null // what's on your hand now, and its full length
@@ -667,7 +693,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           // knows is logged here: why a stroke wasn't a spell shape.
           arena.current.drew(shape)
           const fits = shape && el && isValidSpell(el, shape)
-          fade = { pts, color: fits ? chargeInfo(el).color : '#888', t: now }
+          fade = fits ? { pts, color: chargeInfo(el).color, t: now, el } : { pts, color: '#888', t: now }
         }
 
         // Tracking runs in a worker, so a frame can arrive while the last one is still being read: skip it.
@@ -844,6 +870,13 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             else if (!handLock || handLock.k !== cs.k || cs.ms > handLock.peak) handLock = { k: cs.k, peak: Math.max(cs.ms, handLock?.k === cs.k ? handLock.peak : 0) }
           }
           let letter = ''
+          if (lm) {
+            palmAt = { x: lm[9].x * W, y: lm[9].y * H, r: palmSample(lm, W, H, now).s * 1.35 }
+            const k = Math.max((cachedBoxW || W) / W, (cachedBoxH || H) / H) // object-fit: cover, mirrored
+            const vw = (cachedBoxW || W) / k
+            const vh = (cachedBoxH || H) / k
+            setHandSpot((W - palmAt.x - (W - vw) / 2) / vw, (palmAt.y - (H - vh) / 2) / vh, now)
+          }
           if (lm && pred) {
             // Fizzle lockout: the hand goes dim and grey until you can throw again.
             const staggered = (view.staggered?.player ?? 0) > 0
@@ -854,15 +887,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             ctx.globalAlpha = 1
             // Dec 19: a spell is ready: a circle of its colour around the casting hand, until it's thrown.
             if (myReady && !dim && !view.over) {
-              ctx.beginPath()
-              ctx.arc(lm[9].x * W, lm[9].y * H, palmSample(lm, W, H, now).s * 1.35, 0, 2 * Math.PI)
-              ctx.strokeStyle = chargeInfo(myReady.el).color
-              ctx.lineWidth = Math.max(12, 0.018 * W)
-              ctx.globalAlpha = 0.3
-              ctx.stroke()
-              ctx.lineWidth = Math.max(5, 0.007 * W)
-              ctx.globalAlpha = 1
-              ctx.stroke()
+              const pull = fade?.at ? Math.min(1, (now - fade.at) / PULL_IN_MS) : fade?.el ? 0 : 1
+              drawReadyRing(ctx, palmAt!, palmAt!.r, chargeInfo(myReady.el).color, COMBO_MIX[myReady.el]?.map((e) => chargeInfo(e).color), pull, now - readyAt, W)
             }
             // Can't act (fizzled, staggered, interrupted, whiffed, silenced, recovering from a parry): a ring on
             // the palm drains as the timer, with the cause's symbol in the middle. The timer runs in the fight,
@@ -965,13 +991,14 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             const pf = parryFlash.current
             const flash = !dim && pf && now - pf.t < PARRY_FLASH_MS ? pf.text : null
             if (flash) {
-              // "Fizzled" over the palm. The canvas is mirrored on screen, so flip the text back.
+              // Over the palm. The canvas is mirrored on screen, so flip the text back.
               const cx = ((lm[0].x + lm[9].x) / 2) * W
               const cy = ((lm[0].y + lm[9].y) / 2) * H
               ctx.save()
               ctx.translate(cx, cy)
               ctx.scale(-1, 1)
-              ctx.font = `bold ${Math.round(0.04 * W)}px sans-serif`
+              ctx.font = `${Math.round(0.045 * W)}px ${titleFont}`
+              ctx.lineJoin = 'round'
               ctx.textAlign = 'center'
               ctx.textBaseline = 'middle'
               ctx.lineWidth = 4 * overlayK
@@ -1122,7 +1149,11 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
                 arena.current.parry() // the fight logs what it did (reflected, missed, or nothing while staggered)
               }
             }
-            // Flash both palms while the parry shows (2-pass glow stroke instead of shadowBlur).
+            // It landed: both palms glow softly in the caught spell's colour.
+            const pf = parryFlash.current
+            if (pf && now - pf.t < PARRY_GLOW_MS)
+              for (const h of [lm, dLm]) if (h) drawParryGlow(ctx, { x: h[9].x * W, y: h[9].y * H }, palmSample(h, W, H, now).s * 1.2, pf.color, (now - pf.t) / PARRY_GLOW_MS, W)
+            // A thin ring on both palms on every push, so you can see it was read.
             if (now - parryAt < 300) {
               for (const [h, sp] of [
                 [lm, signPalm],
@@ -1132,11 +1163,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
                 const s = sp ? sp.s : palmSample(h, W, H, now).s
                 ctx.beginPath()
                 ctx.arc(h[9].x * W, h[9].y * H, s * 1.2, 0, 2 * Math.PI)
-                ctx.lineWidth = 14
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
-                ctx.stroke()
-                ctx.lineWidth = 6
-                ctx.strokeStyle = '#ffffff'
+                ctx.lineWidth = 4
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)'
                 ctx.stroke()
               }
             }
@@ -1234,11 +1262,25 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
               sizes = []
             }
           }
+          // A super: ki gathers at the hand for as long as you hold it back.
+          if (ringHeld > 0 && myReady && palmAt && lm) drawKi(ctx, palmAt, palmAt.r, chargeInfo(myReady.el).color, Math.min(1, ringHeld / LOB_PULL_MS), now, W)
+          // The drawing you just finished. The fight readied it: into your palm it goes. It didn't: grey, right where it is.
+          if (fade?.el) {
+            if (fade.at === undefined) {
+              if (fightRef.current.ready.player && palmAt) fade.at = readyAt = now
+              else if (fightRef.current.fizzled.player > 0 || now - fade.t > READY_WAIT_MS) fade = { pts: fade.pts, color: '#888', t: now }
+            } else if (!fightRef.current.ready.player) fade = null // already thrown (or lost)
+            else if (now - fade.at >= PULL_IN_MS) {
+              fade = null
+              readyAt = now
+            }
+          }
+          if (fade?.at !== undefined && palmAt && !stroke.length) drawPullIn(ctx, fade.pts, COMBO_MIX[fade.el!]?.map((e) => chargeInfo(e).color) ?? [fade.color], (now - fade.at) / PULL_IN_MS, palmAt, W)
           // Your stroke, and its fade once cast, right on the camera.
-          const drawPts = stroke.length ? stroke : fade ? fade.pts : null
+          const drawPts = stroke.length ? stroke : fade && fade.at === undefined ? fade.pts : null
           if (drawPts && drawPts.length > 1) {
             const col = stroke.length ? (myCharge ? chargeInfo(myCharge).color : '#ffffff') : fade!.color
-            const alpha = stroke.length ? 1 : Math.max(0, 1 - (now - fade!.t) / 1200)
+            const alpha = stroke.length || fade!.el ? 1 : Math.max(0, 1 - (now - fade!.t) / FIZZLE_FADE_MS)
             ctx.save()
             ctx.globalAlpha = alpha
             ctx.lineCap = 'round'
@@ -1258,7 +1300,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           }
           pullRef.current = Math.min(1, ringHeld / LOB_PULL_MS)
           if (PERF_ON) addPerf('lag', performance.now() - now)
-          if (fade && now - fade.t >= 1200) fade = null
+          if (fade && !fade.el && now - fade.t >= FIZZLE_FADE_MS) fade = null
         }
         loop()
       } catch (err) {
@@ -1274,6 +1316,11 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     }
   }, [hand, camOn, camPaused, camTry])
 
+  // Each match is fought in one of the five arenas; online the server picks, so both players see the same one.
+  const [ownArena, setOwnArena] = useState(() => Math.floor(Math.random() * ARENAS.length))
+  useEffect(() => {
+    if (waitCam) setOwnArena((n) => (n + 1 + Math.floor(Math.random() * (ARENAS.length - 1))) % ARENAS.length)
+  }, [waitCam])
   const oppName = net ? 'Opponent' : mode === 'dummy' || mode === 'tutorial' ? 'Training dummy' : botName(bot)
   const teamOf = (id: Fid) => fight.fighters.find((f) => f.id === id)?.team ?? id
   // A stopped or finished fight shows no effects (statuses, armor, spells in flight): ending a match clears them at once.
@@ -1350,10 +1397,15 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           ))}
       </div>
       {/* Dec 21: the Runesmith's rune strip sits right under the bar. */}
-      {fxOn && <SigilChain sigils={fight.sigils?.[side]} fortified={fight.fortified?.[side]} shielded={(fight.aegisMs?.[side] ?? 0) > 0} side={teamOf(side) === 'player' ? 'you' : 'opp'} />}
+      {fxOn && !deep && <SigilChain sigils={fight.sigils?.[side]} fortified={fight.fortified?.[side]} shielded={(fight.aegisMs?.[side] ?? 0) > 0} side={teamOf(side) === 'player' ? 'you' : 'opp'} />}
       <div className="status-icons">{fxOn && <StatusRow view={fight} side={side} hand={side === 'player'} max={99} />}</div>
     </div>
     )
+  }
+  /** Someone else holding a super back: how far along, and its colour. */
+  const foePull = (id: Fid) => {
+    const c = isTeam ? (fight as TeamSnapshot).casts?.[id] : fight.enemyCast
+    return c?.pull !== undefined ? { pull: c.pull, color: c.color } : null
   }
   /** The colours of foes' spells still flying at `fid` (TargetRim), as one stable string. */
   const incoming = (fid: string) => [...new Set(fight.bolts.filter((b) => b.to === fid && b.kind === 'hit' && !b.landed && !b.parried && teamOf(b.by) !== teamOf(fid)).map((b) => b.color))].join(',')
@@ -1373,6 +1425,25 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const isTeam = ((mode === 'dummy' || mode === 'tutorial') && twoFoes) || online2
   const parryTimer = mode === 'dummy' ? aids.parryTimer : mode === 'tutorial' || isTeam // the parry rings (and Too early / Too late on a miss)
   parryTimerRef.current = parryTimer
+  // 2.5D (this branch): every 1v1 but the tutorial, whose cards are laid out for the two halves.
+  const deep = !isTeam && inFight && mode !== 'tutorial'
+  const clsOf = (id: Fid): ClassId => fight.fighters.find((f) => f.id === id)?.cls ?? (id === 'player' ? cls : mode === 'practice' ? bot.cls : 'elementalist')
+  const share = (id: Fid) => (fight.maxHp[id] === Infinity ? 1 : Math.max(0, fight.hp[id] / (fight.maxHp[id] || 1)))
+  const lookOf = (id: Fid): Look => (fight.bolts.some((b) => !b.landed && !b.parried && b.kind === 'hit') ? (id === 'player' ? 'up' : 'down') : 'ahead')
+  const lastRune = (id: Fid) => {
+    for (let i = fight.floats.length - 1; i >= 0; i--) {
+      const f = fight.floats[i]
+      const r = f.side === id ? runeCast(f.text) : null
+      if (r) return `${f.id}|${r.id}|${r.fuse ? 'fuse' : 'plant'}`
+    }
+  }
+  // Familiars and runes stand beside their owner's window (duel25.css says where, per screen).
+  const beside = (id: Fid) => (
+    <>
+      <StandingPack out={fight.familiars[id]} guarding={fight.covering?.[id] === id} leaving={id === 'player' ? fight.leaving?.player : null} mine={id === 'player'} />
+      {clsOf(id) === 'enchanter' && <div className="beside25"><SigilChain sigils={fight.sigils?.[id]} fortified={fight.fortified?.[id]} shielded={(fight.aegisMs?.[id] ?? 0) > 0} side={id === 'player' ? 'you' : 'opp'} cast={lastRune(id)} /></div>}
+    </>
+  )
   const foes = isTeam ? fight.fighters.filter((f) => f.team === 'enemy').map((f) => f.id) : []
   const allies = isTeam ? fight.fighters.filter((f) => f.team === 'player' && f.id !== 'player').map((f) => f.id) : []
   sidesRef.current = { foes, allies }
@@ -1512,7 +1583,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       )}
     </>
   )
-  const showResult = !!result && (mode === 'practice' ? review && !countdownEnds && !waitCam : net && lobby?.phase === 'over' && goneAt !== overAt.current)
+  const showResult = !!result && !finish && (mode === 'practice' ? review && !countdownEnds && !waitCam : net && lobby?.phase === 'over' && goneAt !== overAt.current)
   useEffect(() => {
     const hidden = showResult || (mode === 'practice' && !botFight)
     setCamPaused(hidden)
@@ -1617,14 +1688,18 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         </section>
       )}
 
-      <section className={`duel fx2d${isTeam ? ' team' : ''}`} style={isTeam ? ({ '--rows': rows, '--crowd': Math.max(foes.length, mine.length) } as React.CSSProperties) : undefined}>
+      <section className={`duel fx2d${isTeam ? ' team' : ''}${deep ? ' d25' : ''}`} style={isTeam ? ({ '--rows': rows, '--crowd': Math.max(foes.length, mine.length) } as React.CSSProperties) : undefined}>
         <GpuNotice storeKey={FIGHT_KEY} className="gpu-fight" />
         {netFight && lobby && <OnlineNotice lobby={lobby} clock={clock} />}
         {PERF_ON && <Fps2D />}
-        {inFight && !covered && <Arena2D arena={arena} />}
+        {deep && !covered && <Backdrop25 arena={net ? (lobby?.arena ?? 0) : ownArena} />}
+        {inFight && !deep && !covered && <Arena2D arena={arena} />}
         <div className={`duel-side you${paneClass('player')}`} ref={youRef} data-fid="player" style={paneStyle('player')}>
+          {deep && <Frame25 cls={clsOf('player')} hp={share('player')} casting={!!fight.ready.player} look={lookOf('player')} />}
+          {deep && <Fade25 out={share('player') <= 0} />}
+          {deep && fxOn && beside('player')}
           {/* Spells, impacts and status glows: effects2d.tsx and classFx2d.tsx. */}
-          {fxOn && <StatusFx side="player" view={fight} />}
+          {fxOn && <StatusFx side="player" view={fight} deep={deep} />}
           {fxOn && <Impacts side="player" bolts={isTeam ? fight.bolts.filter((b) => b.to === 'player') : fight.bolts} />}
           {fxOn && <TargetRim colors={incoming('player')} />}
           {coverOf('player')}
@@ -1633,13 +1708,14 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             <video ref={videoRef} playsInline muted />
             {/* Dec 4: while the camera starts, a dark filler with the L sign (no flash of the old background). */}
             {camOn && !camReady && <div className="cam-loading" aria-hidden="true"><i className="cam-sign" /></div>}
+            {fxOn && pullRef.current > 0 && fight.ready.player && <SuperAura pull={pullRef.current} color={chargeInfo(fight.ready.player.el).color} />}
             <canvas ref={canvasRef} />
             {aimZones}
           </div>
           <div className="side-hud">
             {fighterHead('player')}
           </div>
-          {!isTeam && startCards}
+          {!isTeam && !deep && startCards}
           {/* Power chips: bottom, left or right (Settings). */}
           {inFight && fxOn && (
             <div className="power-dock">
@@ -1648,7 +1724,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
                   Your damage <b>{fight.dealt.player}</b>
                 </span>
               )}
-              <PowerChips guarding={fight.covering?.player === 'player'} cls={cls} out={fight.familiars.player} power={fight.power?.player ?? {}} over={fight.extra?.player} recharge={fight.marks?.filter((m) => m.kind === 'recharge' && m.on === 'player').pop()} leaving={fight.leaving?.player} charging={fight.ready.player?.el ?? fight.charge.player ?? null} mixing={fight.charge.player === COMBO && fight.mix.player.length === 1 ? fight.mix.player[0] : null} shape={fight.ready.player?.shape ?? null} />
+              <PowerChips guarding={fight.covering?.player === 'player'} cls={cls} out={deep ? NO_PACK : fight.familiars.player} power={fight.power?.player ?? {}} over={fight.extra?.player} recharge={fight.marks?.filter((m) => m.kind === 'recharge' && m.on === 'player').pop()} leaving={fight.leaving?.player} charging={fight.ready.player?.el ?? fight.charge.player ?? null} mixing={fight.charge.player === COMBO && fight.mix.player.length === 1 ? fight.mix.player[0] : null} shape={fight.ready.player?.shape ?? null} />
             </div>
           )}
           {/* Fight controls, bottom left, with Your damage on top. Two at most (Dec 19): everything else is in the menu. */}
@@ -1685,11 +1761,16 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           const friend = allies.includes(id)
           return (
             <div key={id} className={`duel-side ${friend ? 'ally' : 'opp'}${paneClass(id)}`} ref={id === 'enemy' ? oppRef : undefined} data-fid={id} style={paneStyle(id)}>
-              {fxOn && <StatusFx side={id} view={fight} />}
+              {deep && <Frame25 foe cls={clsOf(id)} hp={share(id)} casting={!!fight.enemyCast} look={lookOf(id)} />}
+              {deep && !covered && <FoeInk arena={arena} id={id} />}
+              {deep && <Fade25 out={share(id) <= 0} />}
+              {deep && fxOn && beside(id)}
+              {fxOn && <StatusFx side={id} view={fight} deep={deep} />}
               {fxOn && <Impacts side={friend ? 'player' : 'enemy'} bolts={isTeam ? fight.bolts.filter((b) => b.to === id) : fight.bolts} />}
               {fxOn && <TargetRim colors={incoming(id)} />}
+              {fxOn && foePull(id) && <SuperAura pull={foePull(id)!.pull} color={foePull(id)!.color} />}
               {/* Dec 18: their familiars sit where your chips sit on yours. */}
-              {fxOn && <FoeFamiliars out={fight.familiars[id]} guarding={fight.covering?.[id] === id} />}
+              {fxOn && !deep && <FoeFamiliars out={fight.familiars[id]} guarding={fight.covering?.[id] === id} />}
               {coverOf(id)}
               <div className="side-hud">
                 {fighterHead(id, isTeam ? nameOf(id) : undefined)}
@@ -1697,10 +1778,11 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             </div>
           )
         })}
-        {isTeam && startCards}
+        {(isTeam || deep) && startCards}
 
-        {fxOn && <BoltLayer bolts={fight.bolts} team={isTeam} />}
-        {inFight && <PreBake />}
+        {fxOn && <BoltLayer bolts={fight.bolts} team={isTeam} deep={deep} />}
+        {finish && <Finish key={finish.id} info={finish} />}
+        {inFight && <PreBake cls={cls} />}
         {/* The tutorial's card, above your camera; it waits for the camera, which every step uses. */}
         {mode === 'tutorial' && camOn && <Tutorial fight={fight} drawHand={drawHand} onTry={tutorialTry} onClass={menuApi.setCls} handsRef={handsSeen} fistsRef={fistsSeen} />}
         {/* Between bot fights: the Bots page over the whole screen. */}
@@ -1861,6 +1943,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
 }
 
 const CHAT_SHOW_MS = 4000
+const NO_PACK: [] = [] // 2.5D: your familiars stand beside your window, so their chips go back to signs
 const CHAT_MUTE_KEY = 'quick-chat-muted'
 
 /** Quick chat lines to pick from (memoized: the fight keeps redrawing the page behind it). */

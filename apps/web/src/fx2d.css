@@ -214,6 +214,9 @@ html.tx .fx2d .impact .p.diamond, html.tx .fx2d .impact .p.star4 { clip-path: no
 .fx2d .st-storm .strike .core polyline { stroke-width: 2.6px; }
 .fx2d .st-storm .strike .g1 polyline { stroke-width: 9px; opacity: 0.55; }
 .fx2d .st-storm .strike .g2 polyline { stroke-width: 28px; opacity: 0.2; }
+/* On screen but at 1/255: fully transparent or off screen, and the browser would skip drawing it (PreBake). */
+.fx2d .fx-warm { position: fixed; left: 0; bottom: 0; width: 50vw; height: 100vh; overflow: hidden; contain: strict; container-type: size; pointer-events: none; opacity: 0.004; }
+@media (max-width: 720px) and (orientation: portrait) { .fx2d .fx-warm { width: 100vw; height: 50vh; } }
 .fx2d .prebake { position: fixed; left: -2000px; top: 0; width: 120px; height: 120px; pointer-events: none; opacity: 0; --size: 120px; }
 .fx2d .impact .hitflash { position: absolute; left: 50%; top: 50%; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff 0 35%, transparent 70%); opacity: 0; animation: fx2-vfx-flash 140ms steps(2, jump-none) var(--d) both; }
 .fx2d .impact .burst { position: absolute; left: 50%; top: 50%; width: var(--len); height: 2px; transform-origin: 0 50%; pointer-events: none; background: linear-gradient(90deg, transparent, currentColor 30%, #fff); transform: rotate(var(--rot)) translateX(18px) scaleX(0); opacity: 0; animation: fx2-vfx-burst 260ms cubic-bezier(.2, .8, .2, 1) var(--d) both; }

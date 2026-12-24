@@ -1,0 +1,134 @@
+/* Dec 23: the moments you perform. Throwing from the hand, a super, a parry turning a spell round, a familiar's arrival and
+   the finishing blow. Everything animates transform and opacity only. */
+
+/* ---- The throw: it leaves your palm, small and already bright. Same flight time and easing as before. ---- */
+.fx2d .bolt-layer .bolt.path.hand { animation-name: cf-from-hand; }
+@keyframes cf-from-hand {
+  0% { opacity: 1; transform: translate(calc(var(--x0) - 50%), calc(var(--y0) - 50%)) scale(0.35); }
+  90% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(var(--x1) - 50%), calc(var(--y1) - 50%)) scale(1.25); }
+}
+.fx2d .cast-burst { position: absolute; left: 0; top: 0; width: 0; height: 0; --r: clamp(60px, 13vmin, 130px); transform: translate(var(--x0), var(--y0)) rotate(var(--turn)); }
+.fx2d .cast-burst.tier-light { --r: clamp(42px, 9vmin, 90px); }
+.fx2d .cast-burst.tier-signature { --r: clamp(78px, 17vmin, 170px); }
+.fx2d .cast-burst i { position: absolute; left: 0; top: -2px; width: var(--r); height: 4px; transform-origin: 0 50%; background: linear-gradient(90deg, transparent, currentColor 45%, #fff); clip-path: polygon(0 0, 100% 50%, 0 100%); opacity: 0; animation: cf-streak 260ms cubic-bezier(0.1, 0.8, 0.3, 1); }
+.fx2d .cast-burst b { position: absolute; left: calc(var(--r) * -0.5); top: calc(var(--r) * -0.5); width: var(--r); height: var(--r); box-sizing: border-box; border-radius: 50%; border: 3px solid currentColor; opacity: 0; animation: cf-open 300ms ease-out; }
+@keyframes cf-streak { 0% { opacity: 1; transform: rotate(var(--rot)) translateX(20%) scaleX(0.2); } 100% { opacity: 0; transform: rotate(var(--rot)) translateX(75%) scaleX(1); } }
+@keyframes cf-open { 0% { opacity: 0.9; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1.5); } }
+
+/* ---- A Shatter, rune by rune: they fan out on lines of their own and close in on the target together. ---- */
+.fx2d .bolt.rune .projectile { width: calc(var(--size) * 0.62); height: calc(var(--size) * 0.62); animation: cf-lane var(--fly) ease-in-out both; animation-delay: inherit; }
+.fx2d .bolt.rune .speedlines { display: none; }
+@keyframes cf-lane { 0% { translate: 0 0; } 45% { translate: var(--lx, 0) var(--ly, 0); } 100% { translate: 0 0; } }
+
+/* ---- A parried spell: it stops where it was caught, swings round, and goes back. ---- */
+.fx2d .bolt-layer .bolt.path.back { animation-name: cf-back; animation-timing-function: linear; }
+.fx2d .bolt-layer .bolt.path.back .projectile { animation: cf-turn calc(var(--fly) * 0.34) cubic-bezier(0.4, 0, 0.3, 1) both; }
+.fx2d .bolt.back .speedlines { display: none; }
+@keyframes cf-back {
+  0% { opacity: 1; transform: translate(calc(var(--x0) - 50%), calc(var(--y0) - 50%)) scale(1.15); animation-timing-function: ease-out; }
+  34% { opacity: 1; transform: translate(calc(var(--x0) - 50%), calc(var(--y0) - 50%)) scale(0.95); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.7); }
+  92% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(var(--x1) - 50%), calc(var(--y1) - 50%)) scale(1.2); }
+}
+@keyframes cf-turn { from { transform: rotate(calc(var(--turn) - 180deg)); } to { transform: rotate(var(--turn)); } }
+/* The arc of the turn, in the colour of whoever sent it back. */
+.fx2d .turn-arc { position: absolute; left: 50%; top: 50%; width: calc(var(--size) * 0.92); height: calc(var(--size) * 0.92); margin: calc(var(--size) * -0.46); box-sizing: border-box; border-radius: 50%; border: clamp(4px, 0.9vmin, 8px) solid transparent; opacity: 0; animation: cf-arc calc(var(--fly) * 0.55) ease-out; }
+.fx2d .turn-arc.player { border-top-color: var(--you); border-right-color: var(--you); }
+.fx2d .turn-arc.enemy { border-top-color: var(--foe); border-right-color: var(--foe); }
+@keyframes cf-arc { 0% { opacity: 0; transform: rotate(calc(var(--turn) - 225deg)) scale(0.8); } 25% { opacity: 0.85; } 100% { opacity: 0; transform: rotate(calc(var(--turn) + 45deg)) scale(1.15); } }
+
+/* ---- A super ---- */
+/* Holding it: the edges of that window go dark and take the spell's colour. The middle, with the hand in it, stays clear. */
+.super-aura { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse farthest-side at center, transparent 48%, color-mix(in srgb, currentColor 30%, #07060f 70%) 125%); animation: cf-aura var(--dur) linear var(--at) forwards; }
+@keyframes cf-aura { from { opacity: 0.1; } to { opacity: 0.95; } }
+/* Flying: bigger, in a halo of its colour, with ki streaming off behind. */
+.fx2d .bolt.super .projectile { width: calc(var(--size) * (1 + 0.35 * var(--k))); height: calc(var(--size) * (1 + 0.35 * var(--k))); }
+.fx2d .bolt.super::before { content: ''; position: absolute; left: 50%; top: 50%; width: calc(var(--size) * 1.7); height: calc(var(--size) * 1.7); margin: calc(var(--size) * -0.85); background: radial-gradient(circle, currentColor, transparent 66%); opacity: calc(0.25 + 0.25 * var(--k)); }
+.fx2d .bolt.super .super-trail { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.fx2d .bolt.super.from-enemy .super-trail { transform: rotate(180deg); }
+.fx2d .bolt-layer .bolt.super.path .super-trail { transform: rotate(var(--turn)); }
+.fx2d .super-trail i { position: absolute; left: 0; top: calc((var(--n) - 2) * var(--size) * 0.17); width: calc(var(--size) * 0.55); height: 5px; margin-top: -2.5px; background: linear-gradient(90deg, transparent, currentColor 60%, #fff); clip-path: polygon(0 50%, 80% 0, 100% 50%, 80% 100%); animation: cf-stream 420ms linear calc(var(--n) * -130ms) infinite; }
+@keyframes cf-stream { 0% { opacity: 0; transform: translateX(-40%); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateX(-230%); } }
+@media (max-width: 720px) and (orientation: portrait) {
+  .fx2d .bolt.super:not(.path).from-player .super-trail { transform: rotate(-90deg); }
+  .fx2d .bolt.super:not(.path).from-enemy .super-trail { transform: rotate(90deg); }
+}
+/* Landing: the whole frame rings with it, twice. */
+.fx2d .impact .super-rim { position: absolute; inset: 0; box-sizing: border-box; border: clamp(5px, 1.4cqmin, 12px) solid currentColor; box-shadow: inset 0 0 clamp(40px, 16cqmin, 120px) currentColor; opacity: 0; animation: cf-rim 620ms ease-out; }
+.fx2d .impact .super-rim.late { animation-delay: calc(var(--d) + 170ms) !important; }
+@keyframes cf-rim { 0% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(0.93); } }
+
+/* ---- A familiar arrives: along the floor of its caster's side, each in its own way. ---- */
+.fx2d .arrivals { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fx2d .arrive { --w: clamp(64px, 20cqmin, 130px); position: absolute; bottom: calc(var(--w) * 0.35); left: 50%; width: var(--w); height: var(--w); margin-left: calc(var(--w) / -2); opacity: 0; --side: -1; animation: cf-wolf 1050ms linear; }
+.fx2d .arrivals.theirs .arrive { --side: 1; }
+.fx2d .arrive svg { position: relative; width: 100%; height: 100%; }
+.fx2d .arrive u { position: absolute; inset: -45%; background: radial-gradient(circle, currentColor, transparent 65%); opacity: 0.5; }
+.fx2d .arrive.dragon { animation-name: cf-dragon; } .fx2d .arrive.golem { animation-name: cf-golem; } .fx2d .arrive.fairy { animation-name: cf-fairy; } .fx2d .arrive.raven { animation-name: cf-raven; }
+/* You can see who came: no name on top of its face. */
+.fx2d .impact.call .impact-name { display: none; }
+/* What it kicks up as it settles. */
+.fx2d .arrive i { position: absolute; left: 50%; bottom: 0; width: 12%; height: 12%; background: currentColor; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); opacity: 0; animation: cf-kick 520ms ease-out 420ms; --a: calc((var(--n) - 2.5) * 34%); }
+@keyframes cf-kick { 0% { opacity: 1; transform: translate(-50%, 0) scale(1.2); } 100% { opacity: 0; transform: translate(calc(-50% + (var(--n) - 2.5) * 95%), -330%) scale(0.4); } }
+/* Wolf: two bounds in from its own side. */
+@keyframes cf-wolf {
+  0% { opacity: 0; transform: translate(calc(var(--side) * 190%), 0) scale(0.9); }
+  10% { opacity: 1; } 18% { transform: translate(calc(var(--side) * 115%), -38%) rotate(calc(var(--side) * -8deg)); } 32% { transform: translate(calc(var(--side) * 62%), 0) rotate(0); }
+  44% { transform: translate(calc(var(--side) * 22%), -26%) rotate(calc(var(--side) * -6deg)); } 56% { transform: translate(0, 0) scale(1.08, 0.94); } 64%, 80% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translate(0, 45%) scale(0.45); }
+}
+/* Dragon: sweeps in wide and low, and rears up. */
+@keyframes cf-dragon {
+  0% { opacity: 0; transform: translate(calc(var(--side) * 230%), -60%) rotate(calc(var(--side) * 22deg)) scale(0.8); }
+  12% { opacity: 1; } 45% { transform: translate(0, 6%) rotate(calc(var(--side) * -10deg)) scale(1.1); } 60% { transform: translate(0, -8%) scale(1.3); } 80% { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 0; transform: translate(0, 45%) scale(0.45); }
+}
+/* Golem: heaves itself up out of the floor. */
+@keyframes cf-golem {
+  0% { opacity: 1; transform: translate(0, 150%) scale(1.15); }
+  20% { transform: translate(-3%, 95%) scale(1.15); } 26% { transform: translate(3%, 85%) scale(1.15); } 40% { transform: translate(-3%, 25%) scale(1.15); } 50% { transform: translate(0, -6%) scale(1.15); } 56%, 80% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 0; transform: translate(0, 45%) scale(0.45); }
+}
+/* Fairy: flutters across in a wave. */
+@keyframes cf-fairy {
+  0% { opacity: 0; transform: translate(calc(var(--side) * 180%), -10%) scale(0.6); }
+  12% { opacity: 1; } 20% { transform: translate(calc(var(--side) * 120%), -45%) scale(0.7) rotate(10deg); } 36% { transform: translate(calc(var(--side) * 60%), 10%) scale(0.8) rotate(-10deg); } 52% { transform: translate(0, -25%) scale(0.9) rotate(8deg); } 66%, 80% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translate(0, 45%) scale(0.45); }
+}
+/* Raven: drops out of the top corner and pulls up short. */
+@keyframes cf-raven {
+  0% { opacity: 0; transform: translate(calc(var(--side) * 150%), -190%) rotate(calc(var(--side) * -35deg)) scale(0.7); }
+  12% { opacity: 1; } 40% { transform: translate(0, 12%) rotate(calc(var(--side) * -12deg)) scale(1.05); } 52% { transform: translate(0, -10%) scale(1.1); } 62%, 80% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0; transform: translate(0, 45%) scale(0.45); }
+}
+
+/* ---- The finishing blow (Finish.tsx) ---- */
+.fx2d .finish { position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; container-type: size; }
+.fx2d .fin-dim { position: absolute; inset: 0; background: #07060f; opacity: 0; animation: cf-dim 1700ms ease-out forwards; }
+@keyframes cf-dim { 0% { opacity: 0; } 8% { opacity: 0.78; } 100% { opacity: 0.66; } }
+.fx2d .fin-stage { position: absolute; container-type: size; }
+.fx2d .fin-stage > :is(.fin-rays, .fin-ring, .fin-shard, .fin-art, .fin-name) { position: absolute; left: 50%; top: 46%; }
+.fx2d .fin-stage > .impact .impact-name, .fx2d .fin-stage > .impact :is(.sig-whiteout, .lflash, .sig-dark, .hitflash) { display: none; }
+.fx2d .fin-rays { width: 240vmax; height: 240vmax; margin: -120vmax; opacity: 0; animation: cf-rays 1500ms cubic-bezier(0.1, 0.7, 0.3, 1) var(--hold) forwards; }
+@keyframes cf-rays { 0% { opacity: 0.65; transform: scale(0.15); } 40% { opacity: 0.4; } 100% { opacity: 0; transform: scale(1) rotate(9deg); } }
+.fx2d .fin-ring { width: 40vmin; height: 40vmin; margin: -20vmin; box-sizing: border-box; border-radius: 50%; border: 2.4vmin solid currentColor; opacity: 0; animation: cf-shock 900ms cubic-bezier(0.1, 0.7, 0.3, 1) var(--hold) forwards; }
+.fx2d .fin-ring.late { border-width: 0.8vmin; animation-delay: calc(var(--hold) + 160ms); }
+@keyframes cf-shock { 0% { opacity: 1; transform: scale(0.2); } 100% { opacity: 0; transform: scale(6); } }
+.fx2d .fin-shard { width: calc(var(--s) * 2.2); height: var(--s); margin: calc(var(--s) / -2) calc(var(--s) * -1.1); background: linear-gradient(90deg, currentColor 40%, #fff); clip-path: polygon(0 45%, 30% 0, 100% 50%, 24% 100%); opacity: 0; animation: cf-shard 1050ms cubic-bezier(0.1, 0.65, 0.4, 1) var(--hold) forwards; }
+@keyframes cf-shard { 0% { opacity: 1; transform: rotate(var(--rot)) scale(0.4); } 65% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(1); } }
+/* The spell itself: it hangs on them for a beat, then swells and comes apart. */
+.fx2d .fin-art { --size: 62vmin; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); animation: cf-hang 620ms linear forwards; }
+.fx2d .fin-art.from-enemy { scale: -1 1; }
+.fx2d .fin-art .projectile { position: relative; width: 100%; height: 100%; }
+.fx2d .fin-art .projectile-live { visibility: hidden; }
+.fx2d .fin-art .projectile.baked img { position: absolute; left: -20%; top: -20%; width: 140%; height: 140%; }
+.fx2d .fin-art .rune-trail { display: none; }
+@keyframes cf-hang { 0% { transform: scale(0.62); } 6% { transform: scale(0.78) rotate(-1.5deg); } 14% { transform: scale(0.76) rotate(1.5deg); } 23% { opacity: 1; transform: scale(0.8); } 100% { opacity: 0; transform: scale(2.1); } }
+.fx2d .fin-name { font: italic 800 clamp(38px, 14vmin, 140px) / 1 var(--title); color: #fff; white-space: nowrap; text-shadow: 0 0 0.35em currentColor, 0 0.05em 0.16em #000; opacity: 0; animation: cf-name 1450ms cubic-bezier(0.1, 0.9, 0.2, 1) calc(var(--hold) + 90ms) forwards; }
+@keyframes cf-name { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2.2); } 14% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 85% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.05); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx2d :is(.fin-rays, .fin-ring, .fin-shard, .arrive i, .cast-burst, .super-trail, .turn-arc) { display: none; }
+  .fx2d .fin-art { animation: none; opacity: 0.5; }
+}

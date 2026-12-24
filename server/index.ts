@@ -99,6 +99,7 @@ interface Room {
   raw: Record<string, string> // each state field as last built, on the server's ids (JSON): unchanged = nobody needs an update
   quick: boolean // made by quick match (no host settings; a title of its own)
   ranked: boolean // a Ranked match: rated when it ends, and no rematch
+  arena?: number // which background this match is fought in (the same for everyone; looks only)
   match: MatchRecord | null // the match being played, to save when it ends
   countdownEnds: number // server time the countdown ends (0 = none)
   wasShrouded?: boolean // true when any fighter was shrouded on the previous sendState
@@ -147,7 +148,7 @@ const teamSize = (room: Room, t: Side) => room.seats.filter((s) => s.team === t)
 
 function sendLobby(room: Room) {
   const seats = room.seats.map((s) => ({ team: s.team, ready: s.ready, hp: s.hp, cls: s.cls, here: !!s.ws, name: s.player?.name ?? guestName(s.token), portrait: s.player?.portrait }))
-  room.seats.forEach((s, i) => send(s.ws, { t: 'lobby', code: room.code, seats, you: i, host: 0, quick: room.quick, ranked: room.ranked, counting: room.phase === 'countdown' }))
+  room.seats.forEach((s, i) => send(s.ws, { t: 'lobby', code: room.code, seats, you: i, host: 0, quick: room.quick, ranked: room.ranked, arena: room.arena, counting: room.phase === 'countdown' }))
 }
 
 /** Each countdown (ms left) as its end time on the server's clock, so it holds still between events. */
@@ -374,8 +375,10 @@ function canStart(room: Room) {
   return a >= 1 && b >= 1 && a <= TEAM_MAX && b <= TEAM_MAX && room.seats.every((s) => s.ws && s.ready)
 }
 
+const ARENAS = 5 // apps/web/src/arena25/arenas.ts
 function startCountdown(room: Room) {
   room.phase = 'countdown'
+  room.arena = Math.floor(Math.random() * ARENAS)
   room.seats.forEach((s) => touchToken(s.token))
   room.seats.forEach((s, i) => {
     s.fid = `f${i}`

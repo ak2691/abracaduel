@@ -3,7 +3,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { INTERRUPT_LOCK_MS, type Bolt, type CombatView, type Fid, type Side } from './combat'
 import { ICON_COLORS, ICON_NAMES, iconPath, type HandState, type RowIcon } from './statusIcons'
 
-const SHAKE = { light: { px: 4, ms: 180 }, heavy: { px: 5, ms: 320 }, signature: { px: 5, ms: 650 } }
+const SHAKE = { light: { px: 3, ms: 160 }, heavy: { px: 7, ms: 340 }, signature: { px: 11, ms: 650 } }
 
 /** Shake the health bar of whoever a spell lands on (Earth shakes up and down).
  *  `local`: the fight runs on this page's own clock, so a bolt's flight counts from its throw. */

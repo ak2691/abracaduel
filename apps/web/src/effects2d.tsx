@@ -6,7 +6,11 @@ import { TORN, type Bolt, type CombatView, type Fid, type Side } from './combat'
 import { COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, elementOn, COUNTER, ELEMENTS, PUNCHES, QUICK, chargeInfo, isMixCounter, shapesFor } from './spells'
 import { bake } from './raster'
 import { loadFxTextures } from './fxTextures'
-import { CLASS_LOOKS, ClassStatusFx, SelfFx, classArt, classImpact, fxColor, Flame, FxFilters } from './classFx2d'
+import { handSpot } from './castFx'
+import { FAR, depthFlight } from './arena25/layout'
+import { SHATTER_STEP_MS } from './fxTiming'
+import { ENCHANTER_CHARGES, PACK, isFamiliar, type ClassId } from './classes'
+import { CLASS_LOOKS, ClassStatusFx, FamiliarArrivals, PoisonDrip, SelfFx, classArt, classImpact, fxColor, Flame, FxFilters } from './classFx2d'
 
 const COUNT = { light: 6, heavy: 14, signature: 30 }
 /** A combo's impact uses both of its elements' particles. */
@@ -33,14 +37,18 @@ const rimOnly = (b: Bolt, team: boolean) => b.shape === 'bomb_pop' && (!team || 
 const inPlace = (b: Bolt, team: boolean) => rimOnly(b, team) || (b.el === 'ward' && b.kind === 'hit' && (!team || b.to === 'player'))
 
 /** The flying spells, over both halves: an element projectile from your half to theirs. */
-export function BoltLayer({ bolts, team = false }: { bolts: Bolt[]; team?: boolean }) {
+export function BoltLayer({ bolts, team = false, deep = false }: { bolts: Bolt[]; team?: boolean; deep?: boolean }) {
   return (
     <div className="bolt-layer">
       {bolts.filter((b) => !b.parried && !inPlace(b, team)).map((b) => (
         b.shape === 'battlements' && b.kind === 'hit' ? (
-          <QuakeRun key={b.id} b={b} team={team} />
+          <QuakeRun key={b.id} b={b} team={team || deep} />
+        ) : b.name.startsWith('Shatter') && (b.runes?.length ?? 0) > 1 ? (
+          // A chain goes rune by rune: each leaves a beat after the one before, on its own line, and they all arrive
+          // together exactly when the spell lands (so nothing hits early or changes when to parry).
+          b.runes!.map((c, i) => <FlyingBolt key={`${b.id}-${i}`} b={b} team={team} deep={deep} rune={c} nth={i} />)
         ) : (
-          <FlyingBolt key={b.id} b={b} team={team} />
+          <FlyingBolt key={b.id} b={b} team={team} deep={deep} caught={b.reflected ? caughtBy(b, bolts) : undefined} />
         )
       ))}
     </div>
@@ -108,35 +116,96 @@ export const setLocalBoltClock = (on: boolean) => {
 /** ms since the throw, as of when this bolt first appears on screen (0 without a local clock). */
 const useSinceThrow = (b: Bolt) => useState(() => (localClock ? Math.max(0, Math.min(b.fly, performance.now() - b.t)) : 0))[0]
 
-function FlyingBolt({ b, team }: { b: Bolt; team: boolean }) {
+/** The spell this one was before it was parried back. */
+const caughtBy = (back: Bolt, bolts: Bolt[]) => bolts.filter((x) => x.parried && x.to === back.by && x.by === back.to && x.t < back.t).pop()
+
+/** The flight's own easing (fx2d.css, .bolt: cubic-bezier(0.5, 0, 0.9, 0.6)): how far along it is at `p` of its time. */
+function flown(p: number) {
+  let lo = 0
+  let hi = 1
+  for (let i = 0; i < 12; i++) {
+    const m = (lo + hi) / 2
+    if (1.5 * m * (1 - m) ** 2 + 2.7 * m * m * (1 - m) + m ** 3 < p) lo = m
+    else hi = m
+  }
+  return 1.8 * lo * lo * (1 - lo) + lo ** 3
+}
+
+/** Thrown from your hand: your own spells, not a familiar's attack, an Aegis letting go or the Glacier's wall. */
+const byHand = (b: Bolt) => b.by === 'player' && b.kind === 'hit' && !b.reflected && b.el !== 'glacier' && b.name !== 'Aegis burst' && !isFamiliar(b.el)
+
+/** One flying spell. In team fights, and for anything that starts somewhere of its own (your hand, the spot where it was
+ *  parried), its path is measured once as it appears: each fighter's window is marked data-fid.
+ *  `rune` and `nth`: one crystal of a Shatter. `caught`: the spell this one was before a parry turned it round. */
+function FlyingBolt({ b, team, deep, rune, nth = 0, caught }: { b: Bolt; team: boolean; deep?: boolean; rune?: string; nth?: number; caught?: Bolt }) {
   const since = useSinceThrow(b)
   const ref = useRef<HTMLDivElement>(null)
   const [path, setPath] = useState<Vars | null>(null)
-  // 2v2: the spell flies from its caster's spot to its target's (each fighter's spot is marked data-fid),
-  // so a spell at your teammate never looks like it's coming at you. Measured once, when it appears.
+  const [hand, setHand] = useState(false)
   useLayoutEffect(() => {
-    if (!team) return
+    const palm = byHand(b) ? handSpot(performance.now()) : null
+    if (!team && !deep && !palm && !b.reflected && !rune) return
     const layer = ref.current?.parentElement
     const duel = layer?.parentElement
     const from = duel?.querySelector(`[data-fid="${b.by}"]`)
     const to = duel?.querySelector(`[data-fid="${b.to}"]`)
     if (!layer || !from || !to || from === to) return
     const L = layer.getBoundingClientRect()
-    const mid = (el: Element) => {
+    const at = (el: Element, fx: number, fy: number) => {
       const r = el.getBoundingClientRect()
-      return [r.left + r.width / 2 - L.left, r.top + r.height / 2 - L.top]
+      return [r.left + r.width * fx - L.left, r.top + r.height * fy - L.top]
     }
-    const [x0, y0] = mid(from)
-    const [x1, y1] = mid(to)
-    const deg = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI
-    setPath({ '--x0': `${x0}px`, '--y0': `${y0}px`, '--x1': `${x1}px`, '--y1': `${y1}px`, '--turn': `${deg}deg`, '--up': `${-deg}deg` })
-  }, [team, b.by, b.to])
+    const midY = team ? 0.5 : 0.46
+    let [x0, y0] = palm ? at(from, palm.x, palm.y) : at(from, 0.5, midY)
+    // 2.5D: what's thrown at you reaches the side of your window, clear of the middle where you draw.
+    const side = innerHeight > innerWidth ? 0.24 : 0.42
+    const [x1, y1] = deep && b.to === 'player' ? at(to, 0.93, side) : at(to, 0.5, midY)
+    let start = b.by === 'player' ? 1 : FAR
+    if (caught && deep) {
+      // The same turn in depth: how far away it had got, and where that is on the line between the two windows.
+      const k = Math.min(1, (b.t + since - caught.t) / Math.max(1, caught.fly))
+      if (b.by === 'player') [x0, y0] = at(from, 0.93, side) // it was on its way to the side of your window
+      start = caught.by === 'player' ? 1 + (FAR - 1) * k : FAR - (FAR - 1) * k
+      const near = (1 / start - 1 / FAR) / (1 - 1 / FAR) // 1 at your window, 0 at theirs
+      const p = b.by === 'player' ? near : 1 - near
+      x0 = x1 + (x0 - x1) * p
+      y0 = y1 + (y0 - y1) * p
+    } else if (caught) {
+      // Parried a little before it reached them: it turns round right where it was last seen (`since`: this one shows up
+      // a redraw or two after the parry, and the old one flew on until then).
+      const k = flown(Math.min(1, (b.t + since - caught.t) / Math.max(1, caught.fly)))
+      x0 = x1 + (x0 - x1) * k
+      y0 = y1 + (y0 - y1) * k
+    }
+    const a = Math.atan2(y1 - y0, x1 - x0)
+    const deg = (a * 180) / Math.PI
+    const off = rune ? (nth % 2 ? 1 : -1) * (0.09 + 0.05 * nth) * Math.min(L.width, L.height) : 0
+    setHand(!!palm)
+    if (deep) {
+      const wait = nth * SHATTER_STEP_MS
+      const fly = ref.current!.animate(depthFlight({ x: x0, y: y0 }, { x: x1, y: y1 }, start, b.to === 'player' ? 1 : FAR), { duration: Math.max(1, b.fly - wait), delay: wait, fill: 'forwards' })
+      fly.currentTime = since
+    }
+    setPath({ '--x0': `${x0}px`, '--y0': `${y0}px`, '--x1': `${x1}px`, '--y1': `${y1}px`, '--turn': `${deg}deg`, '--up': `${-deg}deg`, '--lx': `${-Math.sin(a) * off}px`, '--ly': `${Math.cos(a) * off}px` })
+  }, [team, deep, b.by, b.to]) // eslint-disable-line react-hooks/exhaustive-deps -- measured once, as it appears
   const aside = path && b.to !== 'player' && b.by !== 'player' // not yours, not at you: smaller, out of the way
+  const late = nth * SHATTER_STEP_MS
+  const look = rune ? { ...b, name: 'Shatter', runes: [rune], color: rune } : b
   return (
-    <div ref={ref} className={`bolt from-${b.from} ${b.kind} tier-${b.tier} el-${b.el} ${path ? 'path' : ''} ${aside ? 'aside' : ''} ${b.el === 'raven' ? (b.name === 'Swoop' ? 'swoop' : 'peck') : ''}`} style={{ color: fxColor(b), '--fly': `${b.fly}ms`, animationDelay: `-${since}ms`, ...path } as Vars}>
-      <i className="speedlines" aria-hidden="true" />
-      <Projectile b={b} />
-    </div>
+    <>
+      <div ref={ref} className={`bolt from-${b.from} ${b.kind} tier-${b.tier} el-${b.el} ${path ? 'path' : ''} ${aside ? 'aside' : ''} ${hand ? 'hand' : ''} ${path && b.reflected ? 'back' : ''} ${rune ? 'rune' : ''} ${deep ? 'deep' : ''} ${b.lobK ? 'super' : ''} ${b.el === 'raven' ? (b.name === 'Swoop' ? 'swoop' : 'peck') : ''}`} style={{ color: fxColor(look), '--fly': `${b.fly - late}ms`, '--k': b.lobK, animationDelay: `${late - since}ms`, ...path } as Vars}>
+        <i className="speedlines" aria-hidden="true" />
+        {!!b.lobK && <span className="super-trail" aria-hidden="true">{[0, 1, 2, 3, 4].map((k) => <i key={k} style={{ '--n': k } as Vars} />)}</span>}
+        <Projectile b={look} />
+        {path && b.reflected && <i className={`turn-arc ${b.from}`} aria-hidden="true" />}
+      </div>
+      {path && hand && nth === 0 && (
+        <div className={`cast-burst tier-${b.tier}`} style={{ color: fxColor(b), ...path } as Vars} aria-hidden="true">
+          {[0, 1, 2, 3, 4, 5, 6].map((k) => <i key={k} style={{ '--rot': `${(k - 3) * 21}deg` } as Vars} />)}
+          <b />
+        </div>
+      )}
+    </>
   )
 }
 
@@ -189,6 +258,7 @@ export function projectileArt(b: Bolt): ReactElement | null {
       <path d="M4 52 Q24 50 46 52" stroke={cols[1]} strokeWidth="0.5" opacity="0.5" />
     </g>
   )
+  const heavy = b.tier === 'heavy' && b.shape === 'h' // a heavy is its own thing, not a light one drawn bigger
   let art: ReactElement
   if (b.kind === 'counter')
     // A counterspell: a thin rippling ring of the element that beats theirs, a faint glow, spinning.
@@ -221,7 +291,10 @@ export function projectileArt(b: Bolt): ReactElement | null {
       // Fireball: a clean-edged flame with its hot heart toward the front, embers behind.
       <>
         {defs('#ff5a1f', '#ff7a2a')}
-        <Flame id={id} />
+        {/* Heavy: a three-headed blaze, two flames streaming off a bigger one. */}
+        {heavy && <Flame id={`${id}`} transform="translate(-4 -8) scale(0.62)" />}
+        {heavy && <Flame id={`${id}`} transform="translate(-4 46) scale(0.62)" />}
+        <Flame id={id} transform={heavy ? 'translate(6 -4) scale(0.98 1.08)' : undefined} />
         <g fill="#ffb347"><circle cx="18" cy="38" r="0.7" /><circle cx="10" cy="60" r="0.5" /><circle cx="30" cy="66" r="0.6" /><circle cx="26" cy="33" r="0.4" /></g>
       </>
     )
@@ -396,6 +469,13 @@ export function projectileArt(b: Bolt): ReactElement | null {
           <clipPath id={`${id}c`}><path d="M14 50 L26 43 L62 37 L98 50 L62 63 L24 57Z" /></clipPath>
         </defs>
         <path d="M0 50 Q30 40 60 44 L60 56 Q30 60 0 50Z" fill={trail} opacity="0.5" filter={warp} />
+        {/* Heavy: a volley, two shorter spears flanking the long one. */}
+        {heavy && ['M10 24 L22 17 L52 15 L80 27 L50 34 L20 30Z', 'M6 74 L18 69 L48 65 L76 74 L46 84 L16 81Z'].map((p) => (
+          <g key={p}>
+            <path d={p} fill={g(1)} filter={grain} />
+            <path d={p} fill="none" stroke="#f4fbff" strokeWidth="0.6" opacity="0.8" />
+          </g>
+        ))}
         <g clipPath={g('c')}>
           <g filter={grain}>
             <rect width="100" height="100" fill={g(1)} />
@@ -440,6 +520,14 @@ export function projectileArt(b: Bolt): ReactElement | null {
         <path d="M42 54 Q52 47 62 53 Q74 60 87 52 M47 64 Q57 59 68 65" fill="none" stroke="#bfe0ff" strokeWidth="1" opacity="0.6" strokeLinecap="round" />
         <path d="M48 38 Q58 26 74 30" fill="none" stroke="#f0f8ff" strokeWidth="0.7" opacity="0.8" strokeLinecap="round" />
         <path d="M80 62 Q74 70 64 72" fill="none" stroke="#9fd0ff" strokeWidth="0.4" opacity="0.6" strokeLinecap="round" />
+        {/* Heavy: a whirling ring of water round the ball, throwing two more off its rim. */}
+        {heavy && (
+          <g className="spin" style={{ transformOrigin: '64px 50px' }}>
+            <path d="M64 12 A38 38 0 0 1 100 38 Q86 24 64 21 Z M64 88 A38 38 0 0 1 28 62 Q42 76 64 79 Z" fill="#6aaaf6" filter={paint} />
+            <path d="M64 12 A38 38 0 0 1 100 38 M64 88 A38 38 0 0 1 28 62" fill="none" stroke="#e6f3ff" strokeWidth="1" strokeLinecap="round" />
+            <circle cx="98" cy="46" r="6" fill={g(1)} /><circle cx="30" cy="54" r="6" fill={g(1)} />
+          </g>
+        )}
         {wisps(['#9fd0ff', '#5a9cf0', '#cfe6ff'])}
         <g fill="#7ab8ff"><circle cx="22" cy="42" r="1.4" /><circle cx="32" cy="62" r="1.8" /><circle cx="12" cy="56" r="1" /></g>
       </>
@@ -454,6 +542,13 @@ export function projectileArt(b: Bolt): ReactElement | null {
           <linearGradient id={`${id}1`} x1="0.1" y1="0" x2="0.8" y2="1">{stops([[0, '#c49a62'], [0.5, '#8a6a3c'], [1, '#3e2c14']])}</linearGradient>
         </defs>
         <path d="M0 50 Q30 32 56 36 L56 64 Q30 68 0 50 Z" fill={trail} opacity="0.5" filter={warp} />
+        {/* Heavy: a landslide. Slabs of rock ride above, below and behind the boulder. */}
+        {heavy && (
+          <>
+            <path d="M34 20 L46 4 L70 6 L78 18 L60 24 L44 28 Z M40 78 L62 86 L82 78 L74 96 L50 98 Z M10 34 L24 26 L30 40 L18 48 Z M6 62 L22 56 L28 70 L14 80 Z M0 48 L8 46 L10 54 L2 56 Z" fill={g(1)} filter={grain} />
+            <path d="M34 20 L46 4 L70 6 L78 18 M10 34 L24 26 L30 40 M6 62 L22 56 L28 70 M40 78 L62 86 L82 78" fill="none" stroke="#e8c88a" strokeWidth="1" strokeLinejoin="round" opacity="0.55" />
+          </>
+        )}
         <path d="M30 32 L58 20 L88 36 L90 64 L64 80 L34 70 Z" fill={g(1)} filter={grain} />
         <path d="M30 32 L66 52 L90 64 M58 20 L66 52 L34 70" fill="none" stroke="#2a1c0a" strokeWidth="0.35" opacity="0.5" />
         <path d="M46 40 L54 48 L50 58 M74 42 L78 52 M60 66 L68 70" fill="none" stroke="#2a1c0a" strokeWidth="0.6" strokeLinecap="round" opacity="0.8" />
@@ -467,6 +562,13 @@ export function projectileArt(b: Bolt): ReactElement | null {
     art = (
       <>
         {defs('#ffd23f', '#fff1a0')}
+        {/* Heavy: a forked strike, the same bolt with two more splitting off to its sides. */}
+        {heavy && ['translate(6 -20) rotate(-7 98 46) scale(0.86)', 'translate(6 30) rotate(7 98 46) scale(0.86)'].map((t) => (
+          <g key={t} transform={t} fill="none" strokeLinejoin="round" strokeLinecap="round">
+            <path d={BOLT_LINE} stroke="#ffd23f" strokeWidth="5" opacity="0.7" filter={blur} />
+            <path d={BOLT_LINE} stroke="#fff1a0" strokeWidth="1.6" />
+          </g>
+        ))}
         <g fill="none" strokeLinejoin="round" strokeLinecap="round">
           <path d={BOLT_LINE} stroke="#ffd23f" strokeWidth="5" opacity="0.8" filter={blur} />
           <path d={BOLT_LINE} stroke="#fff1a0" strokeWidth="1.4" />
@@ -631,16 +733,40 @@ export function allLooks(): Bolt[] {
   for (const l of CLASS_LOOKS) out.push({ id: -1 - out.length, from: 'player', by: 'player', to: 'enemy', kind: 'hit', fly: 0, t: 0, ...l })
   return out.filter((b, i, a) => a.findIndex((x) => lookKey(x) === lookKey(b)) === i)
 }
+const WARMED = new Set<string>() // looks whose landing has been drawn once
+const WARM_AT_ONCE = 6 // each one stays up about a second: embers and thorns come in late
+const WARM_MS = 1200
+const lookClass = (b: Bolt): ClassId => (isFamiliar(b.el) || b.el === PACK ? 'summoner' : b.el in ENCHANTER_CHARGES ? 'enchanter' : 'elementalist')
+
 /** Bakes every spell look in the background, one at a time, as soon as the fight page opens (Dec 5): a look's first
  *  bake is heavy, and doing it mid-fight (the Archwizard throws almost every look) stuttered the arena. */
-export const PreBake = memo(function PreBake() {
+export const PreBake = memo(function PreBake({ cls }: { cls: ClassId }) {
   const [look, setLook] = useState<Bolt | null>(null)
+  // Each look's landing plays once too, too faint to see (Dec 23). The first time an effect is drawn the graphics card
+  // builds the programs for it, which froze the fight for up to half a second on the first Shatter.
+  const [warm, setWarm] = useState<Bolt[]>([])
   useEffect(() => {
-    const todo = allLooks().filter((b) => !LAYERS.has(lookKey(b)))
-    let t = 0, tries = 0
+    // Your own class first: that's what you throw first.
+    const todo = allLooks()
+      .filter((b) => !LAYERS.has(lookKey(b)) || !WARMED.has(lookKey(b)))
+      .sort((a, b) => Number(lookClass(b) === cls) - Number(lookClass(a) === cls))
+    let t = 0, tries = 0, waits = 0
     const next = () => {
+      // The landings are drawn with the textures: wait for those (2 s at most).
+      if (!document.documentElement.classList.contains('tx') && ++waits < 20) {
+        t = window.setTimeout(next, 100)
+        return
+      }
       const b = todo[0]
-      if (!b) return setLook(null)
+      if (!b) {
+        setLook(null)
+        t = window.setTimeout(() => setWarm([]), WARM_MS)
+        return
+      }
+      if (!WARMED.has(lookKey(b))) {
+        WARMED.add(lookKey(b))
+        setWarm((w) => [...w.slice(1 - WARM_AT_ONCE), b])
+      }
       if (LAYERS.has(lookKey(b)) || ++tries > 50) { // done, or a look with no art: move on
         tries = 0
         todo.shift()
@@ -652,13 +778,30 @@ export const PreBake = memo(function PreBake() {
     }
     t = window.setTimeout(next, 300)
     return () => clearTimeout(t)
-  }, [])
-  return look && <div className="prebake" aria-hidden="true"><Projectile key={lookKey(look)} b={look} /></div>
+  }, [cls])
+  return (
+    <>
+      {look && <div className="prebake" aria-hidden="true"><Projectile key={lookKey(look)} b={look} /></div>}
+      {warm.length > 0 && (
+        <div className="fx-warm" aria-hidden="true">
+          {warm.map((b) => <Impact key={b.id} b={{ ...b, name: b.name || 'Spell' }} />)}
+          {/* What stays on a half afterwards, and the edge that says a spell is coming: only for the first second. */}
+          {warm.length < WARM_AT_ONCE && (
+            <div className="status-fx class-fx">
+              {['burn', 'regen', 'chill', 'shroud', 'steam', 'static on'].map((k) => <div key={k} className={`st-${k}`} />)}
+              <PoisonDrip />
+              <div className="target-rim"><i style={{ inset: '3px', color: '#fff' }} /></div>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  )
 })
 
 /** What flies. Drawn live once per look, then baked into images (Dec 5): the textured art is heavy to redraw
  *  every frame while it flies, scales and turns. */
-function Projectile({ b }: { b: Bolt }) {
+export function Projectile({ b }: { b: Bolt }) {
   const key = lookKey(b)
   const [layers, setLayers] = useState(() => LAYERS.get(key))
   const ref = useRef<HTMLDivElement>(null)
@@ -758,11 +901,34 @@ export function Impacts({ side, bolts }: { side: Side; bolts: Bolt[] }) {
   )
 }
 
-function Impact({ b, landed = false }: { b: Bolt; landed?: boolean }) {
+/** Heavies, signatures and supers hang for a moment as they connect: the landing's own pictures stop, then go on.
+ *  Only the picture. The fight, the sounds and your drawing never wait for it. */
+const HANG_MS = { light: 0, heavy: 60, signature: 90 }
+
+export function Impact({ b, landed = false }: { b: Bolt; landed?: boolean }) {
   const r = rng(b.id)
+  const box = useRef<HTMLDivElement>(null)
   const n = COUNT[b.tier]
   const since = useSinceThrow(b)
   const delay = b.kind === 'heal' || landed ? 0 : Math.max(0, b.fly - since)
+  useEffect(() => {
+    const hang = b.kind === 'hit' ? Math.max(HANG_MS[b.tier], b.lobK ? 100 : 0) : 0
+    if (!hang || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let held: Animation[] = []
+    const go = () => {
+      held.forEach((a) => a.playState === 'paused' && a.play())
+      held = []
+    }
+    let t = window.setTimeout(() => {
+      held = box.current?.getAnimations({ subtree: true }).filter((a) => a.playState === 'running' && !((a.effect as KeyframeEffect).target as Element).classList.contains('hitflash')) ?? [] // the white flash never lingers
+      held.forEach((a) => a.pause())
+      t = window.setTimeout(go, hang)
+    }, delay + 45)
+    return () => {
+      clearTimeout(t)
+      go()
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once per landing
   const el = b.kind === 'counter' ? 'counter' : b.el
   const els = partsOf(el) ?? [el]
   const parts: ReactElement[] = []
@@ -840,8 +1006,9 @@ function Impact({ b, landed = false }: { b: Bolt; landed?: boolean }) {
 
   return (
     // A Lob lands: "Slow" before its name, same size as a normal hit (Dec 3).
-    <div className={`impact ${b.kind} tier-${b.tier}`} style={{ color: fxColor(b), '--d': d(), '--fly': d() } as Vars}>
+    <div ref={box} className={`impact ${b.kind} tier-${b.tier} ${b.kind === 'heal' && isFamiliar(b.el) ? 'call' : ''}`} style={{ color: fxColor(b), '--d': d(), '--fly': d() } as Vars}>
       <div className="impact-flash" />
+      {b.kind === 'hit' && !!b.lobK && <><i className="super-rim" /><i className="super-rim late" /></>}
       {parts}
       <span className="impact-name">{b.kind === 'counter' ? 'Countered!' : b.lobK ? `Slow ${b.name}` : b.name}</span>
     </div>
@@ -850,7 +1017,8 @@ function Impact({ b, landed = false }: { b: Bolt; landed?: boolean }) {
 
 /** Ongoing effects on one half: silence greys it out, static crackles the edges, chill frosts them,
  *  burn flickers from below, regen pulses green, and a knock-off drops rubble (a Thorn Shatter's rips crystal up and out). */
-export function StatusFx({ side, view }: { side: Fid; view: CombatView }) {
+/** `deep` (2.5D): familiars travel to their place beside the window instead (arena25/Travel.tsx). */
+export function StatusFx({ side, view, deep = false }: { side: Fid; view: CombatView; deep?: boolean }) {
   const silenced = view.silenced[side]
   const knocks = view.knocked[side]
   const seenKnocks = useRef(knocks)
@@ -899,7 +1067,8 @@ export function StatusFx({ side, view }: { side: Fid; view: CombatView }) {
         </div>
       )}
       <ClassStatusFx side={side} view={view} />
-      <SelfFx side={side} view={view} />
+      {!deep && <FamiliarArrivals out={view.familiars[side]} mine={side === 'player'} />}
+      <SelfFx side={side} view={view} deep={deep} />
     </div>
   )
 }

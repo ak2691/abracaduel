@@ -23,6 +23,7 @@ export interface LobbyInfo {
   forfeit: { votes: number; needed: number; mine: boolean } | null // your team's forfeit vote, if one is going
   quick: boolean // this room was made by quick match
   ranked: boolean // ...for Ranked (rated, no rematch)
+  arena: number // which background this match is fought in
   rated: { before: number; after: number; games: number; won: boolean } | null // your rating change from the last Ranked match
   name: string | null // what others see you as (your wizard name, or "Guest48213")
   guest: boolean
@@ -167,6 +168,7 @@ export class OnlineArena implements Arena {
     forfeit: null,
     quick: false,
     ranked: false,
+    arena: 0,
     rated: null,
     queue: { state: 'off' },
     party: null,
@@ -306,7 +308,7 @@ export class OnlineArena implements Arena {
         // During the setup countdown, updates only say who's Ready: the countdown keeps going.
         const counting = !!m.counting && was === 'countdown'
         const phase = counting ? 'countdown' : was === 'fighting' ? 'fighting' : was === 'over' && !m.seats.some((s) => s.ready) ? 'over' : 'lobby'
-        this.info = { ...this.info, chat: m.code === this.info.code ? this.info.chat : [], phase, code: m.code, seats: m.seats, you: m.you, host: m.host, countdownEnds: counting ? this.info.countdownEnds : null, quick: !!m.quick, ranked: !!m.ranked }
+        this.info = { ...this.info, chat: m.code === this.info.code ? this.info.chat : [], phase, code: m.code, seats: m.seats, you: m.you, host: m.host, countdownEnds: counting ? this.info.countdownEnds : null, quick: !!m.quick, ranked: !!m.ranked, arena: m.arena ?? 0 }
         if (!m.seats.some((s) => !s.here)) this.info.awayUntil = null
         return
       }

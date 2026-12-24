@@ -1,0 +1,110 @@
+/* The real 1v1 fight in 2.5D (.duel.d25). Only the two windows move: the fight's own parts stay inside them.
+   Everything that animates uses transform or opacity only. */
+.duel.fx2d.d25 { display: block; background: #15131d; --eye: clamp(26px, 5.2vmin, 58px); overflow: hidden; }
+.stage25 { position: absolute; inset: 0; width: 100%; height: 100%; }
+.duel.fx2d.d25 > .duel-side { position: absolute; overflow: visible; background: none !important; isolation: isolate; }
+.duel.fx2d.d25 > .duel-side.you { left: max(11%, calc(env(safe-area-inset-left) + 58px)); right: max(11%, calc(env(safe-area-inset-right) + 58px)); top: 36%; height: 61%; z-index: 2; }
+.duel.fx2d.d25 > .duel-side.opp { left: 38%; top: 12%; width: 24%; height: 20%; z-index: 1; --eye: clamp(22px, 4.4vmin, 48px); animation: sway25 5.2s ease-in-out infinite; will-change: transform; }
+.duel.fx2d.d25 > .duel-side.opp:has(> .mood-out) { animation-play-state: paused; }
+@keyframes sway25 { 0%, 100% { transform: translate(-1.5%, 0) rotate(-1.2deg); } 50% { transform: translate(1.5%, -2.5%) rotate(1.2deg); } }
+
+/* The frame sits behind the picture; the eyes sit on its top corners. */
+.frame25 { position: absolute; inset: 0; pointer-events: none; }
+.frame25.cls-elementalist { --cls-dark: #8a3a1c; }
+.frame25.cls-summoner { --cls-dark: #463a94; }
+.frame25.cls-enchanter { --cls-dark: #4d545c; } /* stone, with teal at the top: never mistaken for a team's green */
+.frame25 .card25-frame { position: absolute; inset: calc(var(--eye) * -0.15); border-radius: calc(var(--eye) * 0.24); background: linear-gradient(var(--cls), var(--cls-dark)); box-shadow: 0 calc(var(--eye) * 0.16) calc(var(--eye) * 0.5) #000b; }
+/* Casting lights the frame up. The glow is always there and only fades in, so nothing is redrawn. */
+.frame25 .card25-frame::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 calc(var(--eye) * 0.55) var(--cls); opacity: 0; transition: opacity 160ms; }
+.frame25.mood-cast .card25-frame::after { opacity: 1; }
+.frame25 .card25-frame::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #4a4654; opacity: 0; transition: opacity 450ms ease-out; }
+.frame25.mood-out .card25-frame::before { opacity: 1; }
+.frame25 .eye { position: absolute; top: calc(var(--eye) * -0.62); width: var(--eye); height: var(--eye); overflow: visible; }
+.frame25 .eye.left { left: calc(var(--eye) * -0.42); }
+.frame25 .eye.right { right: calc(var(--eye) * -0.42); transform: scaleX(-1); }
+.frame25 .eye-ball { transition: transform 170ms ease-out; }
+.frame25 .eye-ball.look-up { transform: translateY(-15px); }
+.frame25 .eye-ball.look-down { transform: translateY(14px); }
+.frame25 .eye-lid { transform: translateY(-100px); animation: blink25 4.6s infinite; }
+.frame25.foe .eye-lid { animation-duration: 3.7s; }
+@keyframes blink25 { 0%, 95%, 100% { transform: translateY(-100px); } 97%, 98% { transform: none; } }
+
+/* Everything that belongs to the picture is cut to it. */
+.duel.d25 > .duel-side > :is(.camera, .impact, .status-fx, .super-aura, .foe-ink25, .fade25) { border-radius: 0; overflow: hidden; } /* square: a rounded cut costs a pass per layer, and the frame hides the corners */
+.duel.d25 > .duel-side.opp > .foe-ink25 { position: absolute; inset: 0; width: 100%; height: 100%; background: radial-gradient(ellipse at center, #383349, #1d1a28 85%); }
+.fade25 { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: #17151f; opacity: 0; }
+.fade25.out { opacity: 0.72; transition: opacity 450ms ease-out; }
+
+/* Name, statuses and health stand on the top edge, between the eyes. They grow upward, so nothing below them moves. */
+html[data-theme] .duel.d25 > .duel-side > .side-hud { top: auto; bottom: calc(100% + var(--eye) * 0.22); left: calc(var(--eye) * 0.75); right: calc(var(--eye) * 0.75); padding: 0; background: none; display: block; }
+html[data-theme] .duel.d25 > .duel-side > .side-hud > .fighter { display: flex; flex-direction: column; align-items: stretch; gap: 3px; margin: 0; padding: 0; min-height: 0; border: 0; background: none; box-shadow: none; }
+html[data-theme] .duel.d25 .duel-side > .side-hud > .fighter > .hp-bar { align-self: stretch !important; margin: 0 !important; }
+html[data-theme] .duel.d25 > .duel-side > .side-hud .status-icons { order: -1; }
+.duel.d25 > .duel-side .status-row { margin-left: 0; }
+html[data-theme] .duel.d25 .duel-side > .side-hud > .fighter .fighter-label { max-width: 100%; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
+html[data-theme] .duel.d25 > .duel-side.you > .side-hud { right: auto; width: min(32%, 440px); }
+.duel.fx2d.d25 > .duel-side.opp { --bar: clamp(7px, 1.2vmin, 12px); }
+
+/* Familiars and runes stand beside the window. */
+.beside25 { position: absolute; z-index: 4; pointer-events: none; display: flex; }
+.duel.d25 > .duel-side.you > .beside25 { left: calc(100% + var(--eye) * 0.35); bottom: 0; }
+.duel.d25 > .duel-side.opp > .beside25 { left: calc(100% + var(--eye) * 0.6); bottom: 0; }
+.duel.d25 .beside25 .power-bar { gap: 8px; }
+.duel.d25 > .duel-side.you > .beside25 .power-bar { flex-direction: column-reverse; }
+.duel.fx2d.d25 > .duel-side.you > .beside25 .power-bar > span.pchip { --chip: clamp(38px, min(5.4vw, 11vh), 84px); }
+.duel.fx2d.d25 > .duel-side.opp > .beside25 .power-bar > span.pchip { --chip: clamp(28px, 6vmin, 52px); }
+.duel.d25 > .duel-side.you > .beside25 .sigil-chain { --rs: clamp(26px, min(3.6vw, 8vh), 56px); flex-direction: column; height: auto; width: auto; align-items: center; }
+.duel.d25 > .duel-side.opp > .beside25 .sigil-chain { --rs: clamp(17px, 3.6vmin, 32px); }
+.duel.d25 > .duel-side.you > .beside25 .sigil-slot { flex-direction: column; }
+.duel.d25 > .duel-side.you > .beside25 .sigil-link { transform: none; margin: -1px 0; }
+
+/* On its way there (Travel.tsx): only the creature shows; its chip appears once it stands in its place. */
+.duel.d25 .pchip.fam.coming { opacity: 1; }
+.duel.d25 .pchip.fam.coming > :not(.travel25), .duel.d25 .power-bar > .pchip.fam.coming::before, .duel.d25 .power-bar > .pchip.fam.coming::after { visibility: hidden; }
+.travel25 { position: absolute; left: 50%; top: 50%; width: 160%; height: 160%; margin: -80%; z-index: 6; opacity: 0; will-change: transform; }
+.travel25 svg { position: relative; display: block; width: 100%; height: 100%; }
+.travel25 i { position: absolute; inset: -35%; background: radial-gradient(circle, var(--el), transparent 65%); opacity: 0.45; }
+
+.duel.d25 .sigil-slot.coming { visibility: hidden; }
+.travel25.rune { left: auto; top: auto; width: calc(var(--rs) * 2.4); height: calc(var(--rs) * 2.4); margin: calc(var(--rs) * -1.2); }
+.travel25.rune svg { fill: none; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.travel25.rune .edge { stroke: var(--el); stroke-width: 10; }
+.travel25.rune .core { stroke: #fff; stroke-width: 4; }
+
+/* Sideways: the corner buttons leave your camera and stand on the floor to its left. */
+@media (orientation: landscape) {
+  .duel.d25 > .duel-side.you > .fight-controls { left: auto; right: calc(100% + var(--eye) * 0.35); bottom: 0; align-items: flex-end; }
+  .duel.fx2d.d25 > .duel-side.you > .fight-controls .fight-controls-btns { flex-direction: column; }
+  html[data-power-pos="bottom"] .duel.fx2d.d25 .duel-side.you > .power-dock { left: 50% !important; }
+}
+/* Landings are warmed up at the size they'll really be drawn (PreBake). */
+.duel.fx2d.d25 .fx-warm { width: 78vw; height: 61vh; }
+@media (orientation: portrait) { .duel.fx2d.d25 .fx-warm { width: 90vw; height: 58vh; } }
+/* Spells cross with their own flight (depthFlight), so the flat one's animation and streaks are off. */
+.fx2d .bolt-layer .bolt.deep, .fx2d .bolt-layer .bolt.deep.path { animation: none; }
+.fx2d .bolt.deep .speedlines { display: none; }
+
+/* Upright phone: no room beside your window, so yours stand on its top edge, right of your health. */
+@media (orientation: portrait) {
+  .duel.fx2d.d25 > .duel-side.you { left: 5%; right: 5%; top: 39%; height: 58%; --eye: clamp(34px, 11vw, 60px); }
+  .duel.fx2d.d25 > .duel-side.opp { left: 26%; top: 11.5%; width: 48%; height: 17.5%; --eye: clamp(24px, 7vw, 40px); }
+  html[data-theme] .duel.d25 > .duel-side.you > .side-hud { width: 38%; }
+  .duel.d25 > .duel-side.you > .beside25 { left: auto; right: calc(var(--eye) * 0.75); bottom: calc(100% + var(--eye) * 0.15); }
+  .duel.d25 > .duel-side.you > .beside25 .power-bar { flex-direction: row; gap: 5px; }
+  .duel.fx2d.d25 > .duel-side.you > .beside25 .power-bar > span.pchip { --chip: clamp(34px, 9.6vw, 60px); }
+  .duel.d25 > .duel-side.you > .beside25 .sigil-chain { flex-direction: row; --rs: clamp(20px, 6.4vw, 40px); height: calc(var(--rs) * 1.42 + 2px); }
+  .duel.d25 > .duel-side.you > .beside25 .sigil-slot { flex-direction: row; }
+  .duel.d25 > .duel-side.you > .beside25 .sigil-link { transform: rotate(90deg); margin: 0 -1px; }
+  .duel.d25 > .duel-side.opp > .beside25 { left: calc(100% + var(--eye) * 0.5); }
+  .duel.d25 > .duel-side.opp > .beside25 .power-bar { flex-direction: column-reverse; gap: 5px; }
+  .duel.fx2d.d25 > .duel-side.opp > .beside25 .power-bar > span.pchip { --chip: clamp(32px, 9.6vw, 60px); }
+  .duel.d25 > .duel-side.opp > .beside25 .sigil-chain { flex-direction: column; height: auto; width: auto; align-items: center; --rs: clamp(18px, 5.4vw, 36px); }
+  .duel.d25 > .duel-side.opp > .beside25 .sigil-slot { flex-direction: column; }
+  .duel.d25 > .duel-side.opp > .beside25 .sigil-link { transform: none; margin: -1px 0; }
+}
+/* Sideways phone: a little more air above their window for the name row. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .duel.fx2d.d25 > .duel-side.opp { top: 15%; height: 19%; }
+  html[data-theme] .duel.d25 > .duel-side.opp > .side-hud .status-icons { position: absolute; right: calc(100% + var(--eye) * 1.1); top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .duel.fx2d.d25 > .duel-side.opp, .frame25 .eye-lid { animation: none; } }

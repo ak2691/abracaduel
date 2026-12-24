@@ -4,7 +4,7 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 
 ## Always
 
-- **No git.** Never run git or gh. Never commit or push. Suggest the commands and a commit message, and let the owner run them.
+- **Git: local only.** Local commands such as `git worktree`, `status` and `diff` are fine. Never commit, and never push or create a branch on GitHub without asking the owner first. Suggest the commands and a commit message, and let the owner run them. **Never add a Co-Authored-By line or any AI credit** to a commit message, suggested ones included.
 - **Keep it short.** Specs, docs and answers stay brief and high-level. Add detail or code only when asked.
 - **Finish the job.** Run lint and typecheck (see CLAUDE.md), and check every UI change at phone size (375x812) and desktop size.
 - **Plans before building.** When a design pass is going on, record the ideas in the plan file and build only when told.
@@ -102,6 +102,22 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 - Art style: big simple shapes, saturated colors, glow only on the magic. Spells sit halfway between painted and flat (Dec 21): a clean outline, with texture and shading only inside it (`FxFilters` in classFx2d.tsx). Never shred or blur an outline with noise; never leave a big flat fill. Compare with the Raven on /fx-preview.html.
 - A landing shows what the spell does to them (burning, poisoned, drained), not just the projectile breaking. It plays on the frame of their half (top, floor, sides, rim), never in the middle, where they're drawing; only small, brief marks (Bite, Swoop, crystal shards) may cross it. Same for lasting effects like Steam's fog. Never sweep in from one side: on an upright phone the halves are stacked (Dec 21).
 - For perf reports, first check which GPU `chrome://gpu` shows. Hybrid laptops often run Chrome on the Intel iGPU.
+- **A readied spell is pulled into the palm** (Dec 23, owner): a drawing that worked goes into the casting hand; one that fizzled greys out right where it is and does nothing else. That difference is the signal, so never animate a failed one.
+- **The finishing blow** (Dec 23, owner) plays only when the last spell has really landed and knocked them out, never while it can still be parried. It's the one effect allowed over the whole screen, since nobody is drawing.
+- Parry feedback stays dim: the caught spell's colour at the hands, never white, and the spell itself visibly turns. Super ki is at most 14 streaks.
+- A landing's freeze is picture only (100 ms at most). The fight, sounds and drawings never wait for it.
+
+### 2.5D test (branch `arena-2.5d` only, Dec 24)
+
+- Trying a 2.5D fight in 2D tech (no 3D library): `/arena25.html`, code in `apps/web/src/arena25/`. Not decided yet; keep it off main.
+- **Your camera is the priority** (owner): it takes most of the screen, and everyone else's window may be smaller, in 2v2 too.
+- **Frames have a persona** (owner): an eye on each top corner, shaped by class, that watches, squeezes shut when hit, droops when nearly out and turns to X when knocked out. Your own window never sways, because you draw on it.
+- The real 1v1 (bots, Training, online) uses it: `.duel.d25`, `arena25/Stage.tsx`, `duel25.css`. The tutorial and team fights are still flat.
+- **Arena** (owner): each match picks one of the five backgrounds at random. Online the server picks, so both players see the same one.
+- **Colours** (owner): the frame is the class's, only the health bar is green or red. The Runesmith's frame is stone and teal, so its green is never read as a team.
+- **Knocked out** (owner): the window stops where it is and greys out. It never shrinks, tips or jitters.
+- **Familiars and runes stand beside their owner's window.** Where there's no room beside it (your window on an upright phone, small 2v2 windows), they stand on its top edge. Your chips always show signs and power.
+- **A called familiar travels to its place** (owner): it leaves your palm (theirs: the middle of their window), moves in its own way, and its chip appears only once it gets there. It never shows up in the middle of the screen and then again at the side. The Runesmith's runes do the same: a planted one sets as a crystal at the end of the chain, a fused one sinks into the crystal it joins.
 
 ## Branches
 

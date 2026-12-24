@@ -2,10 +2,10 @@
 // Elementalist art in effects2d.tsx (noise-warped glows, grainy solids, thin white highlights, a wispy trail).
 // References: Pokémon's Bite/Crunch (two rows of fangs clamp shut on the target), Hearthstone (statuses live on the
 // card's frame: frozen crust, poison drips), Slay the Spire intents (small animated icons say what's coming next).
-import { memo, useState, type ReactElement } from 'react'
+import { memo, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import type { Bolt, CombatView, Fid } from './combat'
-import type { EnchanterId, FamiliarId } from './classes'
-import { DUST_MAX, ENCH, PACK, ENCHANTER_CHARGES, ENCHANTER_SHAPE, SIGIL_IDS, SUMMON_CHARGES, isSigilId } from './classes'
+import type { EnchanterId, FamiliarId, FamiliarView } from './classes'
+import { DUST_MAX, ENCH, PACK, ENCHANTER_CHARGES, ENCHANTER_SHAPE, SIGIL_IDS, SUMMON_CHARGES, isSigilId, runeCast } from './classes'
 import { DOOM_MS } from './combatTypes'
 import { SHAPE_PATHS } from './shapePaths'
 
@@ -561,6 +561,16 @@ const Dread = ({ kind, p, late }: { kind: 'doom' | 'bomb'; p: number; late: bool
 /** Fixed spots for fairy dust around the edges (x%, y%, size), so it looks scattered, not tiled. */
 const DUST_SPOTS = [[3, 12, 13], [84, 5, 12], [39, 97, 9], [97, 58, 13], [22, 3, 11], [3, 70, 9], [72, 96, 12], [96, 22, 9], [8, 4, 8], [14, 95, 12], [61, 4, 9], [93, 88, 9], [4, 40, 10], [47, 3, 7], [96, 40, 7]]
 
+/** Thorn's poison, dripping from the top edge for as long as it lasts. */
+export const PoisonDrip = () => (
+  <div className="st-blight">
+    <svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 0 H100 V4 Q96 4 95 9 Q94 13 92 9 Q90 4 84 5 Q80 6 79 14 Q78 18 76 13 Q75 6 66 5 Q60 4 58 8 Q57 11 55 8 Q52 4 44 5 Q38 6 37 12 Q36 16 34 12 Q32 5 24 5 Q18 5 17 9 Q16 12 14 9 Q12 4 6 5 Q2 5 0 4 Z" />
+    </svg>
+    <i style={{ '--x': '22%', '--d': '0s' } as Vars} /><i style={{ '--x': '55%', '--d': '0.9s' } as Vars} /><i style={{ '--x': '78%', '--d': '1.7s' } as Vars} />
+  </div>
+)
+
 /** The Summoner's and Enchanter's statuses, on the frame of the half (never a shape in the middle, so nothing
  *  covers the drawing). Each has its own place and shape, so colour is never the only difference:
  *  Blight drips from the top, Jinx chains the top and bottom, Siphon roots the bottom corners, Blood Rage flames up
@@ -576,14 +586,7 @@ export function ClassStatusFx({ side, view }: { side: Fid; view: CombatView }) {
   return (
     <div className="status-fx class-fx">
       {doom > 0 && <Dread kind="doom" p={1 - doom / DOOM_MS} late={doom < 900} />}
-      {(hx?.blight ?? 0) > 0 && (
-        <div className="st-blight">
-          <svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 0 H100 V4 Q96 4 95 9 Q94 13 92 9 Q90 4 84 5 Q80 6 79 14 Q78 18 76 13 Q75 6 66 5 Q60 4 58 8 Q57 11 55 8 Q52 4 44 5 Q38 6 37 12 Q36 16 34 12 Q32 5 24 5 Q18 5 17 9 Q16 12 14 9 Q12 4 6 5 Q2 5 0 4 Z" />
-          </svg>
-          <i style={{ '--x': '22%', '--d': '0s' } as Vars} /><i style={{ '--x': '55%', '--d': '0.9s' } as Vars} /><i style={{ '--x': '78%', '--d': '1.7s' } as Vars} />
-        </div>
-      )}
+      {(hx?.blight ?? 0) > 0 && <PoisonDrip />}
       {(view.exposed[side] ?? 0) > 0 && (
         // Under the scope: its hairs reach in from the middle of each edge and its ring cuts the corners, so the whole
         // half reads as the sight picture while the middle stays clear.
@@ -649,7 +652,7 @@ const SELF_CAST = /^(Siphon!|Aegis!|Facet!|Tempered!|Blood Rage!|Hasten!|Shroud!
 /** What you do to yourself, shown the moment it happens (read off the fight's own "+12" and "Aegis!" floats, so it can
  *  only show when it really applied). A self-cast closes a ring of its colour on the frame; a heal lifts green sparks up
  *  the sides, more for more HP; lifesteal first drags red drops across from their side, then the green comes up. */
-export function SelfFx({ side, view }: { side: Fid; view: CombatView }) {
+export function SelfFx({ side, view, deep = false }: { side: Fid; view: CombatView; deep?: boolean }) {
   return (
     <div className="self-fx">
       {view.floats.map((f) => {
@@ -658,22 +661,13 @@ export function SelfFx({ side, view }: { side: Fid; view: CombatView }) {
         if (hp) return <Heal key={f.id} id={f.id} amount={+hp[1]} leech={f.color === ENCHANTER_CHARGES.time.color} mine={side === 'player'} />
         if (SELF_CAST.test(f.text)) return <i key={f.id} className="self-ring" style={{ color: f.text === 'Aegis!' ? '#ffd98a' : f.text === 'Facet!' || f.text === 'Tempered!' ? ENCHANTER_CHARGES.ward.color : f.color }} />
         if (f.text === 'Doom popped!') return <i key={f.id} className="doom-snap" />
-        const rune = runeCast(f.text)
+        const rune = !deep && runeCast(f.text) // 2.5D: the rune travels to the chain instead (arena25/Travel.tsx)
         if (rune) return <RuneCast key={f.id} {...rune} mine={side === 'player'} />
         return null
       })}
       {view.notes.map((n) => (n.side === side && n.name === 'Doom!' ? <i key={n.id} className="doom-snap" /> : null))}
     </div>
   )
-}
-
-/** Runesmith Plant ("Fury Sigil") and Fuse ("Fused Fury!") floats: which rune, and which of the two. */
-const runeCast = (text: string): { id: EnchanterId; fuse: boolean } | null => {
-  const fuse = /^Fused (\w+)!$/.exec(text)
-  const plant = /^(\w+) (?:Rune|Sigil)$/.exec(text)
-  const name = fuse?.[1] ?? plant?.[1]
-  const hit = name && Object.entries(ENCHANTER_CHARGES).find(([, c]) => c.name === name)
-  return hit ? { id: hit[0] as EnchanterId, fuse: !!fuse } : null
 }
 
 /** Dec 21: the rune you drew, carved in light by your chain's edge (never mid-half, so no drawing is covered).
@@ -706,6 +700,32 @@ const Heal = memo(function Heal({ id, amount, leech, mine }: { id: number; amoun
     </div>
   )
 })
+
+/** A call answered: the familiar comes onto its caster's side, along the floor of the frame, each in its own way, then
+ *  sinks away to its chip. Once per call, about a second, transforms and opacity only. Never over the middle. */
+export function FamiliarArrivals({ out, mine }: { out?: FamiliarView[]; mine: boolean }) {
+  const ids = (out ?? []).map((f) => f.id).join()
+  const was = useRef(ids)
+  const n = useRef(0)
+  const [shown, setShown] = useState<{ key: number; id: FamiliarId }[]>([])
+  useLayoutEffect(() => {
+    const before = was.current.split(',')
+    was.current = ids
+    const fresh = ids.split(',').filter((id) => id && !before.includes(id)) as FamiliarId[]
+    if (fresh.length) setShown((s) => [...s, ...fresh.map((id) => ({ key: ++n.current, id }))])
+  }, [ids])
+  return (
+    <div className={`arrivals ${mine ? 'mine' : 'theirs'}`} aria-hidden="true">
+      {shown.map(({ key, id }) => (
+        <div key={key} className={`arrive ${id}`} style={{ color: SUMMON_CHARGES[id].color }} onAnimationEnd={(e) => e.target === e.currentTarget && setShown((s) => s.filter((x) => x.key !== key))}>
+          <u />
+          <FamiliarFace id={id} />
+          {[0, 1, 2, 3, 4, 5].map((k) => <i key={k} style={{ '--n': k } as Vars} />)}
+        </div>
+      ))}
+    </div>
+  )
+}
 
 /** A familiar's emblem for its power chip. Five different outlines that still read at 34px: a wolf mask head-on, a horned
  *  dragon in profile, a golem's shoulders, a winged fairy, a raven's beak. Flat facets in a few tones, like the models. */

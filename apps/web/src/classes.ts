@@ -272,3 +272,12 @@ export const CLASS_META: Record<ClassId, { name: string; color: string; sign: st
   summoner: { name: 'Summoner', color: '#9a86ff', sign: '/hands/sign-horns.png' },
   enchanter: { name: 'Runesmith', color: '#7be06b', sign: '/hands/sign-fangs.png' },
 }
+
+/** Runesmith Plant ("Fury Sigil") and Fuse ("Fused Fury!") floats: which rune, and which of the two. */
+export const runeCast = (text: string): { id: EnchanterId; fuse: boolean } | null => {
+  const fuse = /^Fused (\w+)!$/.exec(text)
+  const plant = /^(\w+) (?:Rune|Sigil)$/.exec(text)
+  const name = fuse?.[1] ?? plant?.[1]
+  const hit = name && Object.entries(ENCHANTER_CHARGES).find(([, c]) => c.name === name)
+  return hit ? { id: hit[0] as EnchanterId, fuse: !!fuse } : null
+}

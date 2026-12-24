@@ -1,6 +1,6 @@
 // Fight HUD pieces & online match overlays extracted from SpellPage.tsx.
 import { memo, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ENCH, ENCHANTER_CHARGES, ENCHANTER_SHAPE, STANCE_NAME, SUMMON_CHARGES, signImg, type ClassId, type FamiliarView, type SigilView } from './classes'
+import { ENCH, ENCHANTER_CHARGES, ENCHANTER_SHAPE, STANCE_NAME, SUMMON_CHARGES, signImg, type ClassId, type EnchanterId, type FamiliarView, type SigilView } from './classes'
 import { SHAPE_PATHS } from './shapePaths'
 import { LOB_PULL_MS, PARRY_POWER, pips as pipText, type Mark } from './combat'
 import { HomeButton } from './HomeCorner'
@@ -12,6 +12,7 @@ import { QUICK_CHAT } from './protocol'
 import { RoomPage } from './RoomPage'
 import { ELEMENTS, chargeInfo, comboOf, elementOn } from './spells'
 import { FamiliarFace, ModeMark } from './classFx2d'
+import { RuneTravel, Travel } from './arena25/Travel'
 
 export const QuickChat = memo(function QuickChat({ muted, say, setMuted, onBack }: { muted: boolean; say: (line: number) => void; setMuted: (on: boolean) => void; onBack: () => void }) {
   return (
@@ -37,6 +38,13 @@ export function SlowFill({ pull }: { pull: number }) {
   const [at] = useState(pull)
   return <i className="slow-fill" style={{ '--dur': `${LOB_PULL_MS}ms`, '--at': `${-at * LOB_PULL_MS}ms` } as React.CSSProperties} />
 }
+
+/** Holding a super: the edges of that player's window go dark and take on the spell's colour as it fills. One fixed
+ *  gradient whose opacity a CSS animation raises, mounted once per hold like SlowFill. The middle stays clear. */
+export const SuperAura = memo(function SuperAura({ pull, color }: { pull: number; color: string }) {
+  const [at] = useState(pull)
+  return <i className="super-aura" style={{ '--dur': `${LOB_PULL_MS}ms`, '--at': `${-at * LOB_PULL_MS}ms`, color } as React.CSSProperties} aria-hidden="true" />
+}, (a, b) => a.color === b.color) // `pull` only sets where it starts
 
 /** Aegis armor on the health bar: blue after your health; whatever doesn't fit wraps back in from the left. */
 export function ArmorBar({ hp, max, armor }: { hp: number; max: number; armor: number }) {
@@ -111,11 +119,12 @@ const CRACK_B = 'M25 6 L20 13 L24 18 L19 24 L22 30'
  *  bite count, the Dragon's breath filling the chip, the Raven's eye flashing when its strike is ready, the
  *  Golem's stone up (or, in Rampart, red and cracks rising as it gets angry), the Fairy's sparkle. A mark at the bottom says it's in its second mode, and a slash
  *  that it leaves when you throw the call you've readied. */
-function FamChip({ f, leaving }: { f: FamiliarView; leaving?: boolean }) {
+function FamChip({ f, leaving, travel, mine = false }: { f: FamiliarView; leaving?: boolean; travel?: boolean; mine?: boolean }) {
+  const [here, setHere] = useState(() => !travel || matchMedia('(prefers-reduced-motion: reduce)').matches) // 2.5D: still on its way to its place
   const color = SUMMON_CHARGES[f.id].color
   const life = Math.max(0, Math.min(1, f.life))
   const over = Math.max(0, f.life - 1) * 4 // called overcharged: the same white line as on its resting chip
-  const cls = `pchip fam fam-${f.id}${f.strike ? ' ready' : ''}${f.breath >= 0.9 || (f.anger ?? 0) >= 0.9 ? ' hot' : ''}${life < 0.25 ? ' fading' : ''}${leaving ? ' leaving' : ''}`
+  const cls = `pchip fam fam-${f.id}${f.strike ? ' ready' : ''}${f.breath >= 0.9 || (f.anger ?? 0) >= 0.9 ? ' hot' : ''}${life < 0.25 ? ' fading' : ''}${leaving ? ' leaving' : ''}${here ? '' : ' coming'}`
   return (
     <span className={cls} title={`${SUMMON_CHARGES[f.id].name}: ${STANCE_NAME[f.id][f.b ? 1 : 0]} (${Math.round(f.life * 100)}% life)`} style={{ '--el': f.anger ? `color-mix(in srgb, #ff3b2e ${Math.round(f.anger * 100)}%, ${color})` : color, '--breath': f.anger ?? f.breath } as React.CSSProperties}>
       <svg className="pchip-ring" viewBox="0 0 48 48" aria-hidden="true">
@@ -134,6 +143,7 @@ function FamChip({ f, leaving }: { f: FamiliarView; leaving?: boolean }) {
       {f.id === 'golem' && f.stone && !f.b && <span className="fam-stone" aria-hidden="true" />}
       {f.id === 'fairy' && <span className="fam-spark" aria-hidden="true" />}
       {f.b && <ModeMark id={f.id} />}
+      {!here && <Travel id={f.id} mine={mine} onDone={() => setHere(true)} />}
     </span>
   )
 }
@@ -151,8 +161,22 @@ let ghostKey = 0
 /** Dec 22, owner's pick: the newest rune is the strongest, so it's the biggest and older ones shrink. Gentler than the real
  *  fade (a half, a quarter), which would be unreadable on a phone. Three add up to the width of three normal ones. */
 const RUNE_SIZE = [1.15, 1, 0.85, 0.7]
-export const SigilChain = memo(function SigilChain({ sigils, fortified, shielded, side }: { sigils?: SigilView[]; fortified?: boolean; shielded?: boolean; side: 'you' | 'opp' }) {
+/** `cast` (2.5D): the last rune cast, as "float id|rune|fuse or plant". A new one travels in from the hand, and a planted
+ *  crystal only shows once its rune gets there. */
+export const SigilChain = memo(function SigilChain({ sigils, fortified, shielded, side, cast }: { sigils?: SigilView[]; fortified?: boolean; shielded?: boolean; side: 'you' | 'opp'; cast?: string }) {
   const prev = useRef<SigilView[]>([])
+  const [coming, setComing] = useState<{ key: string; id: EnchanterId; at: number; fuse: boolean } | null>(null)
+  const seen = useRef('')
+  useLayoutEffect(() => {
+    if (!cast || cast === seen.current) return
+    seen.current = cast
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const [, id, how] = cast.split('|')
+    const now = sigils ?? []
+    const fuse = how === 'fuse'
+    const at = fuse ? now.findIndex((s, i) => s.fuses.length > (prev.current[i]?.fuses.length ?? 0)) : now.length - 1
+    if (now.length) setComing({ key: cast, id: id as EnchanterId, at: Math.max(0, at), fuse })
+  }, [cast, sigils])
   const [ghosts, setGhosts] = useState<Ghost[]>([])
   useLayoutEffect(() => {
     const cur = sigils ?? []
@@ -169,6 +193,7 @@ export const SigilChain = memo(function SigilChain({ sigils, fortified, shielded
     setTimeout(() => setGhosts((gs) => gs.filter((x) => x.key !== g.key)), SHATTER_MS)
   }, [sigils])
   const cur = sigils ?? []
+  const hidden = coming && !coming.fuse ? cur.length - 1 : -1
   if (!cur.length && !ghosts.length) return null
   const mult = cur.length ? ENCH.CHAIN_MULT[Math.min(cur.length, ENCH.CHAIN_MULT.length) - 1] : 1
   const glow = (mult - 1) / (ENCH.CHAIN_MULT[ENCH.CHAIN_MULT.length - 1] - 1)
@@ -191,7 +216,7 @@ export const SigilChain = memo(function SigilChain({ sigils, fortified, shielded
         const fuseList = s.fuses.length ? ` + ${s.fuses.map((f) => ENCHANTER_CHARGES[f].name).join(', ')}` : ''
         const clip = `sg-${side}-${i}`
         return (
-          <div key={`${s.id}-${i}`} className="sigil-slot">
+          <div key={`${s.id}-${i}`} className={`sigil-slot${i === hidden ? ' coming' : ''}`}>
             {i > 0 && (
               <svg className="sigil-link" viewBox="0 0 12 20" aria-hidden="true">
                 <rect x="3" y="0.5" width="6" height="11" rx="3" />
@@ -222,6 +247,7 @@ export const SigilChain = memo(function SigilChain({ sigils, fortified, shielded
           </div>
         )
       })}
+      {coming && <RuneTravel key={coming.key} id={coming.id} at={coming.at} mine={side === 'you'} onDone={() => setComing((c) => (c?.key === coming.key ? null : c))} />}
       {mult > 1 && <b className="sigil-mult">{mult}×</b>}
     </div>
   )
@@ -252,6 +278,20 @@ export const FoeFamiliars = memo(function FoeFamiliars({ out, guarding }: { out:
     <div className="power-dock foe-fams">
       <div className="power-bar" ref={bar} aria-label="Their familiars">
         {out.map((f, k) => <FamChip key={`${f.id}${k}`} f={f} />)}
+      </div>
+    </div>
+  )
+})
+
+/** 2.5D: a player's familiars, standing beside their window (on top of the frame where there's no room beside it). */
+export const StandingPack = memo(function StandingPack({ out, guarding, leaving, mine }: { out: FamiliarView[] | undefined; guarding: boolean; leaving?: string | null; mine?: boolean }) {
+  const bar = useRef<HTMLDivElement>(null)
+  useGuard(bar, guarding && !!out?.length, out?.map((f) => f.id).join() ?? '')
+  if (!out?.length) return null
+  return (
+    <div className="beside25">
+      <div className="power-bar" ref={bar} aria-label={mine ? 'Your familiars' : 'Their familiars'}>
+        {out.map((f) => <FamChip key={f.id} f={f} leaving={leaving === f.id} travel mine={mine} />)}
       </div>
     </div>
   )
