@@ -83,6 +83,18 @@ html[data-theme] .duel.d25 > .duel-side.you > .side-hud { right: auto; width: mi
 /* Spells cross with their own flight (depthFlight), so the flat one's animation and streaks are off. */
 .fx2d .bolt-layer .bolt.deep, .fx2d .bolt-layer .bolt.deep.path { animation: none; }
 .fx2d .bolt.deep .speedlines { display: none; }
+/* Their art is drawn from behind or head on (depthArt.tsx): upright, only leaning the way it's going. */
+.fx2d .bolt-layer .bolt.deep.path .projectile { transform: rotate(var(--lean)); }
+.fx2d .bolt-layer .bolt.deep.path .upright { transform: rotate(calc(var(--lean) * -1)); }
+/* Parried: it turns round on the spot, and you see its other side. */
+.fx2d .bolt-layer .bolt.deep.path.back .projectile { animation: turn25 calc(var(--fly) * 0.3) ease-out both; }
+@keyframes turn25 { from { transform: rotate(var(--lean)) scaleX(-1); } to { transform: rotate(var(--lean)); } }
+.fx2d .bolt.deep .projectile.baked .rune-trail { left: 50%; top: calc(76% + var(--at) * 16%); }
+.fx2d .bolt.deep.from-enemy .projectile.baked .rune-trail { top: calc(24% - var(--at) * 16%); }
+.echo25 { --size: clamp(130px, 27vmin, 260px); --d: calc(var(--size) * (0.5 - var(--k) * 0.08)); position: absolute; left: 0; top: 0; z-index: 0; width: var(--d); height: var(--d); opacity: 0; will-change: transform; }
+.echo25::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, currentColor, transparent 68%); opacity: calc(0.5 - var(--k) * 0.1); }
+.echo25.tier-heavy { --size: clamp(180px, 38vmin, 380px); }
+.echo25.tier-signature { --size: clamp(220px, 42vmin, 440px); }
 
 /* Upright phone: no room beside your window, so yours stand on its top edge, right of your health. */
 @media (orientation: portrait) {

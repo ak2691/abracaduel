@@ -49,6 +49,8 @@ const chains: [string, SigilView[], boolean][] = [
 const ids: FamiliarId[] = ['wolf', 'dragon', 'golem', 'fairy', 'raven']
 // ?cols=3&h=300 makes the landing cells bigger, e.g. to look at one on a phone-shaped window.
 const query = new URLSearchParams(location.search)
+// ?view=away or ?view=front shows the 2.5D art: a spell's back, or its face coming at you.
+const SIDE = (query.get('view') ?? undefined) as 'away' | 'front' | undefined
 const cell = { position: 'relative', height: +(query.get('h') ?? 170), background: 'linear-gradient(#5a5560, #39363f)', overflow: 'hidden', containerType: 'size' } as const
 const tag = { position: 'absolute', left: 8, top: 6, zIndex: 9, textShadow: '0 1px 3px #000' } as const
 const grid = (n: number) => ({ display: 'grid', gridTemplateColumns: `repeat(${n}, 1fr)`, gap: 6 })
@@ -80,7 +82,7 @@ function Page() {
             </div>
           )}
           <div style={grid(8)}>
-            {LOOKS[c].map((b) => [b, projectileArt(b)] as const).filter(([, art]) => art).map(([b, art]) => (
+            {LOOKS[c].map((b) => [b, projectileArt(b, SIDE)] as const).filter(([, art]) => art).map(([b, art]) => (
               <div key={b.id} style={{ background: '#2a2832', textAlign: 'center', paddingBottom: 6 }}>
                 <div style={{ color: fxColor(b), filter: `drop-shadow(0 0 8px ${fxColor(b)})` }}>{art}</div>{b.name}
               </div>

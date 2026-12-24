@@ -1781,8 +1781,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         {(isTeam || deep) && startCards}
 
         {fxOn && <BoltLayer bolts={fight.bolts} team={isTeam} deep={deep} />}
-        {finish && <Finish key={finish.id} info={finish} />}
-        {inFight && <PreBake cls={cls} />}
+        {finish && <Finish key={finish.id} info={finish} deep={deep} />}
+        {inFight && <PreBake cls={cls} deep={deep} />}
         {/* The tutorial's card, above your camera; it waits for the camera, which every step uses. */}
         {mode === 'tutorial' && camOn && <Tutorial fight={fight} drawHand={drawHand} onTry={tutorialTry} onClass={menuApi.setCls} handsRef={handsSeen} fistsRef={fistsSeen} />}
         {/* Between bot fights: the Bots page over the whole screen. */}

@@ -57,7 +57,7 @@ function drawRays(c: HTMLCanvasElement | null, color: string) {
 }
 
 /** `at`: the fight's own window (data-fid) is measured once, so it breaks open on the one who was hit. */
-export const Finish = memo(function Finish({ info }: { info: FinishInfo }) {
+export const Finish = memo(function Finish({ info, deep = false }: { info: FinishInfo; deep?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const [stage, setStage] = useState<CSSProperties | null>(null)
   const [broke, setBroke] = useState(false)
@@ -92,7 +92,7 @@ export const Finish = memo(function Finish({ info }: { info: FinishInfo }) {
             const d = 26 + ((i * 37) % 24)
             return <i key={i} className="fin-shard" style={{ '--dx': `${(Math.cos(a) * d).toFixed(1)}vmax`, '--dy': `${(Math.sin(a) * d).toFixed(1)}vmax`, '--rot': `${(a * 180) / Math.PI}deg`, '--s': `${18 + ((i * 29) % 34)}px` } as CSSProperties} />
           })}
-          {b && <div className={`fin-art from-${b.from}`}><Projectile b={b} /></div>}
+          {b && <div className={`fin-art from-${b.from}`}><Projectile b={b} view={deep ? (b.to === 'player' ? 'front' : 'away') : undefined} /></div>}
           {b && <b className="fin-name">{b.name}</b>}
         </div>
       )}

@@ -118,6 +118,7 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 - **Knocked out** (owner): the window stops where it is and greys out. It never shrinks, tips or jitters.
 - **Familiars and runes stand beside their owner's window.** Where there's no room beside it (your window on an upright phone, small 2v2 windows), they stand on its top edge. Your chips always show signs and power.
 - **A called familiar travels to its place** (owner): it leaves your palm (theirs: the middle of their window), moves in its own way, and its chip appears only once it gets there. It never shows up in the middle of the screen and then again at the side. The Runesmith's runes do the same: a planted one sets as a crystal at the end of the chain, a fused one sinks into the crystal it joins.
+- **Spells face the way they fly** (owner): into the picture or out of it, never sideways. A new spell with a face, point or tail needs two views in `arena25/depthArt.tsx`: its back flying away, its face coming at you. Round ones only need their tail left off (`OFF_CENTRE`). Check both at `/fx-preview.html?view=away` and `?view=front`.
 
 ## Branches
 

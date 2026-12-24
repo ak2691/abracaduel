@@ -8,10 +8,12 @@ import type { EnchanterId, FamiliarId, FamiliarView } from './classes'
 import { DUST_MAX, ENCH, PACK, ENCHANTER_CHARGES, ENCHANTER_SHAPE, SIGIL_IDS, SUMMON_CHARGES, isSigilId, runeCast } from './classes'
 import { DOOM_MS } from './combatTypes'
 import { SHAPE_PATHS } from './shapePaths'
+import type { View } from './arena25/depthArt'
 
 type Vars = React.CSSProperties & Record<`--${string}`, string | number>
 type Stop = [number, string, number?]
-const stops = (s: Stop[]) => s.map(([o, c, a], k) => <stop key={k} offset={o} stopColor={c} stopOpacity={a ?? 1} />)
+// eslint-disable-next-line react-refresh/only-export-components
+export const stops = (s: Stop[]) => s.map(([o, c, a], k) => <stop key={k} offset={o} stopColor={c} stopOpacity={a ?? 1} />)
 
 /** Every spell's filters. Dec 21: outlines stay clean and the texture lives inside them (noise used to shred and blur
  *  the edges, which read as smudged paint). b: soft glow. w, f: a slow, smooth wave. g: fine stone or ice speckle.
@@ -73,7 +75,7 @@ export function Flame({ id, transform, cols = ['#c8341a', '#ff8a2a', '#ffd97a'] 
 }
 
 /** Shared filters and the trail gradient, ids prefixed per bolt (several bolts can be on screen at once). */
-function Defs({ id, c, mid }: { id: string; c: string; mid: string }) {
+export function Defs({ id, c, mid }: { id: string; c: string; mid: string }) {
   return (
     <defs>
       <FxFilters id={id} />
@@ -101,7 +103,7 @@ function Crystal({ id, k, c, x = 0, y = 0, s = 1, rot = 0 }: { id: string; k: nu
 }
 
 /** Plant spark, empty-board Spark, Chip (the front crystal snapped off) and Shatter (the whole chain as one braid). */
-function runeArt(b: Bolt, id: string): ReactElement {
+function runeArt(b: Bolt, id: string, view?: View): ReactElement {
   const c = b.color
   if (b.name === 'Chip') {
     const col = b.runes?.[0] ?? c
@@ -121,16 +123,16 @@ function runeArt(b: Bolt, id: string): ReactElement {
     return (
       <>
         <Defs id={id} c={runes[0]} mid={runes[n - 1]} />
-        <path d="M0 50 Q24 34 50 38 L50 62 Q24 66 0 50 Z" fill={`url(#${id}t)`} opacity="0.6" filter={`url(#${id}w)`} />
+        {!view && <path d="M0 50 Q24 34 50 38 L50 62 Q24 66 0 50 Z" fill={`url(#${id}t)`} opacity="0.6" filter={`url(#${id}w)`} />}
         <circle cx="58" cy="50" r={r + 14} fill="#fff" opacity="0.18" filter={`url(#${id}b)`} />
-        <g className="spin" style={{ transformOrigin: '58px 50px' }}>
+        <g className={view && n === 1 ? undefined : 'spin'} style={{ transformOrigin: '58px 50px' }}>
           {n > 1 && <circle cx="58" cy="50" r={r} fill="none" stroke="#fff" strokeWidth="1.2" strokeDasharray="5 3" opacity="0.8" />}
           {runes.map((col, i) => {
             const a = (i / n) * Math.PI * 2
             return <Crystal key={i} id={id} k={i} c={col} x={Math.cos(a) * r + 4} y={Math.sin(a) * r} s={n === 1 ? 1 : 0.58} rot={(a * 180) / Math.PI} />
           })}
         </g>
-        <circle cx="58" cy="50" r={n > 1 ? 5 : 3} fill="#fff" />
+        {(n > 1 || !view) && <circle cx="58" cy="50" r={n > 1 ? 5 : 3} fill="#fff" />}
       </>
     )
   }
@@ -138,15 +140,15 @@ function runeArt(b: Bolt, id: string): ReactElement {
   return (
     <>
       <Defs id={id} c={c} mid={c} />
-      <path d="M8 50 Q26 44 42 47 L42 53 Q26 56 8 50 Z" fill={`url(#${id}t)`} opacity="0.5" />
-      <Crystal id={id} k={0} c={c} s={0.5} x={8} />
+      {!view && <path d="M8 50 Q26 44 42 47 L42 53 Q26 56 8 50 Z" fill={`url(#${id}t)`} opacity="0.5" />}
+      <Crystal id={id} k={0} c={c} s={0.5} x={view ? 0 : 8} />
     </>
   )
 }
 
 /** The flying art for a familiar's attack or an Enchanter spell (viewBox 0..100, flying right). Null: not ours. */
 // eslint-disable-next-line react-refresh/only-export-components
-export function classArt(b: Bolt): ReactElement | null {
+export function classArt(b: Bolt, view?: View): ReactElement | null {
   const id = `c${b.id}`
   const u = (n: string | number) => `url(#${id}${n})`
   const blur = u('b'), warp = u('w'), fine = u('f'), grain = u('g'), trail = u('t')
@@ -163,7 +165,8 @@ export function classArt(b: Bolt): ReactElement | null {
   if (isSigilId(el) || el === 'verdict')
     return (
       <svg className="projectile" viewBox="0 0 100 100" aria-hidden="true">
-        {runeArt(b, id)}
+        {/* 2.5D: a crystal's point leads into the picture or out of it, shortened by the depth. */}
+        {view ? <g transform={`translate(50 50) rotate(${view === 'away' ? -90 : 90}) scale(0.84 1.12) translate(${b.name.startsWith('Shatter') ? -58 : -54} -50)`}>{runeArt(b, id, view)}</g> : runeArt(b, id)}
       </svg>
     )
 
@@ -173,7 +176,7 @@ export function classArt(b: Bolt): ReactElement | null {
       <>
         <Defs id={id} c={b.color} mid={b.color} />
         <defs><linearGradient id={`${id}1`} x1="0.2" y1="0" x2="0.7" y2="1">{stops([[0, '#ffffff'], [0.4, b.color], [1, '#1c1440']])}</linearGradient></defs>
-        <path d="M6 50 Q26 43 46 45 L46 55 Q26 57 6 50 Z" fill={trail} opacity="0.6" />
+        {!view && <path d="M6 50 Q26 43 46 45 L46 55 Q26 57 6 50 Z" fill={trail} opacity="0.6" />}
         <path d="M44 36 L62 29 L80 36 L87 50 L80 64 L62 71 L44 64 L37 50 Z" fill={b.color} opacity="0.55" filter={blur} />
         <path d="M44 36 L62 29 L80 36 L87 50 L80 64 L62 71 L44 64 L37 50 Z" fill={u(1)} filter={u('m')} />
         <path d="M52 42 L62 38 L72 42 L76 50 L72 58 L62 62 L52 58 L48 50 Z" fill="#fff" opacity="0.28" />
@@ -187,7 +190,7 @@ export function classArt(b: Bolt): ReactElement | null {
       <>
         <Defs id={id} c="#5d6c8c" mid="#b9c6de" />
         <defs><linearGradient id={`${id}1`} x1="0.2" y1="0" x2="0.6" y2="1">{stops([[0, '#f2f6fd'], [0.45, '#a3b2d0'], [1, '#46536f']])}</linearGradient></defs>
-        <path d="M0 48 Q16 30 36 34 L36 70 Q16 70 0 48 Z" fill={trail} opacity="0.6" filter={warp} />
+        {!view && <path d="M0 48 Q16 30 36 34 L36 70 Q16 70 0 48 Z" fill={trail} opacity="0.6" filter={warp} />}
         <path d="M58 50 L91 46 L87 67 L58 60 Z" fill="#2a0c18" />
         <path d={WOLF_HEAD} fill={u(1)} filter={grain} />
         <path d="M37 12 L48 29 L40 33 Z" fill="#39425c" opacity="0.75" />
@@ -208,7 +211,7 @@ export function classArt(b: Bolt): ReactElement | null {
         <defs>
           <linearGradient id={`${id}1`} x1="0.2" y1="0" x2="0.5" y2="1">{stops([[0, '#ff9a52'], [0.4, '#d8361c'], [1, '#5a0a08']])}</linearGradient>
         </defs>
-        <path d="M0 52 Q16 20 52 26 L52 78 Q16 84 0 52 Z" fill={trail} opacity="0.8" filter={warp} />
+        {!view && <path d="M0 52 Q16 20 52 26 L52 78 Q16 84 0 52 Z" fill={trail} opacity="0.8" filter={warp} />}
         {wisps(['#ffb347', '#ff6a1f', '#ffd06a'])}
         <path d="M40 37 Q26 28 24 10 Q36 20 52 30 Z M52 31 Q42 20 44 5 Q54 14 62 30 Z" fill="#f0cf9a" stroke="#6a2410" strokeWidth="0.8" />
         <path d="M18 58 Q26 40 40 35 Q56 26 72 34 L90 36 Q98 39 95 46 L90 49 L66 52 L60 57 L66 61 L86 66 Q90 70 83 74 L62 75 Q44 78 34 70 L30 78 L27 66 Z" fill={u(1)} filter={grain} />
@@ -235,8 +238,8 @@ export function classArt(b: Bolt): ReactElement | null {
       <>
         <Defs id={id} c="#6a4a2a" mid="#c49a5c" />
         <defs><linearGradient id={`${id}1`} x1="0.2" y1="0" x2="0.8" y2="1">{stops([[0, '#d6b689'], [0.5, '#8a6a42'], [1, '#3e2c18']])}</linearGradient></defs>
-        <path d="M0 50 Q22 36 46 40 L46 60 Q22 64 0 50 Z" fill={trail} opacity="0.5" filter={warp} />
-        <g fill="#c49a5c" opacity="0.7"><circle cx="18" cy="58" r="1.4" /><circle cx="30" cy="40" r="1.1" /><circle cx="10" cy="46" r="0.9" /></g>
+        {!view && <path d="M0 50 Q22 36 46 40 L46 60 Q22 64 0 50 Z" fill={trail} opacity="0.5" filter={warp} />}
+        {!view && <g fill="#c49a5c" opacity="0.7"><circle cx="18" cy="58" r="1.4" /><circle cx="30" cy="40" r="1.1" /><circle cx="10" cy="46" r="0.9" /></g>}
         <g className="spin">
           <path d="M34 30 L66 22 L82 46 L74 76 L42 80 L26 56 Z" fill={u(1)} filter={grain} />
           <path d="M34 30 L54 50 L82 46 M54 50 L42 80" fill="none" stroke="#2a1c0c" strokeWidth="0.8" opacity="0.55" />
@@ -252,10 +255,10 @@ export function classArt(b: Bolt): ReactElement | null {
       <>
         <Defs id={id} c="#ff9ad5" mid="#ffd0ec" />
         <defs><radialGradient id={`${id}1`} cx="0.5" cy="0.5" r="0.5">{stops([[0, '#ffffff'], [0.35, '#ffe0f3'], [0.7, '#ff9ad5', 0.6], [1, '#ff9ad5', 0]])}</radialGradient></defs>
-        <path d="M2 56 Q20 34 40 52 Q56 68 70 50" fill="none" stroke="#ff9ad5" strokeWidth="6" opacity="0.35" filter={blur} />
-        <path d="M2 56 Q20 34 40 52 Q56 68 70 50" fill="none" stroke="#ffd0ec" strokeWidth="1" opacity="0.8" filter={fine} />
+        {!view && <path d="M2 56 Q20 34 40 52 Q56 68 70 50" fill="none" stroke="#ff9ad5" strokeWidth="6" opacity="0.35" filter={blur} />}
+        {!view && <path d="M2 56 Q20 34 40 52 Q56 68 70 50" fill="none" stroke="#ffd0ec" strokeWidth="1" opacity="0.8" filter={fine} />}
         <g fill="#fff">
-          {[[8, 50, 1], [16, 42, 1.4], [26, 40, 0.9], [34, 48, 1.6], [44, 58, 1], [52, 62, 1.3], [60, 58, 0.8], [22, 60, 0.7], [40, 40, 0.6]].map(([x, y, r], k) => (
+          {(view ? DUST_RING : DUST_STREAM).map(([x, y, r], k) => (
             <path key={k} d={`M${x} ${y - r * 2.4} L${x + r * 0.5} ${y - r * 0.5} L${x + r * 2.4} ${y} L${x + r * 0.5} ${y + r * 0.5} L${x} ${y + r * 2.4} L${x - r * 0.5} ${y + r * 0.5} L${x - r * 2.4} ${y} L${x - r * 0.5} ${y - r * 0.5} Z`} opacity={0.6 + (k % 3) * 0.15} />
           ))}
         </g>
@@ -316,7 +319,7 @@ export function classArt(b: Bolt): ReactElement | null {
       <>
         <Defs id={id} c="#5a1010" mid="#ff5f6d" />
         <defs><radialGradient id={`${id}1`} cx="0.35" cy="0.3" r="0.75">{stops([[0, '#6a6478'], [0.5, '#2c2834'], [1, '#0c0a10']])}</radialGradient></defs>
-        <path d="M0 50 Q22 36 44 42 L44 58 Q22 64 0 50 Z" fill={trail} opacity="0.5" filter={warp} />
+        {!view && <path d="M0 50 Q22 36 44 42 L44 58 Q22 64 0 50 Z" fill={trail} opacity="0.5" filter={warp} />}
         <g className="upright">
           <circle cx="62" cy="54" r="22" fill="#ff5f6d" opacity="0.35" filter={blur} />
           <circle cx="62" cy="54" r="20" fill={u(1)} filter={grain} />
@@ -336,8 +339,8 @@ export function classArt(b: Bolt): ReactElement | null {
       <>
         <Defs id={id} c="#2a6a1a" mid="#7be06b" />
         <defs><radialGradient id={`${id}1`} cx="0.4" cy="0.38" r="0.65">{stops([[0, '#e6ffb0'], [0.35, '#9cf06a'], [0.75, '#3a9a2a'], [1, '#123a0a']])}</radialGradient></defs>
-        <path d="M0 50 Q26 34 54 38 L54 62 Q26 66 0 50 Z" fill={trail} opacity="0.55" filter={warp} />
-        <g fill="#5ac04a" filter={fine}><circle cx="14" cy="60" r="1.8" /><circle cx="26" cy="64" r="2.4" /><circle cx="36" cy="38" r="1.6" /><circle cx="20" cy="42" r="1.1" /></g>
+        {!view && <path d="M0 50 Q26 34 54 38 L54 62 Q26 66 0 50 Z" fill={trail} opacity="0.55" filter={warp} />}
+        {!view && <g fill="#5ac04a" filter={fine}><circle cx="14" cy="60" r="1.8" /><circle cx="26" cy="64" r="2.4" /><circle cx="36" cy="38" r="1.6" /><circle cx="20" cy="42" r="1.1" /></g>}
         <g className="wobble" style={{ transformOrigin: '66px 50px' }}>
           <path d="M44 52 Q42 28 66 26 Q90 26 92 50 Q92 72 70 76 Q56 78 50 68 Q40 64 44 52 Z" fill={u(1)} filter={fine} />
           <g fill="none" stroke="#e6ffc8" strokeWidth="0.6" opacity="0.8"><circle cx="70" cy="44" r="4" /><circle cx="60" cy="58" r="2.6" /><circle cx="80" cy="60" r="2" /></g>
@@ -361,7 +364,7 @@ export function classArt(b: Bolt): ReactElement | null {
       <>
         <Defs id={id} c="#4a2a8a" mid="#b58cff" />
         <defs><linearGradient id={`${id}1`} x1="0" y1="0" x2="0.3" y2="1">{stops([[0, '#f0e6ff'], [0.4, '#b58cff'], [1, '#4a2a8a']])}</linearGradient></defs>
-        <path d="M0 50 Q20 42 38 45 L38 55 Q20 58 0 50 Z" fill={trail} opacity="0.5" filter={warp} />
+        {!view && <path d="M0 50 Q20 42 38 45 L38 55 Q20 58 0 50 Z" fill={trail} opacity="0.5" filter={warp} />}
         <g fill="none" stroke="#2c1a50" strokeWidth="4.4"><ellipse cx="11" cy="53" rx="7" ry="4" /><ellipse cx="33" cy="51" rx="7" ry="4" /><path d="M16 52.6 H28" strokeLinecap="round" /></g>
         <g fill="none" stroke="#c8a8ff" strokeWidth="2.4"><ellipse cx="11" cy="53" rx="7" ry="4" /><ellipse cx="33" cy="51" rx="7" ry="4" /><path d="M16 52.6 H28" strokeLinecap="round" /></g>
         <path d="M88 30 A27 27 0 1 0 88 70 L80 63 A17 17 0 1 1 80 37 Z" fill="#b58cff" opacity="0.5" filter={blur} />
@@ -375,7 +378,7 @@ export function classArt(b: Bolt): ReactElement | null {
       <>
         <Defs id={id} c="#8a2a0a" mid="#ff8a3d" />
         <defs><linearGradient id={`${id}1`} x1="0" y1="0" x2="1" y2="1">{stops([[0, '#f2eef8'], [0.5, '#a8a2b8'], [1, '#4a4458']])}</linearGradient></defs>
-        <path d="M0 50 Q24 36 48 40 L48 60 Q24 64 0 50 Z" fill={trail} opacity="0.55" filter={warp} />
+        {!view && <path d="M0 50 Q24 36 48 40 L48 60 Q24 64 0 50 Z" fill={trail} opacity="0.55" filter={warp} />}
         <g className="spin" style={{ transformOrigin: '64px 50px' }}>
           <path d="M50 8 H56 V94 H50 Z" fill="#6a4426" stroke="#2a180a" strokeWidth="0.8" /><path d="M50 74 H56 M50 79 H56 M50 84 H56" stroke="#d6b07a" strokeWidth="1.4" />
           <path d="M56 18 L68 21 Q82 18 91 8 Q103 38 89 70 Q82 54 68 47 L56 46 Z" fill={u(1)} filter={grain} stroke="#2c2836" strokeWidth="0.8" strokeLinejoin="round" />
@@ -391,6 +394,10 @@ export function classArt(b: Bolt): ReactElement | null {
     </svg>
   )
 }
+
+/** Fairy dust: strung out behind it, or (2.5D) all round it. x, y, size. */
+const DUST_STREAM = [[8, 50, 1], [16, 42, 1.4], [26, 40, 0.9], [34, 48, 1.6], [44, 58, 1], [52, 62, 1.3], [60, 58, 0.8], [22, 60, 0.7], [40, 40, 0.6]]
+const DUST_RING = [[50, 30, 1.2], [58, 66, 1.4], [72, 74, 0.9], [92, 70, 1.6], [100, 52, 1], [98, 28, 1.3], [76, 22, 0.8], [46, 48, 0.9], [84, 80, 1]]
 
 const WOLF_HEAD = 'M22 62 L13 55 L22 50 L11 42 L24 40 L19 27 L34 32 L37 9 L51 27 Q62 27 68 33 L91 39 Q97 41 94 46 L90 48 L62 51 L58 55 L64 59 L86 65 Q90 68 85 72 L66 74 Q52 76 44 70 L36 79 L34 68 L24 73 Z'
 
