@@ -163,14 +163,11 @@ function FlyingBolt({ b, team, deep, rune, nth = 0, caught }: { b: Bolt; team: b
     }
     const midY = team ? 0.5 : 0.46
     let [x0, y0] = palm ? at(from, palm.x, palm.y) : at(from, 0.5, midY)
-    // 2.5D: what's thrown at you reaches the side of your window, clear of the middle where you draw.
-    const side = innerHeight > innerWidth ? 0.24 : 0.42
-    const [x1, y1] = deep && b.to === 'player' ? at(to, 0.93, side) : at(to, 0.5, midY)
+    const [x1, y1] = at(to, 0.5, midY)
     let start = b.by === 'player' ? 1 : FAR
     if (caught && deep) {
       // The same turn in depth: how far away it had got, and where that is on the line between the two windows.
       const k = Math.min(1, (b.t + since - caught.t) / Math.max(1, caught.fly))
-      if (b.by === 'player') [x0, y0] = at(from, 0.93, side) // it was on its way to the side of your window
       start = caught.by === 'player' ? 1 + (FAR - 1) * k : FAR - (FAR - 1) * k
       const near = (1 / start - 1 / FAR) / (1 - 1 / FAR) // 1 at your window, 0 at theirs
       const p = b.by === 'player' ? near : 1 - near

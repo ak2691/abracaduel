@@ -34,7 +34,8 @@ export function flight(from: Point, to: Point, away: boolean, turn: number): Key
 }
 
 /** The same flight for the real fight, between any two distances (1 at your window, FAR at theirs), so a spell parried on
- *  the way turns round from where it was. Keyframes for a box centred on its own spot. */
+ *  the way turns round from where it was. Keyframes for a box centred on its own spot. What comes at you flies straight at
+ *  the middle, where your hand is, so it turns half see-through as it gets big. */
 export function depthFlight(from: Point, to: Point, start: number, end: number): Keyframe[] {
   const steps = 25 // the last one only fades it out: the landing takes over from there
   const a = 1 / start
@@ -45,6 +46,7 @@ export function depthFlight(from: Point, to: Point, start: number, end: number):
     const p = Math.abs(b - a) < 1e-6 ? t : (scale - a) / (b - a)
     const x = from.x + (to.x - from.x) * p
     const y = from.y + (to.y - from.y) * p
-    return { transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${scale.toFixed(4)})`, opacity: i === 0 ? 0.6 : i === steps ? 0 : 1, offset: t }
+    const seen = end < start ? 1 - 0.5 * Math.min(1, Math.max(0, (scale - 0.35) / 0.45)) : 1
+    return { transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${scale.toFixed(4)})`, opacity: i === 0 ? 0.6 : i === steps ? 0 : seen, offset: t }
   })
 }
