@@ -2,8 +2,9 @@
 // big shiny pupils, eyebrows that do the acting, and a face per class (Elementalist wide-eyed, Summoner a sleepy diva,
 // Runesmith a grump with one brow up).
 import { memo, useId, type ReactNode } from 'react'
-import type { ClassId } from '../classes'
-import { ELEMENT_LOOK, FACE, type Look, type Mood } from './faces'
+import { ENCHANTER_SHAPE, type ClassId, type EnchanterId } from '../classes'
+import { SHAPE_PATHS } from '../shapePaths'
+import { CAST_LOOK, FACE, type Mood } from './faces'
 
 const SHAPE: Record<ClassId, string> = {
   elementalist: 'M50 8C76 8 90 28 90 52S74 92 50 92 10 76 10 52 24 8 50 8Z',
@@ -22,13 +23,20 @@ const BROW: Record<ClassId, string> = {
 const BROW_POSE: Record<Mood, string> = { calm: '', cast: 'translate(0 8) rotate(12 50 6)', hurt: 'translate(0 13) rotate(17 50 6)', low: 'translate(0 3) rotate(-20 50 6)', out: 'translate(0 5) rotate(-7 50 6)' }
 const COCKED = 'translate(0 -7) rotate(-9 50 6)'
 
-/** An Elementalist's eyebrows turn into the element they're casting: [shape, lighter parts]. */
-const ELEMENT_BROW: Record<string, [string, string]> = {
+/** The eyebrows turn into the element being cast, or the familiar being called: [shape, lighter parts]. A Runesmith's
+ *  keep their shape; the stone over the eye shows the rune. */
+const CAST_BROW: Record<string, [string, string]> = {
   F: ['M-2 14C-8 0 4-8 4-22 16-14 18-6 20 0 22-16 34-20 36-38 50-26 50-12 52-4 58-16 68-16 70-34 86-20 84-6 84 0 90-6 94-8 98-18 108-4 104 12 94 14 60 2 30 6 8 22 2 22-1 18-2 14Z', 'M34 0C29-9 38-14 39-24 48-14 46-6 45-1ZM67-1C64-9 72-12 73-21 81-11 79-4 77 1Z'],
   I: ['M-2 18L-4-8 10 4 16-26 30-2 44-40 56-6 74-32 80-2 98-18 104 10 92 14 60 2 30 6 8 22Z', 'M39-4L44-29 50-5ZM69-3L73-22 77-1ZM13 6L16-15 22 4Z'],
   L: ['M-4 20L26-20 34-3 62-34 66-11 106-24 78 14 70 0 44 16 36 4 8 24Z', 'M11 11L26-9 34 5 58-21 63-3 88-13 77 3 69-9 43 7 34-3Z'],
   E: ['M-6 18L-2-10 18-18 28-4 26 8 8 22ZM30 4L32-18 52-26 66-13 62 4ZM68 2L70-18 92-20 106-4 100 14 84 12Z', 'M3-6L17-12 22-5 8 1ZM37-13L52-20 60-12 46-7ZM75-12L91-14 98-5 84-4Z'],
   W: ['M-4 18C-6-6 10-26 30-24 44-22 44-6 34-6 32-10 28-8 30-2 40-2 44-28 64-30 80-30 80-12 70-12 66-14 64-8 68-4 78-4 84-20 100-16 110-10 104 14 94 14 60 4 30 6 8 22-2 24-4 22-4 18Z', 'M6 8C6-8 16-17 28-17 18-10 14-2 14 4ZM48-3C50-16 56-23 66-23 58-16 56-10 56-3Z'],
+  wolf: ['M-4 20C-4 4 0-8 6-16L8-52 44-24 58-30 62-18 78-22 80-10 98-6 100 10 94 14C60 2 30 6 8 22Z', 'M14-19L15-38 33-22Z'], // an ear
+  dragon: ['M-2 18C-2 2 6-10 16-14 12-30 0-38-14-40 14-54 38-40 42-16L56-34 62-14 78-28 82-8 98-16 100 10 94 14C60 2 30 6 8 22Z', 'M22-16C20-30 13-37 3-41 20-43 33-33 35-16Z'], // a horn and spikes
+  golem: ['M-10 22L-8-14 6-30 34-32 44-18 60-30 92-26 106-8 102 16 60 8 30 12 6 26Z', 'M0-12L10-23 30-24 24-12ZM56-13L64-22 88-19 94-9Z'], // two boulders
+  fairy: ['M0 18C-20-8-18-42 6-44 26-44 36-26 42-8 46-32 64-48 82-42 100-34 96-8 84 0 94 2 100 6 96 12 60 2 30 6 8 22 2 24 0 22 0 18Z', 'M8-2C-4-18-4-34 8-35 20-34 28-18 32-4ZM50-5C53-24 65-36 77-33 87-27 84-11 70-4Z'], // wings
+  raven: ['M-4 20C-18 2-26-16-24-38-10-26-2-18 6-12 0-28 2-44 8-54 18-36 26-22 36-14 36-30 42-42 50-50 54-32 62-16 74-8 88-8 98 0 100 10 96 14 60 2 30 6 8 22 2 24-2 24-4 20Z', 'M0 4C-9-6-14-16-16-26-7-17 2-10 9-2ZM22-10C14-22 10-32 9-41 17-28 24-20 31-11ZM54-9C48-18 46-28 47-38 52-26 58-16 64-9Z'], // feathers
+  pack: ['M-2 20L-12-30 14-10 26-46 44-14 62-46 76-12 102-32 98 12 94 14C60 2 30 6 8 22Z', 'M4 6L-1-14 14-2 27-26 42-4 60-26 73-3 90-14 89 4C60-6 28-2 4 6Z'], // the leader's crown
 }
 
 /** Behind the eye: a hood, a carved stone. The Elementalist needs nothing there. */
@@ -74,20 +82,33 @@ const IRIS: Record<ClassId, ReactNode> = {
   ),
 }
 
-/** The stone over the Runesmith's eye, carved with three of the real runes: Thorn, Bulwark and Ember. */
+/** The stone over the Runesmith's eye, carved with three of the real runes: Thorn, Bulwark and Ember. While casting, it
+ *  shows just the rune being cast, lit in its colour. */
 const RUNES = 'M4-5V-37M4-28L19-20 4-13M50-5V-37M36-33L50-20 64-33M95-37L79-21 95-5'
-const SLAB = (
+const slab = (rune?: string) => (
   <>
     <path d="M-14 6L-10-46 12-60 86-62 112-48 114 6 94 18H6Z" fill="#8d949c" stroke="#22272c" />
     <path d="M-4-43L16-54 84-56 105-45 86-42 18-41Z" fill="#c3c9ce" />
-    <path d={RUNES} fill="none" stroke="#0f5a55" strokeWidth="10" />
-    <path d={RUNES} fill="none" stroke="#7ffbe8" strokeWidth="5" />
+    {rune ? (
+      <g key={rune} className="eye-crest">
+        <path d="M-6-41L10-52 86-54 103-42 106 2 90 11H9L-6 1Z" fill={CAST_LOOK[rune].dark} stroke={CAST_LOOK[rune].main} />
+        <g transform="translate(24 -48) scale(1.3)" fill="none">
+          <path d={SHAPE_PATHS[ENCHANTER_SHAPE[rune as EnchanterId]]} stroke={CAST_LOOK[rune].main} strokeWidth="9" />
+          <path d={SHAPE_PATHS[ENCHANTER_SHAPE[rune as EnchanterId]]} stroke="#fff" strokeWidth="4" />
+        </g>
+      </g>
+    ) : (
+      <>
+        <path d={RUNES} fill="none" stroke="#0f5a55" strokeWidth="10" />
+        <path d={RUNES} fill="none" stroke="#7ffbe8" strokeWidth="5" />
+      </>
+    )}
   </>
 )
 
-export const Eye = memo(function Eye({ cls, mood, look, el, right }: { cls: ClassId; mood: Mood; look: Look; el?: string; right?: boolean }) {
+export const Eye = memo(function Eye({ cls, mood, el, right }: { cls: ClassId; mood: Mood; el?: string; right?: boolean }) {
   const clip = useId()
-  const tint = el ? ELEMENT_LOOK[el] : undefined
+  const tint = el ? CAST_LOOK[el] : undefined
   const out = mood === 'out'
   const line = tint?.dark ?? FACE[cls].line
   const lid = cls === 'summoner' ? '#8a5fd0' : line // hers is eyeshadow
@@ -107,10 +128,15 @@ export const Eye = memo(function Eye({ cls, mood, look, el, right }: { cls: Clas
         <path d={SHAPE[cls]} fill={out ? '#4a4654' : '#fffaf0'} stroke={line} strokeWidth="8" />
         <g clipPath={`url(#${clip})`}>
           {!out && mood !== 'hurt' && (
-            <g className={`eye-ball look-${mood === 'low' ? 'down' : look}`}>
+            <g className="eye-ball">
               {/* A little cross-eyed, and the Elementalist's eyes don't quite match. */}
               <g transform={`translate(4 2)${cls === 'elementalist' && right ? ' translate(50 52) scale(.8) translate(-50 -52)' : ''}`}>
-                {tint ? (
+                {tint && cls === 'enchanter' ? (
+                  <>
+                    <rect x="23" y="26" width="54" height="54" rx="9" fill={tint.main} />
+                    <path d="M50 32L70 53 50 74 30 53Z" fill={tint.dark} />
+                  </>
+                ) : tint ? (
                   <>
                     <circle cx="50" cy="52" r="30" fill={tint.main} />
                     <circle cx="50" cy="52" r="23" fill={tint.light} opacity="0.55" />
@@ -142,15 +168,15 @@ export const Eye = memo(function Eye({ cls, mood, look, el, right }: { cls: Clas
         </g>
         {cls === 'enchanter' && (
           <g className="eye-back" strokeWidth="5">
-            <g transform="translate(0 -7)">{SLAB}</g>
+            <g transform="translate(0 -7)">{slab(out ? undefined : el)}</g>
           </g>
         )}
         <g className="eye-brow">
           <g transform={mood === 'calm' && right ? COCKED : BROW_POSE[mood] || undefined} strokeWidth="5">
-            {tint && !out ? (
+            {tint && !out && cls !== 'enchanter' ? (
               <g key={el} className="eye-crest">
-                <path d={ELEMENT_BROW[el!][0]} fill={tint.main} stroke={line} />
-                <path d={ELEMENT_BROW[el!][1]} fill={tint.light} />
+                <path d={CAST_BROW[el!][0]} fill={tint.main} stroke={line} />
+                <path d={CAST_BROW[el!][1]} fill={tint.light} />
               </g>
             ) : (
               <path d={BROW[cls]} fill={out ? '#8d8899' : FACE[cls].brow} stroke={out ? '#35323e' : line} />

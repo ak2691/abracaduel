@@ -13,8 +13,8 @@ export const Peek = memo(function Peek({ cls, mood = 'calm', asleep }: { cls: Cl
   useBlink(ref, !asleep)
   return (
     <span ref={ref} className={`frame25 peek25 mood-${mood}${asleep ? ' asleep' : ''}`} aria-hidden="true">
-      <Eye cls={cls} mood={mood} look="ahead" />
-      <Eye cls={cls} mood={mood} look="ahead" right />
+      <Eye cls={cls} mood={mood} />
+      <Eye cls={cls} mood={mood} right />
     </span>
   )
 })

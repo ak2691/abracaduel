@@ -1,11 +1,11 @@
 // The real 1v1 fight in 2.5D: the arena behind it, each window's frame and eyes, and their drawing inside their window.
 // Everything here is memoized on plain values, so the page's 25 ms redraw passes it by.
-import { memo, useEffect, useRef, useState, type RefObject } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { ClassId } from '../classes'
 import type { Arena } from '../battle'
 import { drawCast } from '../arena2d'
 import { Eye } from './Eye'
-import { frameStyle, type Look, type Mood } from './faces'
+import { frameStyle, type Mood } from './faces'
 import { paintTo } from './paintTo'
 import { useBlink } from './useBlink'
 import { layoutFor } from './layout'
@@ -39,11 +39,23 @@ export const Backdrop25 = memo(function Backdrop25({ arena }: { arena: number })
 const HURT_MS = 650
 const LOW = 0.25
 
+/** Which column of the screen a window stands in: left, middle or right. */
+const columnOf = (e: HTMLElement) => {
+  const off = (e.offsetLeft + e.offsetWidth / 2) / ((e.offsetParent as HTMLElement | null)?.offsetWidth || 1) - 0.5
+  return Math.abs(off) < 0.08 ? 0 : Math.sign(off)
+}
+/** The way from one window to another, each -1, 0 or 1. The same side of the screen counts as straight up or down. */
+const wayTo = (from: HTMLElement, to: HTMLElement) => {
+  const rise = to.offsetTop + to.offsetHeight / 2 - from.offsetTop - from.offsetHeight / 2
+  return [Math.sign(columnOf(to) - columnOf(from)), Math.abs(rise) < from.offsetHeight * 0.3 ? 0 : Math.sign(rise)]
+}
+
 /** The frame round a window and the eyes on it. `hp`: share of health left. `hit`: the last
  *  real hit as "id:damage". `casting`: a spell is ready in the hand.
- *  `el`: what an Elementalist is casting, two letters for a combo (one per eye), or empty.
+ *  `look`: whose window the eyes are on, or empty for straight ahead.
+ *  `el`: what they're casting (keys of CAST_LOOK, with a space between two for a combo, one per eye), or empty.
  *  Goes first inside the window: it also throws the window about when a hit lands. */
-export const Frame25 = memo(function Frame25({ cls, foe, hp, hit, casting, look, el = '' }: { cls: ClassId; foe?: boolean; hp: number; hit: string; casting: boolean; look: Look; el?: string }) {
+export const Frame25 = memo(function Frame25({ cls, foe, hp, hit, casting, look, el = '' }: { cls: ClassId; foe?: boolean; hp: number; hit: string; casting: boolean; look: string; el?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const last = useRef(0) // the hit already shown
   useBlink(ref)
@@ -71,12 +83,20 @@ export const Frame25 = memo(function Frame25({ cls, foe, hp, hit, casting, look,
     const t = setTimeout(() => setHurt(0), HURT_MS)
     return () => clearTimeout(t)
   }, [hurt])
+  useLayoutEffect(() => {
+    const own = ref.current?.parentElement
+    const theirs = look && own?.parentElement?.querySelector<HTMLElement>(`:scope > [data-fid="${look}"]`)
+    const [x, y] = own && theirs && theirs !== own ? wayTo(own, theirs) : [0, 0]
+    ref.current?.style.setProperty('--look-x', `${x}`)
+    ref.current?.style.setProperty('--look-y', `${y}`)
+  }, [look])
+  const els = el ? el.split(' ') : []
   const mood: Mood = hp <= 0 ? 'out' : hurt ? 'hurt' : casting ? 'cast' : hp <= LOW ? 'low' : 'calm'
   return (
-    <div ref={ref} className={`frame25 cls-${cls} mood-${mood}${foe ? ' foe' : ''}`} style={frameStyle(cls, el)} aria-hidden="true">
+    <div ref={ref} className={`frame25 cls-${cls} mood-${mood}${foe ? ' foe' : ''}${look ? ' looking' : ''}`} style={frameStyle(cls, els)} aria-hidden="true">
       <div className="card25-frame" />
-      <Eye cls={cls} mood={mood} look={look} el={el[0]} />
-      <Eye cls={cls} mood={mood} look={look} el={el[1] ?? el[0]} right />
+      <Eye cls={cls} mood={mood} el={els[0]} />
+      <Eye cls={cls} mood={mood} el={els[1] ?? els[0]} right />
     </div>
   )
 })

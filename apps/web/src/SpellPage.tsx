@@ -48,7 +48,7 @@ import { Backdrop25, Fade25, FoeInk, Frame25 } from './arena25/Stage'
 import { ARENAS } from './arena25/arenas'
 import { Peek } from './arena25/Peek'
 import { useMenuFocus } from './useMenuFocus'
-import { ELEMENT_LOOK, windowOf, type Look } from './arena25/faces'
+import { CAST_LOOK, windowOf } from './arena25/faces'
 import './arena25/duel25.css'
 import { FIGHT_KEY } from './gpu'
 
@@ -1432,11 +1432,10 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     const c = isTeam ? (fight as TeamSnapshot).casts?.[id] : fight.enemyCast
     return c?.pull !== undefined ? { pull: c.pull, color: c.color } : null
   }
-  /** What an Elementalist is casting, for their eyes: one letter, two for a combo, or none (also when it's hidden). */
+  /** What a fighter is casting, for their frame and eyes: an element, familiar or rune, two for a combo, or none (also when it's hidden). */
   const elOf = (id: Fid) => {
-    if (clsOf(id) !== 'elementalist') return ''
     const { el, mix } = chargeOf(id)
-    return (el && el in ELEMENT_LOOK ? [el] : (el && COMBO_MIX[el]) || mix).filter((x) => x in ELEMENT_LOOK).join('')
+    return (el && el in CAST_LOOK ? [el] : (el && COMBO_MIX[el]) || mix).filter((x) => x in CAST_LOOK).join(' ')
   }
   /** The colours of foes' spells still flying at `fid` (TargetRim), as one stable string. */
   const incoming = (fid: string) => [...new Set(fight.bolts.filter((b) => b.to === fid && b.kind === 'hit' && !b.landed && !b.parried && teamOf(b.by) !== teamOf(fid)).map((b) => b.color))].join(',')
@@ -1465,7 +1464,14 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     const f = fight.floats.filter((x) => x.side === id && Number(x.text) <= -REAL_HIT).pop()
     return f ? `${f.id}:${-Number(f.text)}` : ''
   }
-  const lookOf = (id: Fid): Look => (fight.bolts.some((b) => !b.landed && !b.parried && b.kind === 'hit') ? (teamOf(id) === 'player' ? 'up' : 'down') : 'ahead')
+  /** Whose window a fighter's eyes are on: whoever their spell goes to, else whoever has one flying at them. Yours show it as
+   *  soon as it's ready to push; everyone else's only once it's thrown, so eyes never give an aim away early. */
+  const lookOf = (id: Fid): Fid | '' => {
+    if (!fxOn) return ''
+    if (id === 'player' && myR) return isTeam ? myTarget ?? '' : myR.el === 'A' && myR.shape !== COUNTER ? '' : 'enemy'
+    const flying = fight.bolts.filter((b) => !b.landed && !b.parried && (b.kind === 'hit' || b.kind === 'heal') && b.by !== b.to)
+    return flying.filter((b) => b.by === id).pop()?.to ?? flying.find((b) => b.to === id)?.by ?? ''
+  }
   const lastRune = (id: Fid) => {
     for (let i = fight.floats.length - 1; i >= 0; i--) {
       const f = fight.floats[i]
