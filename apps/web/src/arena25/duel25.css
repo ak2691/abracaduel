@@ -1,10 +1,12 @@
 /* The real fight in 2.5D (.duel.d25). Only the windows move: the fight's own parts stay inside them.
    Everything that animates uses transform or opacity only. */
-.duel.fx2d.d25 { display: block; background: #15131d; --eye: clamp(26px, 5.2vmin, 58px); overflow: hidden; }
+.duel.fx2d.d25 { display: block; background: #15131d; --eye: clamp(26px, 5.2vmin, 58px); overflow: hidden;
+  /* Your window alone is about as wide as a camera picture, never a letterbox (owner): --cam-top is where it starts, --cam-w its width. */
+  --cam-top: 39%; --cam-w: min(78%, 87dvh); }
 .stage25 { position: absolute; inset: 0; width: 100%; height: 100%; }
 .duel.fx2d.d25 > .duel-side { position: absolute; overflow: visible; background: none !important; isolation: isolate; }
-.duel.fx2d.d25 > .duel-side.you { left: max(11%, calc(env(safe-area-inset-left) + 58px)); right: max(11%, calc(env(safe-area-inset-right) + 58px)); top: 36%; height: 61%; z-index: 2; }
-.duel.fx2d.d25 > .duel-side.opp { left: 38%; top: 12%; width: 24%; height: 20%; z-index: 1; --eye: clamp(22px, 4.4vmin, 48px); animation: sway25 5.2s ease-in-out infinite; will-change: transform; }
+.duel.fx2d.d25 > .duel-side.you { left: calc(50% - var(--cam-w) / 2); right: calc(50% - var(--cam-w) / 2); top: var(--cam-top); height: calc(97% - var(--cam-top)); z-index: 2; }
+.duel.fx2d.d25 > .duel-side.opp { --foe-w: min(24%, 28dvh); left: calc(50% - var(--foe-w) / 2); top: 10%; width: var(--foe-w); height: 21%; z-index: 1; --eye: clamp(22px, 4.4vmin, 48px); animation: sway25 5.2s ease-in-out infinite; will-change: transform; }
 .duel.fx2d.d25 > .duel-side.opp:has(> .mood-out) { animation-play-state: paused; }
 @keyframes sway25 { 0%, 100% { transform: translate(-1.5%, 0) rotate(-1.2deg); } 50% { transform: translate(1.5%, -2.5%) rotate(1.2deg); } }
 
@@ -81,7 +83,7 @@ html[data-theme] .duel.d25 > .duel-side.you > .side-hud { right: auto; width: mi
   html:root .duel.fx2d.d25 .duel-side.you > .power-dock { left: 50% !important; }
 }
 /* Landings are warmed up at the size they'll really be drawn (PreBake). */
-.duel.fx2d.d25 .fx-warm { width: 78vw; height: 61vh; }
+.duel.fx2d.d25 .fx-warm { width: min(78vw, 87vh); height: 58vh; }
 @media (orientation: portrait) { .duel.fx2d.d25 .fx-warm { width: 90vw; height: 58vh; } }
 /* Spells cross with their own flight (depthFlight), so the flat one's animation and streaks are off. */
 .fx2d .bolt-layer .bolt.deep, .fx2d .bolt-layer .bolt.deep.path { animation: none; }
@@ -122,7 +124,9 @@ html[data-theme] .duel.d25 > .duel-side.you > .side-hud { right: auto; width: mi
 }
 /* Sideways phone: a little more air above their window for the name row. */
 @media (max-height: 500px) and (orientation: landscape) {
-  .duel.fx2d.d25 > .duel-side.opp { top: 15%; height: 19%; }
+  .duel.fx2d.d25 { --cam-top: 36%; --cam-w: min(78%, 107dvh); }
+  .duel.fx2d.d25 > .duel-side.opp { --foe-w: min(24%, 34dvh); top: 15%; height: 19%; }
+  html[data-theme] .duel.d25:not(.a1) > .duel-side.you > .side-hud { width: 25%; }
   html[data-theme] .duel.d25 > .duel-side.opp > .side-hud .status-icons { position: absolute; right: calc(100% + var(--eye) * 1.1); top: 0; }
 }
 /* ---- Team fights: 2v2, 1v2 and 2v1. With a teammate, your two windows are the same size and mirror each other around the

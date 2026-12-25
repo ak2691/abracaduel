@@ -52,7 +52,7 @@ html[data-theme] #root .cam-gate button { height: 52px; padding: 0 26px; font: i
 @media (max-height: 500px) and (orientation: landscape) { html[data-theme] #root .cam-gate .win25 { padding: 16px 24px; gap: 6px; } html[data-theme] #root .cam-gate .cam-sign { display: none; } }
 
 /* The count: at the top of the Ready card while you set up, then alone and big in the middle of your window. */
-.duel.d25:not(.duo) .setup-overlay { inset: 36% 11% 3%; }
+.duel.d25:not(.duo) .setup-overlay { inset: var(--cam-top) calc(50% - var(--cam-w) / 2) 3%; }
 @media (orientation: portrait) { .duel.d25:not(.duo) .setup-overlay { inset: 39% 5% 3%; } }
 html[data-theme] .duel-page .duel.d25 .setup-card .countdown { position: static !important; transform: none !important; animation: none; font: 800 60px/1 var(--title) !important; }
 html[data-theme] .duel-page .duel.d25 .setup-card.bare { background: none; border: 0; box-shadow: none; }

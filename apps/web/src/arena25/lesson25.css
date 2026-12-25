@@ -2,7 +2,7 @@
    board: the dummy's window comes forward and holds the words, filling the space above your health
    bar (--over: the room that bar and a gap need above your camera). Your camera never changes.
    line: the dummy keeps its place and a short line stands beside it. */
-html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --top: 42px; --over: 68px; left: 25% !important; width: 50% !important; top: var(--top) !important; height: calc(36% - var(--top) - var(--over)) !important; z-index: 1; animation: none; translate: none !important; rotate: none !important; scale: none !important; }
+html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --at: 42px; --over: 68px; left: 25% !important; width: 50% !important; top: var(--at) !important; height: calc(39% - var(--at) - var(--over)) !important; z-index: 1; animation: none; translate: none !important; rotate: none !important; scale: none !important; }
 /* You read, or you watch: the dummy, its health and your own creatures' attacks are out of sight behind the words. */
 html[data-lesson="board"] .duel.d25 > .duel-side.opp > :not(.frame25, .lesson) { visibility: hidden; }
 html[data-lesson="board"] .duel.d25 > .duel-side.opp:not([data-fid="enemy"]) { visibility: hidden; }
@@ -57,9 +57,10 @@ html[data-theme] .duel.fx2d.d25 .tut-side button { width: 40px; height: 40px; }
 
 /* Sideways phone. */
 @media (max-height: 500px) and (orientation: landscape) {
-  html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --top: 22px; --over: 12px; left: max(17%, 146px) !important; width: auto !important; right: max(17%, 146px) !important; }
+  html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --at: 22px; --over: 12px; height: calc(36% - var(--at) - var(--over)) !important; left: max(17%, 146px) !important; width: auto !important; right: max(17%, 146px) !important; }
   /* No room for your health bar under the words, so it waits until you've read them. The step about it stands beside it. */
   html[data-lesson="board"]:not([data-point="hp-me"]) .duel.d25 > .duel-side.you > .side-hud { visibility: hidden; }
+  html[data-lesson="board"] .duel.d25 > .duel-side.you > .frame25 .eye { visibility: hidden; } /* they'd stand on the words */
   html[data-lesson="board"][data-point="hp-me"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { left: 44% !important; right: 14% !important; }
   .lesson { --p: min(72px, 17vh); --fs: 17px; }
   .lesson.board .lesson-box { inset: 6px 54px; }
@@ -75,7 +76,7 @@ html[data-theme] .duel.fx2d.d25 .tut-side button { width: 40px; height: 40px; }
 }
 /* Upright phone: the board is as wide as your camera; the line stands between the dummy and you. */
 @media (orientation: portrait) {
-  html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --top: max(72px, calc(env(safe-area-inset-top) + 64px)); --over: 52px; left: 5% !important; width: 90% !important; height: calc(39% - var(--top) - var(--over)) !important; }
+  html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --at: max(72px, calc(env(safe-area-inset-top) + 64px)); --over: 52px; left: 5% !important; width: 90% !important; height: calc(39% - var(--at) - var(--over)) !important; }
   html[data-lesson="line"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { top: 12.2%; height: 13%; }
   .lesson { --p: min(76px, 9.5vh); --fs: 17px; }
   .lesson.board .lesson-box { inset: 10px 10px 6px; }
@@ -102,7 +103,7 @@ html[data-theme] .duel.fx2d.d25 .tut-side button { width: 40px; height: 40px; }
 }
 /* The shortest phones: a smaller picture, and the window right at the top. */
 @media (max-height: 340px) and (orientation: landscape) {
-  html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --top: 16px; }
+  html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --at: 16px; }
   .lesson.board:has(.wb-more) .lesson-box { inset: 4px 50px 18px; }
 }
 @media (max-height: 620px) and (orientation: portrait) {
