@@ -224,8 +224,8 @@ function flown(p: number) {
   return 1.8 * lo * lo * (1 - lo) + lo ** 3
 }
 
-/** Thrown from your hand: your own spells, not a familiar's attack, an Aegis letting go or the Glacier's wall. */
-const byHand = (b: Bolt) => b.by === 'player' && b.kind === 'hit' && !b.reflected && b.el !== 'glacier' && b.name !== 'Aegis burst' && !isFamiliar(b.el)
+/** Thrown from your hand: your own spells, not a familiar's attack, a shield letting go or the Glacier's wall. */
+const byHand = (b: Bolt) => b.by === 'player' && b.kind === 'hit' && !b.reflected && b.el !== 'glacier' && b.name !== 'Shield burst' && !isFamiliar(b.el)
 
 /** One flying spell. In team fights, and for anything that starts somewhere of its own (your hand, the spot where it was
  *  parried), its path is measured once as it appears: each fighter's window is marked data-fid.

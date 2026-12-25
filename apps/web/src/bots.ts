@@ -103,7 +103,7 @@ export class BotArena extends SoloArena {
       const pool = (Object.keys(ENCHANTER_SHAPE) as EnchanterId[]).filter((el) => el !== 'verdict' && this.has([el], CAST_POWER, now))
       if (!pool.length) return null
       const el = any(pool)
-      // Pull: Temper the chain or fuse into it. Neither does anything without runes out (and Temper only once).
+      // Pull: Strengthen the chain or fuse into it. Neither does anything without runes out (and Strengthen only once).
       const pull = runes > 0 && !(el === 'ward' && tempered) && (Math.random() < 0.3 || (full && el !== 'ward'))
       return { el, shape: ENCHANTER_SHAPE[el], how: pull ? 'pull' : 'push' }
     }

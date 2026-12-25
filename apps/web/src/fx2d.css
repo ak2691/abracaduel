@@ -301,7 +301,7 @@ html.tx .fx2d .impact .p.diamond, html.tx .fx2d .impact .p.star4 { clip-path: no
 @keyframes fx2-bite-dn { 0% { opacity: 0; transform: scaleY(-1) translateY(-60%); } 15% { opacity: 1; } 55% { opacity: 1; transform: scaleY(-1) translateY(32%); } 62% { transform: scaleY(-1) translateY(24%); } 80% { opacity: 1; } 100% { opacity: 0; transform: scaleY(-1) translateY(26%); } }
 /* Dec 21: landings play on the frame, never in the middle, where the target is drawing. A strip of flames, poison or
    veins sits along an edge (--h deep) and grows out of it. Four runes, four places: Ember the floor, Thorn the top,
-   Vein both sides, Echo the rim, so a full chain never piles up. The Dragon's blast lights every edge, its Spray the sides. */
+   Heart both sides, Echo the rim, so a full chain never piles up. The Dragon's blast lights every edge, its Spray the sides. */
 .fx2d .impact .rim { --h: calc(17cqmin * var(--k, 1)); position: absolute; overflow: hidden; width: 100cqw; height: var(--h); transform-origin: 0 0; }
 .fx2d .impact .rim.floor { left: 0; bottom: 0; }
 .fx2d .impact .rim.top { left: 0; top: var(--h); transform: scaleY(-1); }

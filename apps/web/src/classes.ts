@@ -130,7 +130,7 @@ export const STANCE = {
   sprayMs: 2500,
   sprayOrderDmg: 8, // Dragon Spray: Order fires a bigger burn burst (8 + 10 burn)
   sprayOrderBurn: 10,
-  rampartBlock: 22, // Golem Rampart: the most it takes off each hit
+  rampartBlock: 22, // Golem Payback (code name rampart): the most it takes off each hit
   rampartCost: 0.02, // ...life per point it blocks, twice what damage that gets through costs it
   rampartThrow: 5, // Dec 21, the angry Golem: what its order throws for when it isn't angry (it never holds a stone)...
   rampartAnger: 2, // ...plus this much for each point it has blocked since its last throw...
@@ -149,7 +149,7 @@ export const STANCE = {
 export type Stance = 'a' | 'b'
 export const STANCE_NAME: Record<FamiliarId, [string, string]> = {
   wolf: ['Hunt', 'Guard'],
-  golem: ['Wall', 'Rampart'],
+  golem: ['Wall', 'Payback'],
   fairy: ['Dust', 'Recharge'],
   raven: ['Cancel', 'Drain'],
   dragon: ['Blast', 'Spray'],
@@ -166,8 +166,8 @@ export const isSigilId = (el: string): el is SigilId => el === 'fury' || el === 
 
 export const ENCHANTER_CHARGES: Record<EnchanterId, SummonCharge> = {
   blight: { name: 'Thorn', color: '#7be06b', letter: 'B', reads: ['B'] },
-  ward: { name: 'Bulwark', color: '#63d2ff', letter: 'A', reads: ['A'] },
-  time: { name: 'Vein', color: '#ffd166', letter: 'O', reads: ['O'] }, // keeps internal id 'time' for ML sign/shape models
+  ward: { name: 'Shield', color: '#63d2ff', letter: 'A', reads: ['A'] },
+  time: { name: 'Heart', color: '#ffd166', letter: 'O', reads: ['O'] }, // keeps internal id 'time' for ML sign/shape models
   fury: { name: 'Ember', color: '#ff5f6d', letter: 'F', reads: ['F'] },
   veil: { name: 'Echo', color: '#b58cff', letter: 'V', reads: ['V'] },
   verdict: { name: 'Spark', color: '#ff8a3d', letter: 'U', reads: ['U'] },
@@ -190,8 +190,8 @@ export const enchanterShapes = (el: string): string[] =>
 
 const ENCH_SPELL_NAME: Record<EnchanterId, string> = {
   blight: 'Thorn Rune',
-  ward: 'Facet',
-  time: 'Vein Rune',
+  ward: 'Shield Up',
+  time: 'Heart Rune',
   fury: 'Ember Rune',
   veil: 'Echo Rune',
   verdict: 'Shatter',
@@ -238,7 +238,7 @@ export const ENCH = {
   AEGIS_MS: 4000,
   AEGIS_MAX: 10,
   AEGIS_BREAK: 24, // scales with Ward power; no arbitrary cooldown
-  TEMPER_AMP: 1.5, // Dec 21: runes do this much more while tempered, planting too (Dec 22), so Temper pays before the fourth rune is down
+  TEMPER_AMP: 1.5, // Dec 21: runes do this much more while tempered, planting too (Dec 22), so Strengthen pays before the fourth rune is down
   CHIP_COST: 0.5, // Dec 21: Spark power a Chip takes, in quarters (a Shatter takes 1)
   FORTIFY_MULT: 2, // doubles all planted sigils' HP and opens the 4th slot
   // Anti-pack universal rule while Blighted (1 = normal fade)
@@ -261,7 +261,7 @@ export interface FamiliarView {
   stone: boolean
   step: number // Wolf: how hard the next bite is (0..2)
   breath: number // Dragon: 0..1
-  anger?: number // Golem in Rampart: 0..1, how close its throw is to its strongest
+  anger?: number // Golem in Payback: 0..1, how close its throw is to its strongest
   to?: string // who it attacks, when there is more than one foe
   b?: boolean // Dec 15: in its second stance (STANCE_NAME)
 }

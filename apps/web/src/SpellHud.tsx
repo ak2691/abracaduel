@@ -118,7 +118,7 @@ const CRACK_B = 'M25 6 L20 13 L24 18 L19 24 L22 30'
 /** Dec 18: a familiar that's out takes over its chip. Its face replaces the hand sign, the ring drains with its
  *  life, a slow glow says it's on, and a small cue says what it does next (Slay the Spire intents): the Wolf's
  *  bite count, the Dragon's breath filling the chip, the Raven's eye flashing when its strike is ready, the
- *  Golem's stone up (or, in Rampart, red and cracks rising as it gets angry), the Fairy's sparkle. A mark at the bottom says it's in its second mode, and a slash
+ *  Golem's stone up (or, in Payback, red and cracks rising as it gets angry), the Fairy's sparkle. A mark at the bottom says it's in its second mode, and a slash
  *  that it leaves when you throw the call you've readied. */
 function FamChip({ f, leaving, travel, mine = false }: { f: FamiliarView; leaving?: boolean; travel?: boolean; mine?: boolean }) {
   const [here, setHere] = useState(() => !travel || matchMedia('(prefers-reduced-motion: reduce)').matches) // 2.5D: still on its way to its place
@@ -260,7 +260,7 @@ export const SigilChain = memo(function SigilChain({ sigils, fortified, shielded
  *  for, never when to parry. Two at once show as two rings (`colors` is "a,b", stable so the tick doesn't redraw it). */
 export const TargetRim = memo(function TargetRim({ colors }: { colors: string }) {
   if (!colors) return null
-  // Dashed, with no glow: every status on the frame (Silence, Facet, Chill, Static, Doom, Hex Bomb) is a solid line or a
+  // Dashed, with no glow: every status on the frame (Frozen, Shield Up, Chill, Static, Doom, Hex Bomb) is a solid line or a
   // glow, so a dashed edge only ever means "a spell is locked on to this row".
   return (
     <div className="target-rim" aria-hidden="true">

@@ -169,7 +169,7 @@ const FAMILIAR: Record<FamiliarId, { push: Job; pull: Job; order: Job }> = {
   golem: {
     push: { does: 'Holds a stone that blocks part of the next hit you take. When it breaks, the Golem makes a new one.', stats: [['Stone', `-${STONE_BLOCK} off one hit`], ['New stone', s(CADENCE_MS.golem)]] },
     pull: { does: 'Blocks part of every hit you take without using a stone. Blocking uses up its life and makes it angry.', stats: [['Blocks', `Up to ${STANCE.rampartBlock} a hit`], ['Cost', `${pct(STANCE.rampartCost)} life for each point`]] },
-    order: { does: "Throws its stone at your opponent. If it doesn't have one, it makes a new one instead. In Rampart mode, the angrier it is, the more damage its throw does. Then it calms down.", stats: [['Damage', `${STONE_THROW}`], ['In Rampart', `${STANCE.rampartThrow}, +${STANCE.rampartAnger} for each damage blocked, up to ${STANCE.rampartMax}`]] },
+    order: { does: "Throws its stone at your opponent. If it doesn't have one, it makes a new one instead. In Payback mode, the angrier it is, the more damage its throw does. Then it calms down.", stats: [['Damage', `${STONE_THROW}`], ['In Payback', `${STANCE.rampartThrow}, +${STANCE.rampartAnger} for each damage blocked, up to ${STANCE.rampartMax}`]] },
   },
   fairy: {
     push: { does: "Sprinkles dust on your opponent. Attacks you order, gems, the other familiar's attacks and Dragon blasts use up the dust to do more damage and heal you. A parry removes it.", stats: [['Each dust', `+${DUST_DMG} damage, +${DUST_HEAL} HP`], ['Most dust', `${DUST_MAX}`], ['Every', s(CADENCE_MS.fairy)]] },
@@ -238,16 +238,16 @@ const ENCHANTER: Group[] = [
     { name: 'Fuse Thorn', moves: PULL, does: 'Adds this rune to your newest one instead of planting it. It attacks just like planting does, and you keep all your runes. It adds HP, but it still counts as one rune, and it has half its usual effect when you set it off.', stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
   ]),
   rune('time', [
-    { name: 'Vein Rune', moves: PUSH, does: 'Plants a rune that heals you each time your attack lands. When you set it off, it heals you for part of all the damage your runes do together.', stats: [['Attack', `Heals ${ENCH.PLANT_VEIN}`], ['Set off', `${ENCH.SIPHON_DMG} damage, heals ${pct(ENCH.SIPHON_PCT)} of the total`], ['Rune HP', `${ENCH.SIGIL_HP}`]] },
-    { name: 'Fuse Vein', moves: PULL, does: 'Adds this rune to your newest one instead of planting it. It attacks just like planting does, and you keep all your runes. It adds HP, but it still counts as one rune, and it has half its usual effect when you set it off.', stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
+    { name: 'Heart Rune', moves: PUSH, does: 'Plants a rune that heals you each time your attack lands. When you set it off, it heals you for part of all the damage your runes do together.', stats: [['Attack', `Heals ${ENCH.PLANT_VEIN}`], ['Set off', `${ENCH.SIPHON_DMG} damage, heals ${pct(ENCH.SIPHON_PCT)} of the total`], ['Rune HP', `${ENCH.SIGIL_HP}`]] },
+    { name: 'Fuse Heart', moves: PULL, does: 'Adds this rune to your newest one instead of planting it. It attacks just like planting does, and you keep all your runes. It adds HP, but it still counts as one rune, and it has half its usual effect when you set it off.', stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
   ]),
   rune('veil', [
     { name: 'Echo Rune', moves: PUSH, does: "Plants a rune that makes your attack hit twice. When you set it off, it makes your other runes stronger and drains the power of your opponent's signs and Parry.", stats: [['Attack', `Second hit at ${pct(ENCH.PLANT_ECHO)}`], ['Set off', `${ENCH.VEIL_DMG} damage, all runes +${pct(ENCH.VEIL_AMP)}`], ['Drain', `${pips(ENCH.VEIL_DRAIN)} from every spell`], ['Rune HP', `${ENCH.SIGIL_HP}`]] },
     { name: 'Fuse Echo', moves: PULL, does: 'Adds this rune to your newest one instead of planting it. It attacks just like planting does, and you keep all your runes. It adds HP, but it still counts as one rune, and it has half its usual effect when you set it off.', stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
   ]),
   rune('ward', [
-    { name: 'Facet', moves: PUSH, does: `Shields you and your runes until it has taken ${ENCH.AEGIS_BREAK} damage. At 4 pips, it stops the whole hit that breaks it, however big. With less power, part of that hit gets through.`, stats: [['Lasts', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} at full power`], ['Sends back', `Up to ${ENCH.AEGIS_MAX} if it doesn't break`]] },
-    { name: 'Temper', moves: PULL, does: 'Doubles the HP of all your runes, makes your attacks and your runes do more damage, and lets you have a fourth rune. It lasts until your runes are gone.', stats: [['Rune HP', `${ENCH.FORTIFY_MULT}×`], ['Damage', `+${pct(ENCH.TEMPER_AMP - 1)}`], ['Max runes', `${ENCH.SIGIL_MAX_FORTIFY}`]] },
+    { name: 'Shield Up', moves: PUSH, does: `Shields you and your runes until it has taken ${ENCH.AEGIS_BREAK} damage. At 4 pips, it stops the whole hit that breaks it, however big. With less power, part of that hit gets through.`, stats: [['Lasts', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} at full power`], ['Sends back', `Up to ${ENCH.AEGIS_MAX} if it doesn't break`]] },
+    { name: 'Strengthen', moves: PULL, does: 'Doubles the HP of all your runes, makes your attacks and your runes do more damage, and lets you have a fourth rune. It lasts until your runes are gone.', stats: [['Rune HP', `${ENCH.FORTIFY_MULT}×`], ['Damage', `+${pct(ENCH.TEMPER_AMP - 1)}`], ['Max runes', `${ENCH.SIGIL_MAX_FORTIFY}`]] },
   ]),
   rune('verdict', [
     { name: 'Shatter', shape: 'line', moves: PUSH, does: 'Sets off all your runes at once. The more runes you have, the more damage each one does. With no runes, it throws a small spark.', stats: [['With 1 to 4 runes', ENCH.CHAIN_MULT.map((x) => `${x}×`).join(', ')], ['Most damage', `${ENCH.SHATTER_MAX}`], ['With no runes', `${ENCH.SPARK_DMG}`]] },
@@ -259,7 +259,7 @@ const ENCHANTER: Group[] = [
     cols: 1,
     cards: [
       { name: 'Every rune attacks', color: ENCHANTER_CHARGES.veil.color, signs: ['FIVE'], moves: ['Push', 'Pull'], does: 'Each time you plant or fuse a rune, you attack with all the runes you have. Your newest rune has its full effect, and the effects of older ones get weaker, so the order you plant them in matters.', stats: [['Attack', `${ENCH.PLANT_CHIP} damage plus effects`], ['Newest rune', 'Full effect, shown biggest'], ['Each older one', 'Half of the one after it']] },
-      { name: 'Your chain', color: ENCHANTER_CHARGES.veil.color, signs: ['ward'], does: "Only your oldest rune takes damage when you get hit. One hit can't break more than one rune, however big it is. If your chain is full, planting another rune makes you lose the oldest.", stats: [['Max runes', `${ENCH.SIGIL_MAX} (${ENCH.SIGIL_MAX_FORTIFY} with Temper)`], ['Rune HP', `${ENCH.SIGIL_HP}`]] },
+      { name: 'Your chain', color: ENCHANTER_CHARGES.veil.color, signs: ['ward'], does: "Only your oldest rune takes damage when you get hit. One hit can't break more than one rune, however big it is. If your chain is full, planting another rune makes you lose the oldest.", stats: [['Max runes', `${ENCH.SIGIL_MAX} (${ENCH.SIGIL_MAX_FORTIFY} with Strengthen)`], ['Rune HP', `${ENCH.SIGIL_HP}`]] },
     ],
   },
 ]
@@ -271,7 +271,7 @@ const DEFENSE: Group[] = [
     cols: 3,
     cards: [
       { name: 'Parry', signs: ['FIVE', 'FIVE'], moves: ['Push'], does: 'Push both open hands at the camera just before a spell hits. It flies back at whoever threw it. Every class can parry.', stats: [['Light', `Last ${PARRY_WINDOWS.light} ms`], ['Heavy', `Last ${PARRY_WINDOWS.heavy} ms`], ['Signature', `Last ${PARRY_WINDOWS.signature} ms`], ['Combo', `Last ${PARRY_WINDOWS.combo} ms`], ['Spells landing together', 'One push catches them all']] },
-      { name: 'Parry costs', tile: 'Cost', glyph: 'power', does: 'Parrying drops whatever you were casting. Each push, hit or miss, lowers your parry power: a weak parry sends less back and lets the rest hit you.', stats: [['Miss', `Staggered ${s(PARRY_MISS_MS)}`], ['Sent back again', 'Half power, then it breaks']], steps: 1 },
+      { name: 'Parry costs', tile: 'Cost', glyph: 'power', does: 'Parrying drops whatever you were casting. Each push, hit or miss, lowers your parry power: a weak parry sends less back and lets the rest hit you.', stats: [['Miss', `Can't throw or parry for ${s(PARRY_MISS_MS)}`], ['Sent back again', 'Half power, then it breaks']], steps: 1 },
       { name: 'The ring', glyph: 'ring', does: 'In Training, the tutorial and 2v2, a ring closes in on your side as a spell flies at you. When it turns white, push.' },
     ],
   },
@@ -281,7 +281,7 @@ const DEFENSE: Group[] = [
     cards: [
       { name: 'Elementalist', color: CLASS_META.elementalist.color, signs: ['F'], does: 'Defends with the parry alone, and every parry also deals the damage back. Frozen Prison, Earthquake and Thunderbolt stop their casts.' },
       { name: 'Summoner', color: CLASS_META.summoner.color, signs: ['golem'], does: "Familiars defend too. The Golem's stone softens the next hit, and Intercept has the pack block the next hit's effects.", stats: [['Golem stone', `-${STONE_BLOCK} damage`], ['Intercept', `Up to ${s(INTERCEPT_MS)}`]] },
-      { name: 'Runesmith', color: CLASS_META.enchanter.color, signs: ['ward'], does: 'Facet protects your HP and your Runes. Temper doubles the HP of your Runes, makes them hit harder and lets you have a fourth one.', stats: [['Facet', `${s(ENCH.AEGIS_MS)}, breaks at ${ENCH.AEGIS_BREAK}`], ['One big hit', 'Stopped at 4 pips']] },
+      { name: 'Runesmith', color: CLASS_META.enchanter.color, signs: ['ward'], does: 'Shield Up protects your HP and your Runes. Strengthen doubles the HP of your Runes, makes them hit harder and lets you have a fourth one.', stats: [['Shield Up', `${s(ENCH.AEGIS_MS)}, breaks at ${ENCH.AEGIS_BREAK}`], ['One big hit', 'Stopped at 4 pips']] },
     ],
   },
   {
@@ -322,7 +322,7 @@ const STATUSES: Group[] = [
       status('silenced', 'Frozen', "Can't draw or charge.", [['Lasts', s(PRISON_SILENCE_MS)]], ['Ice covers the whole edge of your window']),
       status('fizzled', 'Fizzled', "Can't throw. Charge lost.", [['Lasts', s(FIZZLE_LOCK_MS)], ['Comes from', 'A bad drawing or a late throw']]),
       status('dry', 'Out of power', "Can't throw. Charge lost.", [['Lasts', s(FIZZLE_LOCK_MS)], ['Comes from', 'Throwing a spell without the power for it']]),
-      status('staggered', 'Staggered', "Can't throw or parry.", [['Lasts', s(PARRY_MISS_MS)], ['Comes from', 'A missed parry']]),
+      status('staggered', 'Missed parry', "Can't throw or parry.", [['Lasts', s(PARRY_MISS_MS)], ['Comes from', 'Parrying too early or too late']]),
     ],
   },
   {
@@ -333,7 +333,7 @@ const STATUSES: Group[] = [
       status('soaked', 'Soaked', 'The next Lightning hit you take does more damage.', [['More damage', pct(SOAK.bonus)]], ['Water fills the bottom of your window', 'Used up by that hit']),
       status('dust', 'Dusted', "The Summoner's next hit does more and heals them.", [], ['More and bigger sparkles around your edges mean more dust', 'Parry any of their attacks to clear it']),
       status('fog', 'Fogged', `Your attacks miss until they would have done ${STEAM_SOAK} damage in all.`, [], ['Steam covers the edges of your window']),
-      status('blight', 'Blighted', 'Poisoned, and your healing is cut.', [['Healing cut', pct(1 - ENCH.BLIGHT_HEAL)], ['Lasts', s(ENCH.BLIGHT_MS)]]),
+      status('blight', 'Poisoned', 'Your healing is cut, and you usually take damage over time too.', [['Healing cut', pct(1 - ENCH.BLIGHT_HEAL)], ['Lasts', s(ENCH.BLIGHT_MS)]]),
       ...(MAGIC_ON ? [status('noHeal', 'No healing', "You can't heal, and an Aegis stores nothing.", [], ['A Heal clears it but heals nothing'])] : []),
     ],
   },
@@ -342,7 +342,7 @@ const STATUSES: Group[] = [
     color: '#6be38a',
     cols: 4,
     cards: [
-      status('aegis', 'Aegis', 'Soaks the hits you take, then fires them back.', [['Fires after', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} at full power`]], ['The plates in your corners glow brighter the more it holds'], true),
+      status('aegis', 'Shield Up', 'Soaks the hits you take, then fires them back.', [['Fires after', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} at full power`]], ['The plates in your corners glow brighter the more it holds'], true),
       ...(MAGIC_ON
         ? [
             status('regen', 'Regenerating', 'Heals you every 0.5 s.', [], ['The heal numbers show each tick', ...(COUNTERS_ON ? ['An Unholy counterspell ends it'] : [])], true),

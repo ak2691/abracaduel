@@ -217,7 +217,7 @@ export interface Familiar {
   strikeAt: number
   step: number
   stone: number
-  anger: number // Golem Rampart: damage blocked since its last throw
+  anger: number // Golem Payback: damage blocked since its last throw
   breath: number
   target: Fid | null
   stance: Stance

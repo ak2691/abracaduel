@@ -18,7 +18,7 @@ export const HAND_ICONS = {
 export const HAND_WORDS: Record<keyof typeof HAND_ICONS, string> = {
   fizzled: 'FIZZLED',
   dry: 'OUT OF POWER',
-  staggered: 'STAGGERED',
+  staggered: 'MISSED PARRY',
   interrupted: 'INTERRUPTED',
   whiffed: 'WHIFFED',
   silenced: 'SILENCED',

@@ -421,7 +421,7 @@ function release(col: string, k: number, d: (extra?: number) => string, at: numb
     strip('ooze', 1300)
     for (let i = 0; i < few; i++) add('p goo edge', { '--x': `${4 + r() * 92}%`, '--y': '10%', '--dx': '0px', '--dy': `${30 + r() * 60}px`, '--s': `${5 + r() * 6}px`, '--d': d(at + 200 + r() * 300), '--t': `${500 + r() * 300}ms` })
   } else if (col === ENCHANTER_CHARGES.time.color) {
-    // Vein: glowing veins grow in from both sides and shrink back, and their life streams over to the caster.
+    // Heart: glowing veins grow in from both sides and shrink back, and their life streams over to the caster.
     strip('veins left', 1100)
     strip('veins right', 1100)
     for (let i = 0; i < few; i++) add(`p life toward from-${from}`, { '--x': `${from === 'player' ? 3 + r() * 7 : 90 + r() * 7}%`, '--y': `${15 + r() * 70}%`, '--s': `${7 + r() * 6}px`, '--d': d(at + 250 + r() * 300), '--t': `${480 + r() * 200}ms` })
@@ -658,7 +658,7 @@ export function ClassStatusFx({ side, view }: { side: Fid; view: CombatView }) {
 }
 
 /** The words the fight floats over you when you cast something on yourself. */
-const SELF_CAST = /^(Siphon!|Aegis!|Facet!|Tempered!|Blood Rage!|Hasten!|Shroud!|Purge)/
+const SELF_CAST = /^(Siphon!|Aegis!|Shield up!|Strengthened!|Blood Rage!|Hasten!|Shroud!|Purge)/
 
 /** What you do to yourself, shown the moment it happens (read off the fight's own "+12" and "Aegis!" floats, so it can
  *  only show when it really applied). A self-cast closes a ring of its colour on the frame; a heal lifts green sparks up
@@ -670,7 +670,7 @@ export function SelfFx({ side, view, deep = false }: { side: Fid; view: CombatVi
         if (f.side !== side) return null
         const hp = /^\+(\d+)/.exec(f.text)
         if (hp) return <Heal key={f.id} id={f.id} amount={+hp[1]} leech={f.color === ENCHANTER_CHARGES.time.color} mine={side === 'player'} />
-        if (SELF_CAST.test(f.text)) return <i key={f.id} className="self-ring" style={{ color: f.text === 'Aegis!' ? '#ffd98a' : f.text === 'Facet!' || f.text === 'Tempered!' ? ENCHANTER_CHARGES.ward.color : f.color }} />
+        if (SELF_CAST.test(f.text)) return <i key={f.id} className="self-ring" style={{ color: f.text === 'Aegis!' ? '#ffd98a' : f.text === 'Shield up!' || f.text === 'Strengthened!' ? ENCHANTER_CHARGES.ward.color : f.color }} />
         if (f.text === 'Doom popped!') return <i key={f.id} className="doom-snap" />
         const rune = !deep && runeCast(f.text) // 2.5D: the rune travels to the chain instead (arena25/Travel.tsx)
         if (rune) return <RuneCast key={f.id} {...rune} mine={side === 'player'} />

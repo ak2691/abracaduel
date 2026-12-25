@@ -118,7 +118,7 @@ const MAJORITY_SWITCH = 0.6 // share of the hand that must be on the other side 
 /** A team card's spells: what it threw or what hit it (heals only on whoever they healed). */
 
 /** Dec 16: over a health bar, only numbers and what you can't see any other way (a parry, a counter, a miss). Effect
- *  words (Blighted!, Grounded, Shrouded...) are gone: their visuals already show them, and the words
+ *  words (Poisoned!, Grounded, Shrouded...) are gone: their visuals already show them, and the words
  *  covered the damage numbers. */
 const FLOAT_KEEP = /^[-+]\d|parry|Parried|Counter|Cancelled|Destroyed|Fast!|Slow!|missed|Missed|Blocked|not ready|still up|Too weak|No clocks|No timers|Out!|Executed|Intercepted/
 const showFloat = (text: string) => FLOAT_KEEP.test(text)

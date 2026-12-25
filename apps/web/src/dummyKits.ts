@@ -51,7 +51,7 @@ const runesmith: DummyGroup[] = (['fury', 'blight', 'time', 'veil', 'ward', 'ver
     moves: isSigilId(id)
       ? [move('push', `${name} Rune`), move('pull', `Fuse ${name}`)]
       : id === 'ward'
-        ? [move('push', 'Facet'), move('pull', 'Temper')]
+        ? [move('push', 'Shield Up'), move('pull', 'Strengthen')]
         : [move('push', 'Shatter'), move('drop', 'Chip oldest'), move('up', 'Chip newest')],
   }
 })

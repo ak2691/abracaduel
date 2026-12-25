@@ -94,7 +94,7 @@ const CRESTS: Record<EnchanterId, (c: { main: string; light: string; dark: strin
       <path d="M-14 6C-2-34 22-42 38-20S66 14 82-6 102-26 114-12" fill="none" stroke={c.main} strokeWidth="12" />
     </>
   ),
-  // Bulwark: a shield.
+  // Shield.
   ward: (c) => (
     <>
       <path d="M50-80C66-68 88-64 106-64 110-26 92 4 50 24 8 4-10-26-6-64 12-64 34-68 50-80Z" fill={c.main} stroke={c.dark} strokeWidth="6" />
@@ -102,7 +102,7 @@ const CRESTS: Record<EnchanterId, (c: { main: string; light: string; dark: strin
       <circle cx="50" cy="-28" r="13" fill="#fff" stroke={c.dark} />
     </>
   ),
-  // Vein: it heals, so a whole heart, with bright veins running up from its point.
+  // Heart: it heals, so a whole heart, with bright veins running up from its point.
   time: (c) => (
     <>
       <path d="M50 22C8-4-12-24-8-50-2-80 38-82 50-54 62-82 102-80 108-50 112-24 92-4 50 22Z" fill={c.main} stroke={c.dark} strokeWidth="6" />
@@ -138,7 +138,7 @@ const CRESTS: Record<EnchanterId, (c: { main: string; light: string; dark: strin
   ),
 }
 
-/** The stone over the Runesmith's eye, carved with three of the real runes: Thorn, Bulwark and Ember. While casting,
+/** The stone over the Runesmith's eye, carved with three of the real runes: Thorn, Shield and Ember. While casting,
  *  only its ledge is left, and what the rune is stands on it. */
 const RUNES = 'M4-5V-37M4-28L19-20 4-13M50-5V-37M36-33L50-20 64-33M95-37L79-21 95-5'
 const slab = (rune?: string) =>

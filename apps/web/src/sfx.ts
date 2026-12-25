@@ -5,7 +5,7 @@ import type { CombatView, Side } from './combat'
 import type { Bolt, Mark } from './combatTypes'
 import { HOLD_MS, SHATTER_STEP_MS } from './fxTiming'
 
-/** Signs with their own sound: Summoner familiars and Pack, Runesmith runes, Bulwark (ward) and Spark (verdict). */
+/** Signs with their own sound: Summoner familiars and Pack, Runesmith runes, Shield (ward) and Spark (verdict). */
 const OWN = ['wolf', 'dragon', 'golem', 'fairy', 'raven', 'pack', 'blight', 'time', 'fury', 'veil', 'ward', 'verdict'] as const
 const FAMS = ['wolf', 'dragon', 'golem', 'fairy', 'raven'] as const
 const RUNES = ['blight', 'time', 'fury', 'veil'] as const
@@ -41,19 +41,19 @@ function ownSounds(b: Bolt): { cast?: Sfx; travel: Sfx; hit: Sfx | null } | null
   if (fam) return { travel: `${fam}_travel`, hit: `${fam}_hit` }
   const rune = RUNES.find((r) => r === b.el)
   if (rune) return { travel: 'rune_travel', hit: `${rune}_hit` }
-  if (b.name === 'Aegis burst') return { travel: 'spark_travel', hit: 'spark_hit' } // what a Facet stored, sent back
+  if (b.name === 'Shield burst') return { travel: 'spark_travel', hit: 'spark_hit' } // what a shield stored, sent back
   if (b.el !== 'verdict') return null
   return b.tier === 'heavy' ? { cast: 'shatter_cast', travel: 'shatter_travel', hit: 'shatter_hit' } : { travel: 'spark_travel', hit: 'spark_hit' }
 }
 /** Things that happen to someone rather than fly at them. */
 const MARK_SOUND: Record<Exclude<Mark['kind'], 'recharge'>, Sfx> = { stone: 'golem_block', cancel: 'raven_cancel', drain: 'raven_drain', dust: 'fairy_pop', guard: 'pack_guard' }
 /** Commands and runes announce themselves with a float: the sound goes with it. */
-const RUNE_OF: Record<string, (typeof RUNES)[number]> = { Thorn: 'blight', Vein: 'time', Ember: 'fury', Echo: 'veil' }
+const RUNE_OF: Record<string, (typeof RUNES)[number]> = { Thorn: 'blight', Heart: 'time', Ember: 'fury', Echo: 'veil' }
 function floatSound(text: string): Sfx | null {
   if (text === 'Rally!') return 'pack_rally'
-  if (text === 'Facet!') return 'facet_up'
-  if (text === 'Facet broke') return 'facet_broke'
-  if (text === 'Tempered!') return 'temper'
+  if (text === 'Shield up!') return 'facet_up'
+  if (text === 'Shield broke') return 'facet_broke'
+  if (text === 'Strengthened!') return 'temper'
   if (text.startsWith('Fused ')) return 'rune_fuse'
   const [name, what] = text.split(' ')
   const rune = RUNE_OF[name]
@@ -424,7 +424,7 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
       if (m.kind !== 'recharge') play(MARK_SOUND[m.kind], { vol: m.kind === 'drain' ? 0.5 : 0.8 })
     }
 
-    // Familiars coming and going, the Golem's stone, Intercept, and a Facet soaking a hit. Only mid-fight: a new round clears the board.
+    // Familiars coming and going, the Golem's stone, Intercept, and a shield soaking a hit. Only mid-fight: a new round clears the board.
     if (p && v.running && p.running && !v.over && !p.over)
       for (const s of ids) {
         const was = p.familiars[s] ?? []

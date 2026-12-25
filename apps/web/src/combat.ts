@@ -239,7 +239,7 @@ export class Combat {
     if (this.blightUntil[target] > now) return
     this.blightUntil[target] = now + ENCH.BLIGHT_MS
     this.ticking.push({ side: target, by, amount: -2, color: ENCHANTER_CHARGES.blight.color, left: ENCH.BLIGHT_TICKS, next: now + TICK_MS })
-    this.float(target, 'Blighted!', ENCHANTER_CHARGES.blight.color, now)
+    this.float(target, 'Poisoned!', ENCHANTER_CHARGES.blight.color, now)
   }
   /** Currently readied spell for `side`, or null. */
   readyOf(side: Fid): { el: string; shape: string } | null {
@@ -402,12 +402,12 @@ export class Combat {
     }
     // The Golem's stone takes part of it, once.
     const golem = this.familiar(target, 'golem')
-    // Golem Rampart: blocks part of every hit, paying life for each point, and gets angrier (its next throw hits harder).
+    // Golem Payback: blocks part of every hit, paying life for each point, and gets angrier (its next throw hits harder).
     if (amount > 0 && golem && golem.stance === 'b') {
       const block = Math.min(amount, Math.round(STANCE.rampartBlock * golem.power), STANCE.rampartCost ? Math.floor(golem.life / STANCE.rampartCost) : Infinity)
       if (block > 0) {
         amount -= block
-        this.float(target, `Rampart -${block}`, SUMMON_CHARGES.golem.color, now)
+        this.float(target, `Payback -${block}`, SUMMON_CHARGES.golem.color, now)
         this.mark('stone', target, by ?? target, now)
         golem.anger += block // before it pays: a Golem that dies here takes its anger with it
         if (STANCE.rampartCost) this.spend(target, golem, block * STANCE.rampartCost, now)
@@ -536,7 +536,7 @@ export class Combat {
       if (Object.keys(gain).length) this.marks.push({ id: nextId++, kind: 'recharge', on: side, by: side, t: now, gain })
       return
     }
-    if (f.id === 'golem' && f.stance === 'b' && !ordered) return // Rampart blocks as hits come (hit())
+    if (f.id === 'golem' && f.stance === 'b' && !ordered) return // Payback blocks as hits come (hit())
     if (f.id === 'golem' && !(ordered && (f.stone || f.stance === 'b'))) {
       f.stone = Math.max(1, Math.round(STONE_BLOCK * power))
       this.float(side, 'Stone up', SUMMON_CHARGES.golem.color, now)
@@ -684,11 +684,11 @@ export class Combat {
     if (amount >= room) {
       // Too much: it breaks. This hit is spent on it, and nothing comes back.
       this.shield[side] = null
-      const nm = sh.leak ? 'Facet' : 'Aegis' // Dec 21: the Runesmith's shield is Facet
+      const nm = sh.leak ? 'Shield' : 'Aegis' // the Runesmith's shield (Shield Up)
       const col = sh.leak ? ENCHANTER_CHARGES.ward.color : ELEMENTS.A.color
       this.float(side, `${nm} broke`, col, now)
       this.note(side, `${nm} broke`, `took ${sh.brk}`, col, false, now)
-      return sh.leak ? Math.round((amount - room) * sh.leak.share) : 0 // Facet: a full-power one stops the whole hit, a weaker one lets some through
+      return sh.leak ? Math.round((amount - room) * sh.leak.share) : 0 // Shield Up: a full-power one stops the whole hit, a weaker one lets some through
     }
     sh.took += amount
     sh.stored = Math.min(sh.cap, sh.took)
@@ -920,8 +920,8 @@ export class Combat {
     const burst = Math.round(sh.stored * AEGIS_RETURN)
     this.shield[side] = null
     const color = ELEMENTS.A.color
-    this.note(side, 'Aegis released', `${burst} back`, color, true, now)
-    const bolt = this.bolt(side, target, 'Aegis burst', color, 'hit', now, 'A', AEGIS_BURST)
+    this.note(side, 'Shield released', `${burst} back`, color, true, now)
+    const bolt = this.bolt(side, target, 'Shield burst', color, 'hit', now, 'A', AEGIS_BURST)
     bolt.parryable = true
     this.launch({ caster: side, target, el: 'A', shape: AEGIS_BURST, landAt: now + bolt.fly, bolt, burst })
     return 'ok'
@@ -1026,8 +1026,8 @@ export class Combat {
         const brk = Math.max(1, Math.round(ENCH.AEGIS_BREAK * castPower))
         const cap = Math.max(1, Math.round(ENCH.AEGIS_MAX * castPower))
         this.shield[side] = { cap, brk, took: 0, stored: 0, until: now + ENCH.AEGIS_MS, leak: { share: Math.max(0, 1 - castPower) } }
-        this.float(side, 'Facet!', color, now)
-        this.note(side, 'Facet', `Blocks up to ${brk}`, color, true, now)
+        this.float(side, 'Shield up!', color, now)
+        this.note(side, 'Shield Up', `Blocks up to ${brk}`, color, true, now)
       } else {
         this.fortified[side] = true
         const maxHp = ENCH.SIGIL_HP * 4
@@ -1035,8 +1035,8 @@ export class Combat {
           s.hpMax = Math.min(maxHp, s.hpMax * ENCH.FORTIFY_MULT)
           s.hp = Math.min(s.hpMax, s.hp * ENCH.FORTIFY_MULT)
         }
-        this.float(side, 'Tempered!', color, now)
-        this.note(side, 'Temper', '2× rune HP, 4th slot open', color, true, now)
+        this.float(side, 'Strengthened!', color, now)
+        this.note(side, 'Strengthen', '2× rune HP, 4th slot open', color, true, now)
       }
       this.update(now)
       return 'ok'
@@ -1380,7 +1380,7 @@ export class Combat {
       // A miss lowers your parry's power too (Nov 25): every push counts, so spamming it costs you.
       this.loss[side][PARRY_POWER] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(side, PARRY_POWER, now) + 1), at: now }
       this.float(side, 'Parry missed', '#999', now)
-      this.note(side, 'Parry missed', `${this.parryOff(side, at)}staggered ${PARRY_MISS_MS / 1000} s`, '#999', false, now)
+      this.note(side, 'Parry missed', `${this.parryOff(side, at)}can't throw or parry for ${PARRY_MISS_MS / 1000} s`, '#999', false, now)
       this.stats[side].parryMisses++
       return 'missed'
     }
@@ -1434,7 +1434,7 @@ export class Combat {
       this.float(side, 'Expose shaken off', '#ffffff', now)
     } else if (this.blightUntil[side] > now) {
       this.blightUntil[side] = 0
-      this.float(side, 'Blight shaken off', '#ffffff', now)
+      this.float(side, 'Poison shaken off', '#ffffff', now)
     }
   }
 
@@ -1570,7 +1570,7 @@ export class Combat {
           this.knockOff(target)
           this.note(target, TORN, 'Thorn Shatter: sign again', ENCHANTER_CHARGES.blight.color, false, now)
         }
-        this.float(target, 'Blighted!', ENCHANTER_CHARGES.blight.color, now)
+        this.float(target, 'Poisoned!', ENCHANTER_CHARGES.blight.color, now)
       }
       if (ch.siphon > 0 && dealt > 0) {
         const heal = Math.max(1, Math.round(dealt * ENCH.SIPHON_PCT * Math.min(1.5, ch.siphon)))

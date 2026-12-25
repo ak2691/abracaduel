@@ -35,16 +35,16 @@ const FRAMES: Record<string, [string, CombatView][]> = {
       [`Plant ${ENCHANTER_CHARGES[s].name}`, view({}, { floats: float(`${ENCHANTER_CHARGES[s].name} Rune`, tone(s), 910 + k) })],
       [`Fuse ${ENCHANTER_CHARGES[s].name}`, view({}, { floats: float(`Fused ${ENCHANTER_CHARGES[s].name}!`, tone(s), 920 + k) })],
     ]),
-    ['Facet', view({}, { aegisMs: { player: 4000 }, aegisStored: z })], ['Facet, charged', view({}, { aegisMs: { player: 4000 }, aegisStored: { player: 10 } })],
-    ['Temper', view({}, { floats: float('Tempered!', tone('ward'), 903) })],
-    ['Thorn on them', view({ blight: 5000 })], ['Vein heals you', view({}, { floats: float('+12', tone('time'), 902) })],
+    ['Shield Up', view({}, { aegisMs: { player: 4000 }, aegisStored: z })], ['Shield Up, charged', view({}, { aegisMs: { player: 4000 }, aegisStored: { player: 10 } })],
+    ['Strengthen', view({}, { floats: float('Strengthened!', tone('ward'), 903) })],
+    ['Thorn on them', view({ blight: 5000 })], ['Heart heals you', view({}, { floats: float('+12', tone('time'), 902) })],
   ],
 }
 const sg = (id: SigilView['id'], hp: number, hpMax = 48, fuses: SigilView['fuses'] = []): SigilView => ({ id, hp, hpMax, fuses })
 const chains: [string, SigilView[], boolean][] = [
   ['Chain of 1', [sg('fury', 48)], false],
   ['Chain of 3, front fused and hurt', [sg('blight', 30, 96, ['fury', 'veil']), sg('time', 48), sg('veil', 48)], false],
-  ['Chain of 4, Tempered, Facet up', [sg('fury', 14, 96), sg('blight', 60, 96), sg('time', 96, 96), sg('veil', 96, 96)], true],
+  ['Chain of 4, strengthened, shield up', [sg('fury', 14, 96), sg('blight', 60, 96), sg('time', 96, 96), sg('veil', 96, 96)], true],
 ]
 const ids: FamiliarId[] = ['wolf', 'dragon', 'golem', 'fairy', 'raven']
 // ?cols=3&h=300 makes the landing cells bigger, e.g. to look at one on a phone-shaped window.
