@@ -1225,16 +1225,49 @@ const Grounded = memo(function Grounded() {
   )
 })
 
-const FLAME = 'M0 100V4Q12 14 10 26Q24 18 22 4Q42 24 30 42Q28 48 38 46Q50 42 48 32Q66 56 42 70Q36 76 46 78Q58 76 60 66Q74 88 44 100Z'
+/** The fire that climbs a side is a flipbook, like the Dragon's (flameSheet in fxTextures.ts): BURN_FRAMES pictures stacked in
+ *  one drawing that jumps up one picture at a time, so only a transform moves. Each tongue stretches and whips on its own
+ *  beat, and licks break off and rise. Each picture is 80 wide x 100 tall. fx2d.css repeats the number of frames. */
+const BURN_FRAMES = 12
+const BURN = Array.from({ length: BURN_FRAMES }, (_, f) => {
+  const t = f / BURN_FRAMES
+  const wave = (p: number, beat = 1) => Math.sin((t * beat + p) * Math.PI * 2)
+  const pt = (x: number, y: number) => `${x.toFixed(1)} ${(f * 100 + Math.max(4, Math.min(100, y))).toFixed(1)}`
+  /** Three tongues, tallest against the edge. `k`: size, `p`: where in its beat it starts. */
+  const fire = (k: number, p: number) => {
+    let [x, y] = [-6, 100 - 46 * k]
+    let d = `M${pt(x, 100)}L${pt(x, y)}`
+    for (const [tipX, tall, endX, endY, q, beat] of [[9, 84, 24, 40, 0, 1], [32, 60, 44, 14, 0.35, 2], [55, 42, 68, 0, 0.7, 1]]) {
+      const tip = [(tipX + 9 * wave(p + q)) * k, 100 - tall * k * (0.86 + 0.14 * wave(p + q + 0.2, beat))]
+      const end = [(endX + 2 * wave(p + q + 0.5)) * k, 100 - endY * k * (1 + 0.12 * wave(p + q, beat))]
+      const bend = 7 * k * wave(p + q + 0.22) // the body swings ahead of the tip, so the tongue whips instead of tilting
+      d += `C${pt(x + bend, y - (y - tip[1]) * 0.45)} ${pt(tip[0] - 7 * k + bend, tip[1] + (y - tip[1]) * 0.3)} ${pt(tip[0], tip[1])}`
+      d += `C${pt(tip[0] + 2 * k + bend, tip[1] + (end[1] - tip[1]) * 0.35)} ${pt(end[0] + 6 * k + bend, end[1] - (end[1] - tip[1]) * 0.35)} ${pt(end[0], end[1])}`
+      ;[x, y] = end
+    }
+    return d // left open: the outline skips the bottom edge, which would show as a line above the next picture
+  }
+  const licks = [[16, 46, 0], [38, 62, 0.4], [27, 54, 0.72]].map(([x0, y0, p]) => {
+    const u = (t + p) % 1
+    const r = 6 * (1 - u) // drawn wide: the picture is squeezed to about a quarter of its width
+    const [x, y] = [x0 + 5 * Math.sin((u + p) * Math.PI * 2), y0 - u * 40]
+    return r < 2 ? '' : `M${pt(x + r * 0.8, y - r * 1.3)}C${pt(x + r * 0.6, y - r * 0.6)} ${pt(x + r * 2.6, y + r * 0.7)} ${pt(x, y + r * 0.7)}C${pt(x - r * 2.6, y + r * 0.7)} ${pt(x - r * 0.8, y - r * 0.4)} ${pt(x + r * 0.8, y - r * 1.3)}Z`
+  })
+  return { licks: licks.join(''), outer: fire(1, 0), inner: fire(0.62, 0.4) }
+})
+const BURN_PATHS = { licks: BURN.map((b) => b.licks).join(''), outer: BURN.map((b) => b.outer).join(''), inner: BURN.map((b) => b.inner).join('') }
 /** Burning: flames up both sides, clear of the spell buttons and of Soaked's water along the bottom. */
 const Burning = memo(function Burning() {
   return (
     <div className="st-burn">
       {['l', 'r'].map((c) => (
-        <svg key={c} className={c} viewBox="0 0 80 100" preserveAspectRatio="none" aria-hidden="true">
-          <path className="outer" d={FLAME} />
-          <path className="inner" d={FLAME} transform="translate(0 40) scale(.55 .6)" />
-        </svg>
+        <div key={c} className={c}>
+          <svg viewBox={`0 0 80 ${BURN_FRAMES * 100}`} preserveAspectRatio="none" aria-hidden="true">
+            <path className="outer" d={BURN_PATHS.licks} />
+            <path className="outer" d={BURN_PATHS.outer} />
+            <path className="inner" d={BURN_PATHS.inner} />
+          </svg>
+        </div>
       ))}
     </div>
   )
