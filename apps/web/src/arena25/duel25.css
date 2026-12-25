@@ -41,7 +41,7 @@ html[data-theme] .duel.d25 .duel-side > .side-hud > .fighter > .hp-bar { align-s
 html[data-theme] .duel.d25 > .duel-side > .side-hud .status-icons { order: -1; }
 .duel.d25 > .duel-side .status-row { margin-left: 0; }
 html[data-theme] .duel.d25 .duel-side > .side-hud > .fighter .fighter-label { max-width: 100%; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
-html[data-theme] .duel.d25 > .duel-side.you > .side-hud { right: auto; width: min(32%, 440px); }
+html[data-theme] .duel.d25 > .duel-side.you > .side-hud { right: auto; width: min(27%, 440px); } /* ends clear of the opponent's window, which sways above it */
 .duel.fx2d.d25 > .duel-side.opp { --bar: clamp(7px, 1.2vmin, 12px); }
 
 /* Familiars and runes stand beside the window. */

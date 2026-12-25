@@ -745,24 +745,6 @@ html[data-theme] .gh-foot button:hover { background: #444863; }
 }
 @media (prefers-reduced-motion: reduce) { .gd-pic .push { animation: none; } .gd-pic .push.flip { transform: scaleX(-1); } }
 
-/* Dec 16: the tutorial wisp (Wisp.tsx): a shadow head like the wizards' faces, trailing sparks. Where it and its words
-   stand: arena25/lesson25.css. */
-.wisp { position: absolute; left: -15px; top: -18px; width: 30px; height: 34px; animation: wisp-bob 2.4s ease-in-out infinite; }
-.wisp > i { position: absolute; display: block; }
-.wisp-glow { left: -13px; top: -10px; width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--el) 50%, transparent) 0%, transparent 66%); animation: wisp-pulse 2s ease-in-out infinite; }
-.wisp-head { left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #2a2438 0%, #0b0912 70%); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--el) 60%, transparent), 0 0 10px color-mix(in srgb, var(--el) 70%, transparent); }
-.wisp-spark { width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 5px var(--el), 0 0 2px #fff; opacity: 0; animation: wisp-spark 2.4s ease-out infinite; }
-.wisp-spark:nth-of-type(3) { left: 5px; top: 23px; }
-.wisp-spark:nth-of-type(4) { left: 21px; top: 22px; animation-delay: .6s; }
-.wisp-spark:nth-of-type(5) { left: 13px; top: 26px; animation-delay: 1.2s; }
-.wisp-spark:nth-of-type(6) { left: 1px; top: 14px; animation-delay: 1.8s; }
-@keyframes wisp-spark { 0% { opacity: 0; transform: translate(0, 0) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), 16px) scale(.2); } }
-.wisp-spark:nth-of-type(odd) { --dx: -5px; }
-.wisp-spark:nth-of-type(even) { --dx: 5px; }
-.wisp-eye { position: absolute; top: 8px; width: 5px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 5px #fff, 0 0 8px var(--el); animation: wisp-blink 4.5s infinite; }
-.wisp-eye:first-child { left: 5px; }
-.wisp-eye:last-child { left: 14px; }
-
 /* 4-pip rounded-square perimeter chips + Left / Right / Bottom placement setting */
 .power-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
 .power-bar > span.pchip { position: relative; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: none; border-radius: 0; background: transparent; box-shadow: none; flex: none; }
@@ -803,9 +785,6 @@ html:root .power-dock .power-bar { flex-direction: row; flex-wrap: nowrap; width
   .duel.fx2d .coach { left: 50%; top: 52px; bottom: auto; width: min(340px, 92vw); }
   .duel.fx2d .tut-side { right: max(8px, env(safe-area-inset-right)); top: 44px; bottom: auto; flex-direction: row; }
 }
-@keyframes wisp-bob { 0%, 100% { transform: translateY(-3px); } 50% { transform: translateY(3px); } }
-@keyframes wisp-pulse { 0%, 100% { opacity: .65; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.06); } }
-@keyframes wisp-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 .wb-foot { display: flex; gap: 6px; align-items: center; justify-content: center; margin-top: 6px; pointer-events: auto; }
 html[data-theme] .wb-foot button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: rgba(11, 9, 18, .7); color: #fff; font: 700 16px/1 Rubik, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 html[data-theme] .wb-foot button:hover { background: var(--el); color: #14151f; }
@@ -908,7 +887,7 @@ html[data-theme] .wb-foot button { min-width: 44px; }
   .duel.fx2d .coach .gd-moves span { font-size: 15px; }
   .duel.fx2d .coach .gd-foot > button { min-height: 44px; }
 }
-/* What the tutorial is talking about lights up (Wisp.tsx sets data-point): an outline only, so nothing moves. */
+/* What the tutorial is talking about lights up (Lesson.tsx sets data-point): an outline only, so nothing moves. */
 html[data-point="hp-foe"] .duel-side.opp .side-hud .hp-bar, html[data-point="hp-me"] .duel-side.you > .side-hud .hp-bar,
 html[data-point="pack"] .duel-side.you > .beside25,
 html[data-point="power"] .duel-side.you > .power-dock .power-bar { outline: 3px solid #8fd3ff; outline-offset: 5px; }

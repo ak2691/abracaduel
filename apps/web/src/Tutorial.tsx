@@ -3,7 +3,7 @@
 import { useMenuFocus } from './useMenuFocus'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chevron } from './HomeCorner'
-import { Wisp, type Place, type Spot } from './Wisp'
+import { Lesson, type Place, type Spot } from './Lesson'
 import { loadGuideDone, saveGuideDone } from './settings'
 import { COMBO, COMBOS_ON, COMBO_SHAPE, COUNTER, COUNTERS_ON, MAGIC_ON, FORMS, SIGNATURE, chargeInfo, isMixCounter, signsFor, spellName } from './spells'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
@@ -41,7 +41,7 @@ const TIPS: Record<string, string> = {
   'CIW circle': `Stops a combo, with the two elements that beat it. Stuns up to ${secs(COUNTER_SILENCE_MS)}.`,
 }
 
-/** Dec 21: what each familiar and rune does. The wisp says it on a step of its own (close both fists to go on), right
+/** Dec 21: what each familiar and rune does. It gets a step of its own (close both fists to go on), right
  *  before you cast it, so the casting steps stay short. Numbers come from the rules, so they never go stale. */
 const every = (ms: number) => `every ${ms / 1000} seconds`
 /** The Dragon's blast after breathing in for `ms`. */
@@ -50,7 +50,7 @@ const ABOUT = {
   wolf: `The Wolf attacks on its own ${every(CADENCE_MS.wolf)}. Its first bite does ${BITE[0]} damage, its second does ${BITE[1]}, and every bite after that does ${BITE[2]}`,
   order: `You can also order a familiar to attack right away instead of waiting for it. Each order costs it ${pct(LIFE_ORDER)} of its life`,
   modes: 'Every familiar has two modes. Push your hand to call it in its first mode, or pull your hand back to call it in its second',
-  wolfB: `The Wolf's second mode is called ${STANCE_NAME.wolf[1]}. It stops attacking on its own. Instead, it bites your opponent for ${STANCE.guardBite} damage whenever they hit you, and those hits don't cost it any life`,
+  wolfB: `The Wolf's second mode is called ${STANCE_NAME.wolf[1]}. It stops attacking on its own. Instead, it bites back for ${STANCE.guardBite} damage whenever your opponent hits you, and those hits don't cost it any life`,
   dragon: `The Dragon is slow but hits very hard. It breathes in for ${secs(BREATH_MS)}, and then its fire does ${BLAST} damage`,
   dragonOrder: `You can order the Dragon to breathe fire early, but it does less damage. It does ${blastAt(BREATH_MS / 2)} damage after ${secs(BREATH_MS / 2)}, ${blastAt(BREATH_MS * 0.75)} after ${secs(BREATH_MS * 0.75)} and ${BLAST} after ${secs(BREATH_MS)}`,
   dragonB: `The Dragon's second mode is called ${STANCE_NAME.dragon[1]}. Instead of one big blast, it breathes a small flame ${every(STANCE.sprayMs)}. Each flame does ${STANCE.sprayDmg} damage and burns for ${STANCE.sprayBurn} more`,
@@ -60,7 +60,7 @@ const ABOUT = {
   golemAnger: `Blocking also makes the Golem angry. When you order it to attack, it throws a rock for ${STANCE.rampartThrow} damage if it's calm, or up to ${STANCE.rampartMax} if it's angry. Then it calms down`,
   fairy: `The Fairy sprinkles dust on your opponent ${every(CADENCE_MS.fairy)}, up to ${DUST_MAX} times. The next attack you order uses up all the dust. Each dust adds ${DUST_DMG} damage and heals you for ${DUST_HEAL}`,
   fairyOrder: `You can order the Fairy to add ${STANCE.fairyOrderDust} dust right away`,
-  fairyB: `The Fairy's second mode is called ${STANCE_NAME.fairy[1]}. Instead of using dust, it gives ${pips(STANCE.recharge)} of power every ${secs(STANCE.rechargeMs)} to each familiar you don't have out. Calling a familiar costs ${pips(CALL_COST)}, so you can call more often`,
+  fairyB: `The Fairy's second mode is called ${STANCE_NAME.fairy[1]}. Instead of using dust, it gives ${pips(STANCE.recharge)} of power every ${secs(STANCE.rechargeMs)} to each familiar you don't have out. Calling one costs ${pips(CALL_COST)}`,
   raven: `The Raven pecks your opponent ${every(CADENCE_MS.raven)} for ${PECK} damage. Each peck also drains ${pips(PECK_DRAIN.pips)} from all of their spells over the next ${PECK_TICKS} seconds`,
   ravenOrder: `When you see a ring around the Raven, you can order it to cancel the spell your opponent is casting, which also does ${STANCE.cancelDmg} damage. The ring comes back after ${secs(STRIKE_MS)}`,
   ravenB: `The Raven's second mode is called ${STANCE_NAME.raven[1]}. It can't cancel spells. When it has a ring, ordering it does ${STANCE.drainDmg} damage and drains ${pips(STANCE.drainSteps)} from all of your opponent's spells, including Parry`,
@@ -71,14 +71,14 @@ const ABOUT = {
   thorn: `Thorn makes your attack poison your opponent for ${ENCH.PLANT_THORN} damage. It also halves their healing for ${secs(ENCH.PLANT_THORN_MS)}`,
   vein: `Vein makes your attack heal you for ${ENCH.PLANT_VEIN} when it lands`,
   echo: 'Echo makes your attack hit twice, but the second hit is weaker',
-  chain: 'Your runes stand next to your window, and each new one attacks with all of them. The newest is the biggest and has its full effect, and the one before it has half',
-  front: `When you get hit, only your oldest rune takes the damage too. It breaks after ${ENCH.SIGIL_HP}, and one hit never breaks more than one rune. You can have ${ENCH.SIGIL_MAX} runes at a time. If you plant another one, you lose the oldest`,
+  chain: 'Your runes stand next to your window, and each new one attacks with all of them. The newest has its full effect, and the one before it has half',
+  front: `When you get hit, your oldest rune takes the damage too, and it breaks after ${ENCH.SIGIL_HP}. You can have ${ENCH.SIGIL_MAX} runes at a time. If you plant another one, you lose the oldest`,
   fuse: `If you pull a rune instead of pushing it, it joins your newest rune. It still attacks, and you don't lose your oldest rune. Each rune can hold ${ENCH.FUSE_MAX === 1 ? 'one' : ENCH.FUSE_MAX} extra`,
-  facet: `Bulwark is your defense. Push your hand for Facet, a shield that protects you and your runes for ${secs(ENCH.AEGIS_MS)}. It breaks once it has taken ${ENCH.AEGIS_BREAK} damage, but at 4 pips it stops the whole hit that breaks it, however big. Use it when a big spell is coming`,
+  facet: `Bulwark is your defense. Push for Facet, a shield over you and your runes for ${secs(ENCH.AEGIS_MS)}. It breaks after ${ENCH.AEGIS_BREAK} damage, but at 4 pips it stops the whole hit that breaks it, however big`,
   temper: `Pull your hand back for Temper. It doubles the health of all your runes, makes everything they do hit ${pct(ENCH.TEMPER_AMP - 1)} harder and lets you have a fourth one`,
-  chip: "Spark is how you set off your runes. Drop your hand for Chip, which sets off only your oldest rune and keeps the others. It gets the damage bonus for every rune you have out, so the first Chip hits the hardest and the bonus drops with each one",
-  chipNew: 'You can also Chip your newest rune by lifting your hand instead. Use it when you need what that rune does right away. Your newest rune adds the most to your attacks, so Chip the oldest one when you can',
-  shatter: `Push your hand for Shatter, which sets off all of your runes at once. The more you have, the harder each one hits: ${ENCH.CHAIN_MULT[1]}× with two runes, or ${ENCH.CHAIN_MULT[2]}× with three. If you have at least three and one is Thorn, it also knocks away the spell your opponent is preparing`,
+  chip: "Spark is how you set off your runes. Drop your hand for Chip, which sets off only your oldest rune. It gets a damage bonus for every rune you have out, so the first Chip hits the hardest",
+  chipNew: 'You can also Chip your newest rune by lifting your hand instead. Your newest rune adds the most to your attacks, so only do this when you need what it does right away',
+  shatter: `Push your hand for Shatter, which sets off all of your runes at once. Each one hits harder: ${ENCH.CHAIN_MULT[1]}× with two runes, or ${ENCH.CHAIN_MULT[2]}× with three. With at least three and a Thorn, it also knocks away your opponent's spell`,
 }
 
 /** How to draw each shape: count and orientation. */
@@ -126,21 +126,21 @@ const HINTS: Record<string, string> = {
 
 /** What the dummy does during a step (SpellPage sets it up). 'watch': passed; it stops while the last hit lands. */
 export type TryKind = 'parry' | 'two' | 'counter' | 'lob' | 'spell' | 'watch' | 'summon' | 'fresh' | 'cancel' | 'poison' | 'hit' | 'bomb' | 'drain' | 'refill'
-/** Dec 16, guided basics: `say` is what the wisp says over the step, `at` is what lights up on the HUD. */
+/** Dec 16, guided basics: `say` is what the step says first, `at` is what lights up on the HUD. */
 type Guide = { say?: string; at?: Spot; drain?: boolean } // drain: power and familiar life really go down on this step
 type Step = Guide &
   (
     | { kind: 'spell'; el: string; shape: string; title?: string; tip?: string; move?: 'Drop' | 'Lift' | 'Pull'; expect?: string } // move: thrown fast, slow, or pulled
     | { kind: 'counter'; title: string } // the dummy holds Fire: counter it with Water
     | { kind: 'hands' | 'parry' | 'power' | 'lob' | 'two'; title: string }
-    | { kind: 'talk'; title?: string; say: string } // the wisp only talks; it moves on by itself (or on a tap)
+    | { kind: 'talk'; title?: string; say: string } // only words; it moves on by itself (or on a tap)
   )
 interface Chapter {
   id: string
   name: string
   color: string
   steps: Step[]
-  guided?: boolean // Dec 16: run by the wisp, chained one class after another
+  guided?: boolean // Dec 16: chained one class after another
 }
 const ANGRY = 'angry'
 const talk = (say: string, at?: Spot, drain?: boolean): Step => ({ kind: 'talk', say, at, drain })
@@ -158,7 +158,7 @@ const ELEMENTALIST_BASICS: Chapter = {
   color: '#ff9f1c',
   guided: true,
   steps: [
-    said({ kind: 'hands', title: 'Show your hands' }, "Hi! In this game you cast spells with your hands. You make signs with your {sign} hand and draw with your {draw} hand, so hold both up where the camera can see them"),
+    said({ kind: 'hands', title: 'Show your hands' }, "Hi! You cast spells with your hands. You sign with your {sign} hand and draw with your {draw} hand"),
     talk("Good! When you're done reading, close both fists to move on to the next step. Try it now"),
     talk("That's the training dummy's health. In a real fight, bring it to zero to win", 'hp-foe'),
     talk('And this is yours. If it hits zero, you lose', 'hp-me'),
@@ -172,7 +172,7 @@ const ELEMENTALIST_BASICS: Chapter = {
     said({ kind: 'parry', title: 'Parry a spell' }, "Push both open hands at the camera while the ring is white. You don't have long, so watch closely"),
     talk('That was a parry, and it sends the spell back at your opponent'),
     // Said here because nothing on the fight screen spells it out: only the target's window lights up.
-    talk('When you fight two opponents, you aim with the hand you sign with. Push it on the left side of your camera to hit the one on the left, or on the right side to hit the one on the right. Next up is the Summoner'),
+    talk('Against two opponents, you aim with the hand you sign with. Push it on the left or right side of your camera to hit the one on that side. Next up is the Summoner'),
   ],
 }
 const SUMMONER_BASICS: Chapter = {
@@ -194,12 +194,12 @@ const SUMMONER_BASICS: Chapter = {
     said(spell('golem', SUMMON_SHAPE.golem, 'Call the Golem'), 'Call the Golem'),
     talk(ABOUT.links),
     talk(ABOUT.fairy),
-    said(spell('fairy', SUMMON_SHAPE.fairy, 'Call a third familiar'), `You can only have ${PACK_MAX} familiars out, so the Fairy will replace the one with a slash. To pick the other one, move your open hand up or down before you push`, 'power'),
+    said(spell('fairy', SUMMON_SHAPE.fairy, 'Call a third familiar'), `You can only have ${PACK_MAX} familiars out, so the Fairy replaces the one with a slash. Raise or lower your open hand to switch`, 'power'),
     talk(ABOUT.rally),
     said(spell(PACK, 'line', 'Pack: Rally'), 'Use Rally'),
     talk(ABOUT.intercept),
     said(spell(PACK, 'aegis', 'Pack: Intercept'), 'The dummy is throwing rocks at you now. Use Intercept to block one'),
-    talk('In a 2v2, Intercept can protect your teammate too. One side of your camera protects you and the other protects them, and the window that lights up shows who it will be. Next up is the Runesmith'),
+    talk('In a 2v2, Intercept can protect your teammate too. Each side of your camera is for one of you, and the window that lights up shows who. Next up is the Runesmith'),
   ],
 }
 const ENCHANTER_BASICS: Chapter = {
@@ -228,7 +228,7 @@ const ENCHANTER_BASICS: Chapter = {
   ],
 }
 const BASICS = ['elementalist-basics', 'summoner-basics', 'enchanter-basics']
-const WISP_COLOR = '#8fd3ff' // one guide for every class (Dec 16)
+const LESSON_COLOR = '#8fd3ff' // the same for every class (Dec 16)
 
 const ELEMENTALIST_NEW: Chapter = {
   id: 'elementalist',
@@ -664,7 +664,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
   const now: Now = (() => {
     switch (step.kind) {
       case 'talk':
-        return { text: '', pic: { hands: 'both' } } // unused: the wisp only talks
+        return { text: '', pic: { hands: 'both' } } // unused: a talk step has only words
       case 'spell': {
         if (step.el === PACK && !fight.familiars.player.length) return { ...casting('wolf', SUMMON_SHAPE.wolf), hint: 'Call a familiar first' }
         if (!isSummonerChapter || !isFamiliar(step.el) || step.shape === SUMMON_SHAPE[step.el]) return casting(step.el, step.shape)
@@ -756,11 +756,11 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
         {picking && <LessonsModal chapters={list} current={ch} onOpen={openChapter} onClose={closePick} />}
         {howTo && step.kind !== 'talk' && <HowToModal step={step} drawHand={drawHand} onClose={closeHowTo} onLessons={lessons} />}
         <SideButtons onHelp={step.kind === 'talk' ? undefined : openHowTo} onBook={unlocked ? openPick : undefined} />
-        <Wisp
+        <Lesson
           at={step.kind === 'talk' ? step.at : undefined}
           place={place}
           textKey={`${ch}:${i}|${passed ?? now.text}|${now.then ?? ''}|${miss?.text ?? ''}`}
-          color={WISP_COLOR}
+          color={LESSON_COLOR}
           key={ch}
           stepKey={`${ch}:${i}`}
           foot={passed ? null : (
@@ -789,7 +789,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
               </div>
             </div>
           )}
-        </Wisp>
+        </Lesson>
       </>
     )
 
