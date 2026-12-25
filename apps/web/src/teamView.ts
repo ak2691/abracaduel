@@ -56,7 +56,7 @@ export function viewMapped(v: CombatView, map: Record<Fid, Fid>, flip: boolean):
   }
   return {
     ...(out as unknown as CombatView),
-    fighters: v.fighters.map((f) => ({ ...f, id: id(f.id), team: team(f.team) })).sort((a, b) => (ORDER[a.id] ?? 99) - (ORDER[b.id] ?? 99)),
+    fighters: v.fighters.map((f, seat) => ({ ...f, id: id(f.id), team: team(f.team), seat })).sort((a, b) => (ORDER[a.id] ?? 99) - (ORDER[b.id] ?? 99)),
     aim,
     ...(v.covering && { covering }),
     familiars: Object.fromEntries(Object.entries(v.familiars).map(([x, pack]) => [id(x), pack.map((f) => (f.to ? { ...f, to: id(f.to) } : f))])),

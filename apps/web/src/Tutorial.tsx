@@ -169,7 +169,9 @@ const ELEMENTALIST_BASICS: Chapter = {
     ...(COMBOS_ON ? [spell('magma', 'volcano', 'Cast a combo')] : []),
     talk('When a spell is coming at you, a ring closes in on your window. It turns white just before the spell hits'),
     said({ kind: 'parry', title: 'Parry a spell' }, "Push both open hands at the camera while the ring is white. You don't have long, so watch closely"),
-    talk('That was a parry, and it sends the spell back at your opponent. Next up is the Summoner'),
+    talk('That was a parry, and it sends the spell back at your opponent'),
+    // Said here because nothing on the fight screen spells it out: only the target's window lights up.
+    talk('When you fight two opponents, you aim with the hand you sign with. Push it on the left side of your camera to hit the one on the left, or on the right side to hit the one on the right. Next up is the Summoner'),
   ],
 }
 const SUMMONER_BASICS: Chapter = {
@@ -196,7 +198,7 @@ const SUMMONER_BASICS: Chapter = {
     said(spell(PACK, 'line', 'Pack: Rally'), 'Use Rally'),
     talk(ABOUT.intercept),
     said(spell(PACK, 'aegis', 'Pack: Intercept'), 'The dummy is throwing rocks at you now. Use Intercept to block one'),
-    talk('Next up is the Runesmith'),
+    talk('In a 2v2, Intercept can protect your teammate too. One side of your camera protects you and the other protects them, and the window that lights up shows who it will be. Next up is the Runesmith'),
   ],
 }
 const ENCHANTER_BASICS: Chapter = {

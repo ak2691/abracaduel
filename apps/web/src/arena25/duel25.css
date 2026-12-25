@@ -149,6 +149,14 @@ html[data-theme] .duel.d25.duo.a1 > .duel-side:is(.you, .ally) > .side-hud { rig
   .duel.fx2d.d25.duo > .duel-side.ally > .cover-pack .power-bar > span.pchip { --chip: calc(clamp(38px, min(5.4vw, 11vh), 84px) / 1.65); }
 }
 .duel.fx2d.d25.duo.a1 .fx-warm { width: 39.5vw; height: 58vh; }
+/* You stand on the left when your lobby seat comes first (and in Training): the two windows and their creatures swap. */
+@media (orientation: landscape) {
+  .duel.fx2d.d25.duo.a1.left > .duel-side.you { left: 8.5%; right: 52%; }
+  .duel.fx2d.d25.duo.left > .duel-side.ally { left: 52%; }
+  .duel.d25.duo.left > .duel-side.you > .beside25 { left: auto; right: calc(100% + var(--eye) * 0.35); }
+  .duel.d25.duo.left > .duel-side.ally > .beside25 { left: calc(100% + var(--eye) * 0.35); right: auto; }
+  .duel.duo.a1.left > .setup-overlay, .duel.duo.a1.left .setup-overlay { left: 8.5%; right: 52%; }
+}
 .duel.duo.a1 .setup-overlay { inset: 39% 8.5% 3% 52%; } /* over your own window */
 
 @media (max-height: 500px) and (orientation: landscape) {
@@ -156,7 +164,7 @@ html[data-theme] .duel.d25.duo.a1 > .duel-side:is(.you, .ally) > .side-hud { rig
   .duel.fx2d.d25.duo > .duel-side.you, .duel.fx2d.d25.duo.a1 > .duel-side.you { top: 42%; height: 55%; }
   .duel.fx2d.d25.duo > .duel-side.ally { top: 42%; height: 55%; }
   html[data-theme] .duel.d25.duo.f2 > .duel-side.foe1 > .side-hud .status-icons { top: 20px; } /* below the corner buttons */
-  .duel.duo.a1 .setup-overlay { inset: 0 8.5% 0 52%; } /* taller than your window here */
+  .duel.duo.a1 .setup-overlay { top: 0; bottom: 0; } /* taller than your window here */
 }
 /* Upright phone: no room beside you, so your teammate stands in front of you, in the middle. */
 @media (orientation: portrait) {

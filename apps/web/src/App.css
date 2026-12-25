@@ -187,13 +187,11 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 @keyframes spark { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 /* OUT (or the reconnect countdown) written in the empty HP bar. */
 .hp-out { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--title, inherit); font-weight: normal; letter-spacing: 0.05em; font-size: 15px; color: #fffaf0; opacity: 0.75; white-space: nowrap; pointer-events: none; } /* the HP numbers' title font: no small letter-spaced caps (skills.md) */
-.aim-zones { position: absolute; inset: 0; display: grid; z-index: 1; pointer-events: none; transform: scaleX(-1); } /* the camera box is mirrored: turn the zones and their words back */
-.aim-zones > div { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 22%; border-right: 1px dashed color-mix(in srgb, var(--aim) 35%, transparent); }
+.aim-zones { position: absolute; inset: 0; display: grid; z-index: 1; pointer-events: none; transform: scaleX(-1); } /* the camera box is mirrored: turn the zones back */
+.aim-zones > div { border-right: 1px dashed color-mix(in srgb, var(--aim) 35%, transparent); }
 .aim-zones > div:last-child { border-right: none; }
-.aim-zones > div span { font-weight: 700; font-size: 15px; opacity: 0.55; text-shadow: 0 1px 4px var(--shadow); }
-/* The side you're aiming at lights up; its name stays the same size (Dec 12). */
+/* The side you're aiming at lights up. No names here: your target's own window lights up (Dec 24). */
 .aim-zones > div.on { background: color-mix(in srgb, var(--aim) 26%, transparent); box-shadow: inset 0 0 0 2px var(--aim); }
-.aim-zones > div.on span { opacity: 1; color: var(--aim); }
 
 .room-teams { display: flex; gap: 10px; flex-wrap: wrap; }
 .room-team { min-width: 210px; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: 12px; background: var(--sub-alt); border-top: 4px solid var(--you); }
@@ -923,8 +921,6 @@ html[data-point="power"] .duel-side.you > .power-dock .power-bar { outline: 3px 
 html[data-theme] .duel.team > .duel-side.ally { background: linear-gradient(#16302f, #11201f) !important; }
 /* Your readied spell is aimed at them: their window's edge lights up in its colour. */
 .duel:is(.team, .duo) > .duel-side.aimed::after { content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none; box-shadow: inset 0 0 0 3px var(--aim), inset 0 0 26px color-mix(in srgb, var(--aim) 45%, transparent); }
-.duel:is(.team, .duo) .aim-zones > div { align-items: center; padding: 0; } .duel:is(.team, .duo) .aim-zones > div span { font-size: 18px; }
-.duel:is(.team, .duo) .aim-zones > div span small { display: block; font-size: 14px; line-height: 1.3; white-space: nowrap; }
 .duel.team > .duel-side.down { filter: grayscale(1) brightness(.7); }
 html:root .duel.fx2d.team .power-dock { top: auto; right: auto; bottom: max(8px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); align-items: center; }
 html:root .duel.fx2d.team .power-dock .power-bar { flex-direction: row; }

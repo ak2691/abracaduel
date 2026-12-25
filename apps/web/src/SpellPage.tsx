@@ -525,16 +525,15 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     if (net) goOnline()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, on open (mode never changes: the page is keyed by it)
   // Aiming with the zone your signing hand is in. Two enemies: left zone the left one, right zone the right one.
-  // With a teammate, heals, buffs, Shroud and Intercept: your signing hand's own side is you, the other side your teammate.
+  // With a teammate, heals, buffs, Shroud and Intercept: the side you stand on is you, the other side your teammate.
   // (Read from a ref: the camera loop keeps the closure of an earlier render.)
-  const sidesRef = useRef<{ foes: Fid[]; allies: Fid[] }>({ foes: [], allies: [] })
+  const sidesRef = useRef<{ foes: Fid[]; allies: Fid[]; youLeft: boolean }>({ foes: [], allies: [], youLeft: true })
   const zoneTarget = (z: Zone, el: string | null, shape: string): Fid | null => {
     if (!el) return null
-    const { foes: fs, allies: al } = sidesRef.current
+    const { foes: fs, allies: al, youLeft } = sidesRef.current
     if ((el === 'A' && shape !== COUNTER) || shape === 'veil' || (el === PACK && shape === 'aegis')) {
       if (!al.length) return null // no teammate: on you
-      const own: Zone = drawHandRef.current === 'right' ? 'left' : 'right'
-      return z === own ? 'player' : al[0]
+      return (z === 'left') === youLeft ? 'player' : al[0]
     }
     if (fs.length < 2) return null
     return z === 'left' ? 'enemy' : 'enemy2'
@@ -1465,9 +1464,13 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   )
   const foes = isTeam ? fight.fighters.filter((f) => f.team === 'enemy').map((f) => f.id) : []
   const allies = isTeam ? fight.fighters.filter((f) => f.team === 'player' && f.id !== 'player').map((f) => f.id) : []
-  /** 2.5D team fights: who stands where (duel25.css). `a`: teammates, `f`: foes. */
-  const layout25 = deep && isTeam ? ` duo a${allies.length} f${foes.length}` : ''
-  sidesRef.current = { foes, allies }
+  // Left and right are the same for everyone: the lower lobby seat stands on the left, on your screen and on your
+  // opponents'. Without seats (Training) you're on the left.
+  const seatOf = (id: Fid) => fight.fighters.find((f) => f.id === id)?.seat ?? 0
+  const youLeft = !allies.length || seatOf('player') <= seatOf(allies[0])
+  /** 2.5D team fights: who stands where (duel25.css). `a`: teammates, `f`: foes, `left`: you stand left of your teammate. */
+  const layout25 = deep && isTeam ? ` duo a${allies.length} f${foes.length}${allies.length && youLeft ? ' left' : ''}` : ''
+  sidesRef.current = { foes, allies, youLeft }
   aimOnRef.current = foes.length >= 2 || allies.length > 0
   const nameOf = (id: Fid) => {
     const real = fight.names?.[id]
@@ -1485,7 +1488,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     if (!online2) return team.targetFor(el, shape)
     const alive = (id: Fid) => fight.hp[id] > 0
     if (el === 'A' && shape !== COUNTER) {
-      const zt = zoneTarget(aimZone, el, shape) // with a teammate: your side you, the other side them
+      const zt = zoneTarget(aimZone, el, shape) // with a teammate: the side you stand on is you, the other side them
       if (zt && alive(zt)) return zt
       const share = (id: Fid) => (fight.maxHp[id] === Infinity ? 1 : fight.hp[id] / fight.maxHp[id])
       return ['player', ...allies].filter(alive).sort((a, b) => share(a) - share(b))[0] ?? 'player'
@@ -1495,23 +1498,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     return foes.filter(alive).sort((a, b) => fight.hp[a] - fight.hp[b])[0] ?? null
   }
   const myTarget = isTeam && myR ? targetFor(myR.el, myR.shape) : null
-  // What each aim zone does right now (shown on your camera while a spell is ready).
-  const zoneLabel = (z: Zone) => {
-    if (!myR) return ''
-    const t = zoneTarget(z, myR.el, myR.shape)
-    const main = t ? nameOf(t) : nameOf(myTarget ?? 'player')
-    // Pack does two things from one drawing: a push attacks a foe, a pull protects you or your teammate.
-    const safe = myR.el === PACK && zoneTarget(z, PACK, 'aegis')
-    return safe ? (
-      <small>
-        Push: {main}
-        <br />
-        Pull: {nameOf(safe)}
-      </small>
-    ) : (
-      main
-    )
-  }
+  // Pack does two things from one drawing: a push attacks a foe, a pull protects you or your teammate. Both light up.
+  const mySafe = isTeam && myR?.el === PACK ? zoneTarget(aimZone, PACK, 'aegis') : null
   const signLeft = drawHand === 'right'
   /** A teammate's pack protecting `id` (Intercept). Their own pack moves out of its own row instead. */
   const coverOf = (id: Fid) => {
@@ -1523,9 +1511,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     isTeam && myR && fight.running && (zoneTarget('left', myR.el, myR.shape) !== null || (myR.el === PACK && allies.length > 0)) ? (
       <div className="aim-zones" style={{ '--aim': chargeInfo(myR.el).color, gridTemplateColumns: signLeft ? '1fr 2fr' : '2fr 1fr' } as React.CSSProperties}>
         {(['left', 'right'] as Zone[]).map((z) => (
-          <div key={z} className={z === aimZone ? 'on' : ''}>
-            <span>{zoneLabel(z)}</span>
-          </div>
+          <div key={z} className={z === aimZone ? 'on' : ''} />
         ))}
       </div>
     ) : null
@@ -1539,7 +1525,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     const s = rows / side.length
     return { '--r': side.indexOf(id) * s + 1, '--s': s, '--aim': myR ? chargeInfo(myR.el).color : undefined } as React.CSSProperties
   }
-  const paneClass = (id: Fid) => (isTeam ? `${fight.running && myTarget === id ? ' aimed' : ''}${fight.hp[id] <= 0 ? ' down' : ''}` : '')
+  const paneClass = (id: Fid) => (isTeam ? `${fight.running && (myTarget === id || mySafe === id) ? ' aimed' : ''}${fight.hp[id] <= 0 ? ' down' : ''}` : '')
   const result = fight.over ? (fight.over === 'player' ? 'Victory' : 'Defeat') : null
   // The result goes across the middle of the arena (it's about you, not the enemy's half).
   // Practice: the result shows for a moment, then you're back in the tower (it doesn't linger over the floors).

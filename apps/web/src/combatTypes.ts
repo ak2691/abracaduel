@@ -105,6 +105,7 @@ export interface FighterSpec {
   team: Side
   maxHp: number
   cls?: ClassId
+  seat?: number // online: their place in the lobby, the same number on everyone's screen. Lower stands further left.
 }
 
 export interface Note {
