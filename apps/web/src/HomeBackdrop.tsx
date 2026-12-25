@@ -20,7 +20,7 @@ const DIM = 'rgba(11, 10, 20, .4)' // the pages' words and tiles stand in front
 /** The arena you picked, or -1. */
 function saved() {
   try {
-    return ARENAS.findIndex((a) => a.name === localStorage.getItem(KEY))
+    return ARENAS.findIndex((a) => a === localStorage.getItem(KEY))
   } catch {
     return -1 // no storage
   }
@@ -49,9 +49,9 @@ export function HomeBackdrop() {
     let timer = 0
     let url = ''
     let size = ''
-    const paint = async () => {
+    const paint = () => {
       const c = ref.current
-      if (!c || !(await paintTo(c, pick, place, () => live))) return
+      if (!c || !paintTo(c, pick, place)) return
       // The same picture behind the Bots page, Match found and the results (--photo in their CSS; each dims it itself).
       c.toBlob(
         (b) => {
@@ -95,9 +95,7 @@ export function HomeBackdrop() {
 function Dot({ k, on, onPick }: { k: number; on: boolean; onPick: (k: number) => void }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    let live = true
-    if (ref.current) void paintTo(ref.current, k, (_, H) => ({ hz: H * 0.55, pt: false }), () => live)
-    return () => void (live = false)
+    if (ref.current) paintTo(ref.current, k, (_, H) => ({ hz: H * 0.55, pt: false }))
   }, [k])
   return (
     <button className={on ? 'on' : ''} style={{ '--p': LOOK[k][1] } as React.CSSProperties} aria-label={LOOK[k][0]} aria-pressed={on} onClick={() => onPick(k)}>
@@ -112,7 +110,7 @@ export function BackdropDots() {
   const choose = (k: number) => {
     setPick(k)
     try {
-      localStorage.setItem(KEY, ARENAS[k].name)
+      localStorage.setItem(KEY, ARENAS[k])
     } catch {
       /* not saved */
     }
@@ -121,7 +119,7 @@ export function BackdropDots() {
   return (
     <div className="bd-dots" role="group" aria-label="Background">
       {ARENAS.map((a, k) => (
-        <Dot key={a.name} k={k} on={k === pick} onPick={choose} />
+        <Dot key={a} k={k} on={k === pick} onPick={choose} />
       ))}
     </div>
   )

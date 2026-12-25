@@ -59,13 +59,6 @@ Outside assets used in the game. Thank you to all of them.
 - Number signs (`public/hands`): [Asl_alphabet_gallaudet.svg](https://commons.wikimedia.org/wiki/File:Asl_alphabet_gallaudet.svg)
   on Wikimedia Commons, by Ds13, vectorised by Marnanel. Public domain.
 
-**Background photos** (from [Unsplash](https://unsplash.com), Unsplash License)
-- Fire: [volcano eruption](https://unsplash.com/photos/m9dyZivCp2A) by Piermanuele Sberni
-- Ice: [snowy mountain range at dusk](https://unsplash.com/photos/-J7uagkHsCg) by Andri Aeschlimann
-- Water: [misty cliffs over the ocean](https://unsplash.com/photos/Ung6koUxq8k) by paws and prints
-- Earth: [red sandstone rocks](https://unsplash.com/photos/C8HVCiuu8c0) by Quilia
-- Lightning: [storm clouds with heavy rain](https://unsplash.com/photos/H9nT7mYrtlM) by Steve Gribble
-
 **Sound effects** (only the sounds that ship in `public/sfx`)
 - [Kenney](https://www.kenney.nl) (CC0): Digital Audio, Impact Sounds, Interface Sounds, RPG Audio and Sci-Fi Sounds packs.
 - [Sonniss](https://sonniss.com) Game Audio GDC Bundle 2024 (royalty-free): BluezoneCorp, David Dumais, Just Sound Effects (Water

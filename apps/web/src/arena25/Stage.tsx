@@ -13,14 +13,13 @@ import { layoutFor } from './layout'
 export const Backdrop25 = memo(function Backdrop25({ arena }: { arena: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    let live = true
     let timer = 0
     const paint = () => {
       const place = (W: number, H: number) => {
         const { portrait, horizon } = layoutFor(W, H)
         return { hz: horizon, pt: portrait }
       }
-      if (ref.current) void paintTo(ref.current, arena, place, () => live)
+      if (ref.current) paintTo(ref.current, arena, place)
     }
     const resized = () => {
       clearTimeout(timer)
@@ -29,7 +28,6 @@ export const Backdrop25 = memo(function Backdrop25({ arena }: { arena: number })
     paint()
     addEventListener('resize', resized)
     return () => {
-      live = false
       clearTimeout(timer)
       removeEventListener('resize', resized)
     }
