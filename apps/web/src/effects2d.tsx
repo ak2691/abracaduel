@@ -141,7 +141,7 @@ const byHand = (b: Bolt) => b.by === 'player' && b.kind === 'hit' && !b.reflecte
 /** 2.5D: you see the back of what flies away from your side and the face of what comes at you or your teammate. */
 const viewOf = (b: Pick<Bolt, 'from'>): View => (b.from === 'enemy' ? 'front' : 'away')
 /** 2.5D: how far away a window stands. */
-const depthOf = (el: Element) => (el.classList.contains('you') ? 1 : el.classList.contains('ally') ? MATE : FAR)
+const depthOf = (el: Element) => (el.classList.contains('you') ? 1 : el.classList.contains('ally') ? (innerHeight > innerWidth ? MATE : 1) : FAR)
 const ECHOES = [0, 1, 2, 3]
 
 function FlyingBolt({ b, team, deep, rune, nth = 0, caught }: { b: Bolt; team: boolean; deep?: boolean; rune?: string; nth?: number; caught?: Bolt }) {
