@@ -1225,8 +1225,61 @@ const Grounded = memo(function Grounded() {
   )
 })
 
-/** Ongoing effects on one half: silence greys it out, static crackles the edges, chill grows ice in the corners,
- *  soaked fills with water, grounded piles up rocks, burn flickers from below, regen pulses green, and a knock-off drops rubble (a Thorn Shatter's rips crystal up and out). */
+const FLAME = 'M0 100V4Q12 14 10 26Q24 18 22 4Q42 24 30 42Q28 48 38 46Q50 42 48 32Q66 56 42 70Q36 76 46 78Q58 76 60 66Q74 88 44 100Z'
+/** Burning: flames up both sides, clear of the spell buttons and of Soaked's water along the bottom. */
+const Burning = memo(function Burning() {
+  return (
+    <div className="st-burn">
+      {['l', 'r'].map((c) => (
+        <svg key={c} className={c} viewBox="0 0 80 100" preserveAspectRatio="none" aria-hidden="true">
+          <path className="outer" d={FLAME} />
+          <path className="inner" d={FLAME} transform="translate(0 40) scale(.55 .6)" />
+        </svg>
+      ))}
+    </div>
+  )
+})
+
+/** A jagged line all the way round a window: how far in from the edge (in %) each point sits, `n` points a side. */
+const rim = (n: number, deep: number[]) => {
+  const at = (i: number) => deep[i % deep.length]
+  const along = Array.from({ length: n - 1 }, (_, i) => ((i + 1) / n) * 100)
+  const corner = deep[0]
+  return [
+    [corner, corner], ...along.map((p, i) => [p, at(i + 1)]),
+    [100 - corner, corner], ...along.map((p, i) => [100 - at(i + 2), p]),
+    [100 - corner, 100 - corner], ...along.map((p, i) => [100 - p, 100 - at(i + 1)]),
+    [corner, 100 - corner], ...along.map((p, i) => [at(i + 2), 100 - p]),
+  ].map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')
+}
+
+const ICED = `M0 0H100V100H0ZM${rim(12, [3, 1.6, 4.4, 2, 5.2, 1.8, 3.6])}Z`
+/** Frozen: iced in all the way round, on top of the chill's ice in the corners. */
+const Frozen = memo(function Frozen() {
+  return (
+    <svg className="st-frozen" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <path d={ICED} fillRule="evenodd" />
+    </svg>
+  )
+})
+
+const SPARKS = [rim(9, [1.6, 3.4, 0.8, 2.8, 1]), rim(9, [1.6, 0.9, 3.2, 1.2, 3.6])]
+/** Static: lightning round the edge while it's on, its faint outline until the next pulse. */
+const StaticEdge = memo(function StaticEdge({ on }: { on: boolean }) {
+  return (
+    <div className={`st-static ${on ? 'on' : 'gap'}`}>
+      {(on ? SPARKS : SPARKS.slice(0, 1)).map((d) => (
+        <svg key={d} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path className="dark" d={`M${d}Z`} />
+          <path className="lit" d={`M${d}Z`} />
+        </svg>
+      ))}
+    </div>
+  )
+})
+
+/** Ongoing effects on one half: frozen ices the whole edge, static runs lightning round it, chill grows ice in the corners,
+ *  soaked fills with water, grounded piles up rocks, burn sends flames up the sides, regen pulses green, and a knock-off drops rubble (a Thorn Shatter's rips crystal up and out). */
 /** `deep` (2.5D): familiars travel to their place beside the window instead (arena25/Travel.tsx). */
 export function StatusFx({ side, view, deep = false }: { side: Fid; view: CombatView; deep?: boolean }) {
   const silenced = view.silenced[side]
@@ -1238,16 +1291,17 @@ export function StatusFx({ side, view, deep = false }: { side: Fid; view: Combat
     if (knocks > seenKnocks.current) setKnock({ id: knocks, torn })
     seenKnocks.current = knocks
   }, [knocks, torn])
-  // Stunned: a glowing edge only (your hand shows a ring, and their eyes go dizzy: Frame25).
+  // Can't act: your hand shows a ring, and their eyes go dizzy (Frame25). Only Frozen adds a picture here.
   const r = rng(side === 'player' ? 7 : 13)
   const st = view.static[side]
   return (
     <div className="status-fx">
       {/* Thorn's poison ticks too, but it has its own drip (ClassStatusFx), not fire. */}
-      {view.burning[side] && !(view.hex?.[side]?.blight ?? 0) && <div className="st-burn" />}
+      {view.burning[side] && !(view.hex?.[side]?.blight ?? 0) && <Burning />}
       {view.regen[side] && <div className="st-regen" />}
       {(view.soaked?.[side] ?? 0) > 0 && <Soaked />}
       {(view.grounded?.[side] ?? 0) > 0 && <Grounded />}
+      {silenced > 0 && <Frozen />}
       {view.chill[side] > 0 && <Ice key={view.chill[side]} pct={view.chill[side]} />}
       {view.shroud[side] > 0 && <div className="st-shroud" />}
       {view.fog[side] > 0 && <div className="st-steam" />}
@@ -1258,18 +1312,8 @@ export function StatusFx({ side, view, deep = false }: { side: Fid; view: Combat
           )}
         </div>
       )}
-      {st && (
-        <div className={`st-static ${st}`}>
-          {st === 'on' &&
-            Array.from({ length: 10 }, (_, i) => {
-              const edge = i % 4
-              const at = `${8 + r() * 84}%`
-              const pos: Vars = edge === 0 ? { top: 0, left: at } : edge === 1 ? { bottom: 0, left: at } : edge === 2 ? { left: 0, top: at } : { right: 0, top: at }
-              return <i key={i} style={{ ...pos, '--rot': `${r() * 360}deg`, '--d': `${r() * 150}ms` } as Vars} />
-            })}
-        </div>
-      )}
-      {silenced > 0 && <div className="st-silence" />}
+      {/* Storm has its own rain and bolts. */}
+      {st && !view.storm[side] && <StaticEdge on={st === 'on'} />}
       {knock && (
         <div key={knock.id} className={`st-knock${knock.torn ? ' torn' : ''}`} onAnimationEnd={(e) => e.target === e.currentTarget && setKnock(null)}>
           {Array.from({ length: 10 }, (_, i) => (

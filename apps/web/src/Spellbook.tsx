@@ -302,7 +302,7 @@ const STATUSES: Group[] = [
     name: 'Damage',
     cols: 2,
     cards: [
-      status('burn', 'Burning', 'Takes damage every 0.5 s.', [], ['The damage numbers show each tick', 'Several burns can run at once']),
+      status('burn', 'Burning', 'Takes damage every 0.5 s.', [], ['Flames climb the sides of your window', 'Several burns can run at once']),
       status('chill', 'Chilled', 'The next direct hit you take does more damage.', [['More damage', `Up to ${pct(THERMAL.chill)}`]], ['Ice grows in your corners. Bigger ice means more damage', 'Used up by that hit', 'A weaker chill never replaces a stronger one']),
     ],
   },
@@ -310,7 +310,7 @@ const STATUSES: Group[] = [
     name: 'Pulses',
     cols: 2,
     cards: [
-      status('static', 'Static', "Throwing while it's on fizzles your spell.", [], ['Switches on and off', 'Sparks jump around your edges while it is on']),
+      status('static', 'Static', "Throwing while it's on fizzles your spell.", [], ['Switches on and off', 'Lightning runs around your edges while it is on, and fades between pulses']),
       status('storm', 'Storm', 'Static that hurts.', [['Each pulse', `${STORM.pulse} damage`], ["Throwing while it's on", `Fizzles and costs ${STORM.zap}`]]),
     ],
   },
@@ -319,7 +319,7 @@ const STATUSES: Group[] = [
     cols: COUNTERS_ON ? 3 : 4,
     cards: [
       ...(COUNTERS_ON ? [status('silenced', 'Stunned', "Can't draw or charge. Charge lost. Ends when you're hit.", [['Lasts', `Up to ${s(COUNTER_SILENCE_MS)}`]])] : []),
-      status('silenced', 'Frozen', "Can't draw or charge.", [['Lasts', s(PRISON_SILENCE_MS)]]),
+      status('silenced', 'Frozen', "Can't draw or charge.", [['Lasts', s(PRISON_SILENCE_MS)]], ['Ice covers the whole edge of your window']),
       status('fizzled', 'Fizzled', "Can't throw. Charge lost.", [['Lasts', s(FIZZLE_LOCK_MS)], ['Comes from', 'A bad drawing or a late throw']]),
       status('dry', 'Out of power', "Can't throw. Charge lost.", [['Lasts', s(FIZZLE_LOCK_MS)], ['Comes from', 'Throwing a spell without the power for it']]),
       status('staggered', 'Staggered', "Can't throw or parry.", [['Lasts', s(PARRY_MISS_MS)], ['Comes from', 'A missed parry']]),
@@ -331,7 +331,7 @@ const STATUSES: Group[] = [
     cards: [
       status('grounded', 'Grounded', 'Your power stops coming back.', [], ['Rocks pile up in your bottom corners', 'A longer one replaces a shorter one']),
       status('soaked', 'Soaked', 'The next Lightning hit you take does more damage.', [['More damage', pct(SOAK.bonus)]], ['Water fills the bottom of your window', 'Used up by that hit']),
-      status('dust', 'Dusted', "The Summoner's next hit does more and heals them.", [], ['More sparkles around your edges mean more dust', 'Parry any of their attacks to clear it']),
+      status('dust', 'Dusted', "The Summoner's next hit does more and heals them.", [], ['More and bigger sparkles around your edges mean more dust', 'Parry any of their attacks to clear it']),
       status('fog', 'Fogged', `Your attacks miss until they would have done ${STEAM_SOAK} damage in all.`, [], ['Steam covers the edges of your window']),
       status('blight', 'Blighted', 'Poisoned, and your healing is cut.', [['Healing cut', pct(1 - ENCH.BLIGHT_HEAL)], ['Lasts', s(ENCH.BLIGHT_MS)]]),
       ...(MAGIC_ON ? [status('noHeal', 'No healing', "You can't heal, and an Aegis stores nothing.", [], ['A Heal clears it but heals nothing'])] : []),

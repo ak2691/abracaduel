@@ -565,8 +565,9 @@ const Dread = ({ kind, p, late }: { kind: 'doom' | 'bomb'; p: number; late: bool
   </div>
 )
 
-/** Fixed spots for fairy dust around the edges (x%, y%, size), so it looks scattered, not tiled. */
-const DUST_SPOTS = [[3, 12, 13], [84, 5, 12], [39, 97, 9], [97, 58, 13], [22, 3, 11], [3, 70, 9], [72, 96, 12], [96, 22, 9], [8, 4, 8], [14, 95, 12], [61, 4, 9], [93, 88, 9], [4, 40, 10], [47, 3, 7], [96, 40, 7]]
+/** Fixed spots for fairy dust around the edges (x%, y%, size), so it looks scattered, not tiled. Clear of the spell buttons. */
+const DUST_SPOTS = [[5, 14, 1.2], [94, 40, 1.1], [6, 76, 1], [78, 5, 1.1], [28, 5, 1], [94, 78, 1.2], [5, 45, 1], [94, 16, 1], [52, 4, 0.9], [10, 92, 1.1], [94, 59, 0.9], [5, 60, 0.9]]
+const DUST_COUNT = [0, 3, 7, 12] // sparkles for 1, 2 and 3 dust
 
 /** Thorn's poison, dripping from the top edge for as long as it lasts. */
 export const PoisonDrip = () => (
@@ -643,9 +644,12 @@ export function ClassStatusFx({ side, view }: { side: Fid; view: CombatView }) {
       )}
       {(hx?.purge ?? 0) > 0 && <div className="st-purge" />}
       {dust > 0 && (
-        <div className="st-dust">
-          {DUST_SPOTS.slice(0, Math.round((DUST_SPOTS.length * Math.min(dust, DUST_MAX)) / DUST_MAX)).map(([x, y, s], k) => (
-            <i key={k} style={{ left: `${x}%`, top: `${y}%`, '--s': `${s}px`, '--d': `${-(k % 5) * 0.35}s` } as Vars} />
+        // More dust: more sparkles, and bigger ones.
+        <div className="st-dust" style={{ '--k': 0.85 + 0.15 * Math.min(dust, DUST_MAX) } as Vars}>
+          {DUST_SPOTS.slice(0, DUST_COUNT[Math.min(dust, DUST_MAX)]).map(([x, y, s], k) => (
+            <svg key={k} viewBox="-2 -2 24 24" style={{ left: `${x}%`, top: `${y}%`, '--s': s, '--d': `${-(k % 5) * 0.35}s` } as Vars} aria-hidden="true">
+              <path d="M10 0L12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z" />
+            </svg>
           ))}
         </div>
       )}
