@@ -44,7 +44,7 @@ import { Tutorial, type TryKind } from './Tutorial'
 import { GpuNotice } from './GpuNotice'
 import { Backdrop25, Fade25, FoeInk, Frame25 } from './arena25/Stage'
 import { ARENAS } from './arena25/arenas'
-import type { Look } from './arena25/Card'
+import { ELEMENT_LOOK, type Look } from './arena25/faces'
 import './arena25/duel25.css'
 import { FIGHT_KEY } from './gpu'
 
@@ -1334,7 +1334,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     }
   }, [hand, camOn, camPaused, camTry])
 
-  // Each match is fought in one of the five arenas; online the server picks, so both players see the same one.
+  // Each match is fought in one of the arenas; online the server picks, so both players see the same one.
   const [ownArena, setOwnArena] = useState(() => Math.floor(Math.random() * ARENAS.length))
   useEffect(() => {
     if (waitCam) setOwnArena((n) => (n + 1 + Math.floor(Math.random() * (ARENAS.length - 1))) % ARENAS.length)
@@ -1424,6 +1424,12 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const foePull = (id: Fid) => {
     const c = isTeam ? (fight as TeamSnapshot).casts?.[id] : fight.enemyCast
     return c?.pull !== undefined ? { pull: c.pull, color: c.color } : null
+  }
+  /** What an Elementalist is casting, for their eyes: one letter, two for a combo, or none (also when it's hidden). */
+  const elOf = (id: Fid) => {
+    if (clsOf(id) !== 'elementalist') return ''
+    const { el, mix } = chargeOf(id)
+    return (el && el in ELEMENT_LOOK ? [el] : (el && COMBO_MIX[el]) || mix).filter((x) => x in ELEMENT_LOOK).join('')
   }
   /** The colours of foes' spells still flying at `fid` (TargetRim), as one stable string. */
   const incoming = (fid: string) => [...new Set(fight.bolts.filter((b) => b.to === fid && b.kind === 'hit' && !b.landed && !b.parried && teamOf(b.by) !== teamOf(fid)).map((b) => b.color))].join(',')
@@ -1702,7 +1708,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         {deep && !covered && <Backdrop25 arena={net ? (lobby?.arena ?? 0) : ownArena} />}
         {inFight && !deep && !covered && <Arena2D arena={arena} />}
         <div className={`duel-side you${paneClass('player')}`} ref={youRef} data-fid="player" style={paneStyle('player')}>
-          {deep && <Frame25 cls={clsOf('player')} hp={share('player')} casting={!!fight.ready.player} look={lookOf('player')} />}
+          {deep && <Frame25 cls={clsOf('player')} hp={share('player')} casting={!!fight.ready.player} look={lookOf('player')} el={elOf('player')} />}
           {deep && <Fade25 out={share('player') <= 0} />}
           {deep && fxOn && beside('player')}
           {/* Spells, impacts and status glows: effects2d.tsx and classFx2d.tsx. */}
@@ -1741,7 +1747,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           const friend = allies.includes(id)
           return (
             <div key={id} className={`duel-side ${friend ? 'ally' : 'opp'}${deep && isTeam && !friend ? ` foe${foes.indexOf(id) + 1}` : ''}${paneClass(id)}`} ref={id === 'enemy' ? oppRef : undefined} data-fid={id} style={paneStyle(id)}>
-              {deep && <Frame25 foe cls={clsOf(id)} hp={share(id)} casting={!!(isTeam ? tf.casts?.[id] : fight.enemyCast)} look={lookOf(id)} />}
+              {deep && <Frame25 foe cls={clsOf(id)} hp={share(id)} casting={!!(isTeam ? tf.casts?.[id] : fight.enemyCast)} look={lookOf(id)} el={elOf(id)} />}
               {deep && !covered && <FoeInk arena={arena} id={id} />}
               {deep && <Fade25 out={share(id) <= 0} />}
               {deep && fxOn && beside(id)}

@@ -375,7 +375,7 @@ function canStart(room: Room) {
   return a >= 1 && b >= 1 && a <= TEAM_MAX && b <= TEAM_MAX && room.seats.every((s) => s.ws && s.ready)
 }
 
-const ARENAS = 5 // apps/web/src/arena25/arenas.ts
+const ARENAS = 6 // apps/web/src/arena25/arenas.ts
 function startCountdown(room: Room) {
   room.phase = 'countdown'
   room.arena = Math.floor(Math.random() * ARENAS)

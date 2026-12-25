@@ -10,16 +10,13 @@
 
 /* The frame sits behind the picture; the eyes sit on its top corners. */
 .frame25 { position: absolute; inset: 0; pointer-events: none; }
-.frame25.cls-elementalist { --cls-dark: #8a3a1c; }
-.frame25.cls-summoner { --cls-dark: #463a94; }
-.frame25.cls-enchanter { --cls-dark: #4d545c; } /* stone, with teal at the top: never mistaken for a team's green */
-.frame25 .card25-frame { position: absolute; inset: calc(var(--eye) * -0.15); border-radius: calc(var(--eye) * 0.24); background: linear-gradient(var(--cls), var(--cls-dark)); box-shadow: 0 calc(var(--eye) * 0.16) calc(var(--eye) * 0.5) #000b; }
+.frame25 .card25-frame { position: absolute; inset: calc(var(--eye) * -0.15); border-radius: calc(var(--eye) * 0.24); background: var(--frame-fill, linear-gradient(var(--cls), var(--cls-dark))); box-shadow: 0 calc(var(--eye) * 0.16) calc(var(--eye) * 0.5) #000b; }
 /* Casting lights the frame up. The glow is always there and only fades in, so nothing is redrawn. */
 .frame25 .card25-frame::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 calc(var(--eye) * 0.55) var(--cls); opacity: 0; transition: opacity 160ms; }
 .frame25.mood-cast .card25-frame::after { opacity: 1; }
 .frame25 .card25-frame::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #4a4654; opacity: 0; transition: opacity 450ms ease-out; }
 .frame25.mood-out .card25-frame::before { opacity: 1; }
-.frame25 .eye { position: absolute; top: calc(var(--eye) * -0.62); width: var(--eye); height: var(--eye); overflow: visible; }
+.frame25 .eye { position: absolute; top: calc(var(--eye) * -0.84); width: var(--eye); height: var(--eye); overflow: visible; }
 .frame25 .eye.left { left: calc(var(--eye) * -0.42); }
 .frame25 .eye.right { right: calc(var(--eye) * -0.42); transform: scaleX(-1); }
 .frame25 .eye-ball { transition: transform 170ms ease-out; }
@@ -27,6 +24,14 @@
 .frame25 .eye-ball.look-down { transform: translateY(14px); }
 .frame25 .eye-lid { transform: translateY(-100px); animation: blink25 4.6s infinite; }
 .frame25.foe .eye-lid { animation-duration: 3.7s; }
+.frame25 .eye-lashes { transform-box: view-box; transform-origin: 50px 52px; }
+.frame25 .eye-lashes.blinks { animation: lash25 4.6s infinite; }
+.frame25.foe .eye-lashes.blinks { animation-duration: 3.7s; }
+@keyframes lash25 { 0%, 95%, 100% { transform: none; } 97%, 98% { transform: rotate(-38deg); } }
+/* A new element pops up on the eye. */
+.frame25 .eye-crest { transform-box: view-box; transform-origin: 50px 10px; animation: crest25 260ms cubic-bezier(.3, 1.7, .5, 1); }
+@keyframes crest25 { from { transform: scale(0.2); } }
+.mood-out .eye-back { filter: grayscale(1) brightness(0.62); }
 @keyframes blink25 { 0%, 95%, 100% { transform: translateY(-100px); } 97%, 98% { transform: none; } }
 
 /* Everything that belongs to the picture is cut to it. */
@@ -103,9 +108,12 @@ html[data-theme] .duel.d25 > .duel-side.you > .side-hud { right: auto; width: mi
 /* Upright phone: no room beside your window, so yours stand on its top edge, right of your health. */
 @media (orientation: portrait) {
   .duel.fx2d.d25 > .duel-side.you { left: 5%; right: 5%; top: 39%; height: 58%; --eye: clamp(34px, 11vw, 60px); }
-  .duel.fx2d.d25 > .duel-side.opp { left: 26%; top: 11.5%; width: 48%; height: 17.5%; --eye: clamp(24px, 7vw, 40px); }
-  html[data-theme] .duel.d25 > .duel-side.you > .side-hud { width: 38%; }
-  .duel.d25 > .duel-side.you > .beside25 { left: auto; right: calc(var(--eye) * 0.75); bottom: calc(100% + var(--eye) * 0.15); }
+  .duel.fx2d.d25 > .duel-side.opp { left: 27.5%; top: 11.5%; width: 45%; height: 17.5%; --eye: clamp(24px, 7vw, 40px); }
+  /* Your eyes stand further in, so their lashes aren't cut off by the edge of the screen. */
+  .duel-side.you > .frame25 .eye.left { left: calc(var(--eye) * -0.15); }
+  .duel-side.you > .frame25 .eye.right { right: calc(var(--eye) * -0.15); }
+  html[data-theme] .duel.d25 > .duel-side.you > .side-hud { left: calc(var(--eye) * 1.02); width: 38%; }
+  .duel.d25 > .duel-side.you > .beside25 { left: auto; right: calc(var(--eye) * 1.02); bottom: calc(100% + var(--eye) * 0.15); }
   .duel.d25 > .duel-side.you > .beside25 .power-bar { flex-direction: row; gap: 5px; }
   .duel.fx2d.d25 > .duel-side.you > .beside25 .power-bar > span.pchip { --chip: clamp(34px, 9.6vw, 60px); }
   .duel.d25 > .duel-side.you > .beside25 .sigil-chain { flex-direction: row; --rs: clamp(20px, 6.4vw, 40px); height: calc(var(--rs) * 1.42 + 2px); }
@@ -178,9 +186,9 @@ html[data-theme] .duel.d25.duo.a1 > .duel-side:is(.you, .ally) > .side-hud { rig
   .duel.fx2d.d25.duo.a1 > .duel-side.you { left: 5%; right: 5%; top: 55%; height: 43%; }
   /* Whose is whose: your creatures stand on your own top edge, left of your name and health. Only your teammate's stand
      beside your teammate's window, on the other side. */
-  html[data-theme] .duel.d25.duo.a1 > .duel-side.you > .side-hud { left: auto; right: calc(var(--eye) * 0.75); width: 36%; }
+  html[data-theme] .duel.d25.duo.a1 > .duel-side.you > .side-hud { left: auto; right: calc(var(--eye) * 1.02); width: 36%; }
   html[data-theme] .duel.d25.duo.a1 > .duel-side.ally > .side-hud { right: calc(var(--eye) * 0.75); width: auto; }
-  .duel.d25.duo.a1 > .duel-side.you > .beside25 { left: calc(var(--eye) * 0.95); right: auto; bottom: calc(100% + 5px); }
+  .duel.d25.duo.a1 > .duel-side.you > .beside25 { left: calc(var(--eye) * 1.12); right: auto; bottom: calc(100% + 5px); }
   .duel.fx2d.d25.duo.a1 > .duel-side.you > .beside25 .power-bar > span.pchip { --chip: clamp(24px, min(9.6vw, 4.3vh), 52px); }
   .duel.d25.duo.a1 > .duel-side.you > .beside25 .sigil-chain { --rs: clamp(14px, min(5.6vw, 2.7vh), 34px); }
   .duel.d25.duo > .duel-side.opp > .beside25, .duel.d25.duo.f2 > .duel-side.foe1 > .beside25 { left: 50%; right: auto; bottom: auto; top: calc(100% + var(--eye) * 0.3); transform: translateX(-50%); }
@@ -198,4 +206,6 @@ html[data-theme] .duel.d25.duo.a1 > .duel-side:is(.you, .ally) > .side-hud { rig
   .duel.duo.a1 .setup-overlay { inset: 55% 5% 2%; }
   .duel.duo .corner-btns { max-width: none; flex-wrap: nowrap; } /* one row: the first foe's name is right below */
 }
-@media (prefers-reduced-motion: reduce) { .duel.fx2d.d25 > .duel-side.opp, .frame25 .eye-lid { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .duel.fx2d.d25 > .duel-side.opp, .frame25 .eye-lid, .frame25 .eye-lashes.blinks, .frame25 .eye-crest { animation: none; } }
+/* The Runesmith's frame is laid in blocks. */
+.frame25.cls-enchanter .card25-frame { --frame-fill: repeating-linear-gradient(90deg, transparent 0 46px, #0007 46px 49px), repeating-linear-gradient(0deg, transparent 0 46px, #0007 46px 49px), linear-gradient(var(--cls), var(--cls-dark)); }

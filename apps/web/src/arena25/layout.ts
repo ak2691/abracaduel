@@ -7,7 +7,7 @@ export type Layout = { W: number; H: number; portrait: boolean; u: number; you: 
 export function layoutFor(W: number, H: number): Layout {
   const portrait = H > W
   const you = portrait ? { x: W * 0.05, y: H * 0.39, w: W * 0.9, h: H * 0.58 } : { x: W * 0.11, y: H * 0.36, w: W * 0.78, h: H * 0.61 }
-  const foe = portrait ? { x: W * 0.26, y: H * 0.115, w: W * 0.48, h: H * 0.175 } : { x: W * 0.395, y: H * 0.1, w: W * 0.21, h: H * 0.19 }
+  const foe = portrait ? { x: W * 0.275, y: H * 0.115, w: W * 0.45, h: H * 0.175 } : { x: W * 0.395, y: H * 0.1, w: W * 0.21, h: H * 0.19 }
   const u = portrait ? W / 430 : Math.max(0.6, Math.min(W / 1600, H / 900))
   return { W, H, portrait, u, you, foe, horizon: foe.y + foe.h * 0.75 }
 }

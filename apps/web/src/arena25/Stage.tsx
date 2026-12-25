@@ -1,11 +1,13 @@
 // The real 1v1 fight in 2.5D: the arena behind it, each window's frame and eyes, and their drawing inside their window.
 // Everything here is memoized on plain values, so the page's 25 ms redraw passes it by.
-import { memo, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import { CLASS_META, type ClassId } from '../classes'
+import { memo, useEffect, useRef, useState, type RefObject } from 'react'
+import type { ClassId } from '../classes'
 import type { Arena } from '../battle'
 import { drawCast } from '../arena2d'
-import { Eye, type Look, type Mood } from './Card'
+import { Eye } from './Eye'
+import { frameStyle, type Look, type Mood } from './faces'
 import { ARENAS } from './arenas'
+import { paintArena } from './paintArena'
 import { layoutFor } from './layout'
 
 /** Painted once onto one canvas, so it costs the same as a still picture. */
@@ -13,64 +15,36 @@ export const Backdrop25 = memo(function Backdrop25({ arena }: { arena: number })
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     let live = true
-    const a = ARENAS[arena % ARENAS.length]
-    const img = new Image()
+    let timer = 0
+    const { name, photo } = ARENAS[arena % ARENAS.length]
+    const img = photo ? new Image() : undefined
     const paint = () => {
       const c = ref.current
       const ctx = c?.getContext('2d')
-      if (!live || !c || !ctx || !img.width) return
+      if (!live || !c || !ctx || (img && !img.width)) return
       const W = c.clientWidth
       const H = c.clientHeight
       if (!W || !H) return
-      const { portrait, horizon: hz } = layoutFor(W, H)
+      const { portrait, horizon } = layoutFor(W, H)
       const k = Math.min(1.5, devicePixelRatio)
       c.width = Math.round(W * k)
       c.height = Math.round(H * k)
       ctx.setTransform(k, 0, 0, k, 0, 0)
-      const s = Math.max(W / img.width, hz / (img.height * a.at))
-      ctx.drawImage(img, (W - img.width * s) / 2, hz - img.height * s * a.at, img.width * s, img.height * s)
-      ctx.fillStyle = `rgba(12, 10, 20, ${a.dim})`
-      ctx.fillRect(0, 0, W, hz)
-      const floor = ctx.createLinearGradient(0, hz, 0, H)
-      a.floor.forEach((color, i) => floor.addColorStop([0, 0.35, 1][i], color))
-      ctx.fillStyle = floor
-      ctx.fillRect(0, hz, W, H - hz)
-      ctx.strokeStyle = a.line
-      ctx.globalAlpha = 0.24
-      ctx.beginPath()
-      for (let i = -14; i <= 14; i++) {
-        ctx.moveTo(W / 2 + i * W * 0.022, hz)
-        ctx.lineTo(W / 2 + i * W * 0.2, H)
-      }
-      for (let i = 0; i < 11; i++) {
-        const y = hz + (H - hz) * (i / 10) ** 2.3
-        ctx.moveTo(0, y)
-        ctx.lineTo(W, y)
-      }
-      ctx.stroke()
-      ctx.globalAlpha = 1
-      // Pillars: nearer ones are bigger, which is most of what sells the distance.
-      const [dark, lit, cap] = a.stone
-      for (const [px, near] of portrait ? [[0.05, 0.3]] : [[0.23, 0.22], [0.15, 0.44], [0.035, 0.86]])
-        for (const x of [px * W, (1 - px) * W]) {
-          const w = W * (portrait ? 0.13 : 0.085) * near + 5
-          const bottom = hz + (H - hz) * near * 0.72
-          const top = bottom - H * (portrait ? 0.5 : 0.95) * near - 24
-          ctx.fillStyle = dark
-          ctx.fillRect(x - w / 2, top, w, bottom - top)
-          ctx.fillStyle = lit
-          ctx.fillRect(x < W / 2 ? x + w * 0.28 : x - w * 0.5, top, w * 0.22, bottom - top)
-          ctx.fillStyle = cap
-          ctx.fillRect(x - w * 0.66, bottom - w * 0.24, w * 1.32, w * 0.24)
-          ctx.fillRect(x - w * 0.66, top, w * 1.32, w * 0.24)
-        }
+      paintArena(name, ctx, { W, H, hz: horizon, pt: portrait, img })
     }
-    img.onload = paint
-    img.src = `/backdrops/${a.name}.jpg`
-    addEventListener('resize', paint)
+    const resized = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(paint, 120)
+    }
+    if (img) {
+      img.src = `/backdrops/${photo}.jpg`
+      img.decode().then(paint, () => {}) // unpacked off to the side, so the page doesn't stall
+    } else paint()
+    addEventListener('resize', resized)
     return () => {
       live = false
-      removeEventListener('resize', paint)
+      clearTimeout(timer)
+      removeEventListener('resize', resized)
     }
   }, [arena])
   return <canvas className="stage25" ref={ref} aria-hidden="true" />
@@ -81,8 +55,9 @@ const LOW = 0.25
 const JOLT = 0.04 // share of health lost at once that counts as a real hit (a burn's ticks don't)
 
 /** The frame round a window and the eyes on it. `hp`: share of health left. `casting`: a spell is ready in the hand.
+ *  `el`: what an Elementalist is casting, two letters for a combo (one per eye), or empty.
  *  Goes first inside the window: it also throws the window about when a hit lands. */
-export const Frame25 = memo(function Frame25({ cls, foe, hp, casting, look }: { cls: ClassId; foe?: boolean; hp: number; casting: boolean; look: Look }) {
+export const Frame25 = memo(function Frame25({ cls, foe, hp, casting, look, el = '' }: { cls: ClassId; foe?: boolean; hp: number; casting: boolean; look: Look; el?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const was = useRef(hp)
   const [hurt, setHurt] = useState(0) // counts hits; 0 = not hurt
@@ -111,10 +86,10 @@ export const Frame25 = memo(function Frame25({ cls, foe, hp, casting, look }: { 
   }, [hurt])
   const mood: Mood = hp <= 0 ? 'out' : hurt ? 'hurt' : casting ? 'cast' : hp <= LOW ? 'low' : 'calm'
   return (
-    <div ref={ref} className={`frame25 cls-${cls} mood-${mood}${foe ? ' foe' : ''}`} style={{ '--cls': cls === 'enchanter' ? '#5fc4bd' : CLASS_META[cls].color } as CSSProperties} aria-hidden="true">
+    <div ref={ref} className={`frame25 cls-${cls} mood-${mood}${foe ? ' foe' : ''}`} style={frameStyle(cls, el)} aria-hidden="true">
       <div className="card25-frame" />
-      <Eye cls={cls} mood={mood} look={look} />
-      <Eye cls={cls} mood={mood} look={look} right />
+      <Eye cls={cls} mood={mood} look={look} el={el[0]} />
+      <Eye cls={cls} mood={mood} look={look} el={el[1] ?? el[0]} right />
     </div>
   )
 })
