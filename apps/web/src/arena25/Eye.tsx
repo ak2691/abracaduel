@@ -2,8 +2,7 @@
 // big shiny pupils, eyebrows that do the acting, and a face per class (Elementalist wide-eyed, Summoner a sleepy diva,
 // Runesmith a grump with one brow up).
 import { memo, useId, type ReactNode } from 'react'
-import { ENCHANTER_SHAPE, type ClassId, type EnchanterId } from '../classes'
-import { SHAPE_PATHS } from '../shapePaths'
+import type { ClassId, EnchanterId } from '../classes'
 import { CAST_LOOK, FACE, type Mood } from './faces'
 
 const SHAPE: Record<ClassId, string> = {
@@ -24,7 +23,7 @@ const BROW_POSE: Record<Mood, string> = { calm: '', cast: 'translate(0 8) rotate
 const COCKED = 'translate(0 -7) rotate(-9 50 6)'
 
 /** The eyebrows turn into the element being cast, or the familiar being called: [shape, lighter parts]. A Runesmith's
- *  keep their shape; the stone over the eye shows the rune. */
+ *  keep their shape; the stone over the eye turns into what the rune is. */
 const CAST_BROW: Record<string, [string, string]> = {
   F: ['M-2 14C-8 0 4-8 4-22 16-14 18-6 20 0 22-16 34-20 36-38 50-26 50-12 52-4 58-16 68-16 70-34 86-20 84-6 84 0 90-6 94-8 98-18 108-4 104 12 94 14 60 2 30 6 8 22 2 22-1 18-2 14Z', 'M34 0C29-9 38-14 39-24 48-14 46-6 45-1ZM67-1C64-9 72-12 73-21 81-11 79-4 77 1Z'],
   I: ['M-2 18L-4-8 10 4 16-26 30-2 44-40 56-6 74-32 80-2 98-18 104 10 92 14 60 2 30 6 8 22Z', 'M39-4L44-29 50-5ZM69-3L73-22 77-1ZM13 6L16-15 22 4Z'],
@@ -82,29 +81,80 @@ const IRIS: Record<ClassId, ReactNode> = {
   ),
 }
 
-/** The stone over the Runesmith's eye, carved with three of the real runes: Thorn, Bulwark and Ember. While casting, it
- *  shows just the rune being cast, lit in its colour. */
+/** What stands on the Runesmith's stone while casting: a picture of what the rune is, never its symbol. */
+const CRESTS: Record<EnchanterId, (c: { main: string; light: string; dark: string }) => ReactNode> = {
+  // Thorn: big curved thorns growing out of a twisted vine.
+  blight: (c) => (
+    <>
+      <path d="M-6 0C-12-24-10-44-22-58 6-54 22-34 24-4ZM106 0C112-24 110-44 122-58 94-54 78-34 76-4ZM26-4C26-38 40-58 34-86 62-68 76-38 74-4Z" fill={c.main} stroke={c.dark} strokeWidth="6" />
+      <path d="M40-8C38-36 48-52 45-68 54-50 54-28 50-8ZM0-6C-4-24-4-36-9-46 2-38 8-24 10-8ZM100-6C104-24 104-36 109-46 98-38 92-24 90-8Z" fill={c.light} />
+      <path d="M-12 4C4-20 22-20 36-4S66 14 80-2 102-12 112 4" fill="none" stroke={c.dark} strokeWidth="24" />
+      <path d="M-12 4C4-20 22-20 36-4S66 14 80-2 102-12 112 4" fill="none" stroke="#3f9a45" strokeWidth="13" />
+    </>
+  ),
+  // Bulwark: a shield.
+  ward: (c) => (
+    <>
+      <path d="M50-80C66-68 88-64 106-64 110-26 92 4 50 24 8 4-10-26-6-64 12-64 34-68 50-80Z" fill={c.main} stroke={c.dark} strokeWidth="6" />
+      <path d="M50-64V8C18-8 6-28 8-50 24-51 38-55 50-64Z" fill={c.light} />
+      <circle cx="50" cy="-28" r="13" fill="#fff" stroke={c.dark} />
+    </>
+  ),
+  // Vein: it heals, so a whole heart, with bright veins running up from its point.
+  time: (c) => (
+    <>
+      <path d="M50 22C8-4-12-24-8-50-2-80 38-82 50-54 62-82 102-80 108-50 112-24 92-4 50 22Z" fill={c.main} stroke={c.dark} strokeWidth="6" />
+      <path d="M6-44C6-58 18-66 28-60" fill="none" stroke="#fff" strokeWidth="9" />
+      <path d="M50 12V-26M50-2C36-10 26-18 22-32M50-2C64-10 78-20 84-42M50-16C58-24 62-34 62-46" fill="none" stroke={c.light} strokeWidth="7" />
+    </>
+  ),
+  // Ember: a heap of hot coals, still burning.
+  fury: (c) => (
+    <>
+      <path d="M12-24C2-46 20-52 18-72 36-62 38-48 36-40 42-56 52-62 50-84 70-68 70-50 66-40 74-46 78-52 76-64 94-50 98-36 88-22Z" fill={c.main} stroke={c.dark} />
+      <path d="M36-24C30-40 46-44 50-60 62-46 66-36 60-24Z" fill={c.light} />
+      <path d="M-14 10L-10-14 10-26 32-16 34 10ZM68 10L70-16 92-26 112-12 114 10ZM24 10L28-18 50-32 74-18 78 10Z" fill="#33201f" stroke="#160b0b" />
+      <path d="M-2 2L8-12 20-6M40 2L48-18 62-10 58 2M82 2L90-14 102-6" fill="none" stroke={c.light} strokeWidth="7" />
+    </>
+  ),
+  // Echo: it strikes twice, so a crystal and its fading copies.
+  veil: (c) => (
+    <>
+      <path d="M-14 4L-17-28-3-50 11-28 8 4ZM92 4L89-28 103-50 117-28 114 4Z" fill={c.main} stroke={c.dark} opacity="0.5" />
+      <path d="M2 6L-2-38 18-64 38-38 34 6ZM66 6L62-38 82-64 102-38 98 6Z" fill={c.main} stroke={c.dark} opacity="0.8" />
+      <path d="M28 10L20-46 50-84 80-46 72 10Z" fill={c.main} stroke={c.dark} strokeWidth="6" />
+      <path d="M50-76L27-46 34 4H46Z" fill={c.light} />
+    </>
+  ),
+  // Spark: a burst that sets the other runes off.
+  verdict: (c) => (
+    <>
+      <path d="M50-86L59-52 86-72 77-42 116-40 84-22 106 4 70-4 50 20 30-4-6 4 16-22-16-40 23-42 14-72 41-52Z" fill={c.main} stroke={c.dark} strokeWidth="6" />
+      <path d="M50-62L56-38 80-32 58-24 50-2 42-24 20-32 44-38Z" fill="#fff6d8" />
+      <path d="M2-72l6 8M98-72l-6 8" stroke={c.light} strokeWidth="8" />
+    </>
+  ),
+}
+
+/** The stone over the Runesmith's eye, carved with three of the real runes: Thorn, Bulwark and Ember. While casting,
+ *  only its ledge is left, and what the rune is stands on it. */
 const RUNES = 'M4-5V-37M4-28L19-20 4-13M50-5V-37M36-33L50-20 64-33M95-37L79-21 95-5'
-const slab = (rune?: string) => (
-  <>
-    <path d="M-14 6L-10-46 12-60 86-62 112-48 114 6 94 18H6Z" fill="#8d949c" stroke="#22272c" />
-    <path d="M-4-43L16-54 84-56 105-45 86-42 18-41Z" fill="#c3c9ce" />
-    {rune ? (
+const slab = (rune?: string) =>
+  rune ? (
+    <>
+      <path d="M-14 6L-12-10 2-18H98L112-10 114 6 94 18H6Z" fill="#8d949c" stroke="#22272c" />
       <g key={rune} className="eye-crest">
-        <path d="M-6-41L10-52 86-54 103-42 106 2 90 11H9L-6 1Z" fill={CAST_LOOK[rune].dark} stroke={CAST_LOOK[rune].main} />
-        <g transform="translate(24 -48) scale(1.3)" fill="none">
-          <path d={SHAPE_PATHS[ENCHANTER_SHAPE[rune as EnchanterId]]} stroke={CAST_LOOK[rune].main} strokeWidth="9" />
-          <path d={SHAPE_PATHS[ENCHANTER_SHAPE[rune as EnchanterId]]} stroke="#fff" strokeWidth="4" />
-        </g>
+        {CRESTS[rune as EnchanterId](CAST_LOOK[rune])}
       </g>
-    ) : (
-      <>
-        <path d={RUNES} fill="none" stroke="#0f5a55" strokeWidth="10" />
-        <path d={RUNES} fill="none" stroke="#7ffbe8" strokeWidth="5" />
-      </>
-    )}
-  </>
-)
+    </>
+  ) : (
+    <>
+      <path d="M-14 6L-10-46 12-60 86-62 112-48 114 6 94 18H6Z" fill="#8d949c" stroke="#22272c" />
+      <path d="M-4-43L16-54 84-56 105-45 86-42 18-41Z" fill="#c3c9ce" />
+      <path d={RUNES} fill="none" stroke="#0f5a55" strokeWidth="10" />
+      <path d={RUNES} fill="none" stroke="#7ffbe8" strokeWidth="5" />
+    </>
+  )
 
 export const Eye = memo(function Eye({ cls, mood, el, right }: { cls: ClassId; mood: Mood; el?: string; right?: boolean }) {
   const clip = useId()
