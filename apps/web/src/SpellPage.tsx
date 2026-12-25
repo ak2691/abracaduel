@@ -91,6 +91,7 @@ const TWO_LOST_MS = 3000
 // Push to throw: a readied spell is thrown when the hand grows this much on screen within the window.
 const FLICK_GAP_MS = 700 // after a flick picks who leaves, the hand coming back doesn't pick again
 const PUSH_WINDOW_MS = 300
+const REAL_HIT = 8 // damage at once that shakes a window (a burn's ticks don't)
 const UI_TICK_MS = 25 // how often the fight is advanced and redrawn
 const PENCIL_FAST = 0.2 // drawing sound: this much fingertip travel per frame (palm units) is full volume
 // Parry (prototype, plans/parry.md): both hands push at once. The drawing hand must reach the same growth,
@@ -1459,6 +1460,11 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const deep = inFight
   const clsOf = (id: Fid): ClassId => fight.fighters.find((f) => f.id === id)?.cls ?? (id === 'player' ? cls : mode === 'practice' ? bot.cls : 'elementalist')
   const share = (id: Fid) => (fight.maxHp[id] === Infinity ? 1 : Math.max(0, fight.hp[id] / (fight.maxHp[id] || 1)))
+  /** The last real hit on `id`, as "id:damage" (Frame25). From the damage numbers, so a dummy that can't be hurt shows it too. */
+  const hitOf = (id: Fid) => {
+    const f = fight.floats.filter((x) => x.side === id && Number(x.text) <= -REAL_HIT).pop()
+    return f ? `${f.id}:${-Number(f.text)}` : ''
+  }
   const lookOf = (id: Fid): Look => (fight.bolts.some((b) => !b.landed && !b.parried && b.kind === 'hit') ? (teamOf(id) === 'player' ? 'up' : 'down') : 'ahead')
   const lastRune = (id: Fid) => {
     for (let i = fight.floats.length - 1; i >= 0; i--) {
@@ -1721,7 +1727,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         {deep && !covered && <Backdrop25 arena={net ? (lobby?.arena ?? 0) : ownArena} />}
         {inFight && !deep && !covered && <Arena2D arena={arena} />}
         <div className={`duel-side you${paneClass('player')}`} ref={youRef} data-fid="player" style={paneStyle('player')}>
-          {deep && <Frame25 cls={clsOf('player')} hp={share('player')} casting={!!fight.ready.player} look={lookOf('player')} el={elOf('player')} />}
+          {deep && <Frame25 cls={clsOf('player')} hp={share('player')} hit={hitOf('player')} casting={!!fight.ready.player} look={lookOf('player')} el={elOf('player')} />}
           {deep && <Fade25 out={share('player') <= 0} />}
           {deep && fxOn && beside('player')}
           {/* Spells, impacts and status glows: effects2d.tsx and classFx2d.tsx. */}
@@ -1759,7 +1765,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           const friend = allies.includes(id)
           return (
             <div key={id} className={`duel-side ${friend ? 'ally' : 'opp'}${deep && isTeam && !friend ? ` foe${foes.indexOf(id) + 1}` : ''}${paneClass(id)}`} ref={id === 'enemy' ? oppRef : undefined} data-fid={id} style={paneStyle(id)}>
-              {deep && <Frame25 foe cls={clsOf(id)} hp={share(id)} casting={!!(isTeam ? tf.casts?.[id] : fight.enemyCast)} look={lookOf(id)} el={elOf(id)} />}
+              {deep && <Frame25 foe cls={clsOf(id)} hp={share(id)} hit={hitOf(id)} casting={!!(isTeam ? tf.casts?.[id] : fight.enemyCast)} look={lookOf(id)} el={elOf(id)} />}
               {deep && !covered && <FoeInk arena={arena} id={id} />}
               {deep && <Fade25 out={share(id) <= 0} />}
               {deep && fxOn && beside(id)}

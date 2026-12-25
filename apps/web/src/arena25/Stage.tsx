@@ -38,34 +38,34 @@ export const Backdrop25 = memo(function Backdrop25({ arena }: { arena: number })
 
 const HURT_MS = 650
 const LOW = 0.25
-const JOLT = 0.04 // share of health lost at once that counts as a real hit (a burn's ticks don't)
 
-/** The frame round a window and the eyes on it. `hp`: share of health left. `casting`: a spell is ready in the hand.
+/** The frame round a window and the eyes on it. `hp`: share of health left. `hit`: the last
+ *  real hit as "id:damage". `casting`: a spell is ready in the hand.
  *  `el`: what an Elementalist is casting, two letters for a combo (one per eye), or empty.
  *  Goes first inside the window: it also throws the window about when a hit lands. */
-export const Frame25 = memo(function Frame25({ cls, foe, hp, casting, look, el = '' }: { cls: ClassId; foe?: boolean; hp: number; casting: boolean; look: Look; el?: string }) {
+export const Frame25 = memo(function Frame25({ cls, foe, hp, hit, casting, look, el = '' }: { cls: ClassId; foe?: boolean; hp: number; hit: string; casting: boolean; look: Look; el?: string }) {
   const ref = useRef<HTMLDivElement>(null)
-  const was = useRef(hp)
+  const last = useRef(0) // the hit already shown
   useBlink(ref)
   const [hurt, setHurt] = useState(0) // counts hits; 0 = not hurt
   useEffect(() => {
-    const lost = was.current - hp
-    was.current = hp
-    if (lost < JOLT || hp <= 0) return // the last hit doesn't throw the window: it stays where it is and greys out
+    const [id, damage] = hit.split(':').map(Number)
+    if (!hit || id <= last.current) return
+    last.current = id
+    if (hp <= 0) return // the last hit doesn't throw the window: it stays where it is and greys out
     setHurt((n) => n + 1)
-    // Your own window only jolts, so your drawing never swings away from your finger. Theirs is thrown back.
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // Your own window only jolts, so your drawing never swings away from your finger. Theirs is knocked back and rattles,
+    // more for a bigger hit.
+    const p = Math.min(1, Math.max(0.25, damage / 60))
+    const at = (k: number, back = 0) => ({ translate: `${(k * (3 + 5 * p)).toFixed(1)}% ${(-back * 8 * p).toFixed(1)}%`, rotate: `${(k * (1.5 + 3 * p)).toFixed(1)}deg`, scale: 1 - back * 0.18 * p })
     ref.current?.parentElement?.animate(
       foe
-        ? [
-            { translate: '0 0', rotate: '0deg', scale: 1, easing: 'cubic-bezier(.1,.8,.3,1)' },
-            { translate: '5% -7%', rotate: '5deg', scale: 0.82, offset: 0.18, easing: 'ease-in-out' },
-            { translate: '-1% 2%', rotate: '-2deg', scale: 1.03, offset: 0.62, easing: 'ease-in-out' },
-            { translate: '0 0', rotate: '0deg', scale: 1 },
-          ]
+        ? [at(0), { ...at(1, 1), offset: 0.12 }, { ...at(-0.8, 0.7), offset: 0.3 }, { ...at(0.5, 0.35), offset: 0.5 }, { ...at(-0.25), offset: 0.72 }, at(0)]
         : [{ translate: '0 0' }, { translate: '-3px 6px' }, { translate: '2px -2px' }, { translate: '0 0' }],
-      { duration: foe ? 720 : 260 },
+      { duration: foe ? 340 + 360 * p : 260, easing: 'ease-out' },
     )
-  }, [hp, foe])
+  }, [hit, hp, foe])
   useEffect(() => {
     if (!hurt) return
     const t = setTimeout(() => setHurt(0), HURT_MS)
