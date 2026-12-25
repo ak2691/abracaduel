@@ -658,7 +658,7 @@ export function ClassStatusFx({ side, view }: { side: Fid; view: CombatView }) {
 }
 
 /** The words the fight floats over you when you cast something on yourself. */
-const SELF_CAST = /^(Siphon!|Aegis!|Shield up!|Strengthened!|Blood Rage!|Hasten!|Shroud!|Purge)/
+const SELF_CAST = /^(Siphon!|Aegis!|Shield!|Strengthened!|Blood Rage!|Hasten!|Shroud!|Purge)/
 
 /** What you do to yourself, shown the moment it happens (read off the fight's own "+12" and "Aegis!" floats, so it can
  *  only show when it really applied). A self-cast closes a ring of its colour on the frame; a heal lifts green sparks up
@@ -670,7 +670,7 @@ export function SelfFx({ side, view, deep = false }: { side: Fid; view: CombatVi
         if (f.side !== side) return null
         const hp = /^\+(\d+)/.exec(f.text)
         if (hp) return <Heal key={f.id} id={f.id} amount={+hp[1]} leech={f.color === ENCHANTER_CHARGES.time.color} mine={side === 'player'} />
-        if (SELF_CAST.test(f.text)) return <i key={f.id} className="self-ring" style={{ color: f.text === 'Aegis!' ? '#ffd98a' : f.text === 'Shield up!' || f.text === 'Strengthened!' ? ENCHANTER_CHARGES.ward.color : f.color }} />
+        if (SELF_CAST.test(f.text)) return <i key={f.id} className="self-ring" style={{ color: f.text === 'Aegis!' ? '#ffd98a' : f.text === 'Shield!' || f.text === 'Strengthened!' ? ENCHANTER_CHARGES.ward.color : f.color }} />
         if (f.text === 'Doom popped!') return <i key={f.id} className="doom-snap" />
         const rune = !deep && runeCast(f.text) // 2.5D: the rune travels to the chain instead (arena25/Travel.tsx)
         if (rune) return <RuneCast key={f.id} {...rune} mine={side === 'player'} />

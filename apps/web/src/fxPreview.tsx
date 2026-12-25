@@ -35,7 +35,7 @@ const FRAMES: Record<string, [string, CombatView][]> = {
       [`Plant ${ENCHANTER_CHARGES[s].name}`, view({}, { floats: float(`${ENCHANTER_CHARGES[s].name} Rune`, tone(s), 910 + k) })],
       [`Fuse ${ENCHANTER_CHARGES[s].name}`, view({}, { floats: float(`Fused ${ENCHANTER_CHARGES[s].name}!`, tone(s), 920 + k) })],
     ]),
-    ['Shield Up', view({}, { aegisMs: { player: 4000 }, aegisStored: z })], ['Shield Up, charged', view({}, { aegisMs: { player: 4000 }, aegisStored: { player: 10 } })],
+    ['Shield', view({}, { aegisMs: { player: 4000 }, aegisStored: z })], ['Shield, charged', view({}, { aegisMs: { player: 4000 }, aegisStored: { player: 10 } })],
     ['Strengthen', view({}, { floats: float('Strengthened!', tone('ward'), 903) })],
     ['Thorn on them', view({ blight: 5000 })], ['Heart heals you', view({}, { floats: float('+12', tone('time'), 902) })],
   ],

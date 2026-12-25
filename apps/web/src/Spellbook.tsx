@@ -246,7 +246,7 @@ const ENCHANTER: Group[] = [
     { name: 'Fuse Echo', moves: PULL, does: 'Adds this rune to your newest one instead of planting it. It attacks just like planting does, and you keep all your runes. It adds HP, but it still counts as one rune, and it has half its usual effect when you set it off.', stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
   ]),
   rune('ward', [
-    { name: 'Shield Up', moves: PUSH, does: `Shields you and your runes until it has taken ${ENCH.AEGIS_BREAK} damage. At 4 pips, it stops the whole hit that breaks it, however big. With less power, part of that hit gets through.`, stats: [['Lasts', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} at full power`], ['Sends back', `Up to ${ENCH.AEGIS_MAX} if it doesn't break`]] },
+    { name: 'Shield', moves: PUSH, does: `Shields you and your runes until it has taken ${ENCH.AEGIS_BREAK} damage. At 4 pips, it stops the whole hit that breaks it, however big. With less power, part of that hit gets through.`, stats: [['Lasts', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} at full power`], ['Sends back', `Up to ${ENCH.AEGIS_MAX} if it doesn't break`]] },
     { name: 'Strengthen', moves: PULL, does: 'Doubles the HP of all your runes, makes your attacks and your runes do more damage, and lets you have a fourth rune. It lasts until your runes are gone.', stats: [['Rune HP', `${ENCH.FORTIFY_MULT}×`], ['Damage', `+${pct(ENCH.TEMPER_AMP - 1)}`], ['Max runes', `${ENCH.SIGIL_MAX_FORTIFY}`]] },
   ]),
   rune('verdict', [
@@ -281,7 +281,7 @@ const DEFENSE: Group[] = [
     cards: [
       { name: 'Elementalist', color: CLASS_META.elementalist.color, signs: ['F'], does: 'Defends with the parry alone, and every parry also deals the damage back. Frozen Prison, Earthquake and Thunderbolt stop their casts.' },
       { name: 'Summoner', color: CLASS_META.summoner.color, signs: ['golem'], does: "Familiars defend too. The Golem's stone softens the next hit, and Intercept has the pack block the next hit's effects.", stats: [['Golem stone', `-${STONE_BLOCK} damage`], ['Intercept', `Up to ${s(INTERCEPT_MS)}`]] },
-      { name: 'Runesmith', color: CLASS_META.enchanter.color, signs: ['ward'], does: 'Shield Up protects your HP and your Runes. Strengthen doubles the HP of your Runes, makes them hit harder and lets you have a fourth one.', stats: [['Shield Up', `${s(ENCH.AEGIS_MS)}, breaks at ${ENCH.AEGIS_BREAK}`], ['One big hit', 'Stopped at 4 pips']] },
+      { name: 'Runesmith', color: CLASS_META.enchanter.color, signs: ['ward'], does: 'Shield protects your HP and your Runes. Strengthen doubles the HP of your Runes, makes them hit harder and lets you have a fourth one.', stats: [['Shield', `${s(ENCH.AEGIS_MS)}, breaks at ${ENCH.AEGIS_BREAK}`], ['One big hit', 'Stopped at 4 pips']] },
     ],
   },
   {
@@ -342,7 +342,7 @@ const STATUSES: Group[] = [
     color: '#6be38a',
     cols: 4,
     cards: [
-      status('aegis', 'Shield Up', 'Soaks the hits you take, then fires them back.', [['Fires after', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} at full power`]], ['The plates in your corners glow brighter the more it holds'], true),
+      status('aegis', 'Shield', 'Soaks the hits you take, then fires them back.', [['Fires after', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} at full power`]], ['The plates in your corners glow brighter the more it holds'], true),
       ...(MAGIC_ON
         ? [
             status('regen', 'Regenerating', 'Heals you every 0.5 s.', [], ['The heal numbers show each tick', ...(COUNTERS_ON ? ['An Unholy counterspell ends it'] : [])], true),

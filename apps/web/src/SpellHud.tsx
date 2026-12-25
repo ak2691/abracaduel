@@ -260,7 +260,7 @@ export const SigilChain = memo(function SigilChain({ sigils, fortified, shielded
  *  for, never when to parry. Two at once show as two rings (`colors` is "a,b", stable so the tick doesn't redraw it). */
 export const TargetRim = memo(function TargetRim({ colors }: { colors: string }) {
   if (!colors) return null
-  // Dashed, with no glow: every status on the frame (Frozen, Shield Up, Chill, Static, Doom, Hex Bomb) is a solid line or a
+  // Dashed, with no glow: every status on the frame (Frozen, Shield, Chill, Static, Doom, Hex Bomb) is a solid line or a
   // glow, so a dashed edge only ever means "a spell is locked on to this row".
   return (
     <div className="target-rim" aria-hidden="true">

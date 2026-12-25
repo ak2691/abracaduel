@@ -5,7 +5,7 @@ import type { CombatView, Side } from './combat'
 import type { Bolt, Mark } from './combatTypes'
 import { HOLD_MS, SHATTER_STEP_MS } from './fxTiming'
 
-/** Signs with their own sound: Summoner familiars and Pack, Runesmith runes, Shield (ward) and Spark (verdict). */
+/** Signs with their own sound: Summoner familiars and Pack, Runesmith runes, Protect (ward) and Spark (verdict). */
 const OWN = ['wolf', 'dragon', 'golem', 'fairy', 'raven', 'pack', 'blight', 'time', 'fury', 'veil', 'ward', 'verdict'] as const
 const FAMS = ['wolf', 'dragon', 'golem', 'fairy', 'raven'] as const
 const RUNES = ['blight', 'time', 'fury', 'veil'] as const
@@ -51,7 +51,7 @@ const MARK_SOUND: Record<Exclude<Mark['kind'], 'recharge'>, Sfx> = { stone: 'gol
 const RUNE_OF: Record<string, (typeof RUNES)[number]> = { Thorn: 'blight', Heart: 'time', Ember: 'fury', Echo: 'veil' }
 function floatSound(text: string): Sfx | null {
   if (text === 'Rally!') return 'pack_rally'
-  if (text === 'Shield up!') return 'facet_up'
+  if (text === 'Shield!') return 'facet_up'
   if (text === 'Shield broke') return 'facet_broke'
   if (text === 'Strengthened!') return 'temper'
   if (text.startsWith('Fused ')) return 'rune_fuse'

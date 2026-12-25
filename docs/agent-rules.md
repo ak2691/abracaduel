@@ -58,7 +58,7 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 
 ## UI, text and pages
 
-- **Names say what the thing does** (Dec 25, owner). A new player should get a spell, mode or status from its name alone: Shield Up, not Facet; Poisoned, not Blighted. Use one name for a thing everywhere.
+- **Names say what the thing does** (Dec 25, owner). A new player should get a spell, mode or status from its name alone: Shield, not Facet; Poisoned, not Blighted. Use one name for a thing everywhere, and never near-identical names for two things (Shield and Shield Up was rejected).
 - **Power is said in pips, never percent** (Dec 22, owner). 1 pip is 25%, 4 is full. Costs and drains are whole or half pips; use `pips()` from `combat.ts`.
 - **No visible scrollbars** in the arena's panels, and they open centered in the arena (Dec 19).
 - **A readied spell shows as a circle of its color around the casting hand** (Dec 19). Nothing else marks it: no circle or label on the arena.

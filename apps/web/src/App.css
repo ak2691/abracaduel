@@ -978,7 +978,7 @@ html[data-theme] .duel.fx2d > .duel-side .hp-out { inset: 50% auto auto 50%; tra
 .sigil-node.newest { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--el) 85%, #fff)); }
 .sigil-crystal { width: 100%; height: 100%; overflow: visible; }
 .sigil-crack { fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
-/* Shield Up: a thin pale blue frame around the strip, so the runes read as covered too. */
+/* Shield: a thin pale blue frame around the strip, so the runes read as covered too. */
 .sigil-chain::before { content: ''; position: absolute; inset: -2px; border: 1.5px solid #9fe4ff; border-radius: 5px; background: rgba(99, 210, 255, 0.12); opacity: 0; transition: opacity 120ms; }
 .sigil-chain.shielded::before { opacity: 1; }
 .sigil-mult {

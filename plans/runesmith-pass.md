@@ -83,7 +83,7 @@ Parry reads: Detonate is big and slow, Snap-Pop small and fast — the size gap 
 
 Shown names (internal ids unchanged): Fury → **Ember**, Blight → **Thorn**, Siphon → **Vein**, Veil → **Echo**, Ward → **Bulwark** (Aegis → **Facet**, Fortify → **Temper**), Verdict → **Spark** (Detonate → **Shatter**, Snap-Pop → **Chip**). Sigil → **Rune** on screen.
 
-Renamed Dec 25, since the names didn't explain themselves: Bulwark → **Shield**, Facet → **Shield Up**, Temper → **Strengthen**, Vein → **Heart**. Also the Golem's Rampart → **Payback**, Blighted → **Poisoned**, Staggered → **Missed parry**. Older notes use the old names.
+Renamed Dec 25, since the names didn't explain themselves: Bulwark → **Protect**, Facet → **Shield**, Temper → **Strengthen**, Vein → **Heart**. Also the Golem's Rampart → **Payback**, Blighted → **Poisoned**, Staggered → **Missed parry**. Older notes use the old names.
 
 Drawings are runes in the Elder Futhark style (public domain): straight strokes, sharp corners, carved rather than painted. Counts are strict; wobble is fine.
 

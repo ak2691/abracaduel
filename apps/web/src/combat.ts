@@ -684,11 +684,11 @@ export class Combat {
     if (amount >= room) {
       // Too much: it breaks. This hit is spent on it, and nothing comes back.
       this.shield[side] = null
-      const nm = sh.leak ? 'Shield' : 'Aegis' // the Runesmith's shield (Shield Up)
+      const nm = sh.leak ? 'Shield' : 'Aegis' // the Runesmith's shield
       const col = sh.leak ? ENCHANTER_CHARGES.ward.color : ELEMENTS.A.color
       this.float(side, `${nm} broke`, col, now)
       this.note(side, `${nm} broke`, `took ${sh.brk}`, col, false, now)
-      return sh.leak ? Math.round((amount - room) * sh.leak.share) : 0 // Shield Up: a full-power one stops the whole hit, a weaker one lets some through
+      return sh.leak ? Math.round((amount - room) * sh.leak.share) : 0 // Shield: a full-power one stops the whole hit, a weaker one lets some through
     }
     sh.took += amount
     sh.stored = Math.min(sh.cap, sh.took)
@@ -1026,8 +1026,8 @@ export class Combat {
         const brk = Math.max(1, Math.round(ENCH.AEGIS_BREAK * castPower))
         const cap = Math.max(1, Math.round(ENCH.AEGIS_MAX * castPower))
         this.shield[side] = { cap, brk, took: 0, stored: 0, until: now + ENCH.AEGIS_MS, leak: { share: Math.max(0, 1 - castPower) } }
-        this.float(side, 'Shield up!', color, now)
-        this.note(side, 'Shield Up', `Blocks up to ${brk}`, color, true, now)
+        this.float(side, 'Shield!', color, now)
+        this.note(side, 'Shield', `Blocks up to ${brk}`, color, true, now)
       } else {
         this.fortified[side] = true
         const maxHp = ENCH.SIGIL_HP * 4

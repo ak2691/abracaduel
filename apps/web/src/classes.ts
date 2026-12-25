@@ -32,7 +32,7 @@ export const SUMMON_SIGN_DESC: Record<string, { name: string; img: string; cue: 
   pack: { name: 'V', img: '/hands/sign-v.png', cue: 'Index and middle fingers up in a V, the other two folded' },
   // Dec 21: Runesmith signs (ml/synth_enchanter_signs.py). Internal ids stay enchanter keys.
   blight: { name: 'Fangs', img: '/hands/sign-fangs.png', cue: 'Index and middle fingers hooked forward like fangs, thumb out to the side, ring and pinky curled' },
-  ward: { name: 'Shield', img: '/hands/sign-fist.png', cue: 'Closed fist facing the camera' },
+  ward: { name: 'Fist', img: '/hands/sign-fist.png', cue: 'Closed fist facing the camera' },
   time: { name: 'Drop', img: '/asl/F.png', cue: 'Thumb and index tips touching in a small ring, the other three fingers up' },
   fury: { name: 'Flame', img: '/asl/W.png', cue: 'Index, middle and ring fingers up together, thumb holding the pinky down' },
   veil: { name: 'Fork', img: '/hands/sign-v.png', cue: 'Index and middle fingers up and spread apart in a V' },
@@ -166,7 +166,7 @@ export const isSigilId = (el: string): el is SigilId => el === 'fury' || el === 
 
 export const ENCHANTER_CHARGES: Record<EnchanterId, SummonCharge> = {
   blight: { name: 'Thorn', color: '#7be06b', letter: 'B', reads: ['B'] },
-  ward: { name: 'Shield', color: '#63d2ff', letter: 'A', reads: ['A'] },
+  ward: { name: 'Protect', color: '#63d2ff', letter: 'A', reads: ['A'] },
   time: { name: 'Heart', color: '#ffd166', letter: 'O', reads: ['O'] }, // keeps internal id 'time' for ML sign/shape models
   fury: { name: 'Ember', color: '#ff5f6d', letter: 'F', reads: ['F'] },
   veil: { name: 'Echo', color: '#b58cff', letter: 'V', reads: ['V'] },
@@ -190,7 +190,7 @@ export const enchanterShapes = (el: string): string[] =>
 
 const ENCH_SPELL_NAME: Record<EnchanterId, string> = {
   blight: 'Thorn Rune',
-  ward: 'Shield Up',
+  ward: 'Shield',
   time: 'Heart Rune',
   fury: 'Ember Rune',
   veil: 'Echo Rune',
