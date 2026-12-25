@@ -4,7 +4,7 @@
 .rd-top { position: absolute; top: 0; left: 0; right: 0; z-index: 3; height: 56px; display: flex; align-items: center; padding-left: 18px;
   background: rgba(20, 21, 28, .94); border-bottom: 2px solid var(--line); font-family: var(--title); }
 .rd-logo { width: 48px; height: 38px; margin-right: 10px; }
-html[data-theme] .rd-top h1, .rd-top h1 { margin: 0; font: 500 30px var(--title); color: #c9c7d6; text-shadow: none; -webkit-text-stroke: 0; letter-spacing: 0; }
+html[data-theme] .rd-top .rd-name, .rd-top .rd-name { margin: 0; font: 500 30px var(--title); color: #c9c7d6; text-shadow: none; -webkit-text-stroke: 0; letter-spacing: 0; }
 .rd-crumb { margin-left: 14px; font-weight: 700; font-size: 26px; white-space: nowrap; }
 html[data-theme] .rd-top .rd-back, .rd-top .rd-back { all: unset; box-sizing: border-box; cursor: pointer; margin-left: auto; height: 100%; display: grid; place-items: center; padding: 0 22px;
   border-left: 2px solid var(--line); font: 500 20px var(--title); color: var(--ink2); transition: background 160ms; }
@@ -18,7 +18,7 @@ html[data-theme] .rd-btn:disabled { opacity: .45; cursor: default; }
 .rd-btn:focus-visible, .rd-back:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 @media (max-width: 640px) {
   .rd-top { padding-left: 12px; height: 52px; }
-  html[data-theme] .rd-top h1 { display: none; }
+  html[data-theme] .rd-top .rd-name { display: none; }
   .rd-crumb { margin-left: 0; }
 }
 
@@ -102,7 +102,7 @@ html[data-theme] .pb-add { width: 36px; height: 36px; border-radius: 8px; border
 html[data-theme] .pb-add:hover, html[data-theme] .pb-add[aria-expanded=true] { border-color: #ffe14d !important; color: #ffe14d; }
 html[data-theme] .pb-add.ping { border-color: #ffe14d !important; border-style: solid !important; color: #ffe14d; }
 html[data-theme] .pb-pop { position: absolute; top: calc(100% + 10px); right: 0; z-index: 40; width: 260px; padding: 16px; display: flex; flex-direction: column; gap: 8px; background: #1d1e24; border: 1px solid #444; border-radius: 12px; box-shadow: 0 12px 30px #0009; }
-html[data-theme] .pb-pop h3 { margin: 0; font-size: 18px; }
+html[data-theme] .pb-pop h2 { margin: 0; font-size: 18px; }
 html[data-theme] .pb-note { font-size: 14px; opacity: .65; }
 html[data-theme] .pb-code { font-size: 30px; letter-spacing: .25em; color: #ffe14d; text-align: center; padding: 4px 0; user-select: all; }
 html[data-theme] .pb-join { display: flex; gap: 8px; }

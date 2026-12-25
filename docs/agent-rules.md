@@ -99,7 +99,9 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 
 - The game is 2D only. three.js and the 3D arena were removed Dec 19, 2026; don't add a 3D library back. Power shows on your own chips. Never show other players' pools.
 - Performance comes first: cheap effects, reused geometry, a cost note on every proposal. Layouts must not assume exactly 2 per team.
-- No wizard characters or 3D-rendered rooms on any page (Dec 19). Bots, Match found, rooms and results use the player's background photo (`--photo`, set by `HomeBackdrop.tsx`) and sign portraits.
+- No wizard characters or 3D-rendered rooms on any page (Dec 19). Every page stands in front of one of the six arenas, dimmed (`HomeBackdrop.tsx`; the player picks it on Home, and `--photo` is the same picture for Bots, Match found and results).
+- **Class windows on pages** (Dec 24): a tile or card that stands for a class or a player is that class's window from the fight, with its frame and eyes (`arena25/Peek.tsx`, class `win25`): Play's tiles, bots, room cards, results, the camera card. The mood says the state (ready = casting, away = out, lost = tears, not open yet = asleep). Leave room so eyes never touch each other, a title or the screen edge. Lists and dense pages (Home's bands, the Spellbook, settings) stay plain.
+- **Keyboard and screen readers** (Dec 24): every page has one `h1` and its own tab title; opening a page or a menu moves focus into it, closing a menu puts it back (`useMenuFocus.ts`), and Esc closes any box. Never leave a button working behind another page. Tap targets at least 24 px, 40 where there's room.
 - Spell art is SVG and CSS in code (`effects2d.tsx`, `classFx2d.tsx`, `fx2d.css`).
 - Art style: big simple shapes, saturated colors, glow only on the magic. Spells sit halfway between painted and flat (Dec 21): a clean outline, with texture and shading only inside it (`FxFilters` in classFx2d.tsx). Never shred or blur an outline with noise; never leave a big flat fill. Compare with the Raven on /fx-preview.html.
 - A landing shows what the spell does to them (burning, poisoned, drained), not just the projectile breaking. It plays on the frame of their half (top, floor, sides, rim), never in the middle, where they're drawing; only small, brief marks (Bite, Swoop, crystal shards) may cross it. Same for lasting effects like Steam's fog. Never sweep in from one side: on an upright phone the halves are stacked (Dec 21).
@@ -109,9 +111,9 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 - Parry feedback stays dim: the caught spell's colour at the hands, never white, and the spell itself visibly turns. Super ki is at most 14 streaks.
 - A landing's freeze is picture only (100 ms at most). The fight, sounds and drawings never wait for it.
 
-### 2.5D test (branch `arena-2.5d` only, Dec 24)
+### The 2.5D fight (Dec 24)
 
-- Trying a 2.5D fight in 2D tech (no 3D library): `/arena25.html`, code in `apps/web/src/arena25/`. Not decided yet; keep it off main.
+- 2.5D in 2D tech (no 3D library): code in `apps/web/src/arena25/`. On branch `arena-2.5d` until the owner merges it.
 - **Your camera is the priority** (owner): it takes most of the screen, and everyone else's window may be smaller, in 2v2 too.
 - **Frames have a persona** (owner): an eye on each top corner, shaped by class, that watches, squeezes shut when hit, droops when nearly out and turns to X when knocked out. Your own window never sways, because you draw on it.
 - **The characters are cute and a bit silly, never serious** (owner, Dec 24): big shiny pupils and eyebrows (not eyelashes) that do the acting: angled in for a spell, worried when nearly out, and a face per class. Elementalist: all five elements, never just fire; the eyes, eyebrows and frame turn into what they're casting, one element per eye for a combo. Summoner: a hooded conjurer with sleepy lids and thin arched brows, never an animal. Runesmith: carved stone with one bushy brow up; the symbols are real runes the player draws (Thorn, Bulwark, Ember), never made-up ones. Code: `arena25/Eye.tsx`, `faces.ts`. At fight size an eye is 25 to 60 px, so keep shapes bold; eyebrows need a bright fill and an outline to show on every arena. Never let the screen's edge cut them.

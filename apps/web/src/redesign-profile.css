@@ -7,7 +7,7 @@ html[data-theme] .rd-page > :not(.rd-top) { animation: rd-in 180ms var(--ease) b
 .pf-note { margin: 0; font: 14px/1.4 Rubik, sans-serif; color: #a9a7b6; } .pf-err { color: #ff8f8f; }
 html[data-theme] .rd-page .sec { margin: 4px 0 0; font-weight: 700; font-size: 20px; color: #a9a7b6; }
 html[data-theme] .rd-page .box { padding: 12px 14px; background: rgba(19, 20, 27, .9); border-top: 2px solid #2c2d3a; box-shadow: none; }
-html[data-theme] .rd-page .box h3 { margin: 0 0 8px; font: 700 22px var(--title); color: #c9c7d6; }
+html[data-theme] .rd-page .box h2 { margin: 0 0 8px; font: 700 22px var(--title); color: #c9c7d6; }
 html[data-theme] .rd-page .box.danger { background: #1a1014; border-top-color: #5a2430; }
 html[data-theme] .rd-page .box.danger h3 { color: #e0566b; }
 html[data-theme] .rd-page .rd-btn.wide { width: 100%; margin-top: 8px; }

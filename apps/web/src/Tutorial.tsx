@@ -1,5 +1,6 @@
 // Tutorial (reworked Dec 12): you're in the arena from the start, casting for real. The dummy's window comes forward and says
 // the one thing to do right now (sign F, draw this, push) and moves on by itself when you've done it. The right chevron passes a step.
+import { useMenuFocus } from './useMenuFocus'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chevron } from './HomeCorner'
 import { Wisp, type Place, type Spot } from './Wisp'
@@ -799,6 +800,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
 type ChapterRow = { id: string; name: string; color: string; got: number; n: number; basics: boolean }
 const classOf = (chapterId: string) => CLASS_META[chapterId.split('-')[0] as ClassId]
 const LessonsModal = memo(function LessonsModal({ chapters, current, onOpen, onClose }: { chapters: ChapterRow[]; current: string; onOpen: (id: string) => void; onClose: () => void }) {
+  useMenuFocus('.gd-modal-box')
   const books = chapters.filter((c) => !c.basics)
   const basics = chapters.filter((c) => c.basics)
   return (
@@ -912,6 +914,7 @@ function HandBox({ pic, side }: { pic: HandPic; side: string }) {
 
 /** The "?" window: every stage of the step with both hands, top to bottom. Memoized (the fight redraws behind it). */
 const HowToModal = memo(function HowToModal({ step, drawHand, onClose, onLessons, onLeave }: { step: Step; drawHand: Hand; onClose: () => void; onLessons?: () => void; onLeave?: () => void }) {
+  useMenuFocus('.gd-modal-box')
   const stages = useMemo(() => stagesFor(step, drawHand), [step, drawHand])
   const sh = drawHand === 'right' ? 'Left' : 'Right'
   const dh = drawHand === 'right' ? 'Right' : 'Left'

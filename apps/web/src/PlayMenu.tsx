@@ -4,6 +4,8 @@ import { Motes } from './Motes'
 import { memo, useEffect, useRef, useState } from 'react'
 import type { OnlineArena, Queue } from './online'
 import { CLASS_IDS, type PartyInfo } from './protocol'
+import { Peek } from './arena25/Peek'
+import { windowOf } from './arena25/faces'
 import { CLASS_META } from './classes'
 import { loadOnlineClass } from './settings'
 import { dismissInvite, useFriends } from './friends'
@@ -63,6 +65,15 @@ export const PlayMenu = memo(function PlayMenu(props: {
     return () => clearInterval(id)
   }, [queue.state])
   const [view, setView] = useState<'modes' | PlayTab>(queue.state !== 'off' ? 'casual' : 'modes')
+  // Casual and Custom are pages of their own to a keyboard: it starts again at the top.
+  const shown = useRef(view)
+  useEffect(() => {
+    if (shown.current === view) return
+    shown.current = view
+    const main = document.querySelector<HTMLElement>('main')
+    if (main) main.tabIndex = -1
+    main?.focus({ preventScroll: true })
+  }, [view])
   const rec = useRecord()
   const duo = !!party && party.members.length > 1
   const follower = duo && !party.members.find((m) => m.you)?.leader
@@ -88,20 +99,23 @@ export const PlayMenu = memo(function PlayMenu(props: {
       <div className="p3-pg">
         {view === 'modes' && (
           <div className="p3-tiles three">
-            <button className="p3-tile" style={{ '--c': '#ff8a4a' } as React.CSSProperties} onClick={() => setView('casual')}>
+            <button className="p3-tile win25" style={{ '--c': '#ff8a4a', ...windowOf('elementalist') } as React.CSSProperties} onClick={() => setView('casual')}>
+              <Peek cls="elementalist" />
               <PlayArt kind="casual" />
               <h2>Casual</h2>
               <div className="what">Queue 1v1 or 2v2. No rating.</div>
               {recLine(rec?.casual ?? null)}
             </button>
-            <button className={`p3-tile ${RANKED_ON ? '' : 'off'}`} disabled={!RANKED_ON} style={{ '--c': '#ffe14d' } as React.CSSProperties} onClick={() => setView('ranked')}>
+            <button className={`p3-tile win25 ${RANKED_ON ? '' : 'off'}`} disabled={!RANKED_ON} style={{ '--c': '#ffe14d', ...windowOf('enchanter') } as React.CSSProperties} onClick={() => setView('ranked')}>
+              <Peek cls="enchanter" asleep={!RANKED_ON} />
               <PlayArt kind="ranked" />
               <h2>Ranked</h2>
               <div className="what">Climb the ranks.</div>
               {recLine(rec?.ranked ?? null)}
               {!RANKED_ON && <span className="pm-soon">Coming soon</span>}
             </button>
-            <button className="p3-tile" style={{ '--c': '#8fd8ff' } as React.CSSProperties} onClick={() => setView('custom')}>
+            <button className="p3-tile win25" style={{ '--c': '#8fd8ff', ...windowOf('summoner') } as React.CSSProperties} onClick={() => setView('custom')}>
+              <Peek cls="summoner" />
               <PlayArt kind="custom" />
               <h2>Custom</h2>
               <div className="what">Play friends with a room code. Up to 4, you set the HP.</div>
@@ -134,7 +148,8 @@ export const PlayMenu = memo(function PlayMenu(props: {
               const mine = queue.state === 'searching' && queue.size === size
               const cant = (duo && size === '1v1') || follower
               return (
-                <div key={size} className={`p3-tile ${cant ? 'off' : ''}`} style={{ '--c': view === 'ranked' ? '#ffe14d' : '#ff8a4a', '--sign': `url(/hands/asl-${size === '1v1' ? 'one' : 'two'}.png)` } as React.CSSProperties}>
+                <div key={size} className={`p3-tile win25 ${cant ? 'off' : ''}`} style={{ ...windowOf(cls), '--c': view === 'ranked' ? '#ffe14d' : '#ff8a4a', '--sign': `url(/hands/asl-${size === '1v1' ? 'one' : 'two'}.png)` } as React.CSSProperties}>
+                  <Peek cls={cls} mood={mine ? 'cast' : 'calm'} asleep={cant} />
                   <PlayArt kind={size} />
                   <h2>{size}</h2>
                   <div className="what">{size === '1v1' ? 'You against one wizard.' : 'You and a teammate against two. Your party plays together.'}</div>
@@ -161,7 +176,8 @@ export const PlayMenu = memo(function PlayMenu(props: {
         )}
         {view === 'custom' && (
           <div className="p3-tiles two">
-            <div className="p3-tile" style={{ '--c': '#8fd8ff' } as React.CSSProperties}>
+            <div className="p3-tile win25" style={{ '--c': '#8fd8ff', ...windowOf('elementalist') } as React.CSSProperties}>
+              <Peek cls="elementalist" />
               <PlayArt kind="join" />
               <h2>Join a room</h2>
               <div className="what">Type the 4-letter code a friend sent you.</div>
@@ -176,7 +192,8 @@ export const PlayMenu = memo(function PlayMenu(props: {
                 <button className="rd-btn pm-go" type="submit" disabled={joinCode.length !== 4}>Join</button>
               </form>
             </div>
-            <div className="p3-tile" style={{ '--c': '#8fd8ff' } as React.CSSProperties}>
+            <div className="p3-tile win25" style={{ '--c': '#8fd8ff', ...windowOf('summoner') } as React.CSSProperties}>
+              <Peek cls="summoner" />
               <PlayArt kind="create" />
               <h2>Create a room</h2>
               <div className="what">Get a code to share. Up to 4 players. You set the HP.</div>
@@ -275,8 +292,15 @@ export function PartyBar({ party, arena }: { party: PartyInfo | null; arena: Onl
     const away = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false)
     }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
     addEventListener('pointerdown', away)
-    return () => removeEventListener('pointerdown', away)
+    addEventListener('keydown', esc)
+    return () => {
+      removeEventListener('pointerdown', away)
+      removeEventListener('keydown', esc)
+    }
   }, [open])
   const others = party?.members.filter((m) => !m.you) ?? []
   const toggle = () => {
@@ -318,7 +342,7 @@ export function PartyBar({ party, arena }: { party: PartyInfo | null; arena: Onl
           )}
           {others.length === 0 ? (
             <>
-              <h3>Invite to your party</h3>
+              <h2>Invite to your party</h2>
               <div className="pb-note">Share this code</div>
               <span className="pb-code">{party?.code ?? '····'}</span>
               <div className="pb-note">Or join a friend's party</div>

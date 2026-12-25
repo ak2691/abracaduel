@@ -11,15 +11,11 @@
   --title: 'Barlow Condensed', 'Rubik', sans-serif;
 }
 
-/* ---------- Backdrop: element photo, dimmed, with motes. Hidden in the arena and on Privacy. ---------- */
+/* ---------- Backdrop: one of the arenas (HomeBackdrop.tsx), with motes. Hidden in a fight and on Privacy. ---------- */
 html[data-theme] .home-backdrop, .home-backdrop { display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: #0c0d12; }
 html[data-theme] body:has(.duel-page):not(.page-leaving) .home-backdrop,
 html[data-theme] body:has(.privacy-page) .home-backdrop { display: none; }
 html[data-theme] body:has(.info-page:not(.in-match)) .home-backdrop::after { content: none; }
-.home-backdrop .bdp { position: absolute; inset: 0; background: center / cover no-repeat;
-  filter: brightness(var(--br, .3)) saturate(.75) contrast(1.05) blur(.5px); transform: scale(1.03); }
-.home-backdrop .bdp-tint { position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgba(10, 11, 18, .7) 0%, rgba(10, 11, 18, .3) 55%, rgba(10, 11, 18, .1) 100%), rgba(20, 24, 50, .2); }
 .motes { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .motes .mote { position: absolute; border-radius: 50%; background: var(--mote); box-shadow: 0 0 6px var(--mote); opacity: 0;
   animation: mote var(--t) linear infinite; animation-delay: var(--d); }
@@ -92,7 +88,7 @@ html[data-theme] .home2 .band-tut  { --bg: #332d12; --hi: #7a6a22; --fg: #ffe78a
 /* Phone: compact bars, bands fill the width, privacy line wraps above the bottom bar */
 @media (max-width: 640px) {
   html[data-theme] .home2 .h2-top  { padding-left: 12px; height: 52px; }
-  html[data-theme] .h2-top h1 { display: none; }
+  html[data-theme] .h2-top h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   html[data-theme] .home2 .h2-icon  { width: 52px; }
   html[data-theme] .home2 .h2-acct  { padding: 0 12px; }
   html[data-theme] .home2 .h2-acct b  { font-size: 19px; }
@@ -115,8 +111,7 @@ html[data-theme] .avatar, .avatar { display: inline-grid; place-items: center; b
 .avatar > b { font: 700 1.4em var(--title); color: #8d8ba0; }
 
 /* The old Pixel theme flattens filters and steps every animation; redesigned screens opt out. */
-html[data-theme] .home-backdrop .bdp { filter: brightness(var(--br, .3)) saturate(.75) contrast(1.05) blur(.5px) !important; }
-html[data-theme] :is(.home2, .play2, .home-backdrop) :is(*, *::before, *::after) { animation-timing-function: var(--ease) !important; transition-timing-function: var(--ease) !important; }
+html[data-theme] html[data-theme] :is(.home2, .play2, .home-backdrop) :is(*, *::before, *::after) { animation-timing-function: var(--ease) !important; transition-timing-function: var(--ease) !important; }
 html[data-theme] .home-backdrop .motes .mote, html[data-theme] .motes .mote { animation-timing-function: linear !important; }
 
 /* Dec 4 feedback: sign centred and bigger in every avatar */

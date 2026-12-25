@@ -6,6 +6,8 @@ import { Motes } from './Motes'
 import { LEVELS, LEVEL_NAME, type Bot } from './bots'
 import { CLASS_META, type ClassId } from './classes'
 import { CLASS_IDS } from './protocol'
+import { Peek } from './arena25/Peek'
+import { windowOf } from './arena25/faces'
 
 const look = (c: ClassId) => ({ '--c': CLASS_META[c].color, '--sign': `url(${CLASS_META[c].sign})` }) as React.CSSProperties
 
@@ -23,7 +25,8 @@ export const BotsPage = memo(function BotsPage(props: {
         <h2>Pick a bot</h2>
         <div className="bot-panels">
           {CLASS_IDS.map((c) => (
-            <section key={c} className={`bot-panel${value.cls === c ? ' on' : ''}`} style={look(c)} role="group" aria-label={`${CLASS_META[c].name} bots`}>
+            <section key={c} className={`bot-panel win25${value.cls === c ? ' on' : ''}`} style={{ ...look(c), ...windowOf(c) }} role="group" aria-label={`${CLASS_META[c].name} bots`}>
+              <Peek cls={c} mood={value.cls === c ? 'cast' : 'calm'} />
               <i className="sign" aria-hidden="true" />
               <h3>{CLASS_META[c].name}</h3>
               <div className="bot-levels">

@@ -32,3 +32,6 @@ export function frameStyle(cls: ClassId, el = ''): CSSProperties {
     ...(b ? { '--frame-fill': `linear-gradient(90deg, ${a.main} 30%, ${b.main} 70%)` } : {}),
   } as CSSProperties
 }
+
+/** A menu window's frame colours, for its `style` (Peek.tsx). */
+export const windowOf = (cls: ClassId) => ({ '--f1': FACE[cls].frame[0], '--f2': FACE[cls].frame[1] }) as React.CSSProperties

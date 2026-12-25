@@ -133,7 +133,7 @@ html[data-theme] .lobby-screen { background: #0b0c11 !important; }
 /* Old themes put an offset text-shadow on every heading (read as a doubled title). Off everywhere redesigned. */
 html[data-theme] :is(.rd-top, .h2-top, .info-page, .lobby-screen, .play2, .menu-card) :is(h1, h2, h3, h4, b, strong) { text-shadow: none !important; -webkit-text-stroke: 0 !important; }
 html[data-theme] .rd-top .rd-home { all: unset; cursor: pointer; display: flex; align-items: center; height: 100%; }
-html[data-theme] .rd-top .rd-home:hover h1 { color: #fff; }
+html[data-theme] .rd-top .rd-home:hover .rd-name { color: #fff; }
 html[data-theme] .rd-top .rd-home:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
 
 /* ---------- Results (mockup-results) ---------- */
@@ -218,7 +218,7 @@ html[data-theme] .room-ready.on svg { stroke: #6be38a; }
 /* Dec 4: logo and name are plain clickable text, never a boxed button */
 html[data-theme] .rd-home, html[data-theme] .h2-home { all: unset !important; cursor: pointer !important; display: flex !important; align-items: center !important; height: 100% !important; gap: 0; background: none !important; border: 0 !important; box-shadow: none !important; }
 html[data-theme] .rd-home::before, html[data-theme] .rd-home::after { display: none !important; }
-html[data-theme] .h2-home:hover h1, html[data-theme] .rd-home:hover h1 { color: #fff !important; }
+html[data-theme] .h2-home:hover h1, html[data-theme] .rd-home:hover .rd-name { color: #fff !important; }
 
 /* Dec 4: no bouncing scroll arrows; the edge fade alone says there's more */
 :is(.dm-body, .menu-card, .lobby-screen, .rd-floors)::before { background: linear-gradient(rgba(10, 11, 16, .7), transparent) !important; filter: none !important; animation: none !important; }

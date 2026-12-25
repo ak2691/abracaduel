@@ -6,6 +6,8 @@ import { CLASS_META, type ClassId } from './classes'
 import { CLASS_IDS, HP_MAX, HP_MIN, TEAM_MAX, type SeatInfo } from './protocol'
 import type { LobbyInfo, OnlineArena } from './online'
 import { Avatar } from './Avatar'
+import { Peek } from './arena25/Peek'
+import { windowOf } from './arena25/faces'
 import './room.css'
 
 /** A class's colour and hand sign, for room.css. */
@@ -65,7 +67,8 @@ function Seat({ s, i, lobby, arena }: { s: SeatInfo; i: number; lobby: LobbyInfo
   const cls: ClassId = s.cls ?? 'elementalist'
   const wide = emsWide(name)
   return (
-    <div className={`rm-card ${mine ? 'mine' : ''} ${s.ready ? 'ready' : ''} ${s.here ? '' : 'away'}`} style={look(cls)}>
+    <div className={`rm-card win25 ${mine ? 'mine' : ''} ${s.ready ? 'ready' : ''} ${s.here ? '' : 'away'}`} style={{ ...look(cls), ...windowOf(cls) }}>
+      <Peek cls={cls} mood={!s.here ? 'out' : s.ready ? 'cast' : 'calm'} />
       <div className="rm-art">
         <i key={cls} className="rm-sign" aria-hidden="true" />
         <Avatar name={s.name} portrait={s.portrait} />

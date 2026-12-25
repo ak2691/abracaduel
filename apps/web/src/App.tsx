@@ -38,8 +38,17 @@ export default function App() {
       // slide-out ends and nothing covers it yet).
       flushSync(() => setMode(m))
       document.body.classList.remove('page-leaving')
+      // A keyboard or screen reader starts at the new page, not wherever the old one's button was.
+      const main = document.querySelector<HTMLElement>('main')
+      if (main) {
+        main.tabIndex = -1
+        main.focus({ preventScroll: true })
+      }
     }, SLIDE_OUT_MS)
   }
+  useEffect(() => {
+    document.title = mode ? `${TITLE[mode]} | Abracaduel` : 'Abracaduel'
+  }, [mode])
   // Who's signed in. A new account (no name yet) goes straight to "Make your wizard".
   const me = useMe()
   useEffect(() => void loadMe(), [])
@@ -74,6 +83,7 @@ export default function App() {
   )
 }
 
+const TITLE: Record<Page, string> = { online: 'Play', practice: 'Bots', dummy: 'Training dummy', tutorial: 'Tutorial', guide: 'Spellbook', privacy: 'Privacy', account: 'Profile', friends: 'Friends', settings: 'Settings' }
 type Page = Mode | 'guide' | 'privacy' | 'account' | 'friends' | 'settings'
 
 function Home({ slideTo }: { slideTo: (m: Page) => void }) {

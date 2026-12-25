@@ -111,7 +111,7 @@ const basics = (): Group[] => {
       cols: 3,
       cards: [
         { name: 'Super', signs: ['FIVE'], moves: ['Pull', 'Hold', 'Push'], then: true, does: 'With a heavy or bigger attack ready, pull back, hold, then push. The longer you hold, the harder and slower it flies.', stats: [['Hold', `${s(LOB_MIN_MS)} to ${s(LOB_PULL_MS)}`], ['Damage', `Up to ${LOB_DMG}×`], ['Flight', `Up to ${LOB_FLY}× slower`], ['Parried', 'Goes back without the extra damage']] },
-        { name: 'Pick a target', signs: ['FIVE'], does: "Against two foes, move your open hand into the left or right part of the camera before you cast. Left hits the top one, right hits the bottom one." },
+        { name: 'Pick a target', signs: ['FIVE'], does: "Against two foes, move your open hand into the left or right part of the camera before you cast. Left hits the one on the left, right hits the one on the right. The one you're aiming at lights up." },
         { name: 'Power', signs: ['F'], glyph: 'power', does: 'Every sign has 4 pips of power, and so does your parry. Casting lowers it and it comes back over time. Lower power hits softer and gives weaker effects.', stats: [['Light or heavy', pips(castSteps('F', 'h'))], ['Signature', pips(castSteps('F', SIGNATURE.F))], ['Most other casts, or a parry', pips(1)], ['Comes back', `${pips(1)} every ${s(POWER_DECAY_MS)}`]] },
       ],
     },
@@ -621,10 +621,10 @@ const Book = memo(function Book({ onLeave, inMatch }: { onLeave: () => void; inM
         <div className="tm-list" ref={list}>
           {cat.groups.map((g) => (
             <section key={g.name} style={vars({ '--c': groupColor(g) })}>
-              <h3>
+              <h2>
                 {g.sign && <Hand src={picOf(g.sign)} label={signLabel(g.sign)} />}
                 {g.name}
-              </h3>
+              </h2>
               {g.map && <ComboMap cards={g.cards.filter(comboId)} on={wide ? c.name : undefined} onPick={pick} />}
               <div className={`tm-grid c${g.cols}`}>
                 {(g.map ? g.cards.filter((x) => !comboId(x)) : g.cards).map((x) => (

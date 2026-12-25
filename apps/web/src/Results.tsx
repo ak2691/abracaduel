@@ -5,6 +5,10 @@ import { Motes } from './Motes'
 import { memo, useEffect, useState } from 'react'
 import { RankBadge } from './PlayMenu'
 import { PLACEMENTS, rankOf } from './ranks'
+import type { ClassId } from './classes'
+import { Peek } from './arena25/Peek'
+import { windowOf } from './arena25/faces'
+import { useMenuFocus } from './useMenuFocus'
 
 export type ResultButton = { label: string; onClick: () => void }
 export interface MatchStats {
@@ -33,13 +37,15 @@ function CountUp({ from, to }: { from: number; to: number }) {
 
 export const Results = memo(function Results(props: {
   won: boolean
+  cls: ClassId // yours
   rated: { before: number; after: number; games: number } | null
   stats: MatchStats
   left: ResultButton
   main: ResultButton
   right: ResultButton | null
 }) {
-  const { won, rated, stats, left, main, right } = props
+  useMenuFocus('.res')
+  const { won, cls, rated, stats, left, main, right } = props
   const c = won ? '#6be38a' : '#e0566b'
   const r = rated ? rankOf(rated.after) : null
   const placing = rated ? rated.games < PLACEMENTS : false
@@ -99,7 +105,8 @@ export const Results = memo(function Results(props: {
           ))}
         </div>
       )}
-      <div className="kpis">
+      <div className="kpis win25" style={windowOf(cls)}>
+        <Peek cls={cls} mood={won ? 'cast' : 'low'} />
         <div className="kpi"><span>Spells cast</span><b>{stats.cast}</b></div>
         <div className="kpi"><span>Parries</span><b>{stats.parries}</b></div>
         <div className="kpi"><span>Damage</span><b>{stats.damage}</b></div>

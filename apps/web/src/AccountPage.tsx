@@ -104,10 +104,10 @@ function WizardForm({ first, onDone, deleteOpen, onDeleted }: { first: boolean; 
   return (
     <div className="pf ed">
       <div className="pf-main">
-        <span className="sec">Wizard name</span>
+        <h2 className="sec">Wizard name</h2>
         <input id="wizard-name" className="field" value={name} maxLength={16} autoComplete="off" spellCheck={false} aria-label="Wizard name" onChange={(e) => (setName(e.target.value), setErr(null))} />
         <p className="pf-note">3 to 16 letters, numbers or _. You can change it every 30 days.</p>
-        <span className="sec">Your sign</span>
+        <h2 className="sec">Your sign</h2>
         <div className="signs" role="radiogroup" aria-label="Your sign">
           {SIGNS.map((s) => (
             <button key={s} role="radio" aria-checked={s === sign} className={s === sign ? 'on' : ''} onClick={() => setSign(s)} aria-label={SIGN_NAME[s]} title={SIGN_NAME[s]}>
@@ -123,7 +123,7 @@ function WizardForm({ first, onDone, deleteOpen, onDeleted }: { first: boolean; 
       {!first && (
         <div className="pf-side">
           <div className="box">
-            <h3>Account</h3>
+            <h2>Account</h2>
             <button className="rd-btn wide" onClick={() => signOut().then(onDeleted)}>Sign out</button>
           </div>
           <DeleteAccount name={account.username} open={deleteOpen} onDone={onDeleted} />
@@ -152,7 +152,7 @@ function DeleteAccount({ name, open, onDone }: { name: string | null; open: bool
   }
   return (
     <div className="box danger">
-      <h3>Delete account</h3>
+      <h2>Delete account</h2>
       <p className="pf-note">Removes your name, rating, matches and friends for good.</p>
       {!shown ? (
         <button className="rd-btn wide red" onClick={() => setShown(true)}>Delete</button>

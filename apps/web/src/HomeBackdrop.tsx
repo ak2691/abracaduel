@@ -1,64 +1,118 @@
-// Page background (Dec 4 redesign): one of the five element photos, dimmed, with a few drifting motes in the
-// element's colour. Picked once per load and kept mounted across page changes. The arena and Privacy hide it (CSS).
-import { useEffect, useState } from 'react'
+// Page background (Dec 24): one of the six arenas you fight in, a little darker, with a few drifting motes in its colour.
+// Random until you pick one on Home. Kept mounted across page changes. The fight and Privacy hide it (CSS).
+import { useEffect, useRef, useState } from 'react'
 import { Motes } from './Motes'
+import { ARENAS } from './arena25/arenas'
+import { paintTo } from './arena25/paintTo'
 
-const SETS: [name: string, mote: string, dx: number, dy: number, br: number][] = [
-  ['fire', '#ff8a4a', 0, -1, 0.34],
-  ['earth', '#e0b07a', 1, 0.15, 0.3],
-  ['water', '#bfe2ff', -0.6, 0.6, 0.3],
-  ['lightning', '#e9e2ff', 0.2, 0.9, 0.28],
-  ['ice', '#dff4ff', 0.3, 1, 0.28],
+const KEY = 'spells-backdrop'
+/** Each arena's name and specks: colour, and which way they drift (same order as ARENAS). */
+const LOOK: [name: string, mote: string, dx: number, dy: number][] = [
+  ['Ember Forge', '#ff8a4a', 0, -1],
+  ['Sea Ruins', '#cfe0e4', -0.6, 0.6],
+  ['Sky Isles', '#ffe0c8', 1, 0.15],
+  ['Moonlit Grove', '#c8f0a0', 0.3, -0.5],
+  ['Crystal Cavern', '#9fd8f0', 0.2, -0.7],
+  ["Wizard's Tower", '#ffd9a0', 0.3, 0.5],
 ]
+const DIM = 'rgba(11, 10, 20, .4)' // the pages' words and tiles stand in front
+
+/** The arena you picked, or -1. */
+function saved() {
+  try {
+    return ARENAS.findIndex((a) => a.name === localStorage.getItem(KEY))
+  } catch {
+    return -1 // no storage
+  }
+}
+
+const place = (W: number, H: number) => ({ hz: H * 0.6, pt: H > W })
 
 export function HomeBackdrop() {
-  // Dec 4: the five squares on Home pick it; the pick is kept in this browser (random until you pick).
   const [pick, setPick] = useState(() => {
-    try {
-      const saved = localStorage.getItem('spells-backdrop')
-      const k = SETS.findIndex((x) => x[0] === saved)
-      if (k >= 0) return k
-    } catch {
-      /* no storage */
-    }
-    return Math.floor(Math.random() * SETS.length)
+    const k = saved()
+    return k >= 0 ? k : Math.floor(Math.random() * ARENAS.length)
   })
+  const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const on = (e: Event) => setPick((e as CustomEvent<number>).detail)
     addEventListener('backdrop-pick', on)
     return () => removeEventListener('backdrop-pick', on)
   }, [])
-  const [name, mote, dx, dy, br] = SETS[pick]
-  // The same photo and specks behind the Bots page, Match found and the results (--photo in their CSS, <Motes />).
   useEffect(() => {
+    const [, mote, dx, dy] = LOOK[pick]
     const root = document.documentElement.style
-    root.setProperty('--photo', `url(/backdrops/${name}.jpg)`)
     root.setProperty('--mote', mote)
     root.setProperty('--mdx', `${dx * 160}px`)
     root.setProperty('--mdy', `${dy * 160}px`)
-  }, [name, mote, dx, dy])
+    let live = true
+    let timer = 0
+    let url = ''
+    let size = ''
+    const paint = async () => {
+      const c = ref.current
+      if (!c || !(await paintTo(c, pick, place, () => live))) return
+      // The same picture behind the Bots page, Match found and the results (--photo in their CSS; each dims it itself).
+      c.toBlob(
+        (b) => {
+          if (!b || !live) return
+          const old = url
+          url = URL.createObjectURL(b)
+          root.setProperty('--photo', `url(${url})`)
+          if (old) URL.revokeObjectURL(old)
+        },
+        'image/jpeg',
+        0.9,
+      )
+      const ctx = c.getContext('2d')!
+      ctx.fillStyle = DIM
+      ctx.fillRect(0, 0, c.width, c.height)
+    }
+    // Also fires when a fight ends and the page is back, in case the phone was turned meanwhile.
+    const seen = new ResizeObserver(([e]) => {
+      const now = `${e.contentRect.width}x${e.contentRect.height}`
+      if (now === size || now === '0x0') return
+      clearTimeout(timer)
+      timer = window.setTimeout(paint, size ? 150 : 0)
+      size = now
+    })
+    if (ref.current) seen.observe(ref.current)
+    return () => {
+      live = false
+      clearTimeout(timer)
+      seen.disconnect()
+      if (url) setTimeout(() => URL.revokeObjectURL(url), 2000) // the next one has replaced it by then
+    }
+  }, [pick])
   return (
     <div className="home-backdrop">
-      <div className="bdp" aria-hidden style={{ backgroundImage: `url(/backdrops/${name}.jpg)`, '--br': br } as React.CSSProperties} />
-      <div className="bdp-tint" aria-hidden />
+      <canvas className="bd-arena" ref={ref} aria-hidden="true" />
       <Motes />
     </div>
   )
 }
 
-/** Home's five squares (mockup-bands3): pick the background; kept in this browser. */
+function Dot({ k, on, onPick }: { k: number; on: boolean; onPick: (k: number) => void }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    let live = true
+    if (ref.current) void paintTo(ref.current, k, (_, H) => ({ hz: H * 0.55, pt: false }), () => live)
+    return () => void (live = false)
+  }, [k])
+  return (
+    <button className={on ? 'on' : ''} style={{ '--p': LOOK[k][1] } as React.CSSProperties} aria-label={LOOK[k][0]} aria-pressed={on} onClick={() => onPick(k)}>
+      <canvas ref={ref} aria-hidden="true" />
+    </button>
+  )
+}
+
+/** Home's six squares: pick the background; kept in this browser. */
 export function BackdropDots() {
-  const [pick, setPick] = useState(() => {
-    try {
-      return SETS.findIndex((x) => x[0] === localStorage.getItem('spells-backdrop'))
-    } catch {
-      return -1
-    }
-  })
+  const [pick, setPick] = useState(saved)
   const choose = (k: number) => {
     setPick(k)
     try {
-      localStorage.setItem('spells-backdrop', SETS[k][0])
+      localStorage.setItem(KEY, ARENAS[k].name)
     } catch {
       /* not saved */
     }
@@ -66,8 +120,8 @@ export function BackdropDots() {
   }
   return (
     <div className="bd-dots" role="group" aria-label="Background">
-      {SETS.map((x, k) => (
-        <button key={x[0]} className={k === pick ? 'on' : ''} style={{ backgroundImage: `url(/backdrops/${x[0]}.jpg)`, '--p': x[1] } as React.CSSProperties} aria-label={x[0]} aria-pressed={k === pick} title={x[0]} onClick={() => choose(k)} />
+      {ARENAS.map((a, k) => (
+        <Dot key={a.name} k={k} on={k === pick} onPick={choose} />
       ))}
     </div>
   )

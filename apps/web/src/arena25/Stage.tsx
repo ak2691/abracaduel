@@ -6,8 +6,7 @@ import type { Arena } from '../battle'
 import { drawCast } from '../arena2d'
 import { Eye } from './Eye'
 import { frameStyle, type Look, type Mood } from './faces'
-import { ARENAS } from './arenas'
-import { paintArena } from './paintArena'
+import { paintTo } from './paintTo'
 import { layoutFor } from './layout'
 
 /** Painted once onto one canvas, so it costs the same as a still picture. */
@@ -16,30 +15,18 @@ export const Backdrop25 = memo(function Backdrop25({ arena }: { arena: number })
   useEffect(() => {
     let live = true
     let timer = 0
-    const { name, photo } = ARENAS[arena % ARENAS.length]
-    const img = photo ? new Image() : undefined
     const paint = () => {
-      const c = ref.current
-      const ctx = c?.getContext('2d')
-      if (!live || !c || !ctx || (img && !img.width)) return
-      const W = c.clientWidth
-      const H = c.clientHeight
-      if (!W || !H) return
-      const { portrait, horizon } = layoutFor(W, H)
-      const k = Math.min(1.5, devicePixelRatio)
-      c.width = Math.round(W * k)
-      c.height = Math.round(H * k)
-      ctx.setTransform(k, 0, 0, k, 0, 0)
-      paintArena(name, ctx, { W, H, hz: horizon, pt: portrait, img })
+      const place = (W: number, H: number) => {
+        const { portrait, horizon } = layoutFor(W, H)
+        return { hz: horizon, pt: portrait }
+      }
+      if (ref.current) void paintTo(ref.current, arena, place, () => live)
     }
     const resized = () => {
       clearTimeout(timer)
       timer = window.setTimeout(paint, 120)
     }
-    if (img) {
-      img.src = `/backdrops/${photo}.jpg`
-      img.decode().then(paint, () => {}) // unpacked off to the side, so the page doesn't stall
-    } else paint()
+    paint()
     addEventListener('resize', resized)
     return () => {
       live = false

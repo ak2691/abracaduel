@@ -34,7 +34,7 @@ html[data-theme] #tome.in-match > .rd-top { position: fixed; margin: 0; }
 #tome :is(.tm-list, .tm-detail) { min-height: 0; overflow-y: auto; scrollbar-width: none; will-change: scroll-position; overscroll-behavior: contain; contain: paint; }
 #tome :is(.tm-list, .tm-detail)::-webkit-scrollbar { display: none; }
 #tome section { all: unset; display: block; margin-bottom: 16px; }
-#tome .tm-list h3 { display: flex; align-items: center; gap: 8px; height: 40px; font-size: 28px; }
+#tome .tm-list h2 { display: flex; align-items: center; gap: 8px; height: 40px; font-size: 28px; }
 #tome h3 .tm-hand { width: 36px; height: 38px; color: var(--c); }
 #tome .tm-grid { display: grid; gap: 8px; }
 #tome .c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -146,7 +146,7 @@ html[data-theme] #tome.in-match > .rd-top { position: fixed; margin: 0; }
   #tome .tm-cats span { font-size: 17.5px; }
   #tome .tm-cats .tm-hand { width: 22px; height: 28px; }
   #tome .tm-cats button.on { box-shadow: inset 0 0 0 2px var(--c); }
-  #tome .tm-list h3 { font-size: 24px; height: 36px; }
+  #tome .tm-list h2 { font-size: 24px; height: 36px; }
   #tome h3 .tm-hand { width: 30px; height: 32px; }
   #tome section { margin-bottom: 10px; }
   #tome .tm-grid { gap: 6px; }
@@ -171,7 +171,7 @@ html[data-theme] #tome.in-match > .rd-top { position: fixed; margin: 0; }
   #tome .tm-cats { gap: 5px; }
   #tome .tm-cats span { font-size: 19px; }
   #tome .tm-cats .tm-hand { width: 30px; height: 34px; }
-  #tome .tm-list h3 { font-size: 22px; height: 32px; }
+  #tome .tm-list h2 { font-size: 22px; height: 32px; }
   #tome h3 .tm-hand { width: 28px; height: 30px; }
   #tome section { margin-bottom: 8px; }
   #tome .tm-grid { gap: 6px; }

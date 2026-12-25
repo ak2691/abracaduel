@@ -12,9 +12,11 @@ import { loadEnchanterShapeModel, loadShapeModel, loadSummonShapeModel, readStro
 import { BEATS, COMBO, COMBOS_ON, COUNTER, COUNTERS_ON, ELEMENTS, elementOn, chargeInfo, QUICK, isValidSpell, shapesFor, signsFor, COMBO_SHAPE, COMBO_MIX, elementOfSign, isMixCounter } from './spells'
 import { BotsPage } from './BotsPage'
 import { BotArena, LEVELS, LEVEL_NAME, botId, botName, type Bot } from './bots'
-import { PlayMenu } from './PlayMenu'
-import type { Queue } from './online'
-const QUEUE_OFF: Queue = { state: 'off' } // stable, so the memoized Play page doesn't redraw every tick
+/** The lobby until the server answers. Stable, so the memoized Play page doesn't redraw every tick. */
+const CONNECTING: LobbyInfo = {
+  phase: 'connecting', code: null, seats: [], you: 0, host: 0, countdownEnds: null, awayUntil: null, note: null, forfeit: null, quick: false, ranked: false, arena: 0,
+  rated: null, name: null, guest: true, queue: { state: 'off' }, party: null, chat: [],
+}
 import { Results } from './Results'
 import { markBeaten } from './account'
 import { DummyArena, shapePoints, type Arena, type Snapshot } from './battle'
@@ -44,7 +46,9 @@ import { Tutorial, type TryKind } from './Tutorial'
 import { GpuNotice } from './GpuNotice'
 import { Backdrop25, Fade25, FoeInk, Frame25 } from './arena25/Stage'
 import { ARENAS } from './arena25/arenas'
-import { ELEMENT_LOOK, type Look } from './arena25/faces'
+import { Peek } from './arena25/Peek'
+import { useMenuFocus } from './useMenuFocus'
+import { ELEMENT_LOOK, windowOf, type Look } from './arena25/faces'
 import './arena25/duel25.css'
 import { FIGHT_KEY } from './gpu'
 
@@ -157,7 +161,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const [strokeCount, setStrokeCount] = useState(0)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenu((m) => (m ? null : 'main'))
+      // Play and a room have no menu of their own (Back is always on screen), and neither do the results.
+      if (e.key === 'Escape') setMenu((m) => (m || document.querySelector('.play2, .lobby-screen, .res') ? null : 'main'))
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -1548,17 +1553,23 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     <>
       {!camOn && mode !== 'online' ? (
         <div className="cam-gate">
-          {/* Dec 4: the L hand sign in place of a camera icon */}
-          <i className="cam-sign" aria-hidden="true" />
-          <b>Turn on your camera</b>
-          <p>You cast spells with your hands, so this needs your camera. Your video stays on your device. It's never saved or shown to anyone.</p>
-          <button onClick={turnOnCamera}>Turn on camera</button>
+          <div className="win25" style={windowOf(cls)}>
+            <Peek cls={cls} />
+            {/* Dec 4: the L hand sign in place of a camera icon */}
+            <i className="cam-sign" aria-hidden="true" />
+            <b>Turn on your camera</b>
+            <p>You cast spells with your hands, so this needs your camera. Your video stays on your device. It's never saved or shown to anyone.</p>
+            <button onClick={turnOnCamera}>Turn on camera</button>
+          </div>
         </div>
       ) : setupOn ? null : camBlocked ? (
         <div className="cam-gate">
-          <b>{camErr === 'NotAllowedError' ? 'Camera blocked' : "Your camera didn't start"}</b>
-          <p>{camHelp}</p>
-          <button onClick={() => { setStatus('Starting camera…'); setCamTry((n) => n + 1) }}>Try again</button>
+          <div className="win25" style={windowOf(cls)}>
+            <Peek cls={cls} mood="low" />
+            <b>{camErr === 'NotAllowedError' ? 'Camera blocked' : "Your camera didn't start"}</b>
+            <p>{camHelp}</p>
+            <button onClick={() => { setStatus('Starting camera…'); setCamTry((n) => n + 1) }}>Try again</button>
+          </div>
         </div>
       ) : (
         status && !fight.over && <p className="status side-status">{status}</p>
@@ -1568,7 +1579,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           Ready (once the camera runs) cuts it to 3 s when everyone has pressed it. */}
       {setupOn && (
         <div className="setup-overlay">
-          <div className="setup-card">
+          <div className={`setup-card${(lobby!.countdownEnds ?? 0) - clock > 3500 ? '' : ' bare'}`}>
             <b className="countdown setup-count">{Math.max(1, Math.ceil(((lobby!.countdownEnds ?? clock) - clock) / 1000))}</b>
             {(lobby!.countdownEnds ?? 0) - clock > 3500 && (
               <>
@@ -1637,8 +1648,11 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     if (el) el.scrollTop = menuScroll.current
   }, [])
 
+  useMenuFocus(menu && MENU_BOX[menu], menu !== 'dummy', menu)
+
   return (
     <main className="page duel-page">
+      {!showLobby && <h1 className="sr-only">{PAGE_NAME[mode]}</h1>}
       {!inFight && (
         <div className="corner-bar">
           {/* Home in plain sight whenever leaving costs nothing (between bot fights), so a first-time
@@ -1661,13 +1675,11 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         </div>
       )}
 
-      {showLobby &&
-        (lobby ? (
-          <LobbyScreen lobby={lobby} joinCode={joinCode} setJoinCode={setJoinCode} arena={online.current} onReconnect={goOnline} onHome={goHome} onSignIn={onAccount ? signIn : undefined} onFind={findMatch} />
-        ) : (
-          // Dec 5: no loader and no arena while it connects: the Play page itself shows at once.
-          <PlayMenu arena={online.current} joinCode={joinCode} setJoinCode={setJoinCode} onSignIn={onAccount ? signIn : undefined} queue={QUEUE_OFF} onFind={findMatch} party={null} onHome={goHome} />
-        ))}
+      {/* Dec 5: no loader and no arena while it connects: the Play page itself shows at once. It's the same page once the server
+          answers, so Casual or Custom picked meanwhile stays picked. */}
+      {showLobby && (
+        <LobbyScreen lobby={lobby ?? CONNECTING} joinCode={joinCode} setJoinCode={setJoinCode} arena={online.current} onReconnect={goOnline} onHome={goHome} onSignIn={onAccount ? signIn : undefined} onFind={findMatch} />
+      )}
 
       {DEBUG && (
         <section className="debug-casts">
@@ -1728,7 +1740,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           <div className="side-hud">
             {fighterHead('player')}
           </div>
-          {!isTeam && !deep && startCards}
           {/* Power chips: bottom, left or right (Settings). */}
           {inFight && fxOn && (
             <div className="power-dock">
@@ -1792,7 +1803,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             Your damage <b>{fight.dealt.player}</b>
           </span>
         )}
-        {(isTeam || deep) && startCards}
+        {/* Only in a fight: behind another page, a keyboard could still reach their buttons. */}
+        {deep && startCards}
 
         {fxOn && <BoltLayer bolts={fight.bolts} team={isTeam} deep={deep} />}
         {finish && <Finish key={finish.id} info={finish} deep={deep} />}
@@ -1812,6 +1824,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         {showResult && (
           <Results
             won={fight.over === 'player'}
+            cls={cls}
             rated={net && lobby?.rated ? lobby.rated : null}
             stats={{ cast: matchStats.current.cast, parries: matchStats.current.parries, damage: fight.dealt.player }}
             left={{ label: 'Home', onClick: goHome }}
@@ -1840,7 +1853,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       {menu === 'main' && (
         <div className="menu-overlay" onClick={() => setMenu(null)}>
           {/* The in-match menu (Nov 24): Resume up top, settings as rows with switches, the rest as small buttons. */}
-          <div className="menu-card pause-menu dm" onClick={(e) => e.stopPropagation()} ref={keepMenuScroll} onScroll={(e) => (menuScroll.current = e.currentTarget.scrollTop)}>
+          <div className="menu-card pause-menu dm" role="dialog" aria-modal="true" aria-label="Menu" onClick={(e) => e.stopPropagation()} ref={keepMenuScroll} onScroll={(e) => (menuScroll.current = e.currentTarget.scrollTop)}>
             {/* Symbols only (Dec 24, owner), beside the title: where they lead, then close. The settings are the rest. */}
             <header className="gm gm-head">
               <b className="leave-title pm-title">Menu</b>
@@ -1889,7 +1902,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       )}
       {menu === 'leave' && (
         <div className="menu-overlay" onClick={() => setMenu(null)}>
-          <div className="menu-card pause-menu" onClick={(e) => e.stopPropagation()}>
+          <div className="menu-card pause-menu" role="dialog" aria-modal="true" aria-label="Leave the match?" onClick={(e) => e.stopPropagation()}>
             <b className="leave-title">Leave the match?</b>
             <p className="leave-text">
               {inPracticeMatch
@@ -1907,7 +1920,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       )}
       {menu === 'forfeit' && (
         <div className="menu-overlay" onClick={() => setMenu(null)}>
-          <div className="menu-card pause-menu" onClick={(e) => e.stopPropagation()}>
+          <div className="menu-card pause-menu" role="dialog" aria-modal="true" aria-label="Forfeit the match?" onClick={(e) => e.stopPropagation()}>
             <b className="leave-title">Forfeit the match?</b>
             <p className="leave-text">
               {lobby && lobby.seats.filter((s) => s.team === lobby.seats[lobby.you]?.team).length > 1
@@ -1923,7 +1936,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       )}
       {menu === 'chat' && (
         <div className="menu-overlay" onClick={() => setMenu(null)}>
-          <div className="menu-card pause-menu" onClick={(e) => e.stopPropagation()}>
+          <div className="menu-card pause-menu" role="dialog" aria-modal="true" aria-label="Quick chat" onClick={(e) => e.stopPropagation()}>
             <QuickChat muted={chatMuted} {...chatApi} />
           </div>
         </div>
@@ -1937,6 +1950,9 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   )
 }
 
+const PAGE_NAME: Record<Mode, string> = { practice: 'Bots', dummy: 'Training dummy', tutorial: 'Tutorial', online: 'Online match' }
+/** Each menu's box, for the keyboard (useMenuFocus). */
+const MENU_BOX = { main: '.menu-card', leave: '.menu-card', forfeit: '.menu-card', chat: '.menu-card', help: '.book-overlay', dummy: '.gm-panel' }
 const CHAT_SHOW_MS = 4000
 const NO_PACK: [] = [] // 2.5D: your familiars stand beside your window, so their chips go back to signs
 const CHAT_MUTE_KEY = 'quick-chat-muted'

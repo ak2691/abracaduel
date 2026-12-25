@@ -48,7 +48,7 @@ export function FriendsPage({ onHome, onPlay }: { onHome: () => void; onPlay: ()
               <>
                 {incoming.length > 0 && (
                   <>
-                    <span className="sec">Requests</span>
+                    <h2 className="sec">Requests</h2>
                     {incoming.map((x) => (
                       <Row key={x.name} f={x} onOpen={() => setViewing(x.name)}>
                         <button className="rd-btn go" onClick={() => friendsSend({ t: 'friends', op: 'accept', name: x.name })}>Accept</button>
@@ -57,7 +57,7 @@ export function FriendsPage({ onHome, onPlay }: { onHome: () => void; onPlay: ()
                     ))}
                   </>
                 )}
-                <span className="sec">Online {online} of {friends.length}</span>
+                <h2 className="sec">Online {online} of {friends.length}</h2>
                 {friends.length === 0 && <p className="pf-note">{f.on ? 'Find a wizard above and add them.' : 'Connecting'}</p>}
                 {friends.map((x) => (
                   <Row key={x.name} f={x} onOpen={() => setViewing(x.name)}>
@@ -71,7 +71,7 @@ export function FriendsPage({ onHome, onPlay }: { onHome: () => void; onPlay: ()
             <div className="pf-side">
               {outgoing.length > 0 && (
                 <div className="box">
-                  <h3>Sent</h3>
+                  <h2>Sent</h2>
                   {outgoing.map((x) => (
                     <Row key={x.name} f={x} line="Waiting for them" onOpen={() => setViewing(x.name)}>
                       <button className="rd-btn" onClick={() => friendsSend({ t: 'friends', op: 'remove', name: x.name })}>Cancel</button>
@@ -81,7 +81,7 @@ export function FriendsPage({ onHome, onPlay }: { onHome: () => void; onPlay: ()
               )}
               {blocked.length > 0 && (
                 <div className="box">
-                  <h3>Blocked</h3>
+                  <h2>Blocked</h2>
                   {blocked.map((x) => (
                     <Row key={x.name} f={x} line="Blocked">
                       <button className="rd-btn" onClick={() => friendsSend({ t: 'friends', op: 'unblock', name: x.name })}>Unblock</button>

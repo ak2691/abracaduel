@@ -37,9 +37,9 @@ export function PageTop({ crumb, color, onBack, back = 'Back', onHome = onBack, 
       {/* The logo and name go home, like Back on most pages. */}
       <button className="rd-home" onClick={onHome} aria-label="Home">
         <img className="rd-logo" src="/logo-mark.svg?v=3" alt="" />
-        <h1>ABRACADUEL</h1>
+        <span className="rd-name">ABRACADUEL</span>
       </button>
-      <span className="rd-crumb" style={{ color }}>{crumb}</span>
+      <h1 className="rd-crumb" style={{ color }}>{crumb}</h1>
       {extra}
       <button className="rd-back" onClick={onBack}>{back}</button>
     </header>
