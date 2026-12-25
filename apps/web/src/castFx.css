@@ -8,7 +8,7 @@
   90% { opacity: 1; }
   100% { opacity: 0; transform: translate(calc(var(--x1) - 50%), calc(var(--y1) - 50%)) scale(1.25); }
 }
-.fx2d .cast-burst { position: absolute; left: 0; top: 0; width: 0; height: 0; --r: clamp(60px, 13vmin, 130px); transform: translate(var(--x0), var(--y0)) rotate(var(--turn)); }
+.fx2d .cast-burst { position: absolute; left: 0; top: 0; width: 0; height: 0; --r: clamp(60px, 13vmin, 130px); transform: translate(var(--hx, var(--x0)), var(--hy, var(--y0))) rotate(var(--turn)); }
 .fx2d .cast-burst.tier-light { --r: clamp(42px, 9vmin, 90px); }
 .fx2d .cast-burst.tier-signature { --r: clamp(78px, 17vmin, 170px); }
 .fx2d .cast-burst i { position: absolute; left: 0; top: -2px; width: var(--r); height: 4px; transform-origin: 0 50%; background: linear-gradient(90deg, transparent, currentColor 45%, #fff); clip-path: polygon(0 0, 100% 50%, 0 100%); opacity: 0; animation: cf-streak 260ms cubic-bezier(0.1, 0.8, 0.3, 1); }

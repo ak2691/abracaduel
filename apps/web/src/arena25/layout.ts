@@ -1,15 +1,11 @@
 // Where things stand in the 2.5D arena, and how a spell travels through its depth.
 
-export type Box = { x: number; y: number; w: number; h: number }
-export type Layout = { W: number; H: number; portrait: boolean; u: number; you: Box; foe: Box; horizon: number }
-
-/** Your camera is in front and takes most of the screen; the opponent's window stands far away. `u` scales the HUD. */
-export function layoutFor(W: number, H: number): Layout {
+/** Where the arena is painted from. `horizon`: right behind the opponents, so the floor ends where they stand. `vanish`: the
+ *  spot across the screen the floor runs back to. Sideways you look over your own shoulder (duel25.css), so it's behind the
+ *  opponents, off to their side; `left`: your seat is the left one. */
+export function layoutFor(W: number, H: number, left = true) {
   const portrait = H > W
-  const you = portrait ? { x: W * 0.05, y: H * 0.39, w: W * 0.9, h: H * 0.58 } : { x: W * 0.11, y: H * 0.36, w: W * 0.78, h: H * 0.61 }
-  const foe = portrait ? { x: W * 0.275, y: H * 0.115, w: W * 0.45, h: H * 0.175 } : { x: W * 0.395, y: H * 0.1, w: W * 0.21, h: H * 0.19 }
-  const u = portrait ? W / 430 : Math.max(0.6, Math.min(W / 1600, H / 900))
-  return { W, H, portrait, u, you, foe, horizon: foe.y + foe.h * 0.75 }
+  return portrait ? { portrait, horizon: H * 0.246, vanish: W / 2 } : { portrait, horizon: H * 0.31, vanish: W * (left ? 0.78 : 0.22) }
 }
 
 export type Point = { x: number; y: number }

@@ -11,14 +11,14 @@ import { useBlink } from './useBlink'
 import { layoutFor } from './layout'
 
 /** Painted once onto one canvas, so it costs the same as a still picture. */
-export const Backdrop25 = memo(function Backdrop25({ arena }: { arena: number }) {
+export const Backdrop25 = memo(function Backdrop25({ arena, left = true }: { arena: number; left?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     let timer = 0
     const paint = () => {
       const place = (W: number, H: number) => {
-        const { portrait, horizon } = layoutFor(W, H)
-        return { hz: horizon, pt: portrait }
+        const { portrait, horizon, vanish } = layoutFor(W, H, left)
+        return { hz: horizon, pt: portrait, vx: vanish }
       }
       if (ref.current) paintTo(ref.current, arena, place)
     }
@@ -32,27 +32,32 @@ export const Backdrop25 = memo(function Backdrop25({ arena }: { arena: number })
       clearTimeout(timer)
       removeEventListener('resize', resized)
     }
-  }, [arena])
+  }, [arena, left])
   return <canvas className="stage25" ref={ref} aria-hidden="true" />
 })
 
 const HURT_MS = 650
 const LOW = 0.25
 
-/** Which column of the screen a window stands in: left, middle or right. */
-const columnOf = (e: HTMLElement) => {
-  const off = (e.offsetLeft + e.offsetWidth / 2) / ((e.offsetParent as HTMLElement | null)?.offsetWidth || 1) - 0.5
-  return Math.abs(off) < 0.08 ? 0 : Math.sign(off)
-}
-/** The way from one window to another, each -1, 0 or 1. The same side of the screen counts as straight up or down. */
-const wayTo = (from: HTMLElement, to: HTMLElement) => {
-  const rise = to.offsetTop + to.offsetHeight / 2 - from.offsetTop - from.offsetHeight / 2
-  return [Math.sign(columnOf(to) - columnOf(from)), Math.abs(rise) < from.offsetHeight * 0.3 ? 0 : Math.sign(rise)]
+const middle = (e: HTMLElement) => [e.offsetLeft + e.offsetWidth / 2, e.offsetTop + e.offsetHeight / 2]
+/** Which way to look from `own`: straight at `look`'s window, wherever this screen puts it. With nobody to look at, a softer
+ *  look towards the middle of the other side, so eyes at rest face the fight and never give an aim away. */
+const gaze = (own: HTMLElement, look: string) => {
+  const others = [...(own.parentElement?.querySelectorAll<HTMLElement>(':scope > [data-fid]') ?? [])].filter((e) => e !== own)
+  const at = others.filter((e) => (look ? e.dataset.fid === look : e.classList.contains('opp') !== own.classList.contains('opp')))
+  if (!at.length) return [0, 0]
+  const [x0, y0] = middle(own)
+  const spots = at.map(middle)
+  const x = spots.reduce((n, p) => n + p[0], 0) / at.length - x0
+  const y = spots.reduce((n, p) => n + p[1], 0) / at.length - y0
+  const far = Math.hypot(x, y) || 1
+  const k = look ? 1 : 0.65
+  return [(x / far) * k, (y / far) * k]
 }
 
 /** The frame round a window and the eyes on it. `hp`: share of health left. `hit`: the last
  *  real hit as "id:damage". `casting`: a spell is ready in the hand. `dizzy`: they can't act just now.
- *  `look`: whose window the eyes are on, or empty for straight ahead.
+ *  `look`: whose window the eyes are on, or empty for the other side in general.
  *  `el`: what they're casting (keys of CAST_LOOK, with a space between two for a combo, one per eye), or empty.
  *  Goes first inside the window: it also throws the window about when a hit lands. */
 export const Frame25 = memo(function Frame25({ cls, foe, hp, hit, casting, dizzy, look, el = '' }: { cls: ClassId; foe?: boolean; hp: number; hit: string; casting: boolean; dizzy?: boolean; look: string; el?: string }) {
@@ -84,11 +89,20 @@ export const Frame25 = memo(function Frame25({ cls, foe, hp, hit, casting, dizzy
     return () => clearTimeout(t)
   }, [hurt])
   useLayoutEffect(() => {
-    const own = ref.current?.parentElement
-    const theirs = look && own?.parentElement?.querySelector<HTMLElement>(`:scope > [data-fid="${look}"]`)
-    const [x, y] = own && theirs && theirs !== own ? wayTo(own, theirs) : [0, 0]
-    ref.current?.style.setProperty('--look-x', `${x}`)
-    ref.current?.style.setProperty('--look-y', `${y}`)
+    const frame = ref.current
+    const own = frame?.parentElement
+    if (!frame || !own) return
+    const aim = () => {
+      const [x, y] = gaze(own, look)
+      frame.style.setProperty('--look-x', x.toFixed(2))
+      frame.style.setProperty('--look-y', y.toFixed(2))
+    }
+    aim()
+    // The phone turned, or the windows moved: look again.
+    const moved = new ResizeObserver(aim)
+    moved.observe(own)
+    if (own.parentElement) moved.observe(own.parentElement)
+    return () => moved.disconnect()
   }, [look])
   const els = el ? el.split(' ') : []
   const mood: Mood = hp <= 0 ? 'out' : hurt ? 'hurt' : dizzy ? 'dizzy' : casting ? 'cast' : hp <= LOW ? 'low' : 'calm'

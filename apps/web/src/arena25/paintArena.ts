@@ -13,15 +13,15 @@ type Stone = { dark: string; mid: string; lit: string; broken?: boolean }
 const SEED: Record<ArenaName, number> = { forge: 11, ruins: 7, isles: 23, grove: 5, cavern: 31, tower: 17 }
 const TAU = Math.PI * 2
 
-/** `hz`: how far down the horizon is. `pt`: an upright phone. */
-export function paintArena(name: ArenaName, c: CanvasRenderingContext2D, { W, H, hz, pt }: { W: number; H: number; hz: number; pt: boolean }) {
+/** `hz`: how far down the horizon is. `pt`: an upright phone. `vx`: where across the screen the floor runs back to. */
+export function paintArena(name: ArenaName, c: CanvasRenderingContext2D, { W, H, hz, pt, vx = W / 2 }: { W: number; H: number; hz: number; pt: boolean; vx?: number }) {
   const S = Math.min(W * (pt ? 0.95 : 0.6), H * 0.75) // the size of things one step away
   let seed = SEED[name] * 7919
   const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
   const FAR = 6 // how many steps away the floor ends, exactly on the horizon
   const hv = (hz * FAR - H) / (FAR - 1)
   /** A spot on the floor: x is -1 to 1 across the front edge, z is how many steps away. */
-  const P = (x: number, z: number): Pt => [W / 2 + (x * W * 0.5) / z, hv + (H - hv) / z]
+  const P = (x: number, z: number): Pt => [vx + (W / 2 + x * W * 0.5 - vx) / z, hv + (H - hv) / z]
   const lin = (x0: number, y0: number, x1: number, y1: number, st: Stops) => {
     const g = c.createLinearGradient(x0, y0, x1, y1)
     st.forEach(([o, k]) => g.addColorStop(o, k))
@@ -95,7 +95,7 @@ export function paintArena(name: ArenaName, c: CanvasRenderingContext2D, { W, H,
         c.lineTo(W, back)
       }
       if (r < 4)
-        for (let x = -8 * wide + (r % 2) * wide * 0.5; x < 8; x += wide) {
+        for (let x = -12 * wide + (r % 2) * wide * 0.5; x < 12; x += wide) {
           c.moveTo(...P(x, z))
           c.lineTo(...P(x, near1))
         }
@@ -158,13 +158,13 @@ export function paintArena(name: ArenaName, c: CanvasRenderingContext2D, { W, H,
     forge() {
       sky([[0, '#1f1019'], [0.55, '#42191f'], [1, '#7a3226']])
       // The volcano stands to one side, clear of the opponent's window.
-      const vx = W * (pt ? 0.25 : 0.24)
+      const mx = W * (pt ? 0.25 : 0.24)
       const vw = W * (pt ? 0.46 : 0.3)
       const vy = hz * (pt ? 0.5 : 0.36)
-      ;[[0.05, 0, 0.34], [0.32, -0.16, 0.5], [0.75, -0.26, 0.66]].forEach(([dx, dy, w]) => cloud(vx + dx * vw * 0.7, vy + dy * hz, vw * w, '#3a1c25'))
-      glow(vx, vy, vw * 0.5, '#ff6a2a', 0.4)
+      ;[[0.05, 0, 0.34], [0.32, -0.16, 0.5], [0.75, -0.26, 0.66]].forEach(([dx, dy, w]) => cloud(mx + dx * vw * 0.7, vy + dy * hz, vw * w, '#3a1c25'))
+      glow(mx, vy, vw * 0.5, '#ff6a2a', 0.4)
       ridge(hz * 0.96, hz * 0.3, 11, '#35181e')
-      const at = (a: number, b: number): Pt => [vx + a * vw, vy + b * (hz * 1.04 - vy)]
+      const at = (a: number, b: number): Pt => [mx + a * vw, vy + b * (hz * 1.04 - vy)]
       poly([at(-0.62, 1), at(-0.3, 0.5), at(-0.12, 0), at(0.12, 0), at(0.26, 0.46), at(0.62, 1)], '#2b141b')
       poly([at(0.02, 0), at(0.12, 0), at(0.26, 0.46), at(0.62, 1), at(0.2, 1), at(0.1, 0.5)], '#3b1c22')
       poly([at(-0.12, 0), at(0.12, 0), at(0.08, 0.06), at(-0.09, 0.05)], '#e2652c')

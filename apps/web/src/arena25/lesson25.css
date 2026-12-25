@@ -1,8 +1,8 @@
 /* The tutorial in the 2.5D arena (Lesson.tsx sets html[data-lesson]).
-   board: the dummy's window comes forward and holds the words, filling the space above your health
-   bar (--over: the room that bar and a gap need above your camera). Your camera never changes.
-   line: the dummy keeps its place and a short line stands beside it. */
-html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { aspect-ratio: auto; --at: 42px; --over: 68px; left: 25% !important; width: 50% !important; top: var(--at) !important; height: calc(39% - var(--at) - var(--over)) !important; z-index: 1; animation: none; translate: none !important; rotate: none !important; scale: none !important; }
+   board: the dummy's window comes forward and holds the words. Sideways it stands beside you, as big as your camera; on an
+   upright phone it fills the space above your health bar (--over: the room that needs). Your camera never changes.
+   line: the dummy keeps its place and a short line stands below it. */
+html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { aspect-ratio: auto; left: calc(var(--end) + 3.5vw) !important; width: calc(var(--rest) - 6.5vw) !important; top: auto !important; bottom: 3% !important; height: var(--you-h) !important; z-index: 1; animation: none; translate: none !important; rotate: none !important; scale: none !important; }
 /* You read, or you watch: the dummy, its health and your own creatures' attacks are out of sight behind the words. */
 html[data-lesson="board"] .duel.d25 > .duel-side.opp > :not(.frame25, .lesson) { visibility: hidden; }
 html[data-lesson="board"] .duel.d25 > .duel-side.opp:not([data-fid="enemy"]) { visibility: hidden; }
@@ -25,7 +25,7 @@ html[data-lesson="board"] .duel.d25 .bolt-layer .bolt:not(.from-enemy) { visibil
 .lesson.board .wb-foot button:last-child { right: 0; }
 .lesson.board .wb-more { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; }
 
-.lesson.line { left: 64.5%; right: 2%; top: 6%; height: 27%; display: flex; flex-direction: column; justify-content: center; gap: 8px; --p: 76px; --fs: 21px; -webkit-text-stroke: 4px #0b0912; paint-order: stroke fill; }
+.lesson.line { left: calc(var(--end) + 2vw); right: 2%; top: 56%; height: 34%; display: flex; flex-direction: column; justify-content: center; gap: 8px; --p: 76px; --fs: 21px; -webkit-text-stroke: 4px #0b0912; paint-order: stroke fill; }
 .lesson.line .lesson-box { flex: 0 1 auto; max-height: 100%; }
 .lesson.line .wb-foot { justify-content: flex-start; margin: 0; }
 .lesson.line .wb-say { text-align: left; }
@@ -50,25 +50,31 @@ html[data-theme] .lesson .wb-foot button { pointer-events: auto; width: 40px; he
 html[data-theme] .lesson.line .wb-foot button { background: rgba(11, 9, 18, .75); }
 html[data-theme] .lesson .wb-foot button:hover:not(:disabled) { background: var(--el); }
 
+/* A narrow window for the words: the arrows go in the bottom corners, and the picture stands beside what to do. */
+.lesson.board .lesson-box { inset: 10px 10px 6px; }
+.lesson.board:has(.wb-more) .lesson-box { bottom: 42px; } /* above the arrows */
+.lesson.board .wb-foot { inset: 0 4px; }
+.lesson.board .wb-foot button { top: auto; bottom: 4px; } /* the bottom corners: the words get the full width */
+.lesson.board .wb-more { bottom: 14px; }
+.lesson .wb-more { font-size: 14px; }
+.lesson .wb-do { grid-template: 'say say' auto 'pic act' auto / auto minmax(0, 1fr); gap: 6px 12px; }
+.lesson .wb-do .wb-say { text-align: center; }
+.lesson .wb-act { align-self: center; }
+.lesson.board .wb-do > .gd-pic { margin-left: 34px; }
+.lesson.board .wb-act { margin-right: 34px; }
+.lesson .wb-do > .wb-act:nth-child(2) { grid-row: 2; }
+.lesson .gd-pic { gap: 6px; }
+.lesson .gd-pic:not(:has(.keep)) > :not(:only-child) { width: calc(var(--p) * .74) !important; height: calc(var(--p) * .74) !important; } /* both hands */
+.lesson .gd-pic > .keep { display: none; } /* one picture at a time: there's no room for two */
+
 /* "?" and the Spellbook stand in the empty top left corner, next to the menu. */
 .duel.fx2d.d25 .tut-side { position: absolute; left: calc(max(14px, env(safe-area-inset-left)) + 46px); right: auto; top: max(14px, env(safe-area-inset-top)); bottom: auto; z-index: 12; flex-direction: row; gap: 6px; }
 html[data-theme] .duel.fx2d.d25 .tut-side button { width: 40px; height: 40px; }
 
 /* Sideways phone. */
 @media (max-height: 500px) and (orientation: landscape) {
-  html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --at: 22px; --over: 12px; height: calc(36% - var(--at) - var(--over)) !important; left: max(17%, 146px) !important; width: auto !important; right: max(17%, 146px) !important; }
-  /* No room for your health bar under the words, so it waits until you've read them. The step about it stands beside it. */
-  html[data-lesson="board"]:not([data-point="hp-me"]) .duel.d25 > .duel-side.you > .side-hud { visibility: hidden; }
-  html[data-lesson="board"] .duel.d25 > .duel-side.you > .frame25 .eye { visibility: hidden; } /* they'd stand on the words */
-  html[data-lesson="board"][data-point="hp-me"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { left: 44% !important; right: 14% !important; }
   .lesson { --p: min(72px, 17vh); --fs: 17px; }
-  .lesson.board .lesson-box { inset: 6px 54px; }
-  .lesson.board:has(.wb-more) .lesson-box { bottom: 20px; }
-  .lesson.board .wb-more { bottom: 3px; }
-  .lesson .wb-more { font-size: 13px; }
-  .lesson .wb-do { gap: 2px 12px; }
-  .lesson .gd-pic { gap: 8px; }
-  .lesson.line { top: 4%; height: 31%; --p: 48px; --fs: 15px; gap: 4px; }
+  .lesson.line { top: 62%; height: 34%; --p: 48px; --fs: 15px; gap: 4px; }
   html[data-theme] .lesson .wb-foot button { width: 36px; height: 36px; }
   .duel.fx2d.d25 .tut-side { left: calc(max(8px, env(safe-area-inset-left)) + 40px); top: 8px; gap: 4px; }
   html[data-theme] .duel.fx2d.d25 .tut-side button { width: 36px; height: 36px; }
@@ -78,32 +84,12 @@ html[data-theme] .duel.fx2d.d25 .tut-side button { width: 40px; height: 40px; }
   html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --at: max(72px, calc(env(safe-area-inset-top) + 64px)); --over: 66px; left: 5% !important; width: 90% !important; height: calc(39% - var(--at) - var(--over)) !important; }
   html[data-lesson="line"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --foe-w: min(45%, 17.3dvh); top: 12.2%; }
   .lesson { --p: min(76px, 9.5vh); --fs: 17px; }
-  .lesson.board .lesson-box { inset: 10px 10px 6px; }
-  .lesson.board:has(.wb-more) .lesson-box { bottom: 42px; } /* above the arrows */
-  .lesson.board .wb-foot { inset: 0 4px; }
-  .lesson.board .wb-foot button { top: auto; bottom: 4px; } /* the bottom corners: the words get the full width */
-  .lesson.board .wb-more { bottom: 14px; }
-  .lesson .wb-more { font-size: 14px; }
-  .lesson .wb-do { grid-template: 'say say' auto 'pic act' auto / auto minmax(0, 1fr); gap: 6px 12px; }
-  .lesson .wb-do .wb-say { text-align: center; }
-  .lesson .wb-act { align-self: center; }
-  .lesson.board .wb-do > .gd-pic { margin-left: 34px; }
-  .lesson.board .wb-act { margin-right: 34px; }
-  .lesson .wb-do > .wb-act:nth-child(2) { grid-row: 2; }
-  .lesson .gd-pic { gap: 6px; }
-  .lesson .gd-pic:not(:has(.keep)) > :not(:only-child) { width: calc(var(--p) * .74) !important; height: calc(var(--p) * .74) !important; } /* both hands */
-  .lesson .gd-pic > .keep { display: none; } /* one picture at a time: there's no room for two */
   .lesson.line { left: 5%; right: 5%; top: 26.2%; height: 9%; flex-direction: row; align-items: center; gap: 6px; --p: min(44px, 6vh); --fs: 15px; }
   .lesson.line .lesson-box { flex: 1; height: 100%; }
   .lesson.line .wb-more { display: none; }
   html[data-theme] .lesson .wb-foot button { width: 36px; height: 36px; }
   .duel.fx2d.d25 .tut-side { left: calc(max(8px, env(safe-area-inset-left)) + 40px); right: auto; top: max(8px, env(safe-area-inset-top)); gap: 4px; }
   html[data-theme] .duel.fx2d.d25 .tut-side button { width: 36px; height: 36px; }
-}
-/* The shortest phones: a smaller picture, and the window right at the top. */
-@media (max-height: 340px) and (orientation: landscape) {
-  html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --at: 16px; }
-  .lesson.board:has(.wb-more) .lesson-box { inset: 4px 50px 18px; }
 }
 @media (max-height: 620px) and (orientation: portrait) {
   .lesson { --p: 46px; }

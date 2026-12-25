@@ -1733,7 +1733,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         <GpuNotice storeKey={FIGHT_KEY} className="gpu-fight" />
         {netFight && lobby && <OnlineNotice lobby={lobby} clock={clock} />}
         {PERF_ON && <Fps2D />}
-        {deep && !covered && <Backdrop25 arena={net ? (lobby?.arena ?? 0) : ownArena} />}
+        {deep && !covered && <Backdrop25 arena={net ? (lobby?.arena ?? 0) : ownArena} left={!isTeam || !allies.length || youLeft} />}
         {inFight && !deep && !covered && <Arena2D arena={arena} />}
         <div className={`duel-side you${paneClass('player')}`} ref={youRef} data-fid="player" style={paneStyle('player')}>
           {deep && <Frame25 cls={clsOf('player')} hp={share('player')} hit={hitOf('player')} casting={!!fight.ready.player} dizzy={dizzyOf('player')} look={lookOf('player')} el={elOf('player')} />}

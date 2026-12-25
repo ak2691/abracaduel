@@ -235,6 +235,7 @@ const viewOf = (b: Pick<Bolt, 'from'>): View => (b.from === 'enemy' ? 'front' : 
 /** 2.5D: how far away a window stands. */
 const depthOf = (el: Element) => (el.classList.contains('you') ? 1 : el.classList.contains('ally') ? (innerHeight > innerWidth ? MATE : 1) : FAR)
 const ECHOES = [0, 1, 2, 3]
+const UPRIGHT = ['glacier', 'storm', 'pack']
 /** Upright phone, with a teammate: a spell between you and the foe on your teammate's side would cross your teammate's window,
  *  so it swings round it, through the open side. Still starts and ends in the middle. Never a Glacier or what hits one:
  *  those meet on the straight line (iceSpot). */
@@ -267,10 +268,19 @@ function FlyingBolt({ b, team, deep, rune, nth = 0, caught, ice }: { b: Bolt; te
       const r = el.getBoundingClientRect()
       return [r.left + r.width * fx - L.left, r.top + r.height * fy - L.top]
     }
-    const midY = team ? 0.5 : 0.46
-    let [x0, y0] = palm ? at(from, palm.x, palm.y) : at(from, 0.5, midY)
+    const midY = team || deep ? 0.5 : 0.46
+    const hand0 = palm && at(from, palm.x, palm.y)
+    let [x0, y0] = hand0 ?? at(from, 0.5, midY)
     const stop = deep && ice ? iceSpot(layer, b, ice) : null // it ends on a Glacier
     const [x1, y1] = stop ? [stop.x, stop.y] : at(to, 0.5, midY)
+    // Sideways: from wherever your hand is, it flies along the line from the middle of your window to the middle of theirs.
+    if (deep && hand0 && innerWidth > innerHeight) {
+      const [cx, cy] = at(from, 0.5, midY)
+      const [dx, dy] = [x1 - cx, y1 - cy]
+      const k = Math.max(-0.3, Math.min(0.3, ((hand0[0] - cx) * dx + (hand0[1] - cy) * dy) / (dx * dx + dy * dy || 1)))
+      x0 = cx + dx * k
+      y0 = cy + dy * k
+    }
     const near = depthOf(from)
     const far = stop ? stop.depth : depthOf(to)
     let start = near
@@ -306,9 +316,11 @@ function FlyingBolt({ b, team, deep, rune, nth = 0, caught, ice }: { b: Bolt; te
         if (e) e.animate(frames, { duration, delay: wait + duration * 0.045 * (k + 1) }).currentTime = since
       })
     }
-    // Drawn upright, it only leans the way it's going.
-    const lean = Math.max(-24, Math.min(24, (((deg + (b.from === 'enemy' ? -90 : 90) + 540) % 360) - 180) * 0.5))
-    setPath({ '--lean': `${lean}deg`, '--x0': `${x0}px`, '--y0': `${y0}px`, '--x1': `${x1}px`, '--y1': `${y1}px`, '--turn': `${deg}deg`, '--up': `${-deg}deg`, '--lx': `${-Math.sin(a) * off}px`, '--ly': `${Math.cos(a) * off}px` })
+    // Drawn heading straight up (its back) or down (its face): turned to point the way it goes. What has a right way up
+    // (creatures, an iceberg, a storm cloud) only leans.
+    const turn = ((deg + (b.from === 'enemy' ? -90 : 90) + 540) % 360) - 180
+    const lean = isFamiliar(b.el) || UPRIGHT.includes(b.el) ? Math.max(-24, Math.min(24, turn * 0.5)) : turn
+    setPath({ '--lean': `${lean}deg`, '--x0': `${x0}px`, '--y0': `${y0}px`, '--x1': `${x1}px`, '--y1': `${y1}px`, '--turn': `${deg}deg`, '--up': `${-deg}deg`, '--lx': `${-Math.sin(a) * off}px`, '--ly': `${Math.cos(a) * off}px`, ...(hand0 && { '--hx': `${hand0[0]}px`, '--hy': `${hand0[1]}px` }) })
   }, [team, deep, b.by, b.to]) // eslint-disable-line react-hooks/exhaustive-deps -- measured once, as it appears
   // The Glacier in its way is gone: it flies on to its target from where it is.
   useLayoutEffect(() => {

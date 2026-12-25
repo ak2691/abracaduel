@@ -1,13 +1,12 @@
 /* The real fight in 2.5D (.duel.d25). Only the windows move: the fight's own parts stay inside them.
    Everything that animates uses transform or opacity only. */
 .duel.fx2d.d25 { display: block; background: #15131d; --eye: clamp(26px, 5.2vmin, 58px); overflow: hidden;
-  /* Foes' windows are 4:3 at every size: only their width is set (--foe-w), never a height.
-     Your window alone is about as wide as a camera picture, never a letterbox (owner): --cam-top is where it starts, --cam-w its width. */
-  --cam-top: 39%; --cam-w: min(78%, 87dvh); }
+  /* Foes' windows are 4:3 at every size: only their width is set (--foe-w), never a height. Where windows stand: see
+     "Sideways" and "Upright phone" below. Those are the only two layouts (owner, Dec 25). */ }
 .stage25 { position: absolute; inset: 0; width: 100%; height: 100%; }
 .duel.fx2d.d25 > .duel-side { position: absolute; overflow: visible; background: none !important; isolation: isolate; }
-.duel.fx2d.d25 > .duel-side.you { left: calc(50% - var(--cam-w) / 2); right: calc(50% - var(--cam-w) / 2); top: var(--cam-top); height: calc(97% - var(--cam-top)); z-index: 2; }
-.duel.fx2d.d25 > .duel-side.opp { --foe-w: min(24%, 31dvh); left: calc(50% - var(--foe-w) / 2); top: max(7%, 56px); width: var(--foe-w); aspect-ratio: 4 / 3; z-index: 1; --eye: clamp(22px, 4.4vmin, 48px); animation: sway25 5.2s ease-in-out infinite; will-change: transform; }
+.duel.fx2d.d25 > .duel-side.you { z-index: 2; }
+.duel.fx2d.d25 > .duel-side.opp { left: calc(50% - var(--foe-w) / 2); width: var(--foe-w); aspect-ratio: 4 / 3; z-index: 1; --eye: clamp(22px, 4.4vmin, 48px); animation: sway25 5.2s ease-in-out infinite; will-change: transform; }
 .duel.fx2d.d25 > .duel-side.opp:has(> .mood-out) { animation-play-state: paused; }
 @keyframes sway25 { 0%, 100% { transform: translate(-1.5%, 0) rotate(-1.2deg); } 50% { transform: translate(1.5%, -2.5%) rotate(1.2deg); } }
 
@@ -22,11 +21,10 @@
 .frame25 .eye { position: absolute; top: calc(var(--eye) * -0.84); width: var(--eye); height: var(--eye); overflow: visible; }
 .frame25 .eye.left { left: calc(var(--eye) * -0.42); }
 .frame25 .eye.right { right: calc(var(--eye) * -0.42); transform: scaleX(-1); }
-.frame25 .eye-ball { transition: transform 170ms ease-out; }
-.frame25.looking .eye-ball { transform: translate(calc(var(--look-x, 0) * 17px), calc(var(--look-y, 0) * var(--reach, 15px))); }
-.frame25.looking .eye.right .eye-ball { transform: translate(calc(var(--look-x, 0) * -17px), calc(var(--look-y, 0) * var(--reach, 15px))); } /* drawn mirrored */
+.frame25 .eye-ball { transition: transform 170ms ease-out; transform: translate(calc(var(--look-x, 0) * 17px), calc(var(--look-y, 0) * var(--reach, 15px))); }
+.frame25 .eye.right .eye-ball { transform: translate(calc(var(--look-x, 0) * -17px), calc(var(--look-y, 0) * var(--reach, 15px))); } /* drawn mirrored */
 .frame25.cls-enchanter { --reach: 9px; } /* its brow hangs low */
-.frame25.mood-low:not(.looking) .eye-ball { transform: translateY(14px); }
+.frame25.mood-low:not(.looking) .eye .eye-ball { transform: translateY(14px); }
 .frame25 .eye-lid { transform: translateY(-100px); } /* useBlink.ts drops it */
 /* A new element pops up on the eye. */
 .frame25 .eye-crest { transform-box: view-box; transform-origin: 50px 10px; animation: crest25 260ms cubic-bezier(.3, 1.7, .5, 1); }
@@ -91,7 +89,7 @@ html[data-theme] .duel.d25 .duel-side > .side-hud > .fighter .fighter-label { ma
   html:root .duel.fx2d.d25 .duel-side.you > .power-dock { left: 50% !important; }
 }
 /* Landings are warmed up at the size they'll really be drawn (PreBake). */
-.duel.fx2d.d25 .fx-warm { width: min(78vw, 87vh); height: 58vh; }
+.duel.fx2d.d25 .fx-warm { width: var(--you-w); height: calc(var(--you-w) / 1.36); }
 @media (orientation: portrait) { .duel.fx2d.d25 .fx-warm { width: 90vw; height: 58vh; } }
 /* Spells cross with their own flight (depthFlight), so the flat one's animation and streaks are off. */
 .fx2d .bolt-layer .bolt.deep, .fx2d .bolt-layer .bolt.deep.path { animation: none; }
@@ -133,11 +131,23 @@ html[data-theme] .duel.d25 .duel-side > .side-hud > .fighter .fighter-label { ma
   .duel.d25 > .duel-side.opp > .beside25 .sigil-link { transform: none; margin: -1px 0; }
 }
 @media (orientation: portrait) and (max-height: 620px) { .duel.fx2d.d25:not(.duo) > .duel-side.opp { --foe-w: min(45%, 21dvh); } }
-/* Sideways phone. The tutorial keeps you in the middle: its words need the room above you. */
+/* Sideways, every wide screen (phone, tablet, computer; 1v1, team fights, the tutorial): looking over your own shoulder (owner,
+   Dec 25). You're near and big in the bottom corner on your side; foes are far, small and high up towards the other side, so
+   every fight runs up a steep diagonal. Never level side by side: that loses the depth. The arena's floor runs back to them
+   (layout.ts). --end: where your window ends, from your side of the screen. --at, --high: the middle of another window. */
+@media (orientation: landscape) {
+  .duel.fx2d.d25 { --you-x: max(7.5vw, 62px, (100vw - 185dvh) / 2); --you-w: min(50vw, 93dvh); --you-h: calc(var(--you-w) / 1.36); --end: calc(var(--you-x) + var(--you-w)); --rest: calc(100vw - var(--end)); }
+  .duel.fx2d.d25 > .duel-side.you { left: var(--you-x); width: var(--you-w); height: var(--you-h); bottom: 3%; }
+  .duel.d25 > .duel-side.you > .beside25 { left: auto; right: calc(100% + var(--eye) * 0.35); }
+  .duel.fx2d.d25 > .duel-side:not(.you) { left: calc(var(--at) - var(--foe-w) / 2); right: auto; width: var(--foe-w); top: max(calc(var(--high) - var(--foe-w) * 0.375), 46px); }
+  .duel.fx2d.d25 > .duel-side.opp { --at: calc(var(--end) + min(var(--rest) * 0.44, 46dvh)); --high: 24%; --foe-w: min(23vw, 48dvh); }
+  .duel.fx2d.d25 > .duel-side.opp > .beside25 { left: 50%; right: auto; bottom: auto; top: calc(100% + var(--eye) * 0.35); transform: translateX(-50%); }
+}
 @media (max-height: 500px) and (orientation: landscape) {
-  .duel.fx2d.d25 { --cam-top: 36%; --cam-w: min(78%, 101dvh); }
-  .duel.fx2d.d25 > .duel-side.opp { --foe-w: min(24%, 28dvh); top: max(15%, 56px); }
   html[data-theme] .duel.d25 > .duel-side:not(.you) > .side-hud { left: calc(var(--eye) * 0.62); right: calc(var(--eye) * 0.62); --nm: 11.5px; } /* room for a whole name */
+  .duel.fx2d.d25:not(.duo) > .duel-side.opp > .beside25 .power-bar > span.pchip { --chip: 38px; }
+  .duel.fx2d.d25.duo > .duel-side.opp > .beside25 .power-bar > span.pchip { --chip: 26px; }
+  .duel.fx2d.d25 > .dealt25 { right: auto; left: 190px; top: 16px; } /* over your own window: theirs reach the corner */
 }
 /* ---- Team fights: 2v2, 1v2 and 2v1. Your window is the biggest and your teammate's a small one on the other side, clear of
    what flies at you (owner, Dec 25). `a`: teammates, `f`: foes, `left`: your seat is the left one (SpellPage); on the right one
@@ -147,53 +157,31 @@ html[data-theme] .duel.d25 .duel-side > .side-hud > .fighter .fighter-label { ma
 .duel.d25.duo > .duel-side.ally > .foe-ink25 { position: absolute; inset: 0; width: 100%; height: 100%; background: radial-gradient(ellipse at center, #2f4348, #17222a 85%); }
 .duel.fx2d.d25.duo > .duel-side.foe2 { animation-duration: 6.1s; animation-delay: -2.4s; }
 .duel.fx2d.d25.duo > .duel-side:not(.you) > .cover-pack .power-bar > span.pchip { --chip: clamp(24px, 5vmin, 44px); }
+/* Sideways: both foes are far, up along the top, the outer one a little lower so its spells pass under the other's window.
+   Your teammate is near like you, in the bottom corner across from you. */
 @media (orientation: landscape) {
-  /* Two foes: the left one's creatures and runes on its outer side. */
-  .duel.fx2d.d25.duo.f2 > .duel-side.foe1 { left: calc(34% - var(--foe-w) / 2); }
-  .duel.fx2d.d25.duo.f2 > .duel-side.foe2 { left: calc(66% - var(--foe-w) / 2); }
-  .duel.d25.duo.f2 > .duel-side.foe1 > .beside25 { left: auto; right: calc(100% + var(--eye) * 0.6); }
-  /* You big on your side, your teammate in the other bottom corner, your creatures on the outer sides. */
-  .duel.fx2d.d25.duo.a1 { --you-x: 6.7%; --you-w: min(42.4%, 75.3dvh); --ally-x: 11.1%; --ally-w: min(25%, 44.4dvh); }
-  .duel.fx2d.d25.duo.a1 > .duel-side.you { left: auto; right: var(--you-x); width: var(--you-w); top: auto; bottom: 3%; height: auto; aspect-ratio: 11 / 8; --eye: clamp(28px, 6.4vmin, 66px); }
-  .duel.fx2d.d25.duo.a1.left > .duel-side.you { left: var(--you-x); right: auto; }
-  .duel.fx2d.d25.duo.a1 > .duel-side.ally { left: var(--ally-x); right: auto; width: var(--ally-w); top: auto; bottom: 3%; }
-  .duel.fx2d.d25.duo.a1.left > .duel-side.ally { left: auto; right: var(--ally-x); }
-  .duel.fx2d.d25.duo.a1 > .duel-side.opp { --foe-w: min(20.4%, 35.8dvh); top: max(7.6%, 58px); }
-  .duel.d25.duo.a1.left > .duel-side.you > .beside25, .duel.d25.duo.a1 > .duel-side.ally > .beside25 { left: auto; right: calc(100% + var(--eye) * 0.35); bottom: 0; }
-  .duel.d25.duo.a1.left > .duel-side.ally > .beside25 { left: calc(100% + var(--eye) * 0.35); right: auto; }
+  .duel.fx2d.d25.duo { --you-w: min(43vw, 91.7dvh); --near: calc(var(--end) + var(--rest) * 0.26); --back: calc(var(--end) + var(--rest) * 0.72); --near-high: 22%; --back-high: 34%; }
+  .duel.fx2d.d25.duo > .duel-side.opp { --foe-w: min(17.5vw, 38dvh); }
+  .duel.fx2d.d25.duo > .duel-side.foe1 { --at: var(--near); --high: var(--near-high); }
+  .duel.fx2d.d25.duo > .duel-side.foe2 { --at: var(--back); --high: var(--back-high); }
+  .duel.fx2d.d25.duo.a0 > .duel-side.opp { --foe-w: min(19vw, 41dvh); }
+  .duel.fx2d.d25.duo > .duel-side.ally { --at: calc(var(--end) + var(--rest) * 0.4); --foe-w: min(21vw, 44dvh); top: auto; bottom: 3%; }
+  .duel.fx2d.d25.duo.f1 > .duel-side.opp { --at: calc(var(--end) + var(--rest) * 0.44); --foe-w: min(20vw, 42dvh); }
+  /* The right seat: everything mirrored. */
+  .duel.fx2d.d25.duo.a1:not(.left) > .duel-side.you { left: auto; right: var(--you-x); }
+  .duel.fx2d.d25.duo.a1:not(.left) > .duel-side:not(.you) { left: auto; right: calc(var(--at) - var(--foe-w) / 2); }
+  .duel.fx2d.d25.duo.a1.f2:not(.left) > .duel-side.foe1 { --at: var(--back); --high: var(--back-high); }
+  .duel.fx2d.d25.duo.a1.f2:not(.left) > .duel-side.foe2 { --at: var(--near); --high: var(--near-high); }
+  .duel.d25.duo.a1:not(.left) > .duel-side.you > .beside25 { left: calc(100% + var(--eye) * 0.35); right: auto; }
+  .duel.d25.duo > .duel-side.ally > .beside25 { left: calc(100% + var(--eye) * 0.35); right: auto; bottom: 0; }
+  .duel.d25.duo.a1:not(.left) > .duel-side.ally > .beside25 { left: auto; right: calc(100% + var(--eye) * 0.35); }
+  .duel.fx2d.d25.duo > .duel-side.opp > .beside25 .power-bar > span.pchip { --chip: clamp(26px, 5vmin, 46px); }
   .duel.d25.duo > .duel-side.ally > .beside25 .power-bar { flex-direction: column-reverse; }
-  .duel.fx2d.d25.duo > .duel-side.ally > .beside25 .power-bar > span.pchip { --chip: clamp(30px, 8.4vmin, 68px); }
+  .duel.fx2d.d25.duo > .duel-side.ally > .beside25 .power-bar > span.pchip { --chip: clamp(30px, 6.5vmin, 56px); }
   .duel.d25.duo > .duel-side.ally > .beside25 .sigil-chain { --rs: clamp(15px, 4.2vmin, 38px); flex-direction: column; height: auto; width: auto; align-items: center; }
   .duel.d25.duo > .duel-side.ally > .beside25 .sigil-slot { flex-direction: column; }
   .duel.d25.duo > .duel-side.ally > .beside25 .sigil-link { transform: none; margin: -1px 0; }
-  .duel.fx2d.d25.duo.a1 .fx-warm { width: 43vw; height: 55vh; }
-  .duel.duo.a1 .setup-overlay { inset: 0 var(--you-x) 0 auto; width: var(--you-w); } /* the column your window is in */
-  .duel.duo.a1.left .setup-overlay { inset: 0 auto 0 var(--you-x); }
-}
-/* Sideways phone: there's no height to stack windows, so you stand on one side and your foes on the other (owner, Dec 25).
-   Two foes stand at different heights, so the far one's spells pass below the near one. The #_ only makes these win. */
-@media (max-height: 500px) and (orientation: landscape) {
-  html:not(#_, [data-lesson]) .duel.fx2d.d25 { --you-x: max(7.5%, 62px); --you-w: min(91.7dvh, 43%); --ally-w: min(18%, 39dvh); }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25 > .duel-side.you { left: var(--you-x); right: auto; width: var(--you-w); top: 28.5%; bottom: 3%; height: auto; aspect-ratio: auto; }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25.a1:not(.left) > .duel-side.you { left: auto; right: var(--you-x); }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25:not(.a1) > .duel-side.you > .beside25 { left: auto; right: calc(100% + var(--eye) * 0.35); }
-  /* --at: the middle of a window, from the left. */
-  html:not(#_, [data-lesson]) .duel.fx2d.d25 > .duel-side:not(.you) { left: calc(var(--at) - var(--foe-w) / 2); right: auto; }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25 > .duel-side.opp { --at: 75.5%; --foe-w: min(29%, 62dvh); top: 25%; }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25.duo > .duel-side.opp { --at: 64%; --foe-w: min(18.5%, 40dvh); top: max(12.5%, 46px); }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25.duo.f2 > .duel-side.foe2 { --at: 87%; top: 29%; }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25.duo.a0 > .duel-side.opp { --foe-w: min(20.5%, 43dvh); }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25.duo.a0 > .duel-side.foe2.foe2 { top: 44%; }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25.duo.a1.f1 > .duel-side.opp { --foe-w: min(22%, 46dvh); }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25.duo.a1 > .duel-side.ally { --at: 64%; --foe-w: var(--ally-w); }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25.duo.a1:not(.left) > .duel-side:is(.opp, .ally) { --at: 36%; }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25.duo.a1.f2:not(.left) > .duel-side.foe1 { --at: 13%; top: 29%; }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25.duo.a1.f2:not(.left) > .duel-side.foe2 { top: max(12.5%, 46px); }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25 > .duel-side.opp > .beside25 { left: 50% !important; right: auto !important; bottom: auto; top: calc(100% + 7px); transform: translateX(-50%); }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25:not(.duo) > .duel-side.opp > .beside25 .power-bar > span.pchip { --chip: 38px; }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25.duo > .duel-side.opp > .beside25 .power-bar > span.pchip { --chip: 26px; }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25 .fx-warm { width: 43vw; height: 68vh; }
-  html:not(#_, [data-lesson]) .duel.fx2d.d25 > .dealt25 { right: auto; left: 190px; top: 16px; } /* over your own window: theirs reach the corner */
+  .duel.duo.a1:not(.left) .setup-overlay { left: auto; right: var(--you-x); }
 }
 /* Upright phone: your teammate stands on the other side from you, out of the way of what flies at you. */
 @media (orientation: portrait) {
