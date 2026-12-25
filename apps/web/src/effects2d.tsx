@@ -235,6 +235,17 @@ const viewOf = (b: Pick<Bolt, 'from'>): View => (b.from === 'enemy' ? 'front' : 
 /** 2.5D: how far away a window stands. */
 const depthOf = (el: Element) => (el.classList.contains('you') ? 1 : el.classList.contains('ally') ? (innerHeight > innerWidth ? MATE : 1) : FAR)
 const ECHOES = [0, 1, 2, 3]
+/** Upright phone, with a teammate: a spell between you and the foe on your teammate's side would cross your teammate's window,
+ *  so it swings round it, through the open side. Still starts and ends in the middle. Never a Glacier or what hits one:
+ *  those meet on the straight line (iceSpot). */
+function bendOf(duel: Element, from: Element, to: Element, b: Bolt) {
+  const ally = innerHeight > innerWidth && !b.hpMax && !b.ice ? duel.querySelector('.duel-side.ally') : null
+  const foe = from.classList.contains('you') ? to : to.classList.contains('you') ? from : null
+  if (!ally || !foe) return 0
+  const mid = (el: Element) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2 }
+  const side = Math.sign(mid(ally) - innerWidth / 2)
+  return (mid(foe) - innerWidth / 2) * side > innerWidth * 0.1 ? -side * innerWidth * 0.17 : 0
+}
 
 function FlyingBolt({ b, team, deep, rune, nth = 0, caught, ice }: { b: Bolt; team: boolean; deep?: boolean; rune?: string; nth?: number; caught?: Bolt; ice?: Bolt }) {
   const since = useSinceThrow(b)
@@ -263,6 +274,7 @@ function FlyingBolt({ b, team, deep, rune, nth = 0, caught, ice }: { b: Bolt; te
     const near = depthOf(from)
     const far = stop ? stop.depth : depthOf(to)
     let start = near
+    let done = 0 // how much of the way it had gone before (a parry turned it round)
     if (caught && deep) {
       // The same turn in depth: how far away it had got, and where that is on the line between the two windows.
       const k = Math.min(1, (b.t + since - caught.t) / Math.max(1, caught.fly))
@@ -270,6 +282,7 @@ function FlyingBolt({ b, team, deep, rune, nth = 0, caught, ice }: { b: Bolt; te
       const p = (1 / start - 1 / far) / (1 / near - 1 / far)
       x0 = x1 + (x0 - x1) * p
       y0 = y1 + (y0 - y1) * p
+      done = 1 - p
     } else if (caught) {
       // Parried a little before it reached them: it turns round right where it was last seen (`since`: this one shows up
       // a redraw or two after the parry, and the old one flew on until then).
@@ -283,7 +296,7 @@ function FlyingBolt({ b, team, deep, rune, nth = 0, caught, ice }: { b: Bolt; te
     setHand(!!palm)
     if (deep) {
       const wait = nth * SHATTER_STEP_MS
-      const frames = depthFlight({ x: x0, y: y0 }, { x: x1, y: y1 }, start, far)
+      const frames = depthFlight({ x: x0, y: y0 }, { x: x1, y: y1 }, start, far, { by: bendOf(duel!, from, to, b), done })
       const duration = Math.max(1, b.fly - wait)
       const go = ref.current!.animate(frames, { duration, delay: wait, fill: 'forwards' })
       go.currentTime = since

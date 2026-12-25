@@ -75,7 +75,7 @@ html[data-theme] .duel.fx2d.d25 .tut-side button { width: 40px; height: 40px; }
 }
 /* Upright phone: the board is as wide as your camera; the line stands between the dummy and you. */
 @media (orientation: portrait) {
-  html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --at: max(72px, calc(env(safe-area-inset-top) + 64px)); --over: 52px; left: 5% !important; width: 90% !important; height: calc(39% - var(--at) - var(--over)) !important; }
+  html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --at: max(72px, calc(env(safe-area-inset-top) + 64px)); --over: 66px; left: 5% !important; width: 90% !important; height: calc(39% - var(--at) - var(--over)) !important; }
   html[data-lesson="line"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --foe-w: min(45%, 17.3dvh); top: 12.2%; }
   .lesson { --p: min(76px, 9.5vh); --fs: 17px; }
   .lesson.board .lesson-box { inset: 10px 10px 6px; }
