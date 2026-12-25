@@ -1,8 +1,8 @@
-// Tutorial (reworked Dec 12): you're in the arena from the start, casting for real. A small card above your camera says
+// Tutorial (reworked Dec 12): you're in the arena from the start, casting for real. The dummy's window comes forward and says
 // the one thing to do right now (sign F, draw this, push) and moves on by itself when you've done it. The right chevron passes a step.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chevron } from './HomeCorner'
-import { Wisp, type Spot } from './Wisp'
+import { Wisp, type Place, type Spot } from './Wisp'
 import { loadGuideDone, saveGuideDone } from './settings'
 import { COMBO, COMBOS_ON, COMBO_SHAPE, COUNTER, COUNTERS_ON, MAGIC_ON, FORMS, SIGNATURE, chargeInfo, isMixCounter, signsFor, spellName } from './spells'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
@@ -70,7 +70,7 @@ const ABOUT = {
   thorn: `Thorn makes your attack poison your opponent for ${ENCH.PLANT_THORN} damage. It also halves their healing for ${secs(ENCH.PLANT_THORN_MS)}`,
   vein: `Vein makes your attack heal you for ${ENCH.PLANT_VEIN} when it lands`,
   echo: 'Echo makes your attack hit twice, but the second hit is weaker',
-  chain: 'Your runes stay next to your health bar, and each new one attacks with all of them. The newest is the biggest and has its full effect, and the one before it has half',
+  chain: 'Your runes stand next to your window, and each new one attacks with all of them. The newest is the biggest and has its full effect, and the one before it has half',
   front: `When you get hit, only your oldest rune takes the damage too. It breaks after ${ENCH.SIGIL_HP}, and one hit never breaks more than one rune. You can have ${ENCH.SIGIL_MAX} runes at a time. If you plant another one, you lose the oldest`,
   fuse: `If you pull a rune instead of pushing it, it joins your newest rune. It still attacks, and you don't lose your oldest rune. Each rune can hold ${ENCH.FUSE_MAX === 1 ? 'one' : ENCH.FUSE_MAX} extra`,
   facet: `Bulwark is your defense. Push your hand for Facet, a shield that protects you and your runes for ${secs(ENCH.AEGIS_MS)}. It breaks once it has taken ${ENCH.AEGIS_BREAK} damage, but at 4 pips it stops the whole hit that breaks it, however big. Use it when a big spell is coming`,
@@ -125,7 +125,7 @@ const HINTS: Record<string, string> = {
 
 /** What the dummy does during a step (SpellPage sets it up). 'watch': passed; it stops while the last hit lands. */
 export type TryKind = 'parry' | 'two' | 'counter' | 'lob' | 'spell' | 'watch' | 'summon' | 'fresh' | 'cancel' | 'poison' | 'hit' | 'bomb' | 'drain' | 'refill'
-/** Dec 16, guided basics: `say` is what the wisp says over the step, `at` is where it floats. */
+/** Dec 16, guided basics: `say` is what the wisp says over the step, `at` is what lights up on the HUD. */
 type Guide = { say?: string; at?: Spot; drain?: boolean } // drain: power and familiar life really go down on this step
 type Step = Guide &
   (
@@ -167,7 +167,7 @@ const ELEMENTALIST_BASICS: Chapter = {
     said(spell('E', 'h', 'Cast a heavy attack', 'Heavies hit harder.'), 'Heavy attacks take longer to draw, but they do more damage for the same power. Try one with Earth'),
     said(spell('F', 'flame', 'Cast a signature', 'Signatures hit hardest.'), "Each element also has a signature, which is its strongest attack. Here's the one for Fire"),
     ...(COMBOS_ON ? [spell('magma', 'volcano', 'Cast a combo')] : []),
-    talk('When a spell is coming at you, a ring closes in on your side of the screen. It turns white just before the spell hits'),
+    talk('When a spell is coming at you, a ring closes in on your window. It turns white just before the spell hits'),
     said({ kind: 'parry', title: 'Parry a spell' }, "Push both open hands at the camera while the ring is white. You don't have long, so watch closely"),
     talk('That was a parry, and it sends the spell back at your opponent. Next up is the Summoner'),
   ],
@@ -181,7 +181,7 @@ const SUMMONER_BASICS: Chapter = {
     talk('Summoners call familiars, creatures that fight for you while you keep casting'),
     talk(ABOUT.wolf),
     said(spell('wolf', SUMMON_SHAPE.wolf, 'Call the Wolf'), 'Call the Wolf', undefined, true),
-    talk('Your Wolf replaced its sign at the bottom of the screen. The line around it is its life. It loses life over time and whenever you get hit', 'power', true),
+    talk('Your Wolf now stands next to your window. The line around it is its life. It loses life over time and whenever you get hit', 'pack', true),
     talk(ABOUT.order),
     said(spell('wolf', 'line', 'Order the Wolf'), 'Make the Claw sign again, then draw a line', undefined, true),
     talk(ABOUT.modes),
@@ -371,7 +371,7 @@ function signsIn(signs: string[], el: string, charge: string | null | undefined,
 }
 
 type Pic = { sign: string } | { shape: string } | { hands: 'both' | 'open' | 'parry' | 'drop' } | { aim: 'left' | 'right' }
-type Now = { text: string; hint?: string; then?: string; pic: Pic; at?: 0 | 1 | 2; color?: string }
+type Now = { keep?: string; text: string; hint?: string; then?: string; pic: Pic; at?: 0 | 1 | 2; color?: string }
 
 export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner, lesson, onClose, onClass }: { fistsRef?: React.RefObject<boolean>; summoner?: boolean; lesson?: 'summoner' | 'elementalist' | 'enchanter'; onClose?: () => void; onClass?: (cls: ClassId) => void; fight: Snapshot; drawHand: Hand; onTry: (kind: TryKind | null) => void; handsRef: React.RefObject<boolean> }) {
   const mode = lesson ?? (summoner ? 'summoner' : null)
@@ -651,7 +651,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
     if (ready && ready.shape === shape && isIn === signs.length) return { text: `Open your ${signHand} hand, all 5 fingers, and push it at the camera`, pic: { hands: 'open' }, at: 2, color }
     // The wrong letters in a combo: signing again does nothing until it's dropped.
     if (!isIn && charge && !ready && (charge === COMBO || signsFor(charge).length > 1)) return { text: `Open your ${signHand} hand to start over`, hint: `Then sign ${signs.join(', then ')}`, pic: { hands: 'drop' }, at: 0, color }
-    if (isIn >= signs.length) return { text: `Draw this with your ${drawHand} hand`, then: `Then open your ${signHand} hand, all 5 fingers`, hint: HINTS[drawn], pic: { shape: drawn }, at: 1, color }
+    if (isIn >= signs.length) return { text: `Draw this with your ${drawHand} hand`, then: `Then open your ${signHand} hand, all 5 fingers`, hint: HINTS[drawn], pic: { shape: drawn }, keep: SUMMON_SIGN_DESC[el] ? el : signs[signs.length - 1], at: 1, color }
     if (SUMMON_SIGN_DESC[el]) {
       const sd = SUMMON_SIGN_DESC[el]
       return { text: `Make the ${sd.name} sign with your ${signHand} hand`, hint: sd.cue, pic: { sign: el }, at: 0, color }
@@ -702,13 +702,15 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
   const tip = step.kind === 'spell' && (summoner || mode === 'enchanter' || (now.at === 0 && !now.hint)) ? step.tip : undefined
   const mirror = signHand === 'right'
 
-  // Dec 21: you read, or you watch. While there's something to read the dummy's side is dimmed (familiars keep attacking
-  // over there); once your spell is out, the words fade and the dummy is lit until the next step. A wrong cast stays on
-  // the words, which say what to fix.
+  // Dec 21: you read, or you watch. While there's something to read the dummy's window comes forward with the words on it;
+  // once your spell is out it goes back to its place, until the next step. A wrong cast stays on the words, which say what
+  // to fix.
   const flying = !miss && fight.bolts.some((b) => (step.kind === 'parry' ? b.by !== 'player' : stepClass === 'elementalist' && b.by === 'player'))
   const watching = step.kind !== 'talk' && (!!passed || flying || (step.kind === 'spell' && step.el === PACK && step.shape === 'aegis' && (fight.intercept?.player ?? 0) > 0))
-  // These steps are about the dummy itself: its health, or the spell you have to catch it casting. Both stay readable.
-  const both = step.at === 'hp-foe' || ((step.kind === 'counter' || mustCancel(step)) && now.at === 2)
+  // These steps are about the dummy itself: its health, the rock to parry, or the spell you have to catch it casting. It
+  // stays in its place, with the words in a line beside it. After a pass the line only says so.
+  const both = !!passed || step.kind === 'parry' || step.at === 'hp-foe' || ((step.kind === 'counter' || mustCancel(step)) && now.at === 2)
+  const place: Place | null = picking ? null : both ? 'line' : watching ? null : 'board'
   const lessons = onClose || !unlocked ? undefined : howToLessons
   const pic = (
     <div className="gd-pic" aria-hidden="true">
@@ -719,11 +721,14 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
       ) : 'sign' in now.pic ? (
         <img key={now.pic.sign} src={signImg(now.pic.sign)} alt="" />
       ) : 'shape' in now.pic ? (
-        <svg key={now.pic.shape} viewBox="-2 -2 44 44">
-          <path d={SHAPE_PATHS[now.pic.shape]} className="tut-ghost" />
-          <path d={SHAPE_PATHS[now.pic.shape]} pathLength={1} className="tut-draw" />
-          <circle cx={SHAPE_STARTS[now.pic.shape][0]} cy={SHAPE_STARTS[now.pic.shape][1]} r="2" fill="#fff" />
-        </svg>
+        <>
+          {now.keep && <img src={signImg(now.keep)} alt="" className="keep" />}
+          <svg key={now.pic.shape} viewBox="-2 -2 44 44">
+            <path d={SHAPE_PATHS[now.pic.shape]} className="tut-ghost" />
+            <path d={SHAPE_PATHS[now.pic.shape]} pathLength={1} className="tut-draw" />
+            <circle cx={SHAPE_STARTS[now.pic.shape][0]} cy={SHAPE_STARTS[now.pic.shape][1]} r="2" fill="#fff" />
+          </svg>
+        </>
       ) : 'aim' in now.pic ? (
         <div className={`gd-cam ${signHand}`}>
           {(['left', 'right'] as const).map((s) => (
@@ -745,17 +750,17 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
 
     return (
       <>
-        <div className={`tut-dim ${watching || both ? 'off' : ''}`} aria-hidden="true" />
         {picking && <LessonsModal chapters={list} current={ch} onOpen={openChapter} onClose={closePick} />}
         {howTo && step.kind !== 'talk' && <HowToModal step={step} drawHand={drawHand} onClose={closeHowTo} onLessons={lessons} />}
         <SideButtons onHelp={step.kind === 'talk' ? undefined : openHowTo} onBook={unlocked ? openPick : undefined} />
         <Wisp
           at={step.kind === 'talk' ? step.at : undefined}
-          quiet={watching}
+          place={place}
+          textKey={`${ch}:${i}|${passed ?? now.text}|${now.then ?? ''}|${miss?.text ?? ''}`}
           color={WISP_COLOR}
           key={ch}
           stepKey={`${ch}:${i}`}
-          foot={
+          foot={passed ? null : (
             <>
               <button onClick={back} disabled={i === 0 && BASICS.indexOf(ch) === 0} aria-label="Back a step">
                 <Chevron dir="left" />
@@ -765,15 +770,17 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
                 <Chevron dir="right" />
               </button>
             </>
-          }
+          )}
         >
-          {(step.say || title) && <p className="wb-say">{step.say ? step.say.replace('{sign}', signHand).replace('{draw}', drawHand) : title}</p>}
-          {!step.say && tip && <p className="wb-say"><small>{tip}</small></p>}
-          {step.kind !== 'talk' && (
+          {step.kind === 'talk' ? (
+            <p className="wb-say">{step.say}</p>
+          ) : (
             <div className={`wb-do ${passed ? 'passed' : ''}`} style={{ '--el': now.color ?? chapter.color } as React.CSSProperties}>
+              {!passed && place === 'board' && <p className="wb-say">{step.say ? step.say.replace('{sign}', signHand).replace('{draw}', drawHand) : title}</p>}
               {pic}
-              <div>
+              <div className="wb-act">
                 <b>{passed ?? now.text}</b>
+                {!passed && tip && !step.say && <small>{tip}</small>}
                 {!passed && now.then && <small>{now.then}</small>}
                 {!passed && miss && <small className="wb-miss">{miss.text}</small>}
               </div>

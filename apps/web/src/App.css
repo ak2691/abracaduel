@@ -747,14 +747,8 @@ html[data-theme] .gh-foot button:hover { background: #444863; }
 }
 @media (prefers-reduced-motion: reduce) { .gd-pic .push { animation: none; } .gd-pic .push.flip { transform: scaleX(-1); } }
 
-/* Dec 16: the tutorial wisp (Wisp.tsx): a shadow head like the wizards' faces, trailing sparks. It flies between spots
-   (left/top transition) and bobs. Its words have no card behind them, only an outline, so the fight shows through. */
-.wisp-layer { position: fixed; left: 75%; top: 26%; z-index: 5; width: 0; height: 0; pointer-events: none; }
-.wisp-layer { transition: opacity .25s; }
-.wisp-layer.quiet { opacity: .22; }
-/* Dec 21: over the dummy's half, under the wisp, while there's something to read. */
-.tut-dim { position: absolute; z-index: 5; left: 50%; right: 0; top: 0; bottom: 0; background: #08080f; opacity: .78; pointer-events: none; transition: opacity .25s; }
-.tut-dim.off { opacity: 0; }
+/* Dec 16: the tutorial wisp (Wisp.tsx): a shadow head like the wizards' faces, trailing sparks. Where it and its words
+   stand: arena25/lesson25.css. */
 .wisp { position: absolute; left: -15px; top: -18px; width: 30px; height: 34px; animation: wisp-bob 2.4s ease-in-out infinite; }
 .wisp > i { position: absolute; display: block; }
 .wisp-glow { left: -13px; top: -10px; width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--el) 50%, transparent) 0%, transparent 66%); animation: wisp-pulse 2s ease-in-out infinite; }
@@ -808,48 +802,17 @@ html:root .power-dock .power-bar { flex-direction: row; flex-wrap: nowrap; width
 @media (max-width: 720px) and (orientation: portrait) {
   .duel.fx2d { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
   .duel.fx2d > .duel-side.opp { order: -1; }
-  .duel.fx2d .wisp-layer { left: 50%; top: 15%; }
-  .duel.fx2d .tut-dim { left: 0; bottom: 50%; }
   .duel.fx2d .coach { left: 50%; top: 52px; bottom: auto; width: min(340px, 92vw); }
   .duel.fx2d .tut-side { right: max(8px, env(safe-area-inset-right)); top: 44px; bottom: auto; flex-direction: row; }
 }
 @keyframes wisp-bob { 0%, 100% { transform: translateY(-3px); } 50% { transform: translateY(3px); } }
 @keyframes wisp-pulse { 0%, 100% { opacity: .65; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.06); } }
 @keyframes wisp-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-.wisp-words { position: absolute; left: 0; top: 24px; width: min(320px, 44vw); transform: translateX(-50%); text-align: center; color: #fff; pointer-events: none; transform-origin: 50% 0;
-  transition: transform .18s ease-in, opacity .18s ease-in;
-  -webkit-text-stroke: 4px #0b0912; paint-order: stroke fill; text-shadow: 0 2px 6px rgba(0, 0, 0, .85), 0 0 14px rgba(0, 0, 0, .6); }
-/* Between steps the wisp swallows its words, then spits the next ones out and they grow to size. */
-.wisp-layer.gone .wisp-words { transform: translateX(-50%) scale(0); opacity: 0; }
-.wisp-layer.spit .wisp-words { animation: wb-spit .34s cubic-bezier(.3, 1.5, .55, 1); }
-@keyframes wb-spit { from { transform: translateX(-50%) scale(0); opacity: 0; } 30% { opacity: 1; } }
-.wb-say { margin: 0 0 6px; font: 400 19px/1.25 var(--title, inherit); }
-.wb-do { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 2px 0; }
-.wb-do .gd-pic { display: flex; align-items: center; flex: none; height: 54px; gap: 4px; }
-.wb-do .gd-pic img, .wb-do .gd-pic svg { height: 54px; max-height: 54px; max-width: 54px; }
-.wb-do .gd-pic svg { filter: drop-shadow(0 0 3px #000); }
-.wb-do b { display: block; font: 700 17px/1.25 Rubik, sans-serif; color: color-mix(in srgb, var(--el) 70%, #fff); }
-.wb-do small { display: block; margin-top: 2px; font-size: 14px; color: #e6e3f0; }
-.wb-do small.wb-miss { color: #ffb0a2; }
-.wb-do.passed b { color: #7cf09a; }
 .wb-foot { display: flex; gap: 6px; align-items: center; justify-content: center; margin-top: 6px; pointer-events: auto; }
-.wb-more { font-size: 14px; color: #e6e3f0; }
 html[data-theme] .wb-foot button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: rgba(11, 9, 18, .7); color: #fff; font: 700 16px/1 Rubik, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 html[data-theme] .wb-foot button:hover { background: var(--el); color: #14151f; }
-@media (max-width: 519px) {
-  .wb-say { font-size: 16px; }
-  .wb-do .gd-pic { height: 42px; }
-  .wb-do .gd-pic img, .wb-do .gd-pic svg { height: 42px; max-height: 42px; max-width: 42px; }
-  .wb-do b { font-size: 14px; }
-  .wb-do small, .wb-more { font-size: 13px; }
-}
 /* Phones sideways: smaller words, so they stay clear of the camera and the spell chips. */
 @media (max-height: 500px) and (min-width: 520px) {
-  .wb-say { margin-bottom: 4px; font-size: 15px; line-height: 1.2; }
-  .wb-do .gd-pic { height: 40px; }
-  .wb-do .gd-pic img, .wb-do .gd-pic svg { height: 40px; max-height: 40px; max-width: 40px; }
-  .wb-do b { font-size: 14px; line-height: 1.2; }
-  .wb-do small, .wb-more { font-size: 12px; }
   .wb-foot { margin-top: 4px; }
 }
 
@@ -936,11 +899,6 @@ html[data-theme] .wb-foot button:disabled { opacity: .35; cursor: default; backg
 /* Dec 19, UI pass. 2D gives the tutorial a whole half of the screen, so phones get the full words at a readable size. */
 html[data-theme] .wb-foot button { min-width: 44px; }
 @media (max-width: 720px) and (orientation: portrait) {
-  .wisp-words { width: min(320px, 90vw); }
-  .duel.fx2d .wb-say { font-size: 19px; }
-  .duel.fx2d .wb-do b { font-size: 16px; }
-  .duel.fx2d .wb-do small, .duel.fx2d .wb-more { font-size: 15px; }
-  .duel.fx2d .wb-do .gd-pic, .duel.fx2d .wb-do .gd-pic :is(img, svg) { height: 56px; max-height: 56px; }
   .duel.fx2d .coach:not(.end) { display: grid; grid-template-columns: 84px minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "chap chap" "pic text" "moves moves" "foot foot"; gap: 8px 12px; padding: 12px 14px; border-top: 0; align-items: center; transform: translateX(-50%); }
   .duel.fx2d .coach.two { top: 96px; }
   .duel.fx2d .coach:not(.end) .gd-chap { display: block; grid-area: chap; }
@@ -954,6 +912,7 @@ html[data-theme] .wb-foot button { min-width: 44px; }
 }
 /* What the tutorial is talking about lights up (Wisp.tsx sets data-point): an outline only, so nothing moves. */
 html[data-point="hp-foe"] .duel-side.opp .side-hud .hp-bar, html[data-point="hp-me"] .duel-side.you > .side-hud .hp-bar,
+html[data-point="pack"] .duel-side.you > .beside25,
 html[data-point="power"] .duel-side.you > .power-dock .power-bar { outline: 3px solid #8fd3ff; outline-offset: 5px; }
 
 /* Split screen (Dec 19): team fights give every player their own window. Each team has half the screen, cut into equal

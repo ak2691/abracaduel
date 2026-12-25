@@ -1444,8 +1444,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const isTeam = ((mode === 'dummy' || mode === 'tutorial') && twoFoes) || online2
   const parryTimer = mode === 'dummy' ? aids.parryTimer : mode === 'tutorial' || isTeam // the parry rings (and Too early / Too late on a miss)
   parryTimerRef.current = parryTimer
-  // 2.5D (this branch): every fight but the tutorial, whose cards are laid out for the two halves.
-  const deep = inFight && mode !== 'tutorial'
+  // 2.5D (this branch): every fight, the tutorial too.
+  const deep = inFight
   const clsOf = (id: Fid): ClassId => fight.fighters.find((f) => f.id === id)?.cls ?? (id === 'player' ? cls : mode === 'practice' ? bot.cls : 'elementalist')
   const share = (id: Fid) => (fight.maxHp[id] === Infinity ? 1 : Math.max(0, fight.hp[id] / (fight.maxHp[id] || 1)))
   const lookOf = (id: Fid): Look => (fight.bolts.some((b) => !b.landed && !b.parried && b.kind === 'hit') ? (teamOf(id) === 'player' ? 'up' : 'down') : 'ahead')
@@ -1805,7 +1805,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         {fxOn && <BoltLayer bolts={fight.bolts} team={isTeam} deep={deep} />}
         {finish && <Finish key={finish.id} info={finish} deep={deep} />}
         {inFight && <PreBake cls={cls} deep={deep} />}
-        {/* The tutorial's card, above your camera; it waits for the camera, which every step uses. */}
+        {/* The tutorial's words, in the dummy's window; it waits for the camera, which every step uses. */}
         {mode === 'tutorial' && camOn && <Tutorial fight={fight} drawHand={drawHand} onTry={tutorialTry} onClass={menuApi.setCls} handsRef={handsSeen} fistsRef={fistsSeen} />}
         {/* Between bot fights: the Bots page over the whole screen. */}
         {mode === 'practice' && !botFight && (
