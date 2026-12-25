@@ -76,8 +76,9 @@ function useGuard(bar: React.RefObject<HTMLDivElement | null>, on: boolean, pack
     const chips = [...bar.current.querySelectorAll<HTMLElement>('.pchip.fam')]
     // offsetLeft/Top of the bar's own box: not thrown off by a chip that's already on its way.
     const box = bar.current.getBoundingClientRect()
+    const grow = parseFloat(getComputedStyle(bar.current).getPropertyValue('--guard')) || 1.65 // how much they grow there (App.css)
     chips.forEach((c, i) => {
-      const x = side.left + side.width / 2 + (i - (chips.length - 1) / 2) * c.offsetWidth * 2.1
+      const x = side.left + side.width / 2 + (i - (chips.length - 1) / 2) * c.offsetWidth * grow * 1.27
       c.style.setProperty('--gx', `${x - (box.left + c.offsetLeft + c.offsetWidth / 2)}px`)
       c.style.setProperty('--gy', `${side.top + side.height / 2 - (box.top + c.offsetTop + c.offsetHeight / 2)}px`)
       c.dataset.guard = '' // not a class: React rewrites those as the chip changes
@@ -284,13 +285,14 @@ export const FoeFamiliars = memo(function FoeFamiliars({ out, guarding }: { out:
   )
 })
 
-/** 2.5D: a player's familiars, standing beside their window (on top of the frame where there's no room beside it). */
-export const StandingPack = memo(function StandingPack({ out, guarding, leaving, mine }: { out: FamiliarView[] | undefined; guarding: boolean; leaving?: string | null; mine?: boolean }) {
+/** 2.5D: a player's familiars, standing beside their window (on top of the frame where there's no room beside it).
+ *  `away`: they're over at a teammate's window, covering them (CoverPack), so their own place stands empty. */
+export const StandingPack = memo(function StandingPack({ out, guarding, leaving, mine, away }: { away?: boolean; out: FamiliarView[] | undefined; guarding: boolean; leaving?: string | null; mine?: boolean }) {
   const bar = useRef<HTMLDivElement>(null)
   useGuard(bar, guarding && !!out?.length, out?.map((f) => f.id).join() ?? '')
   if (!out?.length) return null
   return (
-    <div className="beside25">
+    <div className={`beside25${away ? ' away' : ''}`}>
       <div className="power-bar" ref={bar} aria-label={mine ? 'Your familiars' : 'Their familiars'}>
         {out.map((f) => <FamChip key={f.id} f={f} leaving={leaving === f.id} travel mine={mine} />)}
       </div>
@@ -298,9 +300,22 @@ export const StandingPack = memo(function StandingPack({ out, guarding, leaving,
   )
 })
 
-/** 2v2: a teammate's pack covering this player with Intercept, in the middle of the covered player's window. */
-export const CoverPack = memo(function CoverPack({ out }: { out: FamiliarView[] }) {
-  return <div className="cover-pack"><div className="power-bar" aria-label="Protected by a teammate">{out.map((f) => <FamChip key={f.id} f={f} />)}</div></div>
+/** 2v2: a teammate's pack covering this player with Intercept, in the middle of the covered player's window.
+ *  `from` (2.5D): whose pack it is. It runs over from its place beside their window. */
+export const CoverPack = memo(function CoverPack({ out, from }: { out: FamiliarView[]; from?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    const home = from && el?.closest('.duel')?.querySelector(`[data-fid="${from}"] > .beside25 .power-bar`)
+    if (!el || !home || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const h = home.getBoundingClientRect()
+    const r = el.parentElement!.getBoundingClientRect()
+    const dx = h.left + h.width / 2 - r.left - r.width / 2
+    const dy = h.top + h.height / 2 - r.top - r.height / 2
+    const go = el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 300, easing: 'cubic-bezier(.3, 0, .2, 1)' })
+    return () => go.cancel()
+  }, [from])
+  return <div className={`cover-pack${from ? ' runs' : ''}`} ref={ref}><div className="power-bar" aria-label="Protected by a teammate">{out.map((f) => <FamChip key={f.id} f={f} />)}</div></div>
 })
 
 /** Online lobby: Play menu, Room page, or reconnect/error card. */

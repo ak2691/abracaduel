@@ -924,7 +924,7 @@ html[data-theme] .wb-foot button:disabled { opacity: .35; cursor: default; backg
 @keyframes fam-orbit { to { transform: rotate(360deg); } }
 /* Intercept: the pack's chips meet in the middle of their side and grow (SpellHud useGuard), then go home. */
 .power-bar > span.pchip.fam { transition: transform 260ms cubic-bezier(.2, .9, .3, 1.15); }
-.duel.fx2d .power-bar > span.pchip.fam[data-guard] { transform: translate(var(--gx), var(--gy)) scale(1.65); opacity: 1; z-index: 5; }
+.duel.fx2d .power-bar > span.pchip.fam[data-guard] { transform: translate(var(--gx), var(--gy)) scale(var(--guard, 1.65)); opacity: 1; z-index: 5; }
 /* 2v2: a teammate's pack covering you, in the middle of your window. */
 .cover-pack { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(1.65); z-index: 5; pointer-events: none; animation: cover-in 260ms cubic-bezier(.2, .9, .3, 1.15); }
 .cover-pack .power-bar { gap: 14px; }

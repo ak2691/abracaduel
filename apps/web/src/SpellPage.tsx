@@ -1459,7 +1459,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   // Familiars and runes stand beside their owner's window (duel25.css says where, per screen).
   const beside = (id: Fid) => (
     <>
-      <StandingPack out={fight.familiars[id]} guarding={fight.covering?.[id] === id} leaving={id === 'player' ? fight.leaving?.player : null} mine={id === 'player'} />
+      <StandingPack out={fight.familiars[id]} guarding={fight.covering?.[id] === id} leaving={id === 'player' ? fight.leaving?.player : null} mine={id === 'player'} away={!!fight.covering?.[id] && fight.covering[id] !== id} />
       {clsOf(id) === 'enchanter' && <div className="beside25"><SigilChain sigils={fight.sigils?.[id]} fortified={fight.fortified?.[id]} shielded={(fight.aegisMs?.[id] ?? 0) > 0} side={id === 'player' ? 'you' : 'opp'} cast={lastRune(id)} /></div>}
     </>
   )
@@ -1516,7 +1516,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   /** A teammate's pack protecting `id` (Intercept). Their own pack moves out of its own row instead. */
   const coverOf = (id: Fid) => {
     const by = isTeam && fight.fighters.find((f) => f.id !== id && fight.covering?.[f.id] === id && fight.familiars[f.id]?.length)
-    return by ? <CoverPack out={fight.familiars[by.id]} /> : null
+    return by ? <CoverPack out={fight.familiars[by.id]} from={deep ? by.id : undefined} /> : null
   }
   // Where your signing hand picks who a spell goes to (over your camera box).
   const aimZones =

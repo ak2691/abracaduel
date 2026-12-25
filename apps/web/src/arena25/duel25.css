@@ -50,6 +50,13 @@ html[data-theme] .duel.d25 > .duel-side.you > .side-hud { right: auto; width: mi
 .duel.d25 > .duel-side.you > .beside25 { left: calc(100% + var(--eye) * 0.35); bottom: 0; }
 .duel.d25 > .duel-side.opp > .beside25 { left: calc(100% + var(--eye) * 0.6); bottom: 0; }
 .duel.d25 .beside25 .power-bar { gap: 8px; }
+.beside25.away { visibility: hidden; } /* over at a teammate's window, covering them */
+.duel.d25 .cover-pack.runs { animation: none; }
+/* Your own standing creatures are already big, so covering you they only move (on an upright phone they're small and grow). */
+@media (orientation: landscape) {
+  .duel.d25 > .duel-side.you > .beside25 .power-bar { --guard: 1; }
+  .duel.fx2d.d25 > .duel-side.you > .cover-pack .power-bar > span.pchip { --chip: calc(clamp(38px, min(5.4vw, 11vh), 84px) / 1.65); } /* a teammate's pack: the same size there */
+}
 .duel.d25 > .duel-side.you > .beside25 .power-bar { flex-direction: column-reverse; }
 .duel.fx2d.d25 > .duel-side.you > .beside25 .power-bar > span.pchip { --chip: clamp(38px, min(5.4vw, 11vh), 84px); }
 .duel.fx2d.d25 > .duel-side.opp > .beside25 .power-bar > span.pchip { --chip: clamp(28px, 6vmin, 52px); }
