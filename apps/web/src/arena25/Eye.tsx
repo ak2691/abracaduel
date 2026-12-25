@@ -1,5 +1,5 @@
 // One eye on a window's top corner. Drawn as the left one; the right is mirrored. They're meant to be cute and a bit silly:
-// big shiny pupils, lashes that act along, and a face per class (Elementalist wide-eyed, Summoner a sleepy diva,
+// big shiny pupils, eyebrows that do the acting, and a face per class (Elementalist wide-eyed, Summoner a sleepy diva,
 // Runesmith a grump with one brow up).
 import { memo, useId, type ReactNode } from 'react'
 import type { ClassId } from '../classes'
@@ -12,78 +12,34 @@ const SHAPE: Record<ClassId, string> = {
 }
 /** How much of the drawing's box is used: what has a lot around the eye is drawn smaller, clear of the name. */
 const SIZE: Record<ClassId, number> = { elementalist: 1, summoner: 0.88, enchanter: 0.88 }
-/** Lashes: where on the eye's rim (degrees, 180 = outer side, 270 = top), length, thickness. */
-const LASHES: Record<ClassId, [at: number, long: number, thick: number][]> = {
-  elementalist: [[178, 22, 12], [201, 29, 13], [224, 27, 13]],
-  summoner: [[186, 30, 12], [206, 40, 13], [226, 40, 13], [246, 32, 12]],
-  enchanter: [[180, 26, 17], [200, 31, 18], [220, 30, 17]],
+/** The eyebrow, its inner end (towards the other eye) on the right: plain, a thin arch, an old smith's bushy one. */
+const BROW: Record<ClassId, string> = {
+  elementalist: 'M2 14C14-10 52-18 92-8 99-2 98 9 91 11 60 0 32 5 12 21 3 24-2 21 2 14Z',
+  summoner: 'M8 19C22-3 56-8 90 6 96 11 93 18 87 17 58 6 34 9 15 24 7 27 4 25 8 19Z',
+  enchanter: 'M-2 27C-10 15 4 5 14 11 20 1 34 1 40 9 48-1 62-1 66 8 76-1 92 1 94 11 107 11 109 25 98 27 70 20 30 20 8 30 1 33-2 31-2 27Z',
 }
-const RIM: Record<ClassId, number> = { elementalist: 41, summoner: 41, enchanter: 43 }
+/** How a brow moves: angry for a spell, scrunched by a hit, worried when nearly out. The right one is cocked. */
+const BROW_POSE: Record<Mood, string> = { calm: '', cast: 'translate(0 8) rotate(12 50 6)', hurt: 'translate(0 13) rotate(17 50 6)', low: 'translate(0 3) rotate(-20 50 6)', out: 'translate(0 5) rotate(-7 50 6)' }
+const COCKED = 'translate(0 -7) rotate(-9 50 6)'
 
-/** A tapered lash that curls up. */
-function lash(cls: ClassId, [at, long, thick]: [number, number, number]) {
-  const a = (at * Math.PI) / 180
-  const [dx, dy] = [Math.cos(a), Math.sin(a)]
-  const [x, y] = [50 + dx * RIM[cls], 52 + dy * RIM[cls] * (cls === 'summoner' ? 0.82 : 1)]
-  const [nx, ny] = [(-dy * thick) / 2, (dx * thick) / 2]
-  const [tx, ty] = [x + dx * long, y + dy * long - long * 0.5]
-  const bend = long * 0.62
-  const p = (...n: number[]) => n.map((v) => v.toFixed(1)).join(' ')
-  return `M${p(x + nx, y + ny)}Q${p(x + dx * bend + nx, y + dy * bend + ny)} ${p(tx, ty)}Q${p(x + dx * bend - nx, y + dy * bend - ny + 4)} ${p(x - nx, y - ny)}Z`
-}
-
-/** What stands on an Elementalist's eye while they cast that element. */
-const CREST: Record<string, (c: { main: string; light: string; dark: string }) => ReactNode> = {
-  F: (c) => (
-    <>
-      <path d="M50 12C22 4 26-22 42-46 45-30 56-32 56-58 82-32 86-6 50 12Z" fill={c.main} stroke={c.dark} />
-      <path d="M51 8C38 2 40-12 48-24 52-14 58-16 60-28 70-10 66 4 51 8Z" fill={c.light} />
-    </>
-  ),
-  I: (c) => (
-    <>
-      <path d="M22 14L8-22 34 6ZM78 14L92-22 66 6ZM34 12L36-34 50-58 64-34 66 12Z" fill={c.main} stroke={c.dark} />
-      <path d="M42 6L43-32 50-46V6Z" fill={c.light} />
-    </>
-  ),
-  L: (c) => (
-    <>
-      <path d="M52-60L22-14H44L30 16 80-24H56L74-60Z" fill={c.main} stroke={c.dark} />
-      <path d="M56-52L36-20H52L46-4 66-20H50L64-52Z" fill={c.light} />
-    </>
-  ),
-  E: (c) => (
-    <>
-      <path d="M10 16L14-10 36-18 46 12ZM90 16L88-14 66-20 54 12Z" fill={c.main} stroke={c.dark} />
-      <path d="M28 12L30-30 50-46 74-30V12Z" fill={c.main} stroke={c.dark} />
-      <path d="M35-26L50-39 68-28 52-20Z" fill={c.light} />
-    </>
-  ),
-  W: (c) => (
-    <>
-      <path d="M16 16C2-14 22-52 62-52 84-52 92-30 78-22 74-36 54-34 54-18 54-4 70 0 84 14Z" fill={c.main} stroke={c.dark} />
-      <path d="M26 6C20-14 34-40 58-43 44-34 38-18 46 2Z" fill={c.light} />
-    </>
-  ),
+/** An Elementalist's eyebrows turn into the element they're casting: [shape, lighter parts]. */
+const ELEMENT_BROW: Record<string, [string, string]> = {
+  F: ['M-2 14C-8 0 4-8 4-22 16-14 18-6 20 0 22-16 34-20 36-38 50-26 50-12 52-4 58-16 68-16 70-34 86-20 84-6 84 0 90-6 94-8 98-18 108-4 104 12 94 14 60 2 30 6 8 22 2 22-1 18-2 14Z', 'M34 0C29-9 38-14 39-24 48-14 46-6 45-1ZM67-1C64-9 72-12 73-21 81-11 79-4 77 1Z'],
+  I: ['M-2 18L-4-8 10 4 16-26 30-2 44-40 56-6 74-32 80-2 98-18 104 10 92 14 60 2 30 6 8 22Z', 'M39-4L44-29 50-5ZM69-3L73-22 77-1ZM13 6L16-15 22 4Z'],
+  L: ['M-4 20L26-20 34-3 62-34 66-11 106-24 78 14 70 0 44 16 36 4 8 24Z', 'M11 11L26-9 34 5 58-21 63-3 88-13 77 3 69-9 43 7 34-3Z'],
+  E: ['M-6 18L-2-10 18-18 28-4 26 8 8 22ZM30 4L32-18 52-26 66-13 62 4ZM68 2L70-18 92-20 106-4 100 14 84 12Z', 'M3-6L17-12 22-5 8 1ZM37-13L52-20 60-12 46-7ZM75-12L91-14 98-5 84-4Z'],
+  W: ['M-4 18C-6-6 10-26 30-24 44-22 44-6 34-6 32-10 28-8 30-2 40-2 44-28 64-30 80-30 80-12 70-12 66-14 64-8 68-4 78-4 84-20 100-16 110-10 104 14 94 14 60 4 30 6 8 22-2 24-4 22-4 18Z', 'M6 8C6-8 16-17 28-17 18-10 14-2 14 4ZM48-3C50-16 56-23 66-23 58-16 56-10 56-3Z'],
 }
 
-/** Behind the eye: a crystal of every element, a hood, a carved stone. */
+/** Behind the eye: a hood, a carved stone. The Elementalist needs nothing there. */
 const BACK: Record<ClassId, ReactNode> = {
-  elementalist: (
-    <>
-      <path d="M50 10L28-14 50-52 72-14Z" fill="#fff6dc" stroke="#4a3418" />
-      <path d="M50 6L33-14 50-20Z" fill="#8fe0ff" />
-      <path d="M50 6L67-14 50-20Z" fill="#ff8a5a" />
-      <path d="M50-46L33-14 50-20Z" fill="#ffe27a" />
-      <path d="M50-46L67-14 50-20Z" fill="#7ab4ff" />
-    </>
-  ),
+  elementalist: null,
   summoner: (
     <>
       <path d="M-22 98C-26 30-6-18 40-58 34-76 52-84 62-70 100-30 104-10 118 40 122 66 116 84 110 100 92 110 6 112-22 98Z" fill="#6a52cc" stroke="#1c1040" />
       <path d="M42-52C30-28-6-8-12 60-16 34-2-12 42-52Z" fill="#a48ef8" />
       <path d="M-6 94C-8 36 12-2 50-6 88-2 106 36 104 94 80 106 20 106-6 94Z" fill="#170d38" stroke="#ffcf5e" />
-      <path d="M50-32A12 12 0 1 0 62-18 10 10 0 0 1 50-32Z" fill="#ffe08a" />
+      <path d="M50-42A11 11 0 1 0 61-29 9 9 0 0 1 50-42Z" fill="#ffe08a" />
     </>
   ),
   enchanter: (
@@ -118,22 +74,16 @@ const IRIS: Record<ClassId, ReactNode> = {
   ),
 }
 
-/** The Runesmith's brow, a slab with three runes: level on one side, cocked on the other, and it acts along too. */
-function Brow({ mood, right }: { mood: Mood; right?: boolean }) {
-  const tilt = { calm: right ? -13 : 5, cast: 13, hurt: 12, low: -14, out: 0 }[mood]
-  const lift = mood === 'calm' && right ? -9 : 0
-  return (
-    <g transform={`translate(0 ${lift}) rotate(${tilt} 50 -6)`}>
-      <path d="M-14 6L-8-42 14-56 84-58 110-44 114 6 94 20H6Z" fill="#8d949c" stroke="#22272c" />
-      <path d="M-2-38L18-50 82-52 103-41 84-36 20-35Z" fill="#c3c9ce" />
-      <path d="M8-3V-27L28-15 8-9M50-27V-3M38-20L50-13 62-20M74-27L94-3M94-27L74-3" fill="none" stroke="#0f5a55" strokeWidth="10" />
-      <path d="M8-3V-27L28-15 8-9M50-27V-3M38-20L50-13 62-20M74-27L94-3M94-27L74-3" fill="none" stroke="#7ffbe8" strokeWidth="5" />
-    </g>
-  )
-}
-
-/** Which way the lashes swing: perked up for a spell, flung out by a hit, drooping when it goes badly. */
-const SWING: Record<Mood, string> = { calm: '', cast: 'rotate(10 50 52)', hurt: 'rotate(5 50 52)', low: 'rotate(-34 50 52)', out: 'rotate(-48 50 52)' }
+/** The stone over the Runesmith's eye, carved with three of the real runes: Thorn, Bulwark and Ember. */
+const RUNES = 'M4-5V-37M4-28L19-20 4-13M50-5V-37M36-33L50-20 64-33M95-37L79-21 95-5'
+const SLAB = (
+  <>
+    <path d="M-14 6L-10-46 12-60 86-62 112-48 114 6 94 18H6Z" fill="#8d949c" stroke="#22272c" />
+    <path d="M-4-43L16-54 84-56 105-45 86-42 18-41Z" fill="#c3c9ce" />
+    <path d={RUNES} fill="none" stroke="#0f5a55" strokeWidth="10" />
+    <path d={RUNES} fill="none" stroke="#7ffbe8" strokeWidth="5" />
+  </>
+)
 
 export const Eye = memo(function Eye({ cls, mood, look, el, right }: { cls: ClassId; mood: Mood; look: Look; el?: string; right?: boolean }) {
   const clip = useId()
@@ -151,7 +101,7 @@ export const Eye = memo(function Eye({ cls, mood, look, el, right }: { cls: Clas
       </defs>
       <g transform={`translate(50 52) scale(${size}) translate(-50 -52)`} strokeLinejoin="round" strokeLinecap="round">
         <g className="eye-back" strokeWidth="5">
-          {tint ? <g key={el} className="eye-crest">{CREST[el!](tint)}</g> : BACK[cls]}
+          {BACK[cls]}
         </g>
         <path d={SHAPE[cls]} fill={out ? '#4a4654' : '#fffaf0'} stroke={line} strokeWidth="8" />
         <g clipPath={`url(#${clip})`}>
@@ -186,14 +136,19 @@ export const Eye = memo(function Eye({ cls, mood, look, el, right }: { cls: Clas
         </g>
         {cls === 'enchanter' && (
           <g className="eye-back" strokeWidth="5">
-            <Brow mood={mood} right={right} />
+            <g transform="translate(0 -7)">{SLAB}</g>
           </g>
         )}
-        <g className={`eye-lashes${mood === 'calm' ? ' blinks' : ''}`}>
-          <g transform={SWING[mood] || undefined} fill={out ? '#8d8899' : tint?.main ?? FACE[cls].lash} stroke={out ? '#35323e' : line} strokeWidth="4">
-            {LASHES[cls].map((l) => (
-              <path key={l[0]} d={lash(cls, l)} />
-            ))}
+        <g className={`eye-brow${mood === 'calm' ? ' blinks' : ''}`}>
+          <g transform={mood === 'calm' && right ? COCKED : BROW_POSE[mood] || undefined} strokeWidth="5">
+            {tint && !out ? (
+              <g key={el} className="eye-crest">
+                <path d={ELEMENT_BROW[el!][0]} fill={tint.main} stroke={line} />
+                <path d={ELEMENT_BROW[el!][1]} fill={tint.light} />
+              </g>
+            ) : (
+              <path d={BROW[cls]} fill={out ? '#8d8899' : FACE[cls].brow} stroke={out ? '#35323e' : line} />
+            )}
           </g>
         </g>
         {mood === 'hurt' && <path d="M26 30L72 54L26 78" fill="none" stroke="#1a1020" strokeWidth="13" />}

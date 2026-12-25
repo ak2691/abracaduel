@@ -1,4 +1,4 @@
-// Colours of each window's frame, eyes and lashes. The drawings are in Eye.tsx.
+// Colours of each window's frame, eyes and eyebrows. The drawings are in Eye.tsx.
 import type { CSSProperties } from 'react'
 import type { ClassId } from '../classes'
 
@@ -14,11 +14,11 @@ export const ELEMENT_LOOK: Record<string, { main: string; light: string; dark: s
   W: { main: '#2f8fe8', light: '#a4e4ff', dark: '#0f3f7a' },
 }
 
-/** `line`: outlines and lids. `lash`: bright, with an outline, so lashes show on any background. */
-export const FACE: Record<ClassId, { frame: [string, string]; line: string; lash: string }> = {
-  elementalist: { frame: ['#f0dfb4', '#8a6c3c'], line: '#4a3418', lash: '#ffd45e' },
-  summoner: { frame: ['#8a72f0', '#33246e'], line: '#1c1040', lash: '#ffb3e6' },
-  enchanter: { frame: ['#8d949c', '#434a52'], line: '#22272c', lash: '#7ffbe8' }, // stone and teal: never mistaken for a team's green
+/** `line`: outlines and lids. `brow`: bright, with an outline, so it shows on any background. */
+export const FACE: Record<ClassId, { frame: [string, string]; line: string; brow: string }> = {
+  elementalist: { frame: ['#f0dfb4', '#8a6c3c'], line: '#4a3418', brow: '#ffd45e' },
+  summoner: { frame: ['#8a72f0', '#33246e'], line: '#1c1040', brow: '#ffb3e6' },
+  enchanter: { frame: ['#8d949c', '#434a52'], line: '#22272c', brow: '#e4eaec' }, // stone and teal: never mistaken for a team's green
 }
 
 /** `el`: the elements being cast as letters, two for a combo ('FW'), or empty. */

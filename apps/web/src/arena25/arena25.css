@@ -9,7 +9,7 @@ body { margin: 0; overflow: hidden; background: #15131d; }
 .card25.foe.mood-out { animation-play-state: paused; }
 @keyframes sway25 { 0%, 100% { transform: translate(-1.5%, 0) rotate(-1.2deg); } 50% { transform: translate(1.5%, -2.5%) rotate(1.2deg); } }
 .card25-body { position: absolute; inset: 0; will-change: transform; }
-.card25-frame { position: absolute; inset: calc(var(--eye) * -0.15); border-radius: calc(var(--eye) * 0.24); background: var(--frame-fill, linear-gradient(var(--cls), var(--cls-dark))); box-shadow: 0 calc(var(--eye) * 0.16) calc(var(--eye) * 0.5) #000b; }
+.card25-frame { position: absolute; inset: calc(var(--eye) * -0.15); border-radius: calc(var(--eye) * 0.24); background: var(--frame-fill, linear-gradient(var(--cls), var(--cls-dark))); box-shadow: 0 0 0 max(2px, calc(var(--eye) * 0.07)) #0d0a16, 0 calc(var(--eye) * 0.12) calc(var(--eye) * 0.7) calc(var(--eye) * 0.12) #0009; }
 /* Casting lights the frame up. The glow is always there and only fades in, so nothing is redrawn. */
 .card25-frame::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 calc(var(--eye) * 0.55) var(--cls); opacity: 0; transition: opacity 160ms; }
 .mood-cast .card25-frame::after { opacity: 1; }
@@ -32,10 +32,9 @@ body { margin: 0; overflow: hidden; background: #15131d; }
 .eye-ball.look-down { transform: translateY(14px); }
 .eye-lid { transform: translateY(-100px); animation: blink25 4.6s infinite; }
 .foe .eye-lid { animation-duration: 3.7s; }
-.eye-lashes { transform-box: view-box; transform-origin: 50px 52px; }
-.eye-lashes.blinks { animation: lash25 4.6s infinite; }
-.foe .eye-lashes.blinks { animation-duration: 3.7s; }
-@keyframes lash25 { 0%, 95%, 100% { transform: none; } 97%, 98% { transform: rotate(-38deg); } }
+.eye-brow.blinks { animation: brow25 4.6s infinite; }
+.foe .eye-brow.blinks { animation-duration: 3.7s; }
+@keyframes brow25 { 0%, 95%, 100% { transform: none; } 97%, 98% { transform: translateY(9px); } }
 /* A new element pops up on the eye. */
 .eye-crest { transform-box: view-box; transform-origin: 50px 10px; animation: crest25 260ms cubic-bezier(.3, 1.7, .5, 1); }
 @keyframes crest25 { from { transform: scale(0.2); } }
@@ -71,4 +70,4 @@ body { margin: 0; overflow: hidden; background: #15131d; }
 .pick25 button.second { color: #fffaf0; background: #2f3245; }
 .pick25 button:hover { filter: brightness(1.18); box-shadow: inset 0 0 0 2px #fff8; }
 
-@media (prefers-reduced-motion: reduce) { .card25.foe, .eye-lid, .eye-lashes.blinks, .eye-crest { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .card25.foe, .eye-lid, .eye-brow.blinks, .eye-crest { animation: none; } }
