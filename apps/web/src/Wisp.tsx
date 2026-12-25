@@ -40,7 +40,7 @@ export function Wisp({ place, at, color, children, foot, stepKey, textKey }: { p
   // While swallowing, the old words stay on screen; otherwise the live ones (a miss line can change mid-step).
   if (shown.current.key === stepKey) shown.current.words = children
   useLayoutEffect(() => {
-    if (shown.current.key === stepKey) return
+    if (shown.current.key === stepKey) return setGone(false) // also when you step back before the words were swallowed
     setGone(true)
     const t = setTimeout(() => {
       shown.current.key = stepKey
