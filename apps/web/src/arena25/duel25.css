@@ -130,6 +130,14 @@ html[data-theme] .duel.d25 .duel-side > .side-hud > .fighter .fighter-label { ma
   .duel.d25 > .duel-side.opp > .beside25 .sigil-slot { flex-direction: column; }
   .duel.d25 > .duel-side.opp > .beside25 .sigil-link { transform: none; margin: -1px 0; }
 }
+/* A lone foe stands up to the right, so the fight runs up a diagonal here too (owner, Dec 25). Your camera gives up nothing for
+   it. In 2v1 it's the side away from your teammate, whose window its spells then miss. */
+@media (orientation: portrait) {
+  .duel.fx2d.d25:not(.duo) > .duel-side.opp { left: calc(72% - var(--foe-w) / 2); --foe-w: min(42%, 25dvh); }
+  .duel.fx2d.d25:not(.duo) > .duel-side.opp > .beside25 { left: auto; right: calc(100% + var(--eye) * 0.5); }
+  .duel.fx2d.d25.duo.a1.f1 > .duel-side.opp { left: calc(72% - var(--foe-w) / 2); }
+  .duel.fx2d.d25.duo.a1.f1.left > .duel-side.opp { left: calc(28% - var(--foe-w) / 2); }
+}
 @media (orientation: portrait) and (max-height: 620px) { .duel.fx2d.d25:not(.duo) > .duel-side.opp { --foe-w: min(45%, 21dvh); } }
 /* Sideways, every wide screen (phone, tablet, computer; 1v1, team fights, the tutorial): looking over your own shoulder (owner,
    Dec 25). You're near and big in the bottom corner on your side; foes are far, small and high up towards the other side, so
