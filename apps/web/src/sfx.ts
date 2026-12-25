@@ -342,6 +342,13 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
       // It lands: the impact plays now (not scheduled at the throw, so a parried or shattered spell stays silent).
       if (b.kind === 'hit' && b.landed && !landed.current.has(b.id)) {
         landed.current.add(b.id)
+        if (b.ice) {
+          // It ends on a Glacier: the ice cracks, or gives way.
+          const gone = v.bolts.some((x) => x.id === b.ice && x.broken)
+          play('I_impact', { vol: gone ? 1 : 0.8, pitch: gone ? 0.8 : 1.1 })
+          if (gone) play('glacier_impact', { vol: 0.8 })
+          continue
+        }
         const own = ownSounds(b)
         if (own) {
           if (own.hit) play(own.hit, { vol: 1 })

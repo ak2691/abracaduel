@@ -1438,7 +1438,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     return (el && el in CAST_LOOK ? [el] : (el && COMBO_MIX[el]) || mix).filter((x) => x in CAST_LOOK).join(' ')
   }
   /** The colours of foes' spells still flying at `fid` (TargetRim), as one stable string. */
-  const incoming = (fid: string) => [...new Set(fight.bolts.filter((b) => b.to === fid && b.kind === 'hit' && !b.landed && !b.parried && teamOf(b.by) !== teamOf(fid)).map((b) => b.color))].join(',')
+  const incoming = (fid: string) => [...new Set(fight.bolts.filter((b) => b.to === fid && b.kind === 'hit' && !b.landed && !b.parried && !b.ice && teamOf(b.by) !== teamOf(fid)).map((b) => b.color))].join(',')
   // Team modes.
   const tf = fight as TeamSnapshot
   // The setup countdown before an online fight (Nov 28): shown on your side, with your camera's state.

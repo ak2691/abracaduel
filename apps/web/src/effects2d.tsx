@@ -43,15 +43,106 @@ export function BoltLayer({ bolts, team = false, deep = false }: { bolts: Bolt[]
     <div className="bolt-layer">
       {bolts.filter((b) => !b.parried && !inPlace(b, team)).map((b) => (
         b.shape === 'battlements' && b.kind === 'hit' ? (
-          <QuakeRun key={b.id} b={b} team={team || deep} />
+          <QuakeRun key={b.id} b={b} team={team || deep} ice={deep ? iceOf(b, bolts) : undefined} />
         ) : b.name.startsWith('Shatter') && (b.runes?.length ?? 0) > 1 ? (
           // A chain goes rune by rune: each leaves a beat after the one before, on its own line, and they all arrive
           // together exactly when the spell lands (so nothing hits early or changes when to parry).
-          b.runes!.map((c, i) => <FlyingBolt key={`${b.id}-${i}`} b={b} team={team} deep={deep} rune={c} nth={i} />)
+          b.runes!.map((c, i) => <FlyingBolt key={`${b.id}-${i}`} b={b} team={team} deep={deep} rune={c} nth={i} ice={iceOf(b, bolts)} />)
         ) : (
-          <FlyingBolt key={b.id} b={b} team={team} deep={deep} caught={b.reflected ? caughtBy(b, bolts) : undefined} />
+          <FlyingBolt key={b.id} b={b} team={team} deep={deep} caught={b.reflected ? caughtBy(b, bolts) : undefined} ice={iceOf(b, bolts)} />
         )
       ))}
+      {deep && bolts.map((b) => { const ice = b.landed && iceOf(b, bolts); return ice && <IceHit key={`ice${b.id}`} b={b} ice={ice} /> })}
+    </div>
+  )
+}
+
+/** The Glacier a spell ends on, if any. */
+const iceOf = (b: Bolt, bolts: Bolt[]) => (b.ice ? bolts.find((x) => x.id === b.ice) : undefined)
+
+/** 2.5D: where a Glacier stands when `b` gets to it, and how far away that is (1 at your window, FAR at theirs). */
+function iceSpot(layer: Element, b: Bolt, ice: Bolt) {
+  const from = layer.parentElement?.querySelector(`[data-fid="${ice.by}"]`)
+  const to = layer.parentElement?.querySelector(`[data-fid="${ice.to}"]`)
+  if (!from || !to) return null
+  const L = layer.getBoundingClientRect()
+  const mid = (el: Element) => {
+    const r = el.getBoundingClientRect()
+    return { x: r.left + r.width / 2 - L.left, y: r.top + r.height * 0.5 - L.top }
+  }
+  const a = mid(from)
+  const z = mid(to)
+  const near = depthOf(from)
+  const far = depthOf(to)
+  const depth = near + (far - near) * Math.max(0, Math.min(1, (b.t + b.fly - ice.t) / ice.fly))
+  const p = near === far ? 0 : (1 / depth - 1 / near) / (1 / far - 1 / near)
+  return { x: a.x + (z.x - a.x) * p, y: a.y + (z.y - a.y) * p, depth }
+}
+
+/** A spell ends on a Glacier: chips fly off it, with what the ice lost. When that was the last of it, it goes to pieces. */
+function IceHit({ b, ice }: { b: Bolt; ice: Bolt }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState<Vars | null>(null)
+  useLayoutEffect(() => {
+    const spot = iceSpot(ref.current!.parentElement!, b, ice)
+    if (spot) setAt({ left: spot.x, top: spot.y, '--k': 1 / spot.depth, color: fxColor(b) } as Vars)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- measured once, as it hits
+  const gone = !!ice.broken && (ice.hp ?? 0) <= 0 && !ice.landed
+  const [broke] = useState(gone)
+  const r = rng(b.id)
+  return (
+    <div ref={ref} className={`ice-hit ${broke ? 'broke' : ''}`} style={at ?? { visibility: 'hidden' }} aria-hidden="true">
+      <i className="ring" />
+      {Array.from({ length: broke ? 16 : 8 }, (_, i, n = broke ? 16 : 8) => {
+        const a = ((i + r() * 0.7) / n) * Math.PI * 2
+        const far = (broke ? 0.62 : 0.42) * (0.6 + r() * 0.6)
+        return <i key={i} className="chip" style={{ '--dx': (Math.cos(a) * far).toFixed(3), '--dy': (Math.sin(a) * far + 0.12).toFixed(3), '--s': (broke ? 0.1 + r() * 0.13 : 0.06 + r() * 0.07).toFixed(3), '--spin': `${Math.round(r() * 500 - 250)}deg` } as Vars} />
+      })}
+      {b.iceDmg !== undefined && <b>{b.iceDmg ? `-${b.iceDmg}` : 'Blocked'}</b>}
+    </div>
+  )
+}
+
+/** What the ice looks like as it wears down: [its outline with chunks gone, cracks]. Drawn over the wall in projectileArt. */
+const ICE_WEAR = [
+  ['', ''],
+  ['', 'M50 44L44 54 48 60 40 70M50 44L60 50 58 58M50 44L46 34'],
+  ['polygon(-20% -20%, 58% -20%, 62% 34%, 70% 44%, 78% 40%, 92% 52%, 120% 50%, 120% 120%, -20% 120%)', 'M50 44L44 54 48 60 40 70 44 82M50 44L60 50 58 58 68 68 64 80M50 44L46 34 40 30M44 54L32 56M68 68L80 66'],
+  ['polygon(-20% 46%, 24% 46%, 32% 38%, 40% 46%, 46% 28%, 54% 26%, 60% 42%, 70% 50%, 78% 44%, 94% 60%, 120% 60%, 120% 120%, -20% 120%)', 'M50 40L44 54 48 60 40 70 44 90M50 44L60 50 58 58 68 68 64 90M44 54L32 56 26 66M68 68L80 66 84 76M48 60L58 58M40 70L28 78M64 80L74 84'],
+]
+const wearOf = (b: Bolt) => {
+  const left = b.hpMax ? (b.hp ?? 0) / b.hpMax : 1
+  return left >= 1 ? 0 : left > 0.66 ? 1 : left > 0.33 ? 2 : 3
+}
+
+/** The Glacier itself: every hit knocks it back and flashes it white, and it cracks and loses chunks as its health goes. */
+function IceWall({ b, children }: { b: Bolt; children: ReactElement }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const last = useRef(b.hp)
+  useEffect(() => {
+    const was = last.current
+    last.current = b.hp
+    if (was === undefined || b.hp === undefined || b.hp >= was) return
+    const back = b.from === 'enemy' ? -1 : 1
+    const flash = ref.current?.querySelector('.ice-flash')
+    flash?.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' })
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    ref.current?.animate(
+      [{ transform: 'none' }, { transform: `translate(5%, ${back * 9}%) rotate(5deg) scale(${1 + back * 0.08})`, offset: 0.15 }, { transform: `translate(-4%, ${back * 5}%) rotate(-4deg)`, offset: 0.4 }, { transform: 'translate(2%, 0) rotate(2deg)', offset: 0.7 }, { transform: 'none' }],
+      { duration: 420, easing: 'ease-out' },
+    )
+  }, [b.hp, b.from])
+  const [cut, cracks] = ICE_WEAR[wearOf(b)]
+  return (
+    <div ref={ref} className="ice-wall">
+      <div style={cut ? { clipPath: cut } : undefined}>
+        {children}
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <path d={cracks} className="dark" />
+          <path d={cracks} className="lit" />
+          <path className="ice-flash" d="M18 92L26 30 40 40 52 8 66 34 80 22 90 92Z" />
+        </svg>
+      </div>
     </div>
   )
 }
@@ -70,7 +161,7 @@ const Crack = ({ n, fly, row }: { n: number; fly: number; row: number }) => (
 
 /** Earthquake: cracks race along the ground. 1v1: across the screen from your half to theirs. Team fights
  *  (Nov 26): from the caster's spot to the target's, angled like the other spells (tilted on a portrait phone). */
-function QuakeRun({ b, team }: { b: Bolt; team: boolean }) {
+function QuakeRun({ b, team, ice }: { b: Bolt; team: boolean; ice?: Bolt }) {
   const ref = useRef<HTMLDivElement>(null)
   const [path, setPath] = useState<Vars | null>(null)
   useLayoutEffect(() => {
@@ -86,9 +177,10 @@ function QuakeRun({ b, team }: { b: Bolt; team: boolean }) {
       return [r.left + r.width / 2 - L.left, r.top + r.height / 2 - L.top]
     }
     const [x0, y0] = mid(from)
-    const [x1, y1] = mid(to)
+    const stop = ice && iceSpot(layer, b, ice)
+    const [x1, y1] = stop ? [stop.x, stop.y] : mid(to)
     setPath({ left: x0, top: y0, width: Math.hypot(x1 - x0, y1 - y0), transform: `rotate(${(Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI}deg)` })
-  }, [team, b.by, b.to])
+  }, [team, b.by, b.to, b.ice]) // eslint-disable-line react-hooks/exhaustive-deps -- measured as it appears, and if the ice in its way goes
   if (team)
     return (
       <div ref={ref} className="quake-path" style={path ?? { display: 'none' }}>
@@ -144,12 +236,13 @@ const viewOf = (b: Pick<Bolt, 'from'>): View => (b.from === 'enemy' ? 'front' : 
 const depthOf = (el: Element) => (el.classList.contains('you') ? 1 : el.classList.contains('ally') ? (innerHeight > innerWidth ? MATE : 1) : FAR)
 const ECHOES = [0, 1, 2, 3]
 
-function FlyingBolt({ b, team, deep, rune, nth = 0, caught }: { b: Bolt; team: boolean; deep?: boolean; rune?: string; nth?: number; caught?: Bolt }) {
+function FlyingBolt({ b, team, deep, rune, nth = 0, caught, ice }: { b: Bolt; team: boolean; deep?: boolean; rune?: string; nth?: number; caught?: Bolt; ice?: Bolt }) {
   const since = useSinceThrow(b)
   const ref = useRef<HTMLDivElement>(null)
   const [path, setPath] = useState<Vars | null>(null)
   const [hand, setHand] = useState(false)
   const echoes = useRef<(HTMLElement | null)[]>([])
+  const run = useRef<{ go: Animation; x: number; y: number; start: number; stop: { x: number; y: number; depth: number }; time: number } | null>(null)
   useLayoutEffect(() => {
     const palm = byHand(b) ? handSpot(performance.now()) : null
     if (!team && !deep && !palm && !b.reflected && !rune) return
@@ -165,9 +258,10 @@ function FlyingBolt({ b, team, deep, rune, nth = 0, caught }: { b: Bolt; team: b
     }
     const midY = team ? 0.5 : 0.46
     let [x0, y0] = palm ? at(from, palm.x, palm.y) : at(from, 0.5, midY)
-    const [x1, y1] = at(to, 0.5, midY)
+    const stop = deep && ice ? iceSpot(layer, b, ice) : null // it ends on a Glacier
+    const [x1, y1] = stop ? [stop.x, stop.y] : at(to, 0.5, midY)
     const near = depthOf(from)
-    const far = depthOf(to)
+    const far = stop ? stop.depth : depthOf(to)
     let start = near
     if (caught && deep) {
       // The same turn in depth: how far away it had got, and where that is on the line between the two windows.
@@ -191,7 +285,9 @@ function FlyingBolt({ b, team, deep, rune, nth = 0, caught }: { b: Bolt; team: b
       const wait = nth * SHATTER_STEP_MS
       const frames = depthFlight({ x: x0, y: y0 }, { x: x1, y: y1 }, start, far)
       const duration = Math.max(1, b.fly - wait)
-      ref.current!.animate(frames, { duration, delay: wait, fill: 'forwards' }).currentTime = since
+      const go = ref.current!.animate(frames, { duration, delay: wait, fill: 'forwards' })
+      go.currentTime = since
+      if (stop) run.current = { go, x: x0, y: y0, start, stop, time: b.fly }
       // Its trail: soft lights on the same flight a moment later, so they shrink into the distance like the spell does.
       echoes.current.forEach((e, k) => {
         if (e) e.animate(frames, { duration, delay: wait + duration * 0.045 * (k + 1) }).currentTime = since
@@ -201,6 +297,20 @@ function FlyingBolt({ b, team, deep, rune, nth = 0, caught }: { b: Bolt; team: b
     const lean = Math.max(-24, Math.min(24, (((deg + (b.from === 'enemy' ? -90 : 90) + 540) % 360) - 180) * 0.5))
     setPath({ '--lean': `${lean}deg`, '--x0': `${x0}px`, '--y0': `${y0}px`, '--x1': `${x1}px`, '--y1': `${y1}px`, '--turn': `${deg}deg`, '--up': `${-deg}deg`, '--lx': `${-Math.sin(a) * off}px`, '--ly': `${Math.cos(a) * off}px` })
   }, [team, deep, b.by, b.to]) // eslint-disable-line react-hooks/exhaustive-deps -- measured once, as it appears
+  // The Glacier in its way is gone: it flies on to its target from where it is.
+  useLayoutEffect(() => {
+    const was = run.current
+    const to = ref.current?.closest('.duel')?.querySelector(`[data-fid="${b.to}"]`)
+    if (!b.freed || !was || !to || !ref.current) return
+    run.current = null
+    const gone = Math.max(0, Math.min(was.time, Number(was.go.currentTime ?? 0)))
+    const depth = was.start + ((was.stop.depth - was.start) * gone) / was.time
+    const p = was.stop.depth === was.start ? 0 : (1 / depth - 1 / was.start) / (1 / was.stop.depth - 1 / was.start)
+    const L = ref.current.parentElement!.getBoundingClientRect()
+    const r = to.getBoundingClientRect()
+    was.go.cancel()
+    ref.current.animate(depthFlight({ x: was.x + (was.stop.x - was.x) * p, y: was.y + (was.stop.y - was.y) * p }, { x: r.left + r.width / 2 - L.left, y: r.top + r.height * 0.5 - L.top }, depth, depthOf(to)), { duration: Math.max(1, b.fly - gone), fill: 'forwards' })
+  }, [b.freed]) // eslint-disable-line react-hooks/exhaustive-deps -- once, when the ice goes
   const aside = path && !deep && b.to !== 'player' && b.by !== 'player' // not yours, not at you: smaller, out of the way
   const late = nth * SHATTER_STEP_MS
   const look = rune ? { ...b, name: 'Shatter', runes: [rune], color: rune } : b
@@ -210,7 +320,7 @@ function FlyingBolt({ b, team, deep, rune, nth = 0, caught }: { b: Bolt; team: b
       <div ref={ref} className={`bolt from-${b.from} ${b.kind} tier-${b.tier} el-${b.el} ${path ? 'path' : ''} ${aside ? 'aside' : ''} ${hand ? 'hand' : ''} ${path && b.reflected ? 'back' : ''} ${rune ? 'rune' : ''} ${deep ? 'deep' : ''} ${b.lobK ? 'super' : ''} ${b.el === 'raven' ? (b.name === 'Swoop' ? 'swoop' : 'peck') : ''}`} style={{ color: fxColor(look), '--fly': `${b.fly - late}ms`, '--k': b.lobK, animationDelay: `${late - since}ms`, ...path } as Vars}>
         <i className="speedlines" aria-hidden="true" />
         {!!b.lobK && <span className="super-trail" aria-hidden="true">{[0, 1, 2, 3, 4].map((k) => <i key={k} style={{ '--n': k } as Vars} />)}</span>}
-        <Projectile b={look} view={deep ? viewOf(b) : undefined} />
+        {deep && b.hpMax ? <IceWall b={b}><Projectile b={look} view={viewOf(b)} /></IceWall> : <Projectile b={look} view={deep ? viewOf(b) : undefined} />}
         {path && b.reflected && <i className={`turn-arc ${b.from}`} aria-hidden="true" />}
       </div>
       {path && hand && nth === 0 && (
@@ -913,8 +1023,8 @@ export function Impacts({ side, bolts }: { side: Side; bolts: Bolt[] }) {
     <>
       {bolts.map((b) => {
         const onTarget = b.from !== side
-        if (b.parried) return null
-        if (onTarget && b.kind === 'hit') return <Impact key={b.id} b={b} />
+        if (b.parried || b.ice || b.broken) return null // it ended on a Glacier, or it's a Glacier that broke (IceHit)
+        if (onTarget && b.kind === 'hit') return b.freed ? b.landed && <Impact key={b.id} b={b} landed /> : <Impact key={b.id} b={b} />
         if (onTarget && b.kind === 'counter' && b.landed) return <Impact key={b.id} b={b} landed />
         if (!onTarget && b.kind === 'heal') return <Impact key={b.id} b={b} />
         if (onTarget && b.kind === 'missed')

@@ -1484,6 +1484,7 @@ export class Combat {
     f.ice = { id: ice.bolt.id, fly, parryable: f.bolt.parryable }
     f.bolt.fly = ms
     f.bolt.iceAt = Math.round(gap(ms) * 1000) / 1000
+    f.bolt.ice = ice.bolt.id
     f.bolt.parryable = false // it won't reach them
     f.landAt = t + ms
   }
@@ -1495,6 +1496,8 @@ export class Combat {
       f.bolt.fly = f.ice.fly
       f.bolt.parryable = f.ice.parryable
       f.bolt.iceAt = undefined
+      f.bolt.ice = undefined
+      f.bolt.freed = true
       f.landAt = f.bolt.t + f.ice.fly
       f.ice = undefined
     }
@@ -1507,9 +1510,10 @@ export class Combat {
     if (!g) return
     const now = f.landAt
     const dmg = (f.burst ?? this.directDamage(f.el, f.shape, f.target, now) + iceBurn(f.el, f.shape)) * (f.power ?? 1) * (f.castPower ?? 1) * lobDmg(f.bolt.lobK)
+    f.bolt.iceDmg = dmg > 0 ? Math.min(g.bolt.hp!, Math.max(1, Math.round(dmg))) : 0
     if (dmg <= 0) return this.float(f.caster, 'Blocked by ice', chargeInfo(g.el).color, now) // Fairy dust, the Raven's strike
     const color = chargeInfo(f.el).color
-    g.bolt.hp = Math.max(0, g.bolt.hp! - Math.max(1, Math.round(dmg)))
+    g.bolt.hp = g.bolt.hp! - f.bolt.iceDmg
     if (g.bolt.hp > 0) return
     this.flying = this.flying.filter((x) => x !== g)
     g.bolt.kind = 'missed'

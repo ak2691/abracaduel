@@ -181,6 +181,9 @@ export interface Bolt {
   hpMax?: number
   broken?: boolean
   iceAt?: number
+  ice?: number // the Glacier (its bolt id) this spell ends on, instead of reaching its target
+  iceDmg?: number // ...and what it took off the ice, once it got there (0: nothing)
+  freed?: boolean // that Glacier was gone first, so it flew on
   fuses?: string[] // ...and the colours of the runes fused into them (art only)
   trail?: string[] // a planted rune's attack: colours of the runes behind it, newest first (art only)
   runes?: string[] // Runesmith Shatter/Chip: colours of the sigils that fired, front first (art only)
