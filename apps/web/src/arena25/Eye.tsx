@@ -83,13 +83,15 @@ const IRIS: Record<ClassId, ReactNode> = {
 
 /** What stands on the Runesmith's stone while casting: a picture of what the rune is, never its symbol. */
 const CRESTS: Record<EnchanterId, (c: { main: string; light: string; dark: string }) => ReactNode> = {
-  // Thorn: big curved thorns growing out of a twisted vine.
+  // Thorn: a twisted bramble with straight, pale-tipped spikes. Keep them narrow, or they read as leaves.
   blight: (c) => (
     <>
-      <path d="M-6 0C-12-24-10-44-22-58 6-54 22-34 24-4ZM106 0C112-24 110-44 122-58 94-54 78-34 76-4ZM26-4C26-38 40-58 34-86 62-68 76-38 74-4Z" fill={c.main} stroke={c.dark} strokeWidth="6" />
-      <path d="M40-8C38-36 48-52 45-68 54-50 54-28 50-8ZM0-6C-4-24-4-36-9-46 2-38 8-24 10-8ZM100-6C104-24 104-36 109-46 98-38 92-24 90-8Z" fill={c.light} />
-      <path d="M-12 4C4-20 22-20 36-4S66 14 80-2 102-12 112 4" fill="none" stroke={c.dark} strokeWidth="24" />
-      <path d="M-12 4C4-20 22-20 36-4S66 14 80-2 102-12 112 4" fill="none" stroke="#3f9a45" strokeWidth="13" />
+      <path d="M-6 -9L-18 -48 10 -19ZM14 -27L12 -76 34 -33ZM37 -23L56 -88 59 -21ZM65 -36L92 -74 83 -28ZM90 -18L114 -46 106 -10Z" fill={c.main} stroke={c.dark} strokeWidth="6" strokeLinejoin="miter" strokeMiterlimit="8" />
+      <path d="M-13 -33L-18 -48 -7 -36ZM13 -57L12 -76 21 -59ZM48 -62L56 -88 57 -61ZM81 -59L92 -74 88 -56ZM104 -35L114 -46 111 -32Z" fill="#f4ffe0" />
+      <path d="M114 6C102-34 78-42 62-20S34 14 18-6-2-26-14-12" fill="none" stroke={c.dark} strokeWidth="23" />
+      <path d="M114 6C102-34 78-42 62-20S34 14 18-6-2-26-14-12" fill="none" stroke="#3f9a45" strokeWidth="12" />
+      <path d="M-14 6C-2-34 22-42 38-20S66 14 82-6 102-26 114-12" fill="none" stroke={c.dark} strokeWidth="23" />
+      <path d="M-14 6C-2-34 22-42 38-20S66 14 82-6 102-26 114-12" fill="none" stroke={c.main} strokeWidth="12" />
     </>
   ),
   // Bulwark: a shield.
