@@ -59,7 +59,9 @@ html[data-theme] .duel-page .duel.d25 .setup-card.bare { background: none; borde
 html[data-theme] .duel-page .duel.d25 .setup-card.bare .countdown { font-size: 150px !important; }
 html[data-theme] #root .duel-page .duel.d25 .result-countdown { left: 50% !important; top: 50% !important; }
 @media (max-height: 500px) and (orientation: landscape) {
-  html[data-theme] .duel-page .duel.d25 .setup-card .countdown { font-size: 34px !important; }
+  html[data-theme] .duel-page .duel.d25 .setup-card { box-sizing: border-box; max-height: 100%; gap: 3px; padding: 6px 16px; }
+  html[data-theme] .duel-page .duel.d25 .setup-card button.setup-btn { height: 38px; min-height: 0; padding: 0 16px; font-size: 22px; line-height: 1; }
+  html[data-theme] .duel-page .duel.d25 .setup-card .countdown { font-size: 28px !important; }
   html[data-theme] .duel-page .duel.d25 .setup-card.bare .countdown { font-size: 100px !important; }
 }
 

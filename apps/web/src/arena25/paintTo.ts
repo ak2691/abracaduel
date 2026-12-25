@@ -2,8 +2,8 @@
 import { ARENAS } from './arenas'
 import { paintArena } from './paintArena'
 
-/** `place`: where the horizon is for a canvas this size, and whether it's an upright phone (`vx`: where the floor runs back to). False when the canvas isn't on screen. */
-export function paintTo(c: HTMLCanvasElement, arena: number, place: (W: number, H: number) => { hz: number; pt: boolean; vx?: number }) {
+/** `place`: where the horizon is for a canvas this size, and whether it's an upright phone. False when the canvas isn't on screen. */
+export function paintTo(c: HTMLCanvasElement, arena: number, place: (W: number, H: number) => { hz: number; pt: boolean }) {
   const ctx = c.getContext('2d')
   const W = c.clientWidth
   const H = c.clientHeight

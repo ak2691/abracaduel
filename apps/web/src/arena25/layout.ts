@@ -1,11 +1,9 @@
 // Where things stand in the 2.5D arena, and how a spell travels through its depth.
 
-/** Where the arena is painted from. `horizon`: right behind the opponents, so the floor ends where they stand. `vanish`: the
- *  spot across the screen the floor runs back to. Sideways you look over your own shoulder (duel25.css), so it's behind the
- *  opponents, off to their side; `left`: your seat is the left one. */
-export function layoutFor(W: number, H: number, left = true) {
+/** Where the arena is painted from. `horizon`: right behind the opponents, who stand far away across the top (duel25.css). */
+export function layoutFor(W: number, H: number) {
   const portrait = H > W
-  return portrait ? { portrait, horizon: H * 0.246, vanish: W / 2 } : { portrait, horizon: H * 0.31, vanish: W * (left ? 0.78 : 0.22) }
+  return { portrait, horizon: H * (portrait ? 0.246 : 0.2425) }
 }
 
 export type Point = { x: number; y: number }

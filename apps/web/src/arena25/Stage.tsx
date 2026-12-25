@@ -11,14 +11,14 @@ import { useBlink } from './useBlink'
 import { layoutFor } from './layout'
 
 /** Painted once onto one canvas, so it costs the same as a still picture. */
-export const Backdrop25 = memo(function Backdrop25({ arena, left = true }: { arena: number; left?: boolean }) {
+export const Backdrop25 = memo(function Backdrop25({ arena }: { arena: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     let timer = 0
     const paint = () => {
       const place = (W: number, H: number) => {
-        const { portrait, horizon, vanish } = layoutFor(W, H, left)
-        return { hz: horizon, pt: portrait, vx: vanish }
+        const { portrait, horizon } = layoutFor(W, H)
+        return { hz: horizon, pt: portrait }
       }
       if (ref.current) paintTo(ref.current, arena, place)
     }
@@ -32,7 +32,7 @@ export const Backdrop25 = memo(function Backdrop25({ arena, left = true }: { are
       clearTimeout(timer)
       removeEventListener('resize', resized)
     }
-  }, [arena, left])
+  }, [arena])
   return <canvas className="stage25" ref={ref} aria-hidden="true" />
 })
 
