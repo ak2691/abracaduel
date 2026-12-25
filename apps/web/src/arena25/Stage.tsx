@@ -7,6 +7,7 @@ import { drawCast } from '../arena2d'
 import { Eye } from './Eye'
 import { frameStyle, type Look, type Mood } from './faces'
 import { paintTo } from './paintTo'
+import { useBlink } from './useBlink'
 import { layoutFor } from './layout'
 
 /** Painted once onto one canvas, so it costs the same as a still picture. */
@@ -45,6 +46,7 @@ const JOLT = 0.04 // share of health lost at once that counts as a real hit (a b
 export const Frame25 = memo(function Frame25({ cls, foe, hp, casting, look, el = '' }: { cls: ClassId; foe?: boolean; hp: number; casting: boolean; look: Look; el?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const was = useRef(hp)
+  useBlink(ref)
   const [hurt, setHurt] = useState(0) // counts hits; 0 = not hurt
   useEffect(() => {
     const lost = was.current - hp

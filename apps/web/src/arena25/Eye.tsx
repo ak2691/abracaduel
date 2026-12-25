@@ -91,6 +91,7 @@ export const Eye = memo(function Eye({ cls, mood, look, el, right }: { cls: Clas
   const out = mood === 'out'
   const line = tint?.dark ?? FACE[cls].line
   const lid = cls === 'summoner' ? '#8a5fd0' : line // hers is eyeshadow
+  const shut = tint?.main ?? { elementalist: '#e9a765', summoner: lid, enchanter: '#8d949c' }[cls] // a blink: light enough to read as a closed eye
   const size = SIZE[cls]
   return (
     <svg className={`eye ${right ? 'right' : 'left'}`} viewBox="0 0 100 100" aria-hidden="true">
@@ -132,14 +133,19 @@ export const Eye = memo(function Eye({ cls, mood, look, el, right }: { cls: Clas
           {cls === 'summoner' && mood === 'calm' && <path d={`M-10-10H110V${right ? 46 : 40}Q50 ${right ? 34 : 26}-10 ${right ? 46 : 40}Z`} fill={lid} />}
           {mood === 'cast' && cls !== 'enchanter' && <path d="M-10-10H110V34L-10 4Z" fill={lid} />}
           {mood === 'low' && <path d="M-10-10H110V28L-10 50Z" fill={lid} />}
-          {mood === 'calm' && <rect className="eye-lid" x="0" y="0" width="100" height="100" fill={lid} />}
+          {!out && mood !== 'hurt' && (
+            <g className="eye-lid">
+              <rect width="100" height="100" fill={shut} />
+              <path d="M16 58Q50 84 84 58" fill="none" stroke={line} strokeWidth="8" />
+            </g>
+          )}
         </g>
         {cls === 'enchanter' && (
           <g className="eye-back" strokeWidth="5">
             <g transform="translate(0 -7)">{SLAB}</g>
           </g>
         )}
-        <g className={`eye-brow${mood === 'calm' ? ' blinks' : ''}`}>
+        <g className="eye-brow">
           <g transform={mood === 'calm' && right ? COCKED : BROW_POSE[mood] || undefined} strokeWidth="5">
             {tint && !out ? (
               <g key={el} className="eye-crest">

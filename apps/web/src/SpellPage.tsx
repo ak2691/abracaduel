@@ -26,7 +26,7 @@ import { LOB_PULL_MS, lobDmg, LOB_MIN_MS, lobK, INTERRUPT_LOCK_MS, PARRY_WINDOW_
 import { TeamArena, type TeamSnapshot } from './team'
 import { ENCHANTER_CHARGES, ENCHANTER_SHAPE, PACK, SUMMON_CHARGES, SUMMON_SHAPE, isEnchanterCharge, isFamiliar, runeCast, type ClassId } from './classes'
 import { pencil, play, useFightSfx } from './sfx'
-import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, GAP_MS, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, loadOnlineClass, saveOnlineClass, DUMMY_POOL2_KEY, loadDummyTwo, saveDummyTwo, loadDummyAlly, saveDummyAlly, loadDummyPace, saveDummyPace, loadDummyClass, saveDummyClass, loadDummyAids, saveDummyAids, loadFoeClasses, saveFoeClasses, type DummyAids, type DummyClasses, type DummyPace as Pace } from './settings'
+import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, GAP_MS, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, loadOnlineClass, saveOnlineClass, BOT_POOL_KEYS, loadDummyTwo, saveDummyTwo, loadDummyAlly, saveDummyAlly, loadDummyPace, saveDummyPace, loadDummyClass, saveDummyClass, loadDummyAids, saveDummyAids, loadFoeClasses, saveFoeClasses, type DummyAids, type DummyClasses, type DummyPace as Pace } from './settings'
 import { PERF_FULL, PERF_ON, addPerf, perf, resetPerf } from './perfStats'
 import { drawArena2D } from './arena2d'
 import { BoltLayer, Impacts, ParryRings, PreBake, StatusFx, setLocalBoltClock } from './effects2d'
@@ -174,16 +174,22 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const [dummyAttacks, setDummyAttacksState] = useState(false)
   // The tutorial has its own plain dummy: defaults only, never the training dummy's saved settings.
   const tut = mode === 'tutorial'
-  // Each dummy's own class (Dec 24), and the moves it may use as that class.
+  // Training's bots (Dec 24), each with its own class, spells and pace: dummy 1, dummy 2, your teammate.
   const [foeCls, setFoeClsState] = useState<DummyClasses>(() => {
-    const c: DummyClasses = tut ? ['elementalist', 'elementalist'] : loadFoeClasses()
+    const c: DummyClasses = tut ? ['elementalist', 'elementalist', 'elementalist'] : loadFoeClasses()
     dummy.current.foeCls = c[0]
     return c
   })
-  const [dummyPool, setDummyPoolState] = useState(() => (dummy.current.pool = tut ? ALL_DUMMY_SPELLS : loadDummyPool(undefined, foeCls[0])))
+  const [dummyPools, setDummyPools] = useState(() => {
+    const all = BOT_POOL_KEYS.map((key, i) => (tut ? ALL_DUMMY_SPELLS : loadDummyPool(key, foeCls[i])))
+    dummy.current.pool = all[0]
+    return all
+  })
+  const dummyPool = dummyPools[0]
   // A second enemy: the dummy fight becomes you against two dummies, each with its own spells.
   const team = useState(() => new TeamArena())[0]
-  team.foeCls = foeCls
+  team.classes = { enemy: foeCls[0], enemy2: foeCls[1], ally: foeCls[2] }
+  team.pools = { enemy: dummyPools[0], enemy2: dummyPools[1], ally: dummyPools[2] }
   const [twoFoes, setTwoFoesState] = useState(() => mode === 'dummy' && loadDummyTwo())
   // Dec 16: a teammate dummy on your side (needs the two-dummy fight: it makes a 2v2).
   const [allyOn, setAllyState] = useState(() => (team.ally = mode === 'dummy' && loadDummyTwo() && loadDummyAlly()))
@@ -197,20 +203,21 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   })
   const clsRef = useRef(cls) // read by the camera loop
   const aimOnRef = useRef(false) // two foes to aim between (read by the camera loop)
-  const [dummyPool2, setDummyPool2State] = useState(() => (tut ? ALL_DUMMY_SPELLS : loadDummyPool(DUMMY_POOL2_KEY, foeCls[1])))
-  team.pools = { enemy: dummyPool, enemy2: dummyPool2 }
-  // Dummy pace (both dummies): cast time as a % of the default, and the time between casts.
-  const [pace, setPaceState] = useState(() => (tut ? { castPct: 100, gapMs: GAP_MS.def, parryPct: 0, spellPct: {} } : loadDummyPace()))
+  // Pace: cast time as a % of the default, the time between casts, parries and Supers.
+  const [paces, setPaces] = useState(() => BOT_POOL_KEYS.map((_, i): Pace => (tut ? { castPct: 100, gapMs: GAP_MS.def, parryPct: 0, spellPct: {} } : loadDummyPace(i))))
+  const pace = paces[0]
+  team.paces = { enemy: paces[0], enemy2: paces[1], ally: paces[2] }
   const counterTry = useRef(false) // the Tutorial's counterspell try: a slow Meteor (castPct 300)
-  dummy.current.castPct = team.castPct = counterTry.current ? 300 : pace.castPct
-  dummy.current.gapMs = team.gapMs = pace.gapMs
-  dummy.current.parryPct = team.parryPct = pace.parryPct
-  dummy.current.pullPct = team.pullPct = pace.pullPct ?? 0
-  dummy.current.pullMs = team.pullMs = pace.pullMs ?? 0
-  dummy.current.spellPct = team.spellPct = pace.spellPct
-  const setPace = (p: Pace) => {
-    if (!tut) saveDummyPace(p)
-    setPaceState(p)
+  dummy.current.castPct = counterTry.current ? 300 : pace.castPct
+  dummy.current.gapMs = pace.gapMs
+  dummy.current.parryPct = pace.parryPct
+  dummy.current.pullPct = pace.pullPct ?? 0
+  dummy.current.pullMs = pace.pullMs ?? 0
+  dummy.current.spellPct = pace.spellPct
+  const setPace = (p: Pace, bot: number) => {
+    const next = paces.map((x, i) => (i === bot ? p : x))
+    if (!tut) next.forEach(saveDummyPace) // all three, so one never set doesn't pick up another's later
+    setPaces(next)
   }
   // Dummy aid: the parry timing rings (the tutorial always shows them).
   const [aids, setAidsState] = useState(() => (tut ? { parryTimer: true } : loadDummyAids()))
@@ -218,15 +225,10 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     if (!tut) saveDummyAids(a)
     setAidsState(a)
   }
-  const setDummyPool = (pool: string[], second = false) => {
-    if (second) {
-      if (!tut) saveDummyPool(pool, DUMMY_POOL2_KEY, foeCls[1])
-      setDummyPool2State(pool)
-    } else {
-      dummy.current.pool = pool
-      if (!tut) saveDummyPool(pool, undefined, foeCls[0])
-      setDummyPoolState(pool)
-    }
+  const setDummyPool = (pool: string[], bot: number) => {
+    if (!bot) dummy.current.pool = pool
+    if (!tut) saveDummyPool(pool, BOT_POOL_KEYS[bot], foeCls[bot])
+    setDummyPools((all) => all.map((x, i) => (i === bot ? pool : x)))
   }
   const setDummyAttacks = (on: boolean) => {
     dummy.current.setAttacking(on)
@@ -265,15 +267,15 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     setClsState(c)
     arena.current.reset?.()
   }
-  const setFoeCls = (c: ClassId, second: boolean) => {
-    const next: DummyClasses = second ? [foeCls[0], c] : [c, foeCls[1]]
+  const setFoeCls = (c: ClassId, bot: number) => {
+    const next: DummyClasses = foeCls.map((x, i) => (i === bot ? c : x))
     saveFoeClasses(next)
     setFoeClsState(next)
-    team.foeCls = next
+    team.classes = { enemy: next[0], enemy2: next[1], ally: next[2] }
     dummy.current.foeCls = next[0]
-    const pool = loadDummyPool(second ? DUMMY_POOL2_KEY : undefined, c)
-    if (second) setDummyPool2State(pool)
-    else setDummyPoolState((dummy.current.pool = pool))
+    const pool = loadDummyPool(BOT_POOL_KEYS[bot], c)
+    if (!bot) dummy.current.pool = pool
+    setDummyPools((all) => all.map((x, i) => (i === bot ? pool : x)))
     arena.current.reset?.()
   }
   // The Training dummy menu (Nov 26): the page re-renders every frame (the fight clock), so the menu is memoized
@@ -285,9 +287,9 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       setTwoFoes: (on: boolean) => menuLatest.current.setTwoFoes(on),
       setAlly: (on: boolean) => menuLatest.current.setAlly(on),
       setCls: (c: ClassId) => menuLatest.current.setCls(c),
-      setFoeCls: (c: ClassId, second: boolean) => menuLatest.current.setFoeCls(c, second),
-      setPool: (pool: string[], second: boolean) => menuLatest.current.setPool(pool, second),
-      setPace: (p: Pace) => menuLatest.current.setPace(p),
+      setFoeCls: (c: ClassId, bot: number) => menuLatest.current.setFoeCls(c, bot),
+      setPool: (pool: string[], bot: number) => menuLatest.current.setPool(pool, bot),
+      setPace: (p: Pace, bot: number) => menuLatest.current.setPace(p, bot),
       setAids: (a: DummyAids) => menuLatest.current.setAids(a),
       onDone: () => setMenu(null),
     }),
@@ -320,7 +322,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     }
     return null
   }
-  const dummyPools = useMemo((): [string[], string[]] => [dummyPool, dummyPool2], [dummyPool, dummyPool2])
   // Tutorial steps: the dummy throws heavy Earth for you to parry, a slow Meteor to counter, or two dummies to aim at.
   // Nothing here is saved: leaving the try puts the dummy back the way it was.
   const handsSeen = useRef(false) // both hands in the camera's view right now (the tutorial's first step)
@@ -1781,7 +1782,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           <div className={`corner-btns ${deep ? '' : 'split'}`}>
             {mode === 'dummy' && (
               <>
-                <button className={dummyAttacks ? 'stop' : 'go'} aria-label={dummyAttacks ? 'Pause attacks' : 'Start attacks'} onClick={() => setDummyAttacks(!dummyAttacks)} disabled={!dummyPool.length && !(twoFoes && dummyPool2.length) && !dummyAttacks}>
+                <button className={dummyAttacks ? 'stop' : 'go'} aria-label={dummyAttacks ? 'Pause attacks' : 'Start attacks'} onClick={() => setDummyAttacks(!dummyAttacks)} disabled={!dummyAttacks && !dummyPools.some((p, i) => p.length && (!i || (i === 1 ? twoFoes : allyOn)))}>
                   <Icon d={dummyAttacks ? 'M8 5v14 M16 5v14' : 'M8 5v14l11-7z'} />
                 </button>
                 <button className={menu === 'dummy' ? 'on' : ''} aria-label="Training dummy" onClick={() => setMenu(menu === 'dummy' ? null : 'dummy')}>
@@ -1897,7 +1898,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       )}
       {menu === 'dummy' && (
         <div className="gm-dock">
-          <DummyMenu cls={cls} foeCls={foeCls} twoFoes={twoFoes} allyOn={allyOn} pools={dummyPools} pace={pace} aids={aids} {...menuApi} />
+          <DummyMenu cls={cls} foeCls={foeCls} twoFoes={twoFoes} allyOn={allyOn} pools={dummyPools} paces={paces} aids={aids} {...menuApi} />
         </div>
       )}
       {menu === 'leave' && (

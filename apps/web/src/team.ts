@@ -4,11 +4,13 @@ import { hideShrouded } from './teamView'
 import { signsFor } from './spells'
 import type { ClassId } from './classes'
 import type { HandCmd } from './protocol'
+import type { DummyPace } from './settings'
 import { LOB_MIN_MS, LOB_PULL_MS, Combat, canLob, type Fid, type FighterSpec } from './combat'
 import { DUMMY_EVERY_MS, dummyMove, dummyParry, dummySpell, signTimes, type Arena, type Cast, type OppCast, type Snapshot } from './battle'
 
 export const FOES: Fid[] = ['enemy', 'enemy2'] // left, right
 const JITTER = 0.2
+const PACE: DummyPace = { castPct: 100, gapMs: DUMMY_EVERY_MS, parryPct: 0, spellPct: {} }
 
 const SPECS: FighterSpec[] = [
   { id: 'player', team: 'player', maxHp: Infinity },
@@ -26,17 +28,12 @@ export interface TeamSnapshot extends Snapshot {
 
 export class TeamArena implements Arena {
   cls: ClassId = 'elementalist' // your class (takes effect on reset)
-  foeCls: readonly [ClassId, ClassId] = ['elementalist', 'elementalist'] // each dummy's class (takes effect on reset)
-  ally = false // a teammate on your side (takes effect on reset): it has the left dummy's class and spells, and casts at the dummies
+  classes: Record<Fid, ClassId> = {} // each bot's class (takes effect on reset)
+  ally = false // a teammate on your side (takes effect on reset): it casts at the dummies
   private combat = new Combat({ fighters: SPECS })
   attacking = false
-  castPct = 100 // cast time, as a share of the default (same setting as the single dummy)
-  spellPct: Record<string, number> = {} // per-spell cast time % (same setting as the single dummy)
-  gapMs = DUMMY_EVERY_MS // time between casts
-  pools: Record<Fid, string[]> = { enemy: [], enemy2: [] } // moves each may use (dummyKits.ts)
-  parryPct = 0 // chance a dummy parries a spell thrown at it (always on time)
-  pullPct = 0 // chance a dummy pulls back a heavy or bigger (a Lob: pulls back pullMs)
-  pullMs = 0 // how long a Lob's pull lasts (0 = random, LOB_MIN_MS..LOB_PULL_MS)
+  pools: Record<Fid, string[]> = {} // moves each bot may use (dummyKits.ts)
+  paces: Record<Fid, DummyPace> = {} // each bot's speed, rest, parries and Supers
   private parrySeen = new Set<number>()
   private casts: Record<Fid, BotCast | null> = {}
   private nextAt: Record<Fid, number> = {}
@@ -48,7 +45,7 @@ export class TeamArena implements Arena {
     this.restartCasts()
   }
   private clsOf(id: Fid): ClassId {
-    return id === 'player' ? this.cls : this.foeCls[id === 'enemy2' ? 1 : 0]
+    return id === 'player' ? this.cls : (this.classes[id] ?? 'elementalist')
   }
   /** Who casts on their own: the two dummies, and the teammate when there is one. */
   private get bots(): Fid[] {
@@ -100,20 +97,21 @@ export class TeamArena implements Arena {
   }
 
   private bot(id: Fid, now: number) {
+    const { castPct, gapMs, spellPct, pullPct = 0, pullMs = 0 } = this.paces[id] ?? PACE
     // Interrupted or knocked down: its spell is gone; it starts over a bit later.
     const knocked = this.combat.view(now).knocked[id]
     if (this.casts[id] && (this.combat.isSilenced(id, now) || !this.combat.chargeOf(id) || knocked !== (this.knockedSeen[id] ?? 0))) {
       this.casts[id] = null
-      this.nextAt[id] = now + this.gapMs / 2
+      this.nextAt[id] = now + gapMs / 2
     }
     this.knockedSeen[id] = knocked
-    const pool = this.pools[id === 'ally' ? 'enemy' : id] ?? []
+    const pool = this.pools[id] ?? []
     const next = !this.casts[id] && now >= (this.nextAt[id] ?? 0) && !this.combat.isSilenced(id, now) ? dummyMove(this.combat, id, this.clsOf(id), pool, now) : null
     if (next) {
       const { el, shape, how } = next
-      const sp = dummySpell(el, shape, ((this.spellPct[next.key ?? `${el}:${shape}`] ?? 100) * this.castPct) / 10000)
+      const sp = dummySpell(el, shape, ((spellPct[next.key ?? `${el}:${shape}`] ?? 100) * castPct) / 10000)
       const signs = signsFor(el) // a combo: C, then its two letters right after, then it draws
-      const pulled = !how && canLob(el, shape) && Math.random() * 100 < this.pullPct ? this.pullMs || LOB_MIN_MS + Math.random() * (LOB_PULL_MS - LOB_MIN_MS) : 0
+      const pulled = !how && canLob(el, shape) && Math.random() * 100 < pullPct ? pullMs || LOB_MIN_MS + Math.random() * (LOB_PULL_MS - LOB_MIN_MS) : 0
       this.casts[id] = { ...sp, start: now, ends: now + sp.chargeMs + sp.drawMs + sp.readyMs + pulled, signs: signTimes(sp, signs, now), pulled, how }
       // Aimed as it starts, so you can see it's coming at you (or at your teammate). The teammate picks a dummy.
       const mates: Fid[] = this.ally ? ['player', 'ally'] : ['player']
@@ -126,7 +124,7 @@ export class TeamArena implements Arena {
     if (c) this.combat.drawing(id, now)
     if (c && now >= c.ends) {
       this.casts[id] = null
-      this.nextAt[id] = now + this.gapMs * (1 + (Math.random() * 2 - 1) * JITTER)
+      this.nextAt[id] = now + gapMs * (1 + (Math.random() * 2 - 1) * JITTER)
       this.combat.drew(id, c.shape, now)
       if (c.how && c.how !== 'push') this.combat.handCommand(id, c.how, now)
       else this.combat.push(id, now, c.pulled ?? 0)
@@ -159,7 +157,7 @@ export class TeamArena implements Arena {
 
   update(now: number): TeamSnapshot {
     this.combat.update(now)
-    dummyParry(this.combat, FOES, this.parryPct, this.parrySeen, now)
+    for (const id of this.bots) dummyParry(this.combat, [id], this.paces[id]?.parryPct ?? 0, this.parrySeen, now)
     if (this.attacking) for (const id of this.bots) this.bot(id, now)
     const casts = this.liveCasts(now)
     return { ...hideShrouded(this.combat.view(now)), casts, enemyCast: casts.enemy ?? null, running: true }

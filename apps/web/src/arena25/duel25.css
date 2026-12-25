@@ -22,16 +22,11 @@
 .frame25 .eye-ball { transition: transform 170ms ease-out; }
 .frame25 .eye-ball.look-up { transform: translateY(-15px); }
 .frame25 .eye-ball.look-down { transform: translateY(14px); }
-.frame25 .eye-lid { transform: translateY(-100px); animation: blink25 4.6s infinite; }
-.frame25.foe .eye-lid { animation-duration: 3.7s; }
-.frame25 .eye-brow.blinks { animation: brow25 4.6s infinite; }
-.frame25.foe .eye-brow.blinks { animation-duration: 3.7s; }
-@keyframes brow25 { 0%, 95%, 100% { transform: none; } 97%, 98% { transform: translateY(9px); } }
+.frame25 .eye-lid { transform: translateY(-100px); } /* useBlink.ts drops it */
 /* A new element pops up on the eye. */
 .frame25 .eye-crest { transform-box: view-box; transform-origin: 50px 10px; animation: crest25 260ms cubic-bezier(.3, 1.7, .5, 1); }
 @keyframes crest25 { from { transform: scale(0.2); } }
 .mood-out .eye-back { filter: grayscale(1) brightness(0.62); }
-@keyframes blink25 { 0%, 95%, 100% { transform: translateY(-100px); } 97%, 98% { transform: none; } }
 
 /* Everything that belongs to the picture is cut to it. */
 .duel.d25 > .duel-side > :is(.camera, .impact, .status-fx, .super-aura, .foe-ink25, .fade25) { border-radius: 0; overflow: hidden; } /* square: a rounded cut costs a pass per layer, and the frame hides the corners */
@@ -205,6 +200,6 @@ html[data-theme] .duel.d25.duo.a1 > .duel-side:is(.you, .ally) > .side-hud { rig
   .duel.duo.a1 .setup-overlay { inset: 55% 5% 2%; }
   .duel.duo .corner-btns { max-width: none; flex-wrap: nowrap; } /* one row: the first foe's name is right below */
 }
-@media (prefers-reduced-motion: reduce) { .duel.fx2d.d25 > .duel-side.opp, .frame25 .eye-lid, .frame25 .eye-brow.blinks, .frame25 .eye-crest { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .duel.fx2d.d25 > .duel-side.opp, .frame25 .eye-crest { animation: none; } }
 /* The Runesmith's frame is laid in blocks. */
 .frame25.cls-enchanter .card25-frame { --frame-fill: repeating-linear-gradient(90deg, transparent 0 46px, #0007 46px 49px), repeating-linear-gradient(0deg, transparent 0 46px, #0007 46px 49px), linear-gradient(var(--cls), var(--cls-dark)); }

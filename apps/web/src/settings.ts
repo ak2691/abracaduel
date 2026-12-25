@@ -89,7 +89,8 @@ export const DUMMY_POOL_KEY = 'spells-dummy-pool'
 export const ALL_DUMMY_SPELLS = DUMMY_MOVES.elementalist
 /** The Elementalist's list keeps its old name, so saved choices carry over. */
 const poolKey = (key: string, cls: ClassId) => (cls === 'elementalist' ? key : `${key}-${cls}`)
-export const DUMMY_POOL2_KEY = 'spells-dummy-pool-2' // the second enemy's spells
+/** Training's bots, each with its own class, spells and pace: dummy 1, dummy 2, your teammate. */
+export const BOT_POOL_KEYS = [DUMMY_POOL_KEY, 'spells-dummy-pool-2', 'spells-dummy-pool-ally']
 export const DUMMY_TWO_KEY = 'spells-dummy-two' // '1' = a second enemy
 export const DUMMY_ALLY_KEY = 'spells-dummy-ally' // '1' = a teammate dummy too (Dec 16)
 export function loadDummyPool(key = DUMMY_POOL_KEY, cls: ClassId = 'elementalist'): string[] {
@@ -149,15 +150,15 @@ export function saveDummyClass(cls: ClassId) {
   }
 }
 
-const FOE_CLASS_KEY = 'spells-dummy-foe-class' // the two dummies' own classes (Dec 24)
-export type DummyClasses = readonly [ClassId, ClassId]
+const FOE_CLASS_KEY = 'spells-dummy-foe-class' // each bot's own class (Dec 24)
+export type DummyClasses = readonly ClassId[] // in the order of BOT_POOL_KEYS
 const asClass = (v: unknown): ClassId => (v === 'summoner' || v === 'enchanter' ? v : 'elementalist')
 export function loadFoeClasses(): DummyClasses {
   try {
     const v = JSON.parse(localStorage.getItem(FOE_CLASS_KEY) ?? '[]')
-    return [asClass(v?.[0]), asClass(v?.[1])]
+    return [asClass(v?.[0]), asClass(v?.[1]), asClass(v?.[2] ?? v?.[0])] // the teammate used to copy dummy 1
   } catch {
-    return ['elementalist', 'elementalist']
+    return ['elementalist', 'elementalist', 'elementalist']
   }
 }
 export function saveFoeClasses(c: DummyClasses) {
@@ -186,6 +187,7 @@ export function saveOnlineClass(cls: ClassId) {
 }
 
 const DUMMY_PACE_KEY = 'spells-dummy-pace'
+const paceKey = (bot: number) => (bot ? `${DUMMY_PACE_KEY}-${bot + 1}` : DUMMY_PACE_KEY)
 export const CAST_PCT = { min: 50, max: 200 }
 export const GAP_MS = { min: 500, max: 8000, def: 2600 }
 // spellPct (Nov 26): each spell's own speed, % of its default cast ("el:shape" keys; missing = 100). castPct then
@@ -194,9 +196,10 @@ export const SPELL_PCT = { min: 25, max: 300 }
 export type DummyPace = { castPct: number; gapMs: number; parryPct: number; pullPct?: number; pullMs?: number; spellPct: Record<string, number> }
 const cleanSpellPct = (v: unknown): Record<string, number> =>
   v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'number').map(([k, x]) => [k, Math.min(SPELL_PCT.max, Math.max(SPELL_PCT.min, x as number))])) : {}
-export function loadDummyPace(): DummyPace {
+/** `bot`: 0 dummy 1, 1 dummy 2, 2 your teammate. One never set starts with dummy 1's (they all shared it before). */
+export function loadDummyPace(bot = 0): DummyPace {
   try {
-    const v = JSON.parse(localStorage.getItem(DUMMY_PACE_KEY) ?? 'null')
+    const v = JSON.parse(localStorage.getItem(paceKey(bot)) ?? localStorage.getItem(DUMMY_PACE_KEY) ?? 'null')
     if (v && typeof v.castPct === 'number' && typeof v.gapMs === 'number')
       return { castPct: Math.min(CAST_PCT.max, Math.max(CAST_PCT.min, v.castPct)), gapMs: Math.min(GAP_MS.max, Math.max(GAP_MS.min, v.gapMs)), parryPct: typeof v.parryPct === 'number' ? Math.min(100, Math.max(0, v.parryPct)) : 0, pullPct: typeof v.pullPct === 'number' ? Math.min(100, Math.max(0, v.pullPct)) : 0, pullMs: typeof v.pullMs === 'number' && v.pullMs >= 250 ? Math.min(1000, v.pullMs) : 0, spellPct: cleanSpellPct(v.spellPct) }
   } catch {
@@ -204,9 +207,9 @@ export function loadDummyPace(): DummyPace {
   }
   return { castPct: 100, gapMs: GAP_MS.def, parryPct: 0, spellPct: {} }
 }
-export function saveDummyPace(p: DummyPace) {
+export function saveDummyPace(p: DummyPace, bot = 0) {
   try {
-    localStorage.setItem(DUMMY_PACE_KEY, JSON.stringify(p))
+    localStorage.setItem(paceKey(bot), JSON.stringify(p))
   } catch {
     /* not saved */
   }

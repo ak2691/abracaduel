@@ -5,7 +5,7 @@ html[data-theme] #root .win25 { --eye: 48px; --fr: 5px; position: relative; isol
 .peek25 .eye.left { left: calc(var(--eye) * -0.12); }
 .peek25 .eye.right { right: calc(var(--eye) * -0.12); }
 .peek25 .eye { top: calc(var(--eye) * -0.78); }
-.peek25.asleep .eye-lid { animation: none; transform: none; }
+.peek25.asleep .eye-lid { transform: none; }
 @media (max-width: 760px) { html[data-theme] #root .win25 { --eye: 32px; --fr: 4px; } }
 @media (max-height: 500px) and (orientation: landscape) { html[data-theme] #root .win25 { --eye: 28px; --fr: 3px; } }
 

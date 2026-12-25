@@ -17,25 +17,28 @@ export const DummyMenu = memo(function DummyMenu(props: {
   cls: ClassId
   setCls: (c: ClassId) => void
   foeCls: DummyClasses
-  setFoeCls: (c: ClassId, second: boolean) => void
+  setFoeCls: (c: ClassId, bot: number) => void
   twoFoes: boolean
   setTwoFoes: (on: boolean) => void
   allyOn: boolean
   setAlly: (on: boolean) => void
-  pools: [string[], string[]]
-  setPool: (pool: string[], second: boolean) => void
-  pace: DummyPace
-  setPace: (p: DummyPace) => void
+  pools: string[][] // dummy 1, dummy 2, your teammate, like foeCls and paces
+  setPool: (pool: string[], bot: number) => void
+  paces: DummyPace[]
+  setPace: (p: DummyPace, bot: number) => void
   aids: DummyAids
   setAids: (a: DummyAids) => void
   onDone: () => void
 }) {
-  const { cls, setCls, foeCls, setFoeCls, twoFoes, setTwoFoes, allyOn, setAlly, pools, setPool, pace, setPace, aids, setAids, onDone } = props
+  const { cls, setCls, foeCls, setFoeCls, twoFoes, setTwoFoes, allyOn, setAlly, pools, setPool, paces, aids, setAids, onDone } = props
   const [tab, setTab] = useState<(typeof TABS)[number]>('Dummy')
   const [which, setWhich] = useState(0)
-  const second = twoFoes && which === 1
-  const pool = pools[second ? 1 : 0]
-  const its = foeCls[second ? 1 : 0]
+  const bots = allyOn ? ['Dummy 1', 'Dummy 2', 'Teammate'] : twoFoes ? ['Dummy 1', 'Dummy 2'] : ['Dummy 1']
+  const bot = which < bots.length ? which : 0
+  const pool = pools[bot]
+  const its = foeCls[bot]
+  const pace = paces[bot]
+  const setPace = (p: DummyPace) => props.setPace(p, bot)
   const setSpellPct = (k: string, pct: number | null) => {
     const spellPct = { ...pace.spellPct }
     if (pct === null) delete spellPct[k]
@@ -70,7 +73,7 @@ export const DummyMenu = memo(function DummyMenu(props: {
       ))}
     </div>
   )
-  const who = twoFoes && pick(['Dummy 1', 'Dummy 2'], `Dummy ${which + 1}`, (n) => setWhich(n === 'Dummy 2' ? 1 : 0))
+  const who = twoFoes && pick(bots, bots[bot], (n) => setWhich(bots.indexOf(n)))
   return (
     <div className="gm gm-panel" role="dialog" aria-label="Training dummy">
       <header className="gm-head">
@@ -85,7 +88,7 @@ export const DummyMenu = memo(function DummyMenu(props: {
           <>
             {pick(['1v1', '1v2', '2v2'], size, setSize)}
             {who}
-            {classPick(its, (c) => c !== its && setFoeCls(c, second))}
+            {classPick(its, (c) => c !== its && setFoeCls(c, bot))}
             <div className="gm-list">
               <GameSlider label="Cast speed" value={speedPct} min={CAST_PCT.min} max={CAST_PCT.max} step={25} show={`${speedPct / 100}×`} onChange={(v) => setPace({ ...pace, castPct: 10000 / v })} />
               <GameSlider label="Rest" value={pace.gapMs} min={GAP_MS.min} max={GAP_MS.max} step={250} show={`${+(pace.gapMs / 1000).toFixed(2)} s`} onChange={(v) => setPace({ ...pace, gapMs: v })} />
@@ -102,11 +105,11 @@ export const DummyMenu = memo(function DummyMenu(props: {
         {tab === 'Spells' && (
           <>
             {who}
-            <DummySpells key={`${second}${its}`} cls={its} pool={pool} onChange={(p) => setPool(p, second)} spellPct={pace.spellPct} allPct={pace.castPct} onSpellPct={setSpellPct} />
+            <DummySpells key={`${bot}${its}`} cls={its} pool={pool} onChange={(p) => setPool(p, bot)} spellPct={pace.spellPct} allPct={pace.castPct} onSpellPct={setSpellPct} />
             <GameRow label={`${pool.length} on`}>
               <span className="gm-seg">
-                <button onClick={() => setPool(DUMMY_MOVES[its], second)}>All</button>
-                <button onClick={() => setPool([], second)}>None</button>
+                <button onClick={() => setPool(DUMMY_MOVES[its], bot)}>All</button>
+                <button onClick={() => setPool([], bot)}>None</button>
               </span>
             </GameRow>
           </>
