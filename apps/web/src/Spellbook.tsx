@@ -294,8 +294,7 @@ const DEFENSE: Group[] = [
   },
 ]
 
-// ---- Statuses: the icons a fight shows under each health bar -------------------------------------
-const PCT = 'The number on the icon is its %'
+// ---- Statuses: a fight shows each one on the player's window, so the notes say what to look for -----
 const ONE = 'A new one replaces the old one'
 const status = (icon: RowIcon, name: string, does: string, stats: Stat[], notes: string[] = [], good = false): Card => ({ icon, name, color: ICON_COLORS[icon], does, stats, notes, good })
 const STATUSES: Group[] = [
@@ -304,14 +303,14 @@ const STATUSES: Group[] = [
     cols: 2,
     cards: [
       status('burn', 'Burning', 'Takes damage every 0.5 s.', [], ['The damage numbers show each tick', 'Several burns can run at once']),
-      status('chill', 'Chilled', 'The next direct hit you take does more damage.', [], [PCT, 'Used up by that hit', 'A weaker chill never replaces a stronger one']),
+      status('chill', 'Chilled', 'The next direct hit you take does more damage.', [['More damage', `Up to ${pct(THERMAL.chill)}`]], ['Ice grows in your corners. Bigger ice means more damage', 'Used up by that hit', 'A weaker chill never replaces a stronger one']),
     ],
   },
   {
     name: 'Pulses',
     cols: 2,
     cards: [
-      status('static', 'Static', "Throwing while it's on fizzles your spell.", [], ['Switches on and off', "The icon dims while it's off"]),
+      status('static', 'Static', "Throwing while it's on fizzles your spell.", [], ['Switches on and off', 'Sparks jump around your edges while it is on']),
       status('storm', 'Storm', 'Static that hurts.', [['Each pulse', `${STORM.pulse} damage`], ["Throwing while it's on", `Fizzles and costs ${STORM.zap}`]]),
     ],
   },
@@ -330,10 +329,10 @@ const STATUSES: Group[] = [
     name: 'Curses',
     cols: 3,
     cards: [
-      status('grounded', 'Grounded', 'Your power stops coming back.', [], ['A longer one replaces a shorter one']),
-      status('soaked', 'Soaked', 'The next Lightning hit you take does more damage.', [], [PCT, 'Used up by that hit']),
-      status('dust', 'Dusted', "The Summoner's next hit does more and heals them.", [], ['The number on the icon is how much dust', 'Parry any of their attacks to clear it']),
-      status('fog', 'Fogged', 'Your attacks miss.', [], ['The number on the icon is the damage it can still block']),
+      status('grounded', 'Grounded', 'Your power stops coming back.', [], ['Rocks pile up in your bottom corners', 'A longer one replaces a shorter one']),
+      status('soaked', 'Soaked', 'The next Lightning hit you take does more damage.', [['More damage', pct(SOAK.bonus)]], ['Water fills the bottom of your window', 'Used up by that hit']),
+      status('dust', 'Dusted', "The Summoner's next hit does more and heals them.", [], ['More sparkles around your edges mean more dust', 'Parry any of their attacks to clear it']),
+      status('fog', 'Fogged', `Your attacks miss until they would have done ${STEAM_SOAK} damage in all.`, [], ['Steam covers the edges of your window']),
       status('blight', 'Blighted', 'Poisoned, and your healing is cut.', [['Healing cut', pct(1 - ENCH.BLIGHT_HEAL)], ['Lasts', s(ENCH.BLIGHT_MS)]]),
       ...(MAGIC_ON ? [status('noHeal', 'No healing', "You can't heal, and an Aegis stores nothing.", [], ['A Heal clears it but heals nothing'])] : []),
     ],
@@ -343,12 +342,12 @@ const STATUSES: Group[] = [
     color: '#6be38a',
     cols: 4,
     cards: [
-      status('aegis', 'Aegis', 'Soaks the hits you take, then fires them back.', [['Fires after', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} at full power`]], ['The number on the icon is the damage it holds'], true),
+      status('aegis', 'Aegis', 'Soaks the hits you take, then fires them back.', [['Fires after', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} at full power`]], ['The plates in your corners glow brighter the more it holds'], true),
       ...(MAGIC_ON
         ? [
             status('regen', 'Regenerating', 'Heals you every 0.5 s.', [], ['The heal numbers show each tick', ...(COUNTERS_ON ? ['An Unholy counterspell ends it'] : [])], true),
-            status('blessed', 'Blessed', 'Your next direct hit does more damage.', [], [PCT, 'Used up by that hit'], true),
-            status('guard', 'Guarded', 'Every hit you take does less damage.', [], [PCT, ONE], true),
+            status('blessed', 'Blessed', 'Your next direct hit does more damage.', [], ['Used up by that hit'], true),
+            status('guard', 'Guarded', 'Every hit you take does less damage.', [], [ONE], true),
           ]
         : []),
     ],
@@ -517,7 +516,7 @@ const Detail = memo(function Detail({ c, color }: { c: Card; color: string }) {
           ))}
         </ol>
       )}
-      {c.icon && <p className={`tm-side ${c.good ? 'good' : 'bad'}`}>{c.good ? 'Green edge: helps you' : 'Red edge: hurts you'}</p>}
+      {c.icon && <p className={`tm-side ${c.good ? 'good' : 'bad'}`}>{c.good ? 'Helps you' : 'Hurts you'}</p>}
       <p>{c.does}</p>
       {(!!c.stats?.length || !!c.steps) && (
         <dl>

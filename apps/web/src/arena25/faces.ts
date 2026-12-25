@@ -2,7 +2,7 @@
 import type { CSSProperties } from 'react'
 import type { ClassId } from '../classes'
 
-export type Mood = 'calm' | 'cast' | 'hurt' | 'low' | 'out'
+export type Mood = 'calm' | 'cast' | 'hurt' | 'dizzy' | 'low' | 'out'
 
 /** A frame and its eyes take on what's being cast: an element, a familiar or a rune. */
 export const CAST_LOOK: Record<string, { main: string; light: string; dark: string }> = {

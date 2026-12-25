@@ -260,23 +260,7 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .corner-bar :is(.menu-btn, .home-btn) { width: 44px; height: 44px; min-width: 0; padding: 0 !important; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
 .corner-bar :is(.menu-btn, .home-btn) svg { width: 22px; height: 22px; }
 
-/* Status row: every effect on a fighter as a same-size icon under its health bar. Red edge = bad for them,
-   green = good. The bar under each drains with its time; a small number where it matters (chill %, Doom s). */
-.status-row { display: flex; flex-wrap: nowrap; gap: 3px; margin-left: auto; align-items: center; }
-.fighter-name { min-height: 24px; } /* room for the status icons, always: nothing moves when one shows up */
-.st-more { font-size: 12px; font-weight: 900; color: #fff; padding: 0 2px; }
-.st-icon { position: relative; width: 24px; height: 24px; box-sizing: border-box; border-radius: 7px; border: 2px solid; display: flex; align-items: center; justify-content: center;
-  background: rgba(0, 0, 0, 0.55); color: #fff; overflow: hidden; }
-.st-icon.bad { border-color: #ff6b6b; }
-.st-icon.good { border-color: #6be38a; }
-.st-icon.dim { opacity: 0.45; }
-.st-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.st-icon b { position: absolute; right: 1px; bottom: 2px; font-size: 10px; line-height: 1; font-weight: 900; color: #fff;
-  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
-.st-icon i { position: absolute; left: 0; bottom: 0; height: 3px; background: currentColor; transition: width 0.1s linear; }
-.st-icon.bad i { background: #ff6b6b; }
-.st-icon.good i { background: #6be38a; }
-.st-icon svg path { fill: color-mix(in srgb, currentColor 22%, transparent); }
+.fighter-name { min-height: 24px; }
 
 /* Training dummy settings (Nov 24): fighting-game training rows. Sections with a colored bar, each setting a
    full-width row (label left, < value > right), a segmented meter under number settings, Off/On switches, and
@@ -923,10 +907,7 @@ html:root .duel.fx2d.team .power-dock .power-bar { flex-direction: row; }
 }
 html[data-theme] .duel.fx2d > .duel-side > .side-hud > .fighter { --bar-h: var(--bar) !important; }
 html[data-theme] .duel.fx2d > .duel-side .fighter-label { font-size: var(--nm) !important; }
-html[data-theme] .duel.fx2d > .duel-side .name-row, html[data-theme] .duel.fx2d > .duel-side .name-row .status-row { height: max(var(--st), calc(1.35 * var(--nm))); }
-html[data-theme] .duel.fx2d > .duel-side .side-hud .st-icon { width: var(--st) !important; height: var(--st) !important; border-width: max(1.5px, calc(var(--st) / 12)); border-radius: calc(var(--st) * .28); }
-.duel.fx2d > .duel-side .side-hud .st-icon svg { width: 68%; height: 68%; }
-.duel.fx2d > .duel-side .side-hud .st-icon b { right: 0; bottom: 0; font: 800 max(10px, calc(var(--st) * .46))/.9 var(--title); }
+html[data-theme] .duel.fx2d > .duel-side .name-row { height: max(var(--st), calc(1.35 * var(--nm))); }
 .duel.fx2d > .duel-side .power-bar > span.pchip { width: var(--chip); height: var(--chip); }
 html[data-theme] .duel.fx2d > .duel-side .hp-bar .float.hp-num { font-size: clamp(18px, calc(11px + 3 * var(--u) / 100), 34px) !important; -webkit-text-stroke-width: clamp(4px, calc(var(--u) / 100), 6px) !important; }
 /* OUT / Reconnecting: a small tag over the middle of the bar, which is thinner than the words. */

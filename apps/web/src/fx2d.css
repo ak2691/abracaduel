@@ -58,7 +58,21 @@
 .fx2d .status-fx > div { position: absolute; inset: 0; }
 .fx2d .st-burn { background: linear-gradient(to top, rgba(255, 106, 61, 0.45), transparent 35%); animation: fx2-burn-flicker 0.5s steps(3) infinite alternate; }
 .fx2d .st-regen { box-shadow: inset 0 0 70px 10px rgba(107, 227, 138, 0.45); animation: fx2-regen-pulse 1.6s ease-in-out infinite; }
-.fx2d .st-chill { box-shadow: inset 0 0 60px 18px rgba(143, 216, 255, 0.45); border: 2px solid rgba(220, 245, 255, 0.35); }
+/* Statuses have no icons (owner, Dec 25): these pictures are all a player gets, so they show at every screen size. */
+.fx2d .st-chill svg { position: absolute; width: var(--ice); height: var(--ice); overflow: visible; animation: fx2-ice-in 280ms cubic-bezier(0.2, 1.5, 0.4, 1); }
+.fx2d .st-chill .tl { left: 0; top: 0; transform-origin: 0 0; }
+.fx2d .st-chill .tr { left: 100%; top: 0; transform: scaleX(-1); transform-origin: 0 0; --f: -1 1; }
+.fx2d .st-chill .bl { left: 0; top: 100%; transform: scaleY(-1); transform-origin: 0 0; --f: 1 -1; }
+.fx2d .st-chill .br { left: 100%; top: 100%; transform: scale(-1); transform-origin: 0 0; --f: -1 -1; }
+.fx2d .st-chill .ice { fill: #bfeaff; stroke: #2f78ab; stroke-width: 3.5; stroke-linejoin: round; }
+.fx2d .st-chill .glint { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; }
+@keyframes fx2-ice-in { from { scale: 0.2; } }
+.fx2d .st-soaked .pool { position: absolute; left: 0; bottom: 0; width: 100%; height: clamp(11px, 5cqh, 26px); opacity: 0.92; }
+.fx2d .st-soaked .drop { position: absolute; width: clamp(7px, 4cqmin, 20px); animation: fx2-run-down 1.9s ease-in var(--d) infinite; }
+@keyframes fx2-run-down { 0% { transform: translateY(-40%); opacity: 0; } 20%, 70% { opacity: 1; } 100% { transform: translateY(150%); opacity: 0; } }
+.fx2d .st-grounded svg { position: absolute; bottom: 0; width: clamp(20px, min(19cqmin, 12cqw), 90px); overflow: visible; animation: fx2-rocks-in 260ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+.fx2d .st-grounded .bl { left: 0; } .fx2d .st-grounded .br { right: 0; transform: scaleX(-1); }
+@keyframes fx2-rocks-in { from { translate: 0 60%; opacity: 0; } }
 .fx2d .st-static.on { box-shadow: inset 0 0 40px 4px rgba(255, 225, 77, 0.55); animation: fx2-static-buzz 0.12s steps(2) infinite; }
 .fx2d .st-static.gap { box-shadow: inset 0 0 18px 1px rgba(255, 225, 77, 0.18); }
 .fx2d .st-static i { position: absolute; width: 34px; height: 3px; margin: -1px -17px; background: #fffbe0; box-shadow: 0 0 8px #ffe14d; transform: rotate(var(--rot)); animation: fx2-spark 0.24s steps(2) infinite; animation-delay: var(--d); }
@@ -123,19 +137,6 @@
   html[data-theme] .fx2d .tier-light .impact-name { font-size: clamp(18px, 5cqw, 24px); }
   html[data-theme] .fx2d .tier-heavy .impact-name { font-size: clamp(22px, 6.5cqw, 32px); }
 }
-.fx2d .st-more { font-size: 12px; font-weight: 900; color: #fff; padding: 0 2px; }
-.fx2d .st-icon { position: relative; width: 24px; height: 24px; box-sizing: border-box; border-radius: 7px; border: 2px solid; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.55); color: #fff; overflow: hidden; }
-.fx2d .st-icon.bad { border-color: #ff6b6b; }
-.fx2d .st-icon.good { border-color: #6be38a; }
-.fx2d .st-icon.dim { opacity: 0.45; }
-.fx2d .st-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.fx2d .st-icon b { position: absolute; right: 1px; bottom: 2px; font-size: 10px; line-height: 1; font-weight: 900; color: #fff; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
-.fx2d .st-icon i { position: absolute; left: 0; bottom: 0; height: 3px; background: currentColor; transition: width 0.1s linear; }
-.fx2d .st-icon.bad i { background: #ff6b6b; }
-.fx2d .st-icon.good i { background: #6be38a; }
-@media (max-width: 600px) {
-  .fx2d .status-fx > :is(.st-burn, .fx2d .st-regen, .fx2d .st-chill, .fx2d .st-doom, .fx2d .st-static, .fx2d .st-aegis, .fx2d .st-mirror, .fx2d .st-shroud) { display: none; }
-}
 .fx2d .sig-shock { position: absolute; left: 50%; top: 58%; width: 40px; height: 16px; margin: -8px -20px; border-radius: 50%; border: 2px solid rgba(200, 150, 100, 0.8); box-shadow: 0 0 6px rgba(255, 140, 60, 0.6); opacity: 0; animation: fx2-ripple 900ms ease-out; --end: 12; }
 .fx2d .p.chunk { border-radius: 30% 45% 35% 50%; background: #5a3a24; box-shadow: inset -3px -3px 0 #2a180f, 0 0 6px #ff7a2a; animation-name: fx2-chunk; }
 .fx2d .fx-lava { background: linear-gradient(to top, #8a1d06, rgba(255, 90, 20, 0.9) 12%, rgba(255, 160, 40, 0.45) 32%, transparent 55%); animation-duration: 2000ms; }
@@ -166,7 +167,7 @@ html.tx .fx2d .sig-wave { background: var(--tx-wave) bottom / 100% 100% no-repea
 html.tx .fx2d .sig-cloud { background: var(--tx-cloud) center / 100% 100% no-repeat; }
 html.tx .fx2d .sig-bar { background: var(--tx-icebar) center / 100% 100% no-repeat; box-shadow: none; width: 2.4%; }
 html.tx .fx2d .sig-shock { border: none; box-shadow: none; background: var(--tx-dust) center / 100% 100% no-repeat; }
-html.tx .fx2d :is(.impact .frost, .fx2d .st-chill) { box-shadow: none; border: none; background: var(--tx-frost) center / 100% 100% no-repeat; }
+html.tx .fx2d .impact .frost { box-shadow: none; border: none; background: var(--tx-frost) center / 100% 100% no-repeat; }
 html.tx .fx2d .impact .p.diamond, html.tx .fx2d .impact .p.star4 { clip-path: none; box-shadow: none; background: var(--tx-spark) center / 100% 100% no-repeat; }
 .fx2d .crack polyline { stroke-width: 2.5px; }
 .fx2d .sig-bolt polyline { stroke-width: 8px; }
@@ -229,9 +230,6 @@ html.tx .fx2d .impact .p.diamond, html.tx .fx2d .impact .p.star4 { clip-path: no
   .fx2d .impact .hitflash, .fx2d .impact .burst { display: none; }
 }
 .fx2d .bolt:is(.el-L, .fx2d .el-A, .fx2d .el-U, .fx2d .heal, .fx2d .counter, .fx2d .fizzle, .fx2d .tier-signature) .speedlines { display: none; }
-html[data-theme] .fx2d .duel .name-row .st-icon { width: 22px !important; height: 22px !important; }
-html[data-theme] .fx2d .duel .name-row .st-icon { width: 20px !important; height: 20px !important; }
-html[data-theme] .fx2d .duel .name-row .st-icon { width: 22px !important; height: 22px !important; }
 @keyframes fx2-proj-spin { to { transform: rotate(360deg); } }
 @keyframes fx2-fly-right { 0% { opacity: 0; transform: translate(calc(22cqw - 50%), calc(46cqh - 50%)) scale(0.7); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(78cqw - 50%), calc(46cqh - 50%)) scale(1.25); } }
 @keyframes fx2-fly-left { 0% { opacity: 0; transform: translate(calc(78cqw - 50%), calc(46cqh - 50%)) scale(0.7); } 15% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(22cqw - 50%), calc(46cqh - 50%)) scale(1.25); } }
@@ -494,7 +492,7 @@ html.tx .fx2d .st-dread.doom > i { -webkit-mask: var(--tx-tear) center / 100% 10
 .fx2d .impact .scope-lock circle { fill: #ff4a3d; stroke: #fff; stroke-width: 1; }
 @keyframes fx2-scope-lock { 0% { opacity: 1; transform: scale(1.9); } 18% { opacity: 1; transform: scale(0.9); } 28%, 60% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) {
-  .fx2d .st-dread.late, .fx2d .st-rage svg, .fx2d .st-siphon svg, .fx2d .st-dust i { animation: none; }
+  .fx2d :is(.st-chill, .st-grounded) svg, .fx2d .st-soaked .drop, .fx2d .st-dread.late, .fx2d .st-rage svg, .fx2d .st-siphon svg, .fx2d .st-dust i { animation: none; }
   .fx2d .st-rage .r { transform: scaleX(-1); }
 }
 

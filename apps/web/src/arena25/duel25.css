@@ -39,26 +39,16 @@
 .fade25 { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: #17151f; opacity: 0; }
 .fade25.out { opacity: 0.72; transition: opacity 450ms ease-out; }
 
-/* Name, statuses and health stand on the top edge, between the eyes. They grow upward, so nothing below them moves. */
+/* Name and health stand on the top edge, between the eyes. They grow upward, so nothing below them moves. */
 html[data-theme] .duel.d25 > .duel-side > .side-hud { top: auto; bottom: calc(100% + var(--eye) * 0.22); left: calc(var(--eye) * 0.75); right: calc(var(--eye) * 0.75); padding: 0; background: none; display: block; }
 html[data-theme] .duel.d25 > .duel-side > .side-hud > .fighter { display: flex; flex-direction: column; align-items: stretch; gap: 3px; margin: 0; padding: 0; min-height: 0; border: 0; background: none; box-shadow: none; }
 html[data-theme] .duel.d25 .duel-side > .side-hud > .fighter > .hp-bar { align-self: stretch !important; margin: 0 !important; }
-html[data-theme] .duel.d25 > .duel-side > .side-hud .status-icons { order: -1; }
 /* A long spell name goes on two lines instead of off the edge of a narrow window. */
 .duel.fx2d.d25 .impact-name { width: max-content; max-width: 92%; white-space: normal; text-align: center; line-height: 1; }
 .duel.fx2d.d25 > .duel-side.opp .impact:is(.tier-heavy, .tier-signature) .impact-name { font-size: clamp(17px, 3.1vmin, 30px); }
-/* Statuses stand above everyone's window (owner), in one row that may run on to the right. A foe's are smaller, on top of
-   the name; on the wide windows of your team they follow the name, clear of the foes' windows just above. */
-.duel.d25 > .duel-side .status-row { flex-wrap: nowrap; }
-html[data-theme] .duel.d25 > .duel-side:not(.opp) > .side-hud > .fighter { display: grid; grid-template: auto auto / auto minmax(0, 1fr); gap: 3px 6px; align-items: end; }
-html[data-theme] .duel.d25 .duel-side:not(.opp) > .side-hud > .fighter > .hp-bar { grid-area: 2 / 1 / 3 / -1; }
-html[data-theme] .duel.d25 .duel-side:not(.opp) > .side-hud > .fighter > .fighter-name { grid-area: 1 / 1; min-width: max-content; }
-html[data-theme] .duel.d25 .duel-side:not(.opp) > .side-hud > .fighter .fighter-label { max-width: 9em; }
-html[data-theme] .duel.d25 .duel-side:not(.opp) > .side-hud > .fighter > .status-icons { grid-area: 1 / 2; }
-.duel.d25 .status-row > .st-icon { flex: none; }
-html[data-theme] .duel.fx2d.d25 > .duel-side.opp { --st: clamp(17px, 2.7vmin, 24px); }
+/* The strip above a window holds only the name and health, and beside them the runes or familiars. Never add a row that can
+   grow there (owner): statuses show on the window itself, and a long name is cut short. */
 html[data-theme] .duel.fx2d.d25 > .duel-side.opp .name-row { height: calc(1.15 * var(--nm)); }
-.duel.d25 > .duel-side .status-row { margin-left: 0; }
 html[data-theme] .duel.d25 .duel-side > .side-hud > .fighter .fighter-label { max-width: 100%; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
 html[data-theme] .duel.d25 > .duel-side.you > .side-hud { right: auto; width: min(27%, 440px); } /* ends clear of the opponent's window, which sways above it */
 .duel.fx2d.d25 > .duel-side.opp { --bar: clamp(7px, 1.2vmin, 12px); }
@@ -148,7 +138,6 @@ html[data-theme] .duel.d25 > .duel-side.you > .side-hud { right: auto; width: mi
   .duel.fx2d.d25 > .duel-side.opp { --foe-w: min(24%, 28dvh); top: max(15%, 56px); }
   html[data-theme] .duel.d25:not(.duo) > .duel-side.opp > .side-hud { left: calc(var(--eye) * 0.62); right: calc(var(--eye) * 0.62); --nm: 11.5px; } /* room for a whole name */
   html[data-theme] .duel.d25:not(.a1) > .duel-side.you > .side-hud { width: 25%; }
-  .duel.d25:not(.duo) > .duel-side.you .status-row { flex-wrap: wrap-reverse; } /* no room to run on: their window is right there */
 }
 /* ---- Team fights: 2v2, 1v2 and 2v1. With a teammate, your two windows are the same size and mirror each other around the
    middle of the screen (owner's pick); on an upright phone your teammate stands centered in front of you. `a`: teammates, `f`: foes (SpellPage). */
@@ -221,3 +210,7 @@ html[data-theme] .duel.d25.duo.a1 > .duel-side:is(.you, .ally) > .side-hud { rig
 /* The Runesmith's frame is laid in blocks. */
 .frame25.cls-enchanter .card25-frame { --frame-fill: repeating-linear-gradient(90deg, transparent 0 46px, #0007 46px 49px), repeating-linear-gradient(0deg, transparent 0 46px, #0007 46px 49px), linear-gradient(var(--cls), var(--cls-dark)); }
 @media (orientation: portrait) and (max-height: 620px) { .duel.fx2d.d25.duo > .duel-side.ally { --ally-w: min(46%, 19dvh); height: 10.8%; } }
+/* Can't act: their eyes spin. */
+.frame25 .eye-spin { transform-box: fill-box; transform-origin: 50% 48%; animation: dizzy25 900ms linear infinite; }
+@keyframes dizzy25 { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .frame25 .eye-spin { animation: none; } }

@@ -380,15 +380,11 @@ html[data-theme] .duel .duel-side:not(.opp) .fighter-label { color: color-mix(in
 html[data-theme] .duel .duel-side > .side-hud > .fighter { max-width: none !important; grid-template-areas: "name . ." "bar hp status" !important; }
 html[data-theme] .duel .name-row { grid-area: name; display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%; }
 html[data-theme] .duel .name-row .fighter-label { flex: 1 1 auto; min-width: 0; }
-html[data-theme] .duel .name-row .st-icon { width: 22px !important; height: 22px !important; }
 /* Dec 4: arena colour "Night sky" (approved mockup-arena-colour, option A): deep indigo instead of grey. */
 html[data-theme] :is(.duel-side.opp) { background: linear-gradient(#1b1d36, #141528) !important; }
 /* Dec 4: every HUD row has a fixed height, so icons or power chips showing up never move anything. */
 html[data-theme] .duel .name-row { height: 22px; overflow: visible; }
-html[data-theme] .duel .name-row .status-row { height: 22px; align-items: center; }
-html[data-theme] .duel .name-row .st-icon { width: 20px !important; height: 20px !important; }
 /* Dec 4: on a phone the menu button is at the screen's bottom, not beside the dock, so the dock starts at the edge. */
-html[data-theme] .duel .name-row .st-icon { width: 22px !important; height: 22px !important; }
 /* Dec 4: damage/heal numbers start just under the bar's right end and drift down, away from the status icons
    on the name row above. */
 html[data-theme] .duel .hp-bar .float { top: calc(100% + 2px) !important; bottom: auto !important; right: 4px !important; animation-name: float-down !important; z-index: 6; }

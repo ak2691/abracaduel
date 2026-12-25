@@ -26,7 +26,7 @@ export const HAND_WORDS: Record<keyof typeof HAND_ICONS, string> = {
 }
 export type HandState = keyof typeof HAND_ICONS
 
-/** Passive effects (and buffs) in the status row. */
+/** Passive effects and buffs: pictures for the Spellbook. A fight shows them on the player's window instead (StatusFx). */
 export const ROW_ICONS = {
   chill: 'M12 3v18 M4.2 7.5l15.6 9 M4.2 16.5l15.6-9 M9.5 4.5L12 7l2.5-2.5 M9.5 19.5L12 17l2.5 2.5',
   static: 'M13 2L6 13h5l-2 9 8-12h-5z',
@@ -55,40 +55,6 @@ export const ROW_ICONS = {
 export type RowIcon = keyof typeof ROW_ICONS | HandState
 
 export const iconPath = (k: RowIcon): string => (k in HAND_ICONS ? HAND_ICONS[k as HandState] : ROW_ICONS[k as keyof typeof ROW_ICONS])
-
-/** What each one means, shown when you hover an icon. */
-export const ICON_NAMES: Record<RowIcon, string> = {
-  fizzled: 'Fizzled: your spell fell apart',
-  dry: 'Out of power: not enough for that spell',
-  staggered: 'Staggered: a missed parry',
-  interrupted: 'Interrupted: their interrupt hit you',
-  whiffed: 'Whiffed: your interrupt missed',
-  silenced: 'Silenced: no casting',
-  recover: 'Parried: a moment to recover',
-  chill: 'Chilled: the next hit does more (the number)',
-  static: 'Static: throwing while it’s lit fizzles',
-  storm: 'Storm: static that hurts',
-  burn: 'Burning',
-  regen: 'Regenerating',
-  aegis: 'Aegis: damage stored (push to send it back)',
-  mirror: 'Mirror: the next hit goes back',
-  shroud: 'Shroud: you are hidden',
-  guard: 'Guarded: take less damage',
-  exposed: 'Exposed: take more damage',
-  soaked: 'Soaked: the next Lightning hit does more',
-  grounded: 'Grounded: your power stops coming back',
-  blessed: 'Blessed: your next hit does more',
-  fog: 'Fogged: your attacks miss',
-  noHeal: 'No healing',
-  dust: 'Fairy dust: their next hit sets it off. Parry to clear it',
-  doom: 'Doom: before it ends, throw a spell at 70% power or higher',
-  glacier: 'Glacier on its way',
-  hexBomb: 'Hex Bomb: goes off when its time is up (the number: its damage). Each hit adds more',
-  blight: 'Blighted: healing cut in half. A clean parry shakes off a curse',
-  jinx: 'Jinxed: your next hit does less',
-  siphon: 'Siphon: your hits heal you',
-  rage: 'Blood Rage: your hits do more',
-}
 
 /** Each icon's glyph colour (Dec 12): the same colour as that status's look in the fight (burn orange,
  *  Static yellow, chill ice...), so the icon and the wizard read as one thing. The border keeps good/bad. */

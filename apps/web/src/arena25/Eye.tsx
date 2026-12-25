@@ -18,8 +18,8 @@ const BROW: Record<ClassId, string> = {
   summoner: 'M8 19C22-3 56-8 90 6 96 11 93 18 87 17 58 6 34 9 15 24 7 27 4 25 8 19Z',
   enchanter: 'M-2 27C-10 15 4 5 14 11 20 1 34 1 40 9 48-1 62-1 66 8 76-1 92 1 94 11 107 11 109 25 98 27 70 20 30 20 8 30 1 33-2 31-2 27Z',
 }
-/** How a brow moves: angry for a spell, scrunched by a hit, worried when nearly out. The right one is cocked. */
-const BROW_POSE: Record<Mood, string> = { calm: '', cast: 'translate(0 8) rotate(12 50 6)', hurt: 'translate(0 13) rotate(17 50 6)', low: 'translate(0 3) rotate(-20 50 6)', out: 'translate(0 5) rotate(-7 50 6)' }
+/** How a brow moves: angry for a spell, scrunched by a hit, worried when dizzy or nearly out. The right one is cocked. */
+const BROW_POSE: Record<Mood, string> = { calm: '', cast: 'translate(0 8) rotate(12 50 6)', hurt: 'translate(0 13) rotate(17 50 6)', dizzy: 'translate(0 -2) rotate(-14 50 6)', low: 'translate(0 3) rotate(-20 50 6)', out: 'translate(0 5) rotate(-7 50 6)' }
 const COCKED = 'translate(0 -7) rotate(-9 50 6)'
 
 /** The eyebrows turn into the element being cast, or the familiar being called: [shape, lighter parts]. A Runesmith's
@@ -179,7 +179,7 @@ export const Eye = memo(function Eye({ cls, mood, el, right }: { cls: ClassId; m
         </g>
         <path d={SHAPE[cls]} fill={out ? '#4a4654' : '#fffaf0'} stroke={line} strokeWidth="8" />
         <g clipPath={`url(#${clip})`}>
-          {!out && mood !== 'hurt' && (
+          {!out && mood !== 'hurt' && mood !== 'dizzy' && (
             <g className="eye-ball">
               {/* A little cross-eyed, and the Elementalist's eyes don't quite match. */}
               <g transform={`translate(4 2)${cls === 'elementalist' && right ? ' translate(50 52) scale(.8) translate(-50 -52)' : ''}`}>
@@ -211,7 +211,7 @@ export const Eye = memo(function Eye({ cls, mood, el, right }: { cls: ClassId; m
           {cls === 'summoner' && mood === 'calm' && <path d={`M-10-10H110V${right ? 46 : 40}Q50 ${right ? 34 : 26}-10 ${right ? 46 : 40}Z`} fill={lid} />}
           {mood === 'cast' && cls !== 'enchanter' && <path d="M-10-10H110V34L-10 4Z" fill={lid} />}
           {mood === 'low' && <path d="M-10-10H110V28L-10 50Z" fill={lid} />}
-          {!out && mood !== 'hurt' && (
+          {!out && mood !== 'hurt' && mood !== 'dizzy' && (
             <g className="eye-lid">
               <rect width="100" height="100" fill={shut} />
               <path d="M16 58Q50 84 84 58" fill="none" stroke={line} strokeWidth="8" />
@@ -236,6 +236,11 @@ export const Eye = memo(function Eye({ cls, mood, el, right }: { cls: ClassId; m
           </g>
         </g>
         {mood === 'hurt' && <path d="M26 30L72 54L26 78" fill="none" stroke="#1a1020" strokeWidth="13" />}
+        {mood === 'dizzy' && (
+          <g className="eye-spin">
+            <path d="M50 55c4-5 11 0 9 8-4 9-19 8-21-4C36 43 51 33 65 39 80 47 80 69 66 78 50 87 29 78 25 61" fill="none" stroke="#1a1020" strokeWidth="8" />
+          </g>
+        )}
         {out && <path d="M30 32L70 74M70 32L30 74" fill="none" stroke="#d8d4e2" strokeWidth="12" />}
         {mood === 'low' && <path d="M82 46C94 63 97 78 84 80 70 80 70 63 82 46Z" fill="#8fd8ff" stroke="#2a6a9a" strokeWidth="3" />}
       </g>

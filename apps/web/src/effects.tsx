@@ -1,7 +1,7 @@
-// Status icons, and a health bar's shake. The spells themselves are in effects2d.tsx and classFx2d.tsx.
+// A health bar's shake, and why a fighter can't act. The spells themselves are in effects2d.tsx and classFx2d.tsx.
 import { useEffect, useRef, type RefObject } from 'react'
-import { INTERRUPT_LOCK_MS, type Bolt, type CombatView, type Fid, type Side } from './combat'
-import { ICON_COLORS, ICON_NAMES, iconPath, type HandState, type RowIcon } from './statusIcons'
+import type { Bolt, CombatView, Fid, Side } from './combat'
+import type { HandState } from './statusIcons'
 
 const SHAKE = { light: { px: 3, ms: 160 }, heavy: { px: 7, ms: 340 }, signature: { px: 11, ms: 650 } }
 
@@ -28,74 +28,6 @@ export function useShake(bolts: Bolt[], refs: Record<Side, RefObject<HTMLDivElem
       )
     }
   }, [bolts, refs, local])
-}
-
-/** Every status on a fighter, as one row of same-size icons under its health bar: debuffs edged red, buffs
- *  green, a bar under each that drains with its time (sized from when it started, so low power or early ends never
- *  confuse it). A number where it matters: chill's bonus, Doom's seconds. `hand`: your own "can't act"
- *  states are drawn on your hand instead, so they're left out here. */
-export function StatusRow({ view, side, hand = false, max = 5 }: { view: CombatView; side: Fid; hand?: boolean; max?: number }) {
-  const peaks = useRef<Record<string, number>>({})
-  type It = { k: RowIcon; ms?: number; n?: string | number; good?: boolean; dim?: boolean }
-  const st = view.static[side]
-  const lk = view.locked?.[side] ?? 0
-  const whiff = useRef(false) // a lockout's kind is decided when it starts (a whiff is the longer one)
-  const lastLk = useRef(0)
-  if (lk > lastLk.current + 60) whiff.current = lk > INTERRUPT_LOCK_MS
-  lastLk.current = lk
-  const can = !hand && canActState(view, side, whiff.current)
-  // Doom and Hex Bomb have no bar or countdown here (Dec 19): the frame's rim closing in is their clock.
-  const items = ([
-    can && { k: can.k, ms: can.ms },
-    view.doom[side] > 0 && { k: 'doom' },
-    view.chill[side] > 0 && { k: 'chill', ms: view.chillMs?.[side], n: view.chill[side] },
-    st && { k: view.storm[side] ? 'storm' : 'static', dim: st === 'gap' },
-    view.burning[side] && { k: 'burn' },
-    view.exposed[side] > 0 && { k: 'exposed', ms: view.exposed[side], n: view.boost?.[side]?.exposed },
-    (view.soaked?.[side] ?? 0) > 0 && { k: 'soaked', ms: view.soaked[side], n: view.boost?.[side]?.soaked },
-    (view.grounded?.[side] ?? 0) > 0 && { k: 'grounded', ms: view.grounded[side] },
-    view.fog[side] > 0 && { k: 'fog', ms: view.fog[side], n: view.fogShots?.[side] },
-    view.noHeal[side] > 0 && { k: 'noHeal', ms: view.noHeal[side] },
-    (view.hex?.[side]?.bomb ?? 0) > 0 && { k: 'hexBomb', n: view.hex![side].bombDmg },
-    (view.hex?.[side]?.blight ?? 0) > 0 && { k: 'blight', ms: view.hex![side].blight },
-    view.hex?.[side]?.jinxed && { k: 'jinx' },
-    (view.hex?.[side]?.siphon ?? 0) > 0 && { k: 'siphon', ms: view.hex![side].siphon, good: true },
-    (view.hex?.[side]?.rage ?? 0) > 0 && { k: 'rage', ms: view.hex![side].rage, good: true },
-    (view.dust?.[side] ?? 0) > 0 && { k: 'dust', n: view.dust[side] },
-    view.glacier[side] > 0 && { k: 'glacier', ms: view.glacier[side], n: view.bolts.find((b) => b.hp && !b.landed && b.to === side)?.hp },
-    view.regen[side] && { k: 'regen', good: true },
-    (view.aegisMs?.[side] ?? 0) > 0 && { k: 'aegis', ms: view.aegisMs[side], n: view.aegisStored?.[side], good: true },
-    view.shroud[side] > 0 && { k: 'shroud', ms: view.shroud[side], good: true },
-    view.guard[side] > 0 && { k: 'guard', ms: view.guard[side], good: true, n: view.boost?.[side]?.guard },
-    (view.blessed?.[side] ?? 0) > 0 && { k: 'blessed', ms: view.blessed[side], good: true, n: view.boost?.[side]?.blessed },
-  ] as (It | false | null | undefined)[]).filter((x): x is It => !!x)
-  // Each timer's length = its value when it first showed (or grew).
-  const seen = new Set(items.map((t) => t.k))
-  for (const k of Object.keys(peaks.current)) if (!seen.has(k as RowIcon)) delete peaks.current[k]
-  for (const t of items) if (t.ms !== undefined && t.ms > (peaks.current[t.k] ?? 0)) peaks.current[t.k] = t.ms
-  if (!items.length) return null
-  const shown = items.length > max ? items.slice(0, max - 1) : items
-  const more = items.length - shown.length
-  return (
-    <div className="status-row">
-      {shown.map((t) => (
-        <span key={t.k} className={`st-icon ${t.good ? 'good' : 'bad'} ${t.dim ? 'dim' : ''}`} title={ICON_NAMES[t.k]} style={{ color: ICON_COLORS[t.k] }}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d={iconPath(t.k)} />
-          </svg>
-          {t.n !== undefined && <b>{t.n}</b>}
-          {t.ms !== undefined && (
-            <i style={{ width: `${Math.min(1, t.ms / (peaks.current[t.k] || 1)) * 100}%` }} />
-          )}
-        </span>
-      ))}
-      {more > 0 && (
-        <span className="st-more" title={items.slice(shown.length).map((t) => ICON_NAMES[t.k]).join(', ')}>
-          +{more}
-        </span>
-      )}
-    </div>
-  )
 }
 
 /** Why a fighter can't act right now, and for how long (null = free). Your own shows on your hand. */

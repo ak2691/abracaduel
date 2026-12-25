@@ -21,7 +21,7 @@ import { Results } from './Results'
 import { markBeaten } from './account'
 import { DummyArena, shapePoints, type Arena, type Snapshot } from './battle'
 import { HAND_ICONS, HAND_WORDS } from './statusIcons'
-import { StatusRow, canActState, useShake } from './effects'
+import { canActState, useShake } from './effects'
 import { LOB_PULL_MS, lobDmg, LOB_MIN_MS, lobK, INTERRUPT_LOCK_MS, PARRY_WINDOW_MS, canLob, canSnap, type Fid } from './combat'
 import { TeamArena, type TeamSnapshot } from './team'
 import { ENCHANTER_CHARGES, ENCHANTER_SHAPE, PACK, SUMMON_CHARGES, SUMMON_SHAPE, isEnchanterCharge, isFamiliar, runeCast, type ClassId } from './classes'
@@ -118,7 +118,7 @@ const MAJORITY_SWITCH = 0.6 // share of the hand that must be on the other side 
 /** A team card's spells: what it threw or what hit it (heals only on whoever they healed). */
 
 /** Dec 16: over a health bar, only numbers and what you can't see any other way (a parry, a counter, a miss). Effect
- *  words (Blighted!, Grounded, Shrouded...) are gone: their status icons and visuals already show them, and the words
+ *  words (Blighted!, Grounded, Shrouded...) are gone: their visuals already show them, and the words
  *  covered the damage numbers. */
 const FLOAT_KEEP = /^[-+]\d|parry|Parried|Counter|Cancelled|Destroyed|Fast!|Slow!|missed|Missed|Blocked|not ready|still up|Too weak|No clocks|No timers|Out!|Executed|Intercepted/
 const showFloat = (text: string) => FLOAT_KEEP.test(text)
@@ -1366,7 +1366,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     const c = side === 'enemy' && !isTeam ? fight.enemyCast : tf.casts?.[side] ?? null
     return { el: fight.charge[side] ?? (c && c.el !== '?' ? c.el : null), mix: fight.mix[side] ?? [] }
   }
-  // The fighter's frame (Nov 26): the name and status icons on one row, then the health bar. The charge is
+  // The fighter's frame (Nov 26): the name, then the health bar. The charge is
   // written inside the bar (a word, so it reads without telling colors apart) and the bar glows its color.
   /** Written in a team fighter's empty HP bar: OUT (knocked out, or gone for good after a drop), or the
    *  time a disconnected player has left to come back (the fight goes on meanwhile). */
@@ -1399,8 +1399,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         </p>
       )}
       <div className="fighter-name">
-        {/* Dec 4: status icons ride the name row, right-aligned to the bar's end; a long name gives way.
-            Name + active charge on this row; HP sits inside the bar; status icons sit directly under the bar. */}
+        {/* Only the name (and its charge) on this row: statuses have no icons, they show on the window (StatusFx). */}
         <span className="name-row">
           <span className="fighter-label" title={name ?? fight.names?.[side]}>{name ?? fight.names?.[side] ?? (side === 'player' ? 'You' : oppName)}</span>
           {chargeEl && <span className="charge-tag">{chargeEl}</span>}
@@ -1423,7 +1422,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       </div>
       {/* Dec 21: the Runesmith's rune strip sits right under the bar. */}
       {fxOn && !deep && <SigilChain sigils={fight.sigils?.[side]} fortified={fight.fortified?.[side]} shielded={(fight.aegisMs?.[side] ?? 0) > 0} side={teamOf(side) === 'player' ? 'you' : 'opp'} />}
-      <div className="status-icons">{fxOn && <StatusRow view={fight} side={side} hand={side === 'player'} max={99} />}</div>
     </div>
     )
   }
@@ -1459,6 +1457,11 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const deep = inFight
   const clsOf = (id: Fid): ClassId => fight.fighters.find((f) => f.id === id)?.cls ?? (id === 'player' ? cls : mode === 'practice' ? bot.cls : 'elementalist')
   const share = (id: Fid) => (fight.maxHp[id] === Infinity ? 1 : Math.max(0, fight.hp[id] / (fight.maxHp[id] || 1)))
+  /** Fizzled, stunned, staggered and so on: can't act just now. Recovering from a good parry doesn't count. */
+  const dizzyOf = (id: Fid) => {
+    const can = fxOn ? canActState(fight, id) : null
+    return !!can && can.k !== 'recover'
+  }
   /** The last real hit on `id`, as "id:damage" (Frame25). From the damage numbers, so a dummy that can't be hurt shows it too. */
   const hitOf = (id: Fid) => {
     const f = fight.floats.filter((x) => x.side === id && Number(x.text) <= -REAL_HIT).pop()
@@ -1733,7 +1736,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         {deep && !covered && <Backdrop25 arena={net ? (lobby?.arena ?? 0) : ownArena} />}
         {inFight && !deep && !covered && <Arena2D arena={arena} />}
         <div className={`duel-side you${paneClass('player')}`} ref={youRef} data-fid="player" style={paneStyle('player')}>
-          {deep && <Frame25 cls={clsOf('player')} hp={share('player')} hit={hitOf('player')} casting={!!fight.ready.player} look={lookOf('player')} el={elOf('player')} />}
+          {deep && <Frame25 cls={clsOf('player')} hp={share('player')} hit={hitOf('player')} casting={!!fight.ready.player} dizzy={dizzyOf('player')} look={lookOf('player')} el={elOf('player')} />}
           {deep && <Fade25 out={share('player') <= 0} />}
           {deep && fxOn && beside('player')}
           {/* Spells, impacts and status glows: effects2d.tsx and classFx2d.tsx. */}
@@ -1771,7 +1774,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           const friend = allies.includes(id)
           return (
             <div key={id} className={`duel-side ${friend ? 'ally' : 'opp'}${deep && isTeam && !friend ? ` foe${foes.indexOf(id) + 1}` : ''}${paneClass(id)}`} ref={id === 'enemy' ? oppRef : undefined} data-fid={id} style={paneStyle(id)}>
-              {deep && <Frame25 foe cls={clsOf(id)} hp={share(id)} hit={hitOf(id)} casting={!!(isTeam ? tf.casts?.[id] : fight.enemyCast)} look={lookOf(id)} el={elOf(id)} />}
+              {deep && <Frame25 foe cls={clsOf(id)} hp={share(id)} hit={hitOf(id)} casting={!!(isTeam ? tf.casts?.[id] : fight.enemyCast)} dizzy={dizzyOf(id)} look={lookOf(id)} el={elOf(id)} />}
               {deep && !covered && <FoeInk arena={arena} id={id} />}
               {deep && <Fade25 out={share(id) <= 0} />}
               {deep && fxOn && beside(id)}

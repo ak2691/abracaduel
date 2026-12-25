@@ -1159,8 +1159,74 @@ export function Impact({ b, landed = false }: { b: Bolt; landed?: boolean }) {
   )
 }
 
-/** Ongoing effects on one half: silence greys it out, static crackles the edges, chill frosts them,
- *  burn flickers from below, regen pulses green, and a knock-off drops rubble (a Thorn Shatter's rips crystal up and out). */
+/** One corner's ice: shards fanning out of it, from [angle, length, width]. */
+const shards = (fan: number[][]) =>
+  fan.map(([deg, l, w]) => {
+    const [x, y] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)]
+    const p = (along: number, side: number) => `${(x * along - (y * side * w) / 2).toFixed(1)} ${(y * along + (x * side * w) / 2).toFixed(1)}`
+    return { body: `M${p(0, 1)}L${p(l * 0.72, 1)}L${p(l, 0)}L${p(l * 0.72, -1)}L${p(0, -1)}Z`, glint: `M0 0L${p(l * 0.88, 0)}` }
+  })
+const ICE_TOP = shards([[6, 100, 17], [24, 72, 16], [45, 88, 20], [66, 66, 16], [84, 96, 17]])
+const ICE_LOW = shards([[52, 46, 17], [69, 64, 16], [84, 92, 17]]) // climbs the side only: the spell buttons are along the bottom
+
+/** Chilled: ice in every corner, bigger the more extra damage the next hit does (`pct`). */
+const Ice = memo(function Ice({ pct }: { pct: number }) {
+  return (
+    <div className="st-chill" style={{ '--ice': `${(5 + Math.min(80, pct) * 0.4).toFixed(1)}cqmin` } as Vars}>
+      {['tl', 'tr', 'bl', 'br'].map((c) => (
+        <svg key={c} className={c} viewBox="0 0 100 100" aria-hidden="true">
+          {(c[0] === 't' ? ICE_TOP : ICE_LOW).map((s) => (
+            <g key={s.body}>
+              <path className="ice" d={s.body} />
+              <path className="glint" d={s.glint} />
+            </g>
+          ))}
+        </svg>
+      ))}
+    </div>
+  )
+})
+
+const WET = [[3, 16, 0], [6, 44, 1.1], [2.5, 68, 0.5], [95, 26, 0.8], [92, 52, 0.2], [96, 74, 1.4]] // drops: x%, y%, delay s
+/** Soaked: standing in water, with drops running down the sides. */
+const Soaked = memo(function Soaked() {
+  return (
+    <div className="st-soaked">
+      {WET.map(([x, y, d]) => (
+        <svg key={y} className="drop" viewBox="0 0 10 16" style={{ left: `${x}%`, top: `${y}%`, '--d': `${-d}s` } as Vars} aria-hidden="true">
+          <path d="M5 .8C8 6 9.300 8 9.300 11A4.300 4.300 0 0 1 .7 11C.7 8 2 6 5 .8Z" fill="#5aa8ff" stroke="#17427a" />
+          <path d="M3.200 9.500v3" stroke="#e4f5ff" strokeWidth="1.500" strokeLinecap="round" />
+        </svg>
+      ))}
+      <svg className="pool" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 14V6Q6 1 12 5T26 5 40 5 54 5 68 5 82 5 100 5V14Z" fill="#3f93e6" />
+        <path d="M0 6Q6 1 12 5T26 5 40 5 54 5 68 5 82 5 100 5" fill="none" stroke="#d8f0ff" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+      </svg>
+    </div>
+  )
+})
+
+/** Grounded: rocks heaped up in both bottom corners, holding them down. */
+const Grounded = memo(function Grounded() {
+  return (
+    <div className="st-grounded">
+      {['bl', 'br'].map((c) => (
+        <svg key={c} className={c} viewBox="0 0 100 130" aria-hidden="true">
+          <g fill="#8a6238" stroke="#33200f" strokeWidth="5" strokeLinejoin="round">
+            <path d="M-6 46L8 20 30 24 38 50 24 74-6 74Z" />
+            <path d="M-6 74L14 58 42 66 54 92 40 112-6 112Z" />
+            <path d="M44 136L48 96 74 88 96 106 100 136Z" />
+            <path d="M-6 136L-4 104 26 92 54 106 58 136Z" fill="#a0744a" />
+          </g>
+          <path d="M8 34L22 32M10 72L32 74M8 112L26 104 42 112M60 104L74 99" fill="none" stroke="#dcb27c" strokeWidth="6" strokeLinecap="round" />
+        </svg>
+      ))}
+    </div>
+  )
+})
+
+/** Ongoing effects on one half: silence greys it out, static crackles the edges, chill grows ice in the corners,
+ *  soaked fills with water, grounded piles up rocks, burn flickers from below, regen pulses green, and a knock-off drops rubble (a Thorn Shatter's rips crystal up and out). */
 /** `deep` (2.5D): familiars travel to their place beside the window instead (arena25/Travel.tsx). */
 export function StatusFx({ side, view, deep = false }: { side: Fid; view: CombatView; deep?: boolean }) {
   const silenced = view.silenced[side]
@@ -1172,7 +1238,7 @@ export function StatusFx({ side, view, deep = false }: { side: Fid; view: Combat
     if (knocks > seenKnocks.current) setKnock({ id: knocks, torn })
     seenKnocks.current = knocks
   }, [knocks, torn])
-  // Stunned: a glowing edge only (Dec 5: the title and bar went; the status icons on the hand and name row say it).
+  // Stunned: a glowing edge only (your hand shows a ring, and their eyes go dizzy: Frame25).
   const r = rng(side === 'player' ? 7 : 13)
   const st = view.static[side]
   return (
@@ -1180,7 +1246,9 @@ export function StatusFx({ side, view, deep = false }: { side: Fid; view: Combat
       {/* Thorn's poison ticks too, but it has its own drip (ClassStatusFx), not fire. */}
       {view.burning[side] && !(view.hex?.[side]?.blight ?? 0) && <div className="st-burn" />}
       {view.regen[side] && <div className="st-regen" />}
-      {view.chill[side] > 0 && <div className="st-chill" />}
+      {(view.soaked?.[side] ?? 0) > 0 && <Soaked />}
+      {(view.grounded?.[side] ?? 0) > 0 && <Grounded />}
+      {view.chill[side] > 0 && <Ice key={view.chill[side]} pct={view.chill[side]} />}
       {view.shroud[side] > 0 && <div className="st-shroud" />}
       {view.fog[side] > 0 && <div className="st-steam" />}
       {view.storm[side] && (

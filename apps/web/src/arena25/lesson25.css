@@ -6,7 +6,6 @@ html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { as
 /* You read, or you watch: the dummy, its health and your own creatures' attacks are out of sight behind the words. */
 html[data-lesson="board"] .duel.d25 > .duel-side.opp > :not(.frame25, .lesson) { visibility: hidden; }
 html[data-lesson="board"] .duel.d25 > .duel-side.opp:not([data-fid="enemy"]) { visibility: hidden; }
-html[data-lesson="board"] .duel.d25 > .duel-side.you > .side-hud .status-icons { visibility: hidden; }
 html[data-lesson="board"] .duel.d25 .bolt-layer .bolt:not(.from-enemy) { visibility: hidden; }
 
 .lesson { --p: min(150px, 15.5vh); --fs: 27px; position: absolute; z-index: 8; box-sizing: border-box; color: #fff; pointer-events: none; }

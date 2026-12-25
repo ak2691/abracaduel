@@ -51,11 +51,11 @@ const wayTo = (from: HTMLElement, to: HTMLElement) => {
 }
 
 /** The frame round a window and the eyes on it. `hp`: share of health left. `hit`: the last
- *  real hit as "id:damage". `casting`: a spell is ready in the hand.
+ *  real hit as "id:damage". `casting`: a spell is ready in the hand. `dizzy`: they can't act just now.
  *  `look`: whose window the eyes are on, or empty for straight ahead.
  *  `el`: what they're casting (keys of CAST_LOOK, with a space between two for a combo, one per eye), or empty.
  *  Goes first inside the window: it also throws the window about when a hit lands. */
-export const Frame25 = memo(function Frame25({ cls, foe, hp, hit, casting, look, el = '' }: { cls: ClassId; foe?: boolean; hp: number; hit: string; casting: boolean; look: string; el?: string }) {
+export const Frame25 = memo(function Frame25({ cls, foe, hp, hit, casting, dizzy, look, el = '' }: { cls: ClassId; foe?: boolean; hp: number; hit: string; casting: boolean; dizzy?: boolean; look: string; el?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const last = useRef(0) // the hit already shown
   useBlink(ref)
@@ -91,7 +91,7 @@ export const Frame25 = memo(function Frame25({ cls, foe, hp, hit, casting, look,
     ref.current?.style.setProperty('--look-y', `${y}`)
   }, [look])
   const els = el ? el.split(' ') : []
-  const mood: Mood = hp <= 0 ? 'out' : hurt ? 'hurt' : casting ? 'cast' : hp <= LOW ? 'low' : 'calm'
+  const mood: Mood = hp <= 0 ? 'out' : hurt ? 'hurt' : dizzy ? 'dizzy' : casting ? 'cast' : hp <= LOW ? 'low' : 'calm'
   return (
     <div ref={ref} className={`frame25 cls-${cls} mood-${mood}${foe ? ' foe' : ''}${look ? ' looking' : ''}`} style={frameStyle(cls, els)} aria-hidden="true">
       <div className="card25-frame" />
