@@ -108,7 +108,8 @@ html[data-theme] .pb-code { font-size: 30px; letter-spacing: .25em; color: #ffe1
 html[data-theme] .pb-join { display: flex; gap: 8px; }
 html[data-theme] .pb-join input { width: 0; flex: 1; text-align: center; letter-spacing: .2em; font-size: 16px; padding: 8px; background: #111216 !important; color: #fff; border: 1px solid #444 !important; border-radius: 8px; }
 html[data-theme] .pb-inv { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid #333; }
-html[data-theme] .pb-inv span { flex: 1; }
+html[data-theme] .pb-inv span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mf:focus, .pb-pop:focus { outline: none; }
 @media (max-width: 760px) {
   html[data-theme] .play3 .p3-tiles.three, html[data-theme] .play3 .p3-tiles.two { grid-template-columns: 1fr; max-width: 420px; }
   html[data-theme] .p3-tile { min-height: 150px; padding: 18px; }

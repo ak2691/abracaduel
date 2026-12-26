@@ -1,7 +1,7 @@
 // Spell = element (an ASL letter, signed first) × shape (drawn with the index finger).
 // A circle with a diagonal line (a null sign) is the counterspell. Design notes: Overview.md.
 
-import { ENCHANTER_CHARGES, SUMMON_CHARGES, enchanterName, enchanterShapes, summonName, summonShapes, type ClassId } from './classes'
+import { ENCHANTER_CHARGES, SUMMON_CHARGES, enchanterName, enchanterShapes, owns, summonName, summonShapes, type ClassId } from './classes'
 
 export const ELEMENTS: Record<string, { name: string; color: string }> = {
   F: { name: 'Fire', color: '#ff6a3d' },
@@ -17,7 +17,7 @@ export const ELEMENTS: Record<string, { name: string; color: string }> = {
  *  with no counterspells, nothing punished a heal. true brings them back everywhere (rules, bots, guides). */
 export const MAGIC_ON: boolean = false
 /** Can an Elementalist use this element today? */
-export const elementOn = (el: string) => el in ELEMENTS && (MAGIC_ON || (el !== 'A' && el !== 'U'))
+export const elementOn = (el: string) => owns(ELEMENTS, el) && (MAGIC_ON || (el !== 'A' && el !== 'U'))
 
 /** The element (or C, or a Summoner's charge) a recognized letter charges, or null. */
 export const elementOfSign = (letter: string, cls: ClassId = 'elementalist'): string | null =>
@@ -127,10 +127,10 @@ export const FORMS: Record<string, string> = {
 
 export const isValidSpell = (el: unknown, shape: unknown): boolean => {
   if (typeof el !== 'string' || typeof shape !== 'string') return false
-  if (el in COMBO_CHARGES) return COMBO_SHAPE[el] === shape
+  if (owns(COMBO_CHARGES, el)) return COMBO_SHAPE[el] === shape
   if (isMixCounter(el)) return COUNTERS_ON && shape === COUNTER
-  if (el in SUMMON_CHARGES) return summonShapes(el).includes(shape)
-  if (el in ENCHANTER_CHARGES) return enchanterShapes(el).includes(shape)
+  if (owns(SUMMON_CHARGES, el)) return summonShapes(el).includes(shape)
+  if (owns(ENCHANTER_CHARGES, el)) return enchanterShapes(el).includes(shape)
   if (!elementOn(el)) return false
   if (shape === COUNTER) return COUNTERS_ON && el in BEATS
   if (shape === QUICK) return false // the quick interrupt was removed (Nov 30)

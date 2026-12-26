@@ -1,7 +1,9 @@
-// Your own casting, drawn on the camera overlay (camera pixels): the finished drawing pulled into your palm, the ring
-// of a readied spell, a super's ki and a landed parry's glow. Everything is a plain function of time: nothing is kept
-// per particle, no filters, and never more than 14 particles.
+// Your own casting, drawn on the camera overlay (camera pixels): your line, the finished drawing pulled into your palm,
+// the ring of a readied spell, a super's ki, a landed parry's glow, and what's written on your hand. Everything is a plain
+// function of time: nothing is kept per particle, no filters, and never more than 14 particles.
 import type { Pt } from './shapes'
+import { COMBO, chargeInfo } from './spells'
+import { HAND_ICONS, HAND_WORDS, type HandState } from './statusIcons'
 
 type Ctx = CanvasRenderingContext2D
 type Spot = { x: number; y: number }
@@ -169,5 +171,136 @@ export function drawParryGlow(ctx: Ctx, at: Spot, r: number, color: string, k: n
   ctx.globalAlpha = 0.65 * left
   ctx.lineWidth = Math.max(3, 0.006 * W)
   ctx.stroke()
+  ctx.restore()
+}
+
+/** Your line, and a finished one while it waits or fades. */
+export function drawStroke(ctx: Ctx, pts: Pt[], color: string, alpha: number, W: number) {
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.moveTo(pts[0].x, pts[0].y)
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
+  ctx.lineWidth = Math.max(10, 0.022 * W)
+  ctx.strokeStyle = color
+  ctx.globalAlpha = alpha * 0.35
+  ctx.stroke()
+  ctx.lineWidth = Math.max(4, 0.009 * W)
+  ctx.strokeStyle = '#ffffff'
+  ctx.globalAlpha = alpha
+  ctx.stroke()
+  ctx.restore()
+}
+
+// ---- Written on the hand. The canvas is mirrored on screen, so each of these flips itself back. `font`: the title font.
+
+const ICON_PATHS: Partial<Record<HandState, Path2D>> = {}
+const handIcon = (k: HandState) => (ICON_PATHS[k] ??= new Path2D(HAND_ICONS[k]))
+
+/** You can't act: a ring round the palm (`at`) drains as the timer, from `peak` ms, with the cause's symbol in the middle
+ *  and its name (or `why`) under it. */
+export function drawCantAct(ctx: Ctx, at: Spot, state: { k: HandState; ms: number }, peak: number, why: string | null, font: string, W: number) {
+  const r = 0.065 * W
+  ctx.save()
+  ctx.translate(at.x, at.y)
+  ctx.scale(-1, 1)
+  ctx.fillStyle = 'rgba(20, 16, 40, 0.72)'
+  ctx.beginPath()
+  ctx.arc(0, 0, r, 0, 2 * Math.PI)
+  ctx.fill()
+  ctx.lineWidth = Math.max(4, 0.012 * W)
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)'
+  ctx.stroke()
+  const f = Math.min(1, state.ms / peak)
+  ctx.strokeStyle = state.k === 'recover' ? '#6be38a' : '#ff6b6b'
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + f * 2 * Math.PI)
+  ctx.stroke()
+  const k = (r * 1.15) / 24
+  ctx.scale(k, k)
+  ctx.translate(-12, -12)
+  ctx.lineWidth = 2.4
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = '#fff'
+  ctx.stroke(handIcon(state.k))
+  ctx.restore()
+  const word = why || HAND_WORDS[state.k]
+  if (!word) return
+  ctx.save()
+  ctx.translate(at.x, at.y + r + 0.03 * W)
+  ctx.scale(-1, 1)
+  ctx.font = `${Math.round(0.032 * W)}px ${font}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineWidth = Math.max(3, 0.007 * W)
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = '#000'
+  ctx.strokeText(word, 0, 0)
+  ctx.fillStyle = '#fff'
+  ctx.fillText(word, 0, 0)
+  ctx.restore()
+}
+
+/** Building a combo: "Combo" (then the combo's name) and two letter pips, above the hand (`top`: its highest point). */
+export function drawComboPips(ctx: Ctx, x: number, top: number, charge: string, mix: string[], font: string, W: number) {
+  const word = charge === COMBO ? 'Combo' : chargeInfo(charge).name
+  const fs = Math.round(Math.max(15, 0.03 * W))
+  const pr = fs * 0.62
+  ctx.save()
+  ctx.font = `${fs}px ${font}`
+  const tw = ctx.measureText(word).width
+  const gap = fs * 0.35
+  const total = tw + gap + pr * 4 + gap * 0.6
+  ctx.translate(x, Math.max(fs, top - fs * 1.1))
+  ctx.scale(-1, 1)
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = Math.max(3, 0.006 * W)
+  ctx.strokeStyle = '#000'
+  ctx.strokeText(word, -total / 2, 0)
+  ctx.fillStyle = charge === COMBO ? '#fff' : chargeInfo(charge).color
+  ctx.fillText(word, -total / 2, 0)
+  ctx.textAlign = 'center'
+  ctx.font = `${Math.round(pr * 1.15)}px ${font}`
+  ctx.lineWidth = 2
+  for (let i = 0; i < 2; i++) {
+    const px = -total / 2 + tw + gap + pr + i * (pr * 2 + gap * 0.6)
+    const e = mix[i]
+    ctx.beginPath()
+    ctx.arc(px, 0, pr, 0, 2 * Math.PI)
+    if (e) {
+      ctx.fillStyle = chargeInfo(e).color
+      ctx.fill()
+      ctx.strokeStyle = '#000'
+      ctx.stroke()
+      ctx.fillStyle = '#0d0b19'
+      ctx.fillText(e, px, pr * 0.08)
+    } else {
+      ctx.setLineDash([4, 3])
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'
+      ctx.stroke()
+      ctx.setLineDash([])
+    }
+  }
+  ctx.restore()
+}
+
+/** A parry just landed: "Parried" and the like over the palm, where you're looking. */
+export function drawParryText(ctx: Ctx, at: Spot, text: string, font: string, outline: number, W: number) {
+  ctx.save()
+  ctx.translate(at.x, at.y)
+  ctx.scale(-1, 1)
+  ctx.font = `${Math.round(0.045 * W)}px ${font}`
+  ctx.lineJoin = 'round'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineWidth = outline
+  ctx.strokeStyle = '#000000'
+  ctx.strokeText(text, 0, 0)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText(text, 0, 0)
   ctx.restore()
 }

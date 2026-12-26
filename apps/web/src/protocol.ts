@@ -13,6 +13,9 @@ export const HP_MAX = 700 // Nov 25: was 600
 export const HAND_CMDS = ['push', 'pull', 'drop', 'rally', 'intercept', 'up', 'down'] as const // up, down: which familiar makes room for a call. drop, up: Chip the oldest or newest rune
 export type HandCmd = (typeof HAND_CMDS)[number]
 
+/** Close code of a socket whose seat was taken over by another tab: don't reconnect, or the two tabs swap forever. */
+export const CLOSED_ELSEWHERE = 4001
+
 export type ClientMsg =
   | { t: 'hello'; token: string; cls?: ClassId } // first message: who you are (kept across refreshes, so you can rejoin)
   | { t: 'create' }

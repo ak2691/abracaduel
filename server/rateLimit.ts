@@ -1,3 +1,11 @@
+import type { IncomingMessage } from 'node:http'
+
+/** The player's address: behind the proxy (Caddy) it's the first X-Forwarded-For entry. */
+export function clientIp(req: IncomingMessage) {
+  const fwd = req.headers['x-forwarded-for']
+  return (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0].trim() || req.socket.remoteAddress || '?'
+}
+
 /** A sliding-window counter: at most `max` hits per `ms` for each key (a socket, an address, an account). */
 export function limiter(max: number, ms: number) {
   const objHits = new WeakMap<object, number[]>()

@@ -28,7 +28,7 @@ html[data-theme] .pf-hero h2 { margin: 0; font: 700 34px/1 var(--title); color: 
 .perf.grow { flex: 1; }
 .perf .hd { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; color: #c9c7d6; padding-bottom: 6px; border-bottom: 1px solid #34364a; margin-bottom: 10px; }
 .pgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; text-align: center; }
-.pgrid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pgrid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pgrid span { display: block; font-weight: 500; font-size: 15px; color: #a9a7b6; }
 .pgrid b { display: block; font-weight: 700; font-size: clamp(22px, 2.6vw, 32px); line-height: 1.05; color: #fff; font-variant-numeric: tabular-nums; }
 .pgrid b.w { color: #6be38a; } .pgrid b.l { color: #e0566b; }
@@ -84,7 +84,6 @@ html[data-theme] .signs button.on .avatar { box-shadow: inset 0 0 0 2px #fff; }
   .rate { border-left: 0; padding-left: 0; flex-direction: row; gap: 12px; order: -1; justify-content: flex-start; text-align: left; }
   .rate b { font-size: 40px; }
   .pgrid b { font-size: 24px; } .pgrid span { font-size: 13px; }
-  .pgrid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   html[data-theme] .pf-hero h2 { font-size: 28px; white-space: normal; word-break: break-all; }
 }
 

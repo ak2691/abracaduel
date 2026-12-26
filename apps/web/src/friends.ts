@@ -40,6 +40,7 @@ function connect() {
     onMsg(m)
   }
   sock.onclose = () => {
+    if (ws !== sock) return // signed out, and maybe back in: the socket now is another one
     ws = null
     set({ on: false })
     if (wanted) retry = setTimeout(connect, 3000)
@@ -64,8 +65,9 @@ export function setFriendsOn(on: boolean) {
   wanted = on
   if (on) return connect()
   if (retry) clearTimeout(retry)
-  ws?.close()
+  const old = ws
   ws = null
+  old?.close()
   state = EMPTY
   subs.forEach((f) => f())
 }

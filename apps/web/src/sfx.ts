@@ -12,7 +12,7 @@ const RUNES = ['blight', 'time', 'fury', 'veil'] as const
 /** Each combo's own throw and landing: both of its elements' sounds, mixed into one (made from the files above). */
 const COMBO_SFX = ['magma', 'steam', 'thermal', 'plasma', 'storm', 'glacier'] as const
 const NAMES = [
-  'ui_click', 'ui_back', 'letter', 'lockin', 'match_start', 'countdown_tick', 'fizzle_tone', 'fizzle_poof',
+  'ui_click', 'lockin', 'match_start', 'countdown_tick', 'fizzle_tone', 'fizzle_poof',
   'counter_cast', 'counter_hit', 'counter_miss', 'interrupt', 'hurt', 'heartbeat', 'win', 'lose',
   'burn_tick', 'chill_tick', 'mend_tick', 'static_tick', 'regen_tick',
   ...['F', 'I', 'W', 'E', 'L'].flatMap((e) => [`${e}_cast`, `${e}_travel`, `${e}_impact`]),
@@ -65,6 +65,11 @@ const VOL_KEY = 'sfx-volume'
 let ctx: AudioContext | null = null
 let master: GainNode | null = null
 const buffers = new Map<string, AudioBuffer>()
+/** A download that failed is tried again when its sound is next wanted: MAX_LOADS tries in all, RETRY_MS apart, so
+ *  a dead connection isn't hammered. */
+const loads = new Map<string, { n: number; busy: boolean; at: number }>()
+const MAX_LOADS = 4
+const RETRY_MS = 5000
 let volume = (() => {
   try {
     const v = parseFloat(localStorage.getItem(VOL_KEY) ?? '')
@@ -73,6 +78,23 @@ let volume = (() => {
     return 0.6
   }
 })()
+
+function load(name: string) {
+  const c = ctx
+  const was = loads.get(name)
+  if (!c || (was && (was.busy || was.n >= MAX_LOADS || performance.now() - was.at < RETRY_MS))) return
+  const now = { n: (was?.n ?? 0) + 1, busy: true, at: 0 }
+  loads.set(name, now)
+  fetch(`${import.meta.env.BASE_URL}sfx/${name}.ogg`)
+    .then((r) => {
+      if (!r.ok) throw new Error(`${name}: ${r.status}`)
+      return r.arrayBuffer()
+    })
+    .then((b) => c.decodeAudioData(b))
+    .then((buf) => buffers.set(name, buf))
+    .catch(() => {})
+    .finally(() => Object.assign(now, { busy: false, at: performance.now() }))
+}
 
 function init() {
   if (ctx) return
@@ -87,12 +109,7 @@ function init() {
   limit.attack.value = 0.002
   limit.release.value = 0.15
   master.connect(limit).connect(ctx.destination)
-  for (const n of NAMES)
-    fetch(`${import.meta.env.BASE_URL}sfx/${n}.ogg`)
-      .then((r) => r.arrayBuffer())
-      .then((b) => ctx!.decodeAudioData(b))
-      .then((buf) => buffers.set(n, buf))
-      .catch(() => {})
+  for (const n of NAMES) load(n)
 }
 
 // Browsers only allow audio after a user gesture: start on the first click or key.
@@ -117,7 +134,7 @@ export function play(name: Sfx, opts: { vol?: number; pitch?: number; delay?: nu
   if (!ctx || !master || volume === 0) return
   wake()
   const buf = buffers.get(name)
-  if (!buf) return
+  if (!buf) return load(name) // silent this time
   const src = ctx.createBufferSource()
   src.buffer = buf
   src.playbackRate.value = (opts.pitch ?? 1) * (0.95 + Math.random() * 0.1)

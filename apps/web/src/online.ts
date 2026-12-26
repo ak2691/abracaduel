@@ -4,7 +4,7 @@ import { MAX_HP, POWER_DECAY_MS, POWER_FLOOR, POWER_STEP, LOB_PULL_MS, type Comb
 import { type Arena, type OppCast, type Pt01 } from './battle'
 import type { ClassId } from './classes'
 import { loadOnlineClass, saveOnlineClass } from './settings'
-import { COUNTDOWNS, HEX_COUNTDOWNS, type ClientMsg, type HandCmd, type OppEvent, type PartyInfo, type QueueInfo, type SeatInfo, type ServerMsg, type StateFields } from './protocol'
+import { CLOSED_ELSEWHERE, COUNTDOWNS, HEX_COUNTDOWNS, type ClientMsg, type HandCmd, type OppEvent, type PartyInfo, type QueueInfo, type SeatInfo, type ServerMsg, type StateFields } from './protocol'
 import type { TeamSnapshot } from './team'
 import { chargeInfo, spellName } from './spells'
 import { loadMe } from './account'
@@ -188,8 +188,13 @@ export class OnlineArena implements Arena {
       ws.send(JSON.stringify({ t: 'hello', token: this.token, cls: loadOnlineClass() } satisfies ClientMsg))
     }
     ws.onmessage = (e) => this.onMessage(JSON.parse(e.data) as ServerMsg)
-    ws.onclose = () => {
+    ws.onclose = (e) => {
       if (this.closed || ws !== this.ws) return
+      if (e.code === CLOSED_ELSEWHERE) {
+        // Taken over by another tab or device. Retrying would only take it back, and they'd do the same.
+        this.info = { ...this.info, phase: 'offline', awayUntil: null, note: 'The game is open in another tab or on another device.' }
+        return
+      }
       // Lost the connection: keep retrying with the same token; the server holds our seat.
       this.droppedAt ??= performance.now()
       if (performance.now() - this.droppedAt > RETRY_FOR_MS) {
@@ -292,7 +297,10 @@ export class OnlineArena implements Arena {
   private onMessage(m: ServerMsg) {
     switch (m.t) {
       case 'welcome':
-        this.info = { ...this.info, name: m.name, guest: m.guest }
+        // A dropped connection lost its place in the queue. A party you're still in is sent again right after this, and so
+        // is what others are casting, as they go on: a half-drawn line from before would join their next one.
+        this.info = { ...this.info, name: m.name, guest: m.guest, queue: { state: 'off' }, party: null }
+        this.casts = {}
         // Not resumed = fresh start (or our seat expired): show the menu.
         if (!m.resumed) {
           // We were in a room and it's gone (server restarted, or the seat expired): say so instead of a silent menu.

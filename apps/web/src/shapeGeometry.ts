@@ -31,6 +31,13 @@ export function resample(p: Pt[], n: number): Pt[] {
   return out
 }
 
+/** The box around some points: left, right, top, bottom. */
+export function bounds(pts: Pt[]): [number, number, number, number] {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
+  for (const v of pts) [x0, x1, y0, y1] = [Math.min(x0, v.x), Math.max(x1, v.x), Math.min(y0, v.y), Math.max(y1, v.y)]
+  return [x0, x1, y0, y1]
+}
+
 export function pathLength(pts: Pt[]) {
   let d = 0
   for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
@@ -110,8 +117,7 @@ export function spikeCount(points: Pt[]) {
   const N = 128
   const K = 2
   const q = resample(points, N)
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
-  for (const v of q) [x0, x1, y0, y1] = [Math.min(x0, v.x), Math.max(x1, v.x), Math.min(y0, v.y), Math.max(y1, v.y)]
+  const [x0, x1, y0, y1] = bounds(q)
   const s = Math.max(x1 - x0, y1 - y0) || 1
   const ys = q.map((v) => v.y).sort((m, n) => m - n)
   const med = ys[N >> 1]
@@ -175,8 +181,7 @@ export function sunTips(points: Pt[]) {
  *  middle in the exact centre, so it looks for the petals from several spots near it and keeps the most it finds. */
 export function plasmaPetals(points: Pt[]) {
   const q = resample(points, 200)
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
-  for (const v of q) [x0, x1, y0, y1] = [Math.min(x0, v.x), Math.max(x1, v.x), Math.min(y0, v.y), Math.max(y1, v.y)]
+  const [x0, x1, y0, y1] = bounds(q)
   const size = Math.max(x1 - x0, y1 - y0) / 2 || 1
   let best = 0
   for (const dx of [-0.2, -0.1, 0, 0.1, 0.2])
@@ -252,8 +257,7 @@ function stormParts(points: Pt[]) {
     for (let j = Math.max(0, i - 2); j <= Math.min(raw.length - 1, i + 2); j++) [x, y, n] = [x + raw[j].x, y + raw[j].y, n + 1]
     return { x: x / n, y: y / n }
   })
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
-  for (const v of q) [x0, x1, y0, y1] = [Math.min(x0, v.x), Math.max(x1, v.x), Math.min(y0, v.y), Math.max(y1, v.y)]
+  const [x0, x1, y0, y1] = bounds(q)
   const w = x1 - x0 || 1, h = y1 - y0 || 1
   const BINS = 24
   let bottom = y0
@@ -348,10 +352,9 @@ export function bladeCurve(points: Pt[]) {
 
 function scytheSide(points: Pt[], dir: 1 | -1): { sharp: number; arrive: number; reach: number } | null {
   const q = resample(points, 64).map((p) => ({ x: p.x * dir, y: p.y }))
-  const xs = q.map((p) => p.x)
-  const ys = q.map((p) => p.y)
-  const w = Math.max(...xs) - Math.min(...xs) || 1
-  const h = Math.max(...ys) - Math.min(...ys) || 1
+  const [x0, x1, y0, y1] = bounds(q)
+  const w = x1 - x0 || 1
+  const h = y1 - y0 || 1
   let iTop = 0
   for (let i = 1; i < 26; i++) if (q[i].y < q[iTop].y) iTop = i
   if (q[0].y - q[iTop].y < 0.4 * h) return null
@@ -388,11 +391,11 @@ export function scytheTip(points: Pt[]) {
 
 export const scytheTipOk = (t: { sharp: number; arrive: number } | null) => !!t && t.sharp >= TIP_SHARP && t.arrive >= TIP_ARRIVE
 
-/** A complete H: both posts reach top and bottom quarters with a crossbar between them. */
-export function fullH(points: Pt[]) {
-  const xs = points.map((p) => p.x)
-  const ys = points.map((p) => p.y)
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+/** A complete H: both posts reach top and bottom quarters with a crossbar between them. Checked along the line drawn,
+ *  not only at the camera's points: at 15 to 30 fps a fast crossbar can have no point in its middle. */
+export function fullH(drawn: Pt[]) {
+  const points = resample(drawn, 128)
+  const [x0, x1, y0, y1] = bounds(points)
   const w = x1 - x0 || 1
   const h = y1 - y0 || 1
   const at = (fx: (x: number) => boolean, fy: (y: number) => boolean) => points.some((p) => fx((p.x - x0) / w) && fy((p.y - y0) / h))

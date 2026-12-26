@@ -1,5 +1,5 @@
 // The real 1v1 fight in 2.5D: the arena behind it, each window's frame and eyes, and their drawing inside their window.
-// Everything here is memoized on plain values, so the page's 25 ms redraw passes it by.
+// Everything here is memoized on plain values, so the page's redraws (about every 80 ms) pass it by.
 import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { ClassId } from '../classes'
 import type { Arena } from '../battle'
@@ -15,12 +15,17 @@ export const Backdrop25 = memo(function Backdrop25({ arena }: { arena: number })
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     let timer = 0
+    let was = ''
     const paint = () => {
+      const c = ref.current
+      if (!c) return
+      const size = `${c.clientWidth}x${c.clientHeight}@${devicePixelRatio}`
+      if (size === was) return // the page was resized, not this
       const place = (W: number, H: number) => {
         const { portrait, horizon } = layoutFor(W, H)
         return { hz: horizon, pt: portrait }
       }
-      if (ref.current) paintTo(ref.current, arena, place)
+      if (paintTo(c, arena, place)) was = size
     }
     const resized = () => {
       clearTimeout(timer)
@@ -125,15 +130,15 @@ export const FoeInk = memo(function FoeInk({ arena, id }: { arena: RefObject<Are
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     let raf = 0
-    let blank = true
+    let blank = false // so the first frame clears whatever was left
     const draw = () => {
       raf = requestAnimationFrame(draw)
+      const cast = arena.current.liveCasts(performance.now())[id]
+      const empty = !cast || cast.points.length < 2
+      if (empty && blank) return // before anything is measured
       const c = ref.current
       const ctx = c?.getContext('2d')
       if (!c || !ctx || !c.clientWidth) return
-      const cast = arena.current.liveCasts(performance.now())[id]
-      const empty = !cast || cast.points.length < 2
-      if (empty && blank) return
       const k = Math.min(2, devicePixelRatio)
       const w = Math.round(c.clientWidth * k)
       const h = Math.round(c.clientHeight * k)

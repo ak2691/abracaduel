@@ -1802,3 +1802,17 @@ row happened in 1 to 7% of fights. Only Earthquake again and again is worse: two
 Final check on the game's own code: Elementalist beats Runesmith 48 / 48 and Summoner 38 / 50. Runesmith beats Summoner 53 / 42.
 Bots, 240 fights a cell, old rules against new: all within 5 points, so no speeds changed.
 Watch: average Elementalists against Summoners (weakest matchup, before and after), Earthquake twice in a row, and Lightning static at half a pip.
+
+## Dec 26: Audit fixes that change what happens in a fight (built)
+
+No numbers changed. These were bugs, each with a test in `server/test/combat.test.ts`:
+
+- **Steam** now makes gems, guard bites and a Shield's burst miss too, like every other attack. Half a parry on a spell that was going to miss lets nothing through.
+- **Runesmith**: a pull waits out a fizzle like a push does, and a hit ends a stun they caused, like the other classes. Their throws count in the match stats.
+- **Knocked away or stunned** also drops the drawing, so a later Raven strike doesn't cancel someone who isn't casting.
+- **Team fights**: when a target goes out, spells on the way turn to their teammate at once, so they can be seen and parried. Leaving with a Shield up fires nothing.
+- **A half-power parry during an Intercept** no longer shields that player from the effects of the next spell.
+- **A sent-back attack** keeps its weight (a light one sounds and looks light). It flies as fast as before.
+
+Bots, before and after, 40 fights a cell in every class, level and skill: the differences are noise, with no lean either way.
+The cell that moved most (Insane Summoner), again with 130: beginner 3 to 5, average 37 to 32, skilled 63 to 67, expert 79 to 77. No speeds changed.

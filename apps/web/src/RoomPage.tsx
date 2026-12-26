@@ -1,7 +1,7 @@
 // A room: team against team, a fighter card for each player, an open card for each free seat, and your class on tiles.
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { PageTop } from './HomeCorner'
-import { RatedCard } from './PlayMenu'
+import { RatedCard } from './RankBadge'
 import { CLASS_META, type ClassId } from './classes'
 import { CLASS_IDS, HP_MAX, HP_MIN, TEAM_MAX, type SeatInfo } from './protocol'
 import type { LobbyInfo, OnlineArena } from './online'
@@ -17,15 +17,31 @@ const look = (cls: ClassId) => ({ '--c': CLASS_META[cls].color, '--sign': `url($
 const emsWide = (name: string) => [...name].reduce((w, ch) => w + (/[WMwm@]/.test(ch) ? 0.71 : /[A-Z0-9_]/.test(ch) ? 0.53 : 0.47), 0.3)
 
 const HP_STEP = 50
+const SETTLE_MS = 700
 
 /** The host's HP control: minus and plus, or type any whole number from HP_MIN to HP_MAX (set on Enter or leaving the box). */
 function HpBox({ hp, who, onSet }: { hp: number; who: string; onSet: (v: number) => void }) {
   const [text, setText] = useState(String(hp))
-  useEffect(() => setText(String(hp)), [hp])
+  // The last value asked for. The server's answers to quick taps come one by one, so the buttons count from here and an
+  // answer to an earlier tap doesn't put the number back; once the taps settle, the server's value is what counts.
+  const want = useRef({ hp, at: -Infinity })
+  useEffect(() => {
+    const show = () => {
+      want.current.hp = hp
+      setText(String(hp))
+    }
+    if (hp === want.current.hp) return show()
+    const wait = want.current.at + SETTLE_MS - performance.now()
+    if (wait <= 0) return show()
+    const t = setTimeout(show, wait)
+    return () => clearTimeout(t)
+  }, [hp])
   const set = (v: number) => {
     const c = Math.min(HP_MAX, Math.max(HP_MIN, v))
     setText(String(c))
-    if (c !== hp) onSet(c)
+    if (c === want.current.hp) return
+    want.current = { hp: c, at: performance.now() }
+    onSet(c)
   }
   const commit = () => {
     const v = Math.round(Number(text))
@@ -34,12 +50,12 @@ function HpBox({ hp, who, onSet }: { hp: number; who: string; onSet: (v: number)
   }
   return (
     <div className="rm-hp edit">
-      <button onClick={() => set(hp - HP_STEP)} disabled={hp <= HP_MIN} aria-label={`Less HP for ${who}`}>−</button>
+      <button onClick={() => set(want.current.hp - HP_STEP)} disabled={hp <= HP_MIN} aria-label={`Less HP for ${who}`}>−</button>
       <label title={`${HP_MIN} to ${HP_MAX}`}>
         <input type="number" inputMode="numeric" min={HP_MIN} max={HP_MAX} step={1} value={text} aria-label={`HP for ${who}`} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
         HP
       </label>
-      <button onClick={() => set(hp + HP_STEP)} disabled={hp >= HP_MAX} aria-label={`More HP for ${who}`}>+</button>
+      <button onClick={() => set(want.current.hp + HP_STEP)} disabled={hp >= HP_MAX} aria-label={`More HP for ${who}`}>+</button>
     </div>
   )
 }

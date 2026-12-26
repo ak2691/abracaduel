@@ -8,7 +8,7 @@ import type { FriendInfo, Presence, ServerMsg, SocialMsg } from '../apps/web/src
 
 const FRIENDS_MAX = 200
 
-export interface SocialDeps {
+interface SocialDeps {
   send: (ws: WebSocket | null | undefined, msg: ServerMsg) => void
   socketsOf: (userId: string) => WebSocket[] // every open socket on this account (game tabs and Friends pages)
   presenceOf: (userId: string) => Presence
@@ -126,7 +126,6 @@ export function createSocial(d: SocialDeps) {
         console.error('social failed', (e as Error).message)
         err(ws, 'Something went wrong. Try again.')
       }),
-    pushList: (id: string) => pushList(id).catch(() => {}),
     presenceChanged,
   }
 }

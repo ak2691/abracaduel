@@ -102,6 +102,12 @@ const HANDED_LEARN = 30 // clear frames used to learn MediaPipe's label conventi
  *  right hand, but rather than trust that, it's learned: whenever both hands are clearly apart and
  *  uncrossed (the player's right hand on the left of the frame), each label is checked against its side. */
 const handedVotes = { flipped: 0, straight: 0 }
+/** Forgets the learned convention, so the next clear frames teach it again. For when the hands are about to come up
+ *  uncrossed: the camera starting, or the drawing hand changing. Hands crossed while it was being learned would
+ *  otherwise stay swapped until the page is reloaded. */
+export function resetHandedness() {
+  handedVotes.flipped = handedVotes.straight = 0
+}
 const playerHandOf = (label: 'Left' | 'Right'): Hand => {
   const flipped = handedVotes.flipped >= handedVotes.straight
   return (label === 'Left') === flipped ? 'right' : 'left'

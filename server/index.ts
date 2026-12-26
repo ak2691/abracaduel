@@ -14,7 +14,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { WebSocketServer, type WebSocket } from 'ws'
 import type { ClassId } from '../apps/web/src/classes.ts'
 import { Combat, MAX_HP, canLob, type CombatView, type Fid, type Side } from '../apps/web/src/combat.ts'
-import { CLASS_IDS, COUNTDOWNS, HAND_CMDS, HEX_COUNTDOWNS, QUICK_CHAT, HP_MAX, HP_MIN, ROOM_MAX, TEAM_MAX, type ClientMsg, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
+import { CLASS_IDS, CLOSED_ELSEWHERE, COUNTDOWNS, HAND_CMDS, HEX_COUNTDOWNS, QUICK_CHAT, HP_MAX, HP_MIN, ROOM_MAX, TEAM_MAX, type ClientMsg, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
 import { hideShrouded, idsFor, viewMapped } from '../apps/web/src/teamView.ts'
 import { readStroke, type Pt, type ShapeModel } from '../apps/web/src/shapes.ts'
 import { db, setupDatabase, startCleanup } from './db.ts'
@@ -23,7 +23,8 @@ import { NEW_PLAYER, rate, type Glicko } from './glicko.ts'
 import { PLACEMENTS, RANKED_UNLOCK } from '../apps/web/src/ranks.ts'
 import { DELETED_NAME, accountOf, handleAuth, sameOrigin, type Account } from './auth.ts'
 import { createSocial } from './social.ts'
-import { limiter } from './rateLimit.ts'
+import { clientIp, limiter } from './rateLimit.ts'
+import { TEAM_GAP, makeTeams, playersOf, type Entry, type Member, type Mode, type Size } from './matchmaking.ts'
 import { serveStatic } from './httpStatic.ts'
 
 const PORT = Number(process.env.PORT ?? 8787)
@@ -52,9 +53,14 @@ const joinTries = limiter(5, 30_000) // room codes tried, per socket: guessing c
 const joinTriesIp = limiter(40, 60_000) // ...and per address (loose: a whole building shares one)
 const roomOps = limiter(10, 10_000) // creating rooms, queueing and unqueueing, per socket
 const socialOps = limiter(10, 60_000) // friend add/accept/decline/remove/block/unblock, per account
+const invites = limiter(20, 60_000) // party invites, per account
+const listOps = limiter(60, 60_000) // friends lists asked for, per account (a page asks once each time it connects)
 const ipOfWs = new WeakMap<WebSocket, string>() // not for this machine itself (the load test, local play): no per-address limits, like the socket cap
 const joinIpOk = (ws: WebSocket) => { const ip = ipOfWs.get(ws); return !ip || joinTriesIp(ip) }
 const MAX_INK = 3000 // stroke points kept per drawing
+const INK_EDGE = 10 // points are fractions of the player's view; a narrow window's can land a view or two outside it, never this far
+/** A stroke coordinate as a sane number (JSON can carry 1e999, which reads as Infinity). */
+const inkAt = (x: unknown) => Math.min(INK_EDGE, Math.max(-INK_EDGE, Number(x) || 0))
 // Drawings: the browser says which spell shape it read, but the server reads the stroke points itself and
 // its reading decides (so a spell can't be claimed without drawing it). `npm run dev` passes
 // --trust-drawings, so the ?debug cast buttons (example paths, not real strokes) work locally.
@@ -136,12 +142,20 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // no 0/O, 1/I
 function newCode() {
   for (;;) {
     const c = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('')
-    if (!rooms.has(c)) return c
+    if (!rooms.has(c) && !parties.has(c)) return c
   }
 }
 
 const send = (ws: WebSocket | null | undefined, msg: ServerMsg) => {
   if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg))
+}
+const newSeat = (ws: WebSocket, token: string, team: Side, ready = false): Seat => ({ token, ws, awayTimer: null, team, ready, hp: MAX_HP, cls: clsOfWs.get(ws) ?? 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 })
+/** A room with these players in it, in its lobby. */
+function newRoom(seats: Seat[], quick = false, ranked = false): Room {
+  const room: Room = { code: newCode(), seats, phase: 'lobby', combat: new Combat(), timer: null, raw: {}, quick, ranked, match: null, countdownEnds: 0 }
+  rooms.set(room.code, room)
+  for (const seat of seats) seatOfToken.set(seat.token, { room, seat })
+  return room
 }
 const others = (room: Room, seat: Seat) => room.seats.filter((s) => s !== seat)
 const teamSize = (room: Room, t: Side) => room.seats.filter((s) => s.team === t).length
@@ -235,9 +249,9 @@ function sendState(room: Room) {
     const clean = anyShroud ? hideShrouded(mapped) : mapped
     const fields: StateFields = { ...clean, conn: mine, names }
     for (const k of COUNTDOWNS) fields[k] = endTimes(fields[k], at)
-    const mappedPower: Record<Fid, Record<string, number>> = {}
-    for (const id in powerEnds) mappedPower[map[id] ?? id] = powerEnds[id]
-    fields.power = mappedPower
+    // Your own power only (you're 'player'): nobody is ever sent anyone else's.
+    fields.power = { player: powerEnds[s.fid] ?? {} }
+    if (fields.extra) fields.extra = { player: fields.extra.player ?? {} }
     // The message is put together from each field's JSON, which is also what's compared.
     const full = !s.sent.fighters || anyShroud || wasShrouded
     let d = ''
@@ -379,6 +393,8 @@ const ARENAS = 6 // apps/web/src/arena25/arenas.ts
 function startCountdown(room: Room) {
   room.phase = 'countdown'
   room.arena = Math.floor(Math.random() * ARENAS)
+  // Anyone still looking for another match stops (no miss): the queue would pull them out of this one.
+  for (const s of room.seats) if (s.ws && (entryOf(s.token) || proposals.has(s.token))) leaveQueue(s.ws, s.token)
   room.seats.forEach((s) => touchToken(s.token))
   room.seats.forEach((s, i) => {
     s.fid = `f${i}`
@@ -533,20 +549,7 @@ function onDisconnect(ws: WebSocket) {
 const ACCEPT_MS = 10_000
 const MISS_LIMIT = 2
 const MISS_COOLDOWN_MS = 120_000
-type Size = '1v1' | '2v2'
-type Mode = 'casual' | 'ranked'
-interface Member {
-  ws: WebSocket
-  token: string
-  rating: number // Ranked: this queue's rating; Casual: unused
-}
-interface Entry {
-  members: Member[] // 1, or a party of 2
-  since: number
-  guest: boolean // guests only meet guests; signed-in players only meet signed-in players
-  mode: Mode
-  size: Size
-}
+const MISS_FORGET_MS = 60 * 60_000 // a single miss this old no longer counts
 interface Proposal {
   teams: [Entry[], Entry[]]
   accepted: Set<string>
@@ -572,13 +575,11 @@ function removeEntry(e: Entry) {
   for (const m of e.members) if (entryByToken.get(m.token) === e) entryByToken.delete(m.token)
 }
 const proposals = new Map<string, Proposal>() // by each player's token
-const misses = new Map<string, { n: number; until: number }>() // n misses in a row; until = cooldown end (0 = none)
+const misses = new Map<string, { n: number; until: number; at: number }>() // n misses in a row, the last one at `at`; until = cooldown end (0 = none)
 
 const sendQueue = (ws: WebSocket, queue: QueueInfo) => send(ws, { t: 'queue', queue })
 const entryOf = (token: string) => entryByToken.get(token)
 const tellEntry = (e: Entry, q: QueueInfo) => e.members.forEach((m) => sendQueue(m.ws, q))
-const avg = (ms: Member[]) => ms.reduce((n, m) => n + m.rating, 0) / ms.length
-const playersOf = (es: Entry[]) => es.flatMap((e) => e.members)
 /** Takes your whole entry (your party too) out of the line. */
 const dequeue = (token: string) => {
   const e = entryOf(token)
@@ -606,6 +607,12 @@ async function casualRating(ws: WebSocket) {
   return r.rows[0]?.rating ?? NEW_PLAYER.rating
 }
 
+/** In a match that's being played or about to start. */
+const inMatch = (token: string) => {
+  const phase = seatOfToken.get(token)?.room.phase
+  return phase === 'fighting' || phase === 'countdown'
+}
+
 /** Find match, from you or (in a party) your party's leader. */
 async function enqueue(ws: WebSocket, token: string, mode: Mode, size: Size) {
   const party = partyOf.get(token)
@@ -613,7 +620,7 @@ async function enqueue(ws: WebSocket, token: string, mode: Mode, size: Size) {
     if (party.tokens[0] !== token) return sendQueue(ws, { state: 'off', note: 'Your party leader finds matches.' })
     if (size !== '2v2') return sendQueue(ws, { state: 'off', note: 'A party of 2 plays 2v2.' })
   }
-  const tokens = party ? party.tokens : [token]
+  const tokens = party ? [...party.tokens] : [token] // a copy: the party can change while the ratings load
   const found = tokens.map((t) => (t === token ? ws : liveWs(t)))
   if (found.some((s) => !s)) return sendQueue(ws, { state: 'off', note: 'Your teammate is offline.' })
   const socks = found as WebSocket[]
@@ -621,8 +628,7 @@ async function enqueue(ws: WebSocket, token: string, mode: Mode, size: Size) {
     const m = misses.get(t)
     if (m && m.until > Date.now()) return socks.forEach((w) => sendQueue(w, { state: 'off', note: `${tokens.length > 1 ? 'Your party' : 'You'} missed two matches. Queue again in ${Math.ceil((m.until - Date.now()) / 1000)} s.` }))
     if (proposals.has(t)) return // already answering a match
-    const at = seatOfToken.get(t)
-    if (at && (at.room.phase === 'fighting' || at.room.phase === 'countdown')) return sendQueue(ws, { state: 'off', note: 'Your teammate is in a match.' })
+    if (inMatch(t)) return sendQueue(ws, { state: 'off', note: 'Your teammate is in a match.' })
   }
   const guest = socks.some((w) => !playerOf(w))
   if (guest && mode === 'ranked') return socks.forEach((w) => sendQueue(w, { state: 'off', note: tokens.length > 1 ? 'Everyone in the party must be signed in for Ranked.' : 'Sign in to play Ranked.' }))
@@ -642,6 +648,10 @@ async function enqueue(ws: WebSocket, token: string, mode: Mode, size: Size) {
     const gap = Math.round(Math.abs(members[0].rating - members[1].rating))
     if (gap > TEAM_GAP) return socks.forEach((w) => sendQueue(w, { state: 'off', note: `Your ratings are ${gap} apart. A Ranked party can be ${TEAM_GAP} apart at most.` }))
   }
+  // The ratings took a moment to load: only queue if nothing changed meanwhile.
+  if (tokens.some((t) => proposals.has(t) || inMatch(t))) return
+  const partyNow = partyOf.get(token)?.tokens ?? [token]
+  if (partyNow.length !== tokens.length || partyNow.some((t, i) => t !== tokens[i]) || socks.some((w) => w.readyState !== w.OPEN)) return sendQueue(ws, { state: 'off' })
   // A second tab on the same account takes the first one's place in line (and that tab is told).
   for (const t of tokens) {
     const before = dequeue(t)
@@ -654,118 +664,10 @@ async function enqueue(ws: WebSocket, token: string, mode: Mode, size: Size) {
   matchUp(lineKey(e))
 }
 
-/** Ranked: how far apart two ratings may be after waiting `ms`. Starts at ±WINDOW_START, grows WINDOW_STEP every
- *  WINDOW_EVERY_MS, and stops at ±WINDOW_MAX (no anyone-goes: you keep waiting rather than get a mismatch). The
- *  closest rating inside the window is always picked first. */
-const WINDOW_START = 50
-const WINDOW_STEP = 50
-const WINDOW_EVERY_MS = 10_000
-const WINDOW_MAX = 400 // reached after 70 s
-const window = (ms: number) => Math.min(WINDOW_MAX, WINDOW_START + WINDOW_STEP * Math.floor(ms / WINDOW_EVERY_MS))
-/** Casual: the same idea, much looser and faster (speed first): ±200, +100 every 5 s, anyone after 20 s. */
-const CASUAL_START = 200
-const CASUAL_STEP = 100
-const CASUAL_EVERY_MS = 5_000
-const CASUAL_ANYONE_MS = 20_000
-const casualWindow = (ms: number) => (ms >= CASUAL_ANYONE_MS ? Infinity : CASUAL_START + CASUAL_STEP * Math.floor(ms / CASUAL_EVERY_MS))
 // Windows widen with time, so Ranked looks again every couple of seconds while anyone waits.
 setInterval(() => {
   for (const [k, line] of lines) if (line.length > 1) matchUp(k)
 }, 2000)
-
-/** Ranked 2v2: the most two teammates' ratings may differ (a party, or two solos put together). Nov 27: 400, was 300. */
-const TEAM_GAP = 400
-const NEAREST = 7 // 2v2: rating neighbours tried around each anchor (C(7,3) = 35 tries, not every 4 of the line)
-const ANCHORS = 10 // 2v2: oldest entries tried as anchors per pass
-
-/** The k entries nearest `rating` in a rating-sorted array (binary search, then outwards). */
-function nearest(sorted: Entry[], rating: number, k: number, skip: Set<Entry>) {
-  let lo = 0
-  let hi = sorted.length
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1
-    if (avg(sorted[mid].members) < rating) lo = mid + 1
-    else hi = mid
-  }
-  const out: Entry[] = []
-  let l = lo - 1
-  let r = lo
-  while (out.length < k && (l >= 0 || r < sorted.length)) {
-    const gl = l >= 0 ? rating - avg(sorted[l].members) : Infinity
-    const gr = r < sorted.length ? avg(sorted[r].members) - rating : Infinity
-    const e = gl <= gr ? sorted[l--] : sorted[r++]
-    if (!skip.has(e)) out.push(e)
-  }
-  return out
-}
-
-/** Two teams from one line (oldest first), or null. Casual: the oldest who fit. Ranked: team averages inside
- *  everyone's window, searched by rating (sorted + nearest neighbours) instead of trying every pair. */
-function makeTeams(line: Entry[], size: Size, ranked: boolean): [Entry[], Entry[]] | null {
-  const now = Date.now()
-  const win = (e: Entry) => (ranked ? window : casualWindow)(now - e.since)
-  const teamOk = (t: Entry[]) => {
-    if (!ranked) return true
-    const rs = playersOf(t).map((m) => m.rating)
-    return Math.max(...rs) - Math.min(...rs) <= TEAM_GAP
-  }
-  const fits = (a: Entry[], b: Entry[]) => teamOk(a) && teamOk(b) && Math.abs(avg(playersOf(a)) - avg(playersOf(b))) <= Math.min(...[...a, ...b].map(win))
-  const byRating = (es: Entry[]) => [...es].sort((x, y) => avg(x.members) - avg(y.members))
-  if (size === '1v1') {
-    if (line.length < 2) return null
-    // Oldest first: their closest rating neighbour inside both windows (walk out from them; stop past their window).
-    const sorted = byRating(line)
-    const at = new Map(sorted.map((e, i) => [e, i]))
-    for (const a of line) {
-      const i = at.get(a)!
-      const ra = avg(a.members)
-      let best: Entry | null = null
-      let gap = Infinity
-      for (const dir of [-1, 1]) {
-        for (let j = i + dir; j >= 0 && j < sorted.length; j += dir) {
-          const g = Math.abs(avg(sorted[j].members) - ra)
-          if (g > win(a) || g >= gap) break
-          if (g <= win(sorted[j])) {
-            best = sorted[j]
-            gap = g
-            break
-          }
-        }
-      }
-      if (best) return [[a], [best]]
-    }
-    return null
-  }
-  const parties = line.filter((e) => e.members.length === 2)
-  const solos = line.filter((e) => e.members.length === 1)
-  // Party vs party: each party (oldest first) against its nearest-rated parties.
-  const partiesSorted = byRating(parties)
-  for (const p of parties.slice(0, ANCHORS)) for (const q of nearest(partiesSorted, avg(p.members), NEAREST, new Set([p]))) if (fits([p], [q])) return [[p], [q]]
-  // A party vs two solos near its rating.
-  const solosSorted = byRating(solos)
-  for (const p of parties.slice(0, ANCHORS)) {
-    const near = nearest(solosSorted, avg(p.members), NEAREST, new Set())
-    for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) if (fits([p], [near[i], near[j]])) return [[p], [near[i], near[j]]]
-  }
-  // Four solos: an anchor (oldest first) and three of its nearest, split the fairest way that keeps teammates close.
-  for (const a of solos.slice(0, ANCHORS)) {
-    const near = nearest(solosSorted, avg(a.members), NEAREST, new Set([a]))
-    for (let i = 0; i < near.length; i++)
-      for (let j = i + 1; j < near.length; j++)
-        for (let k = j + 1; k < near.length; k++) {
-          const q = byRating([a, near[i], near[j], near[k]])
-          const splits: [Entry[], Entry[]][] = [
-            [[q[0], q[3]], [q[1], q[2]]],
-            [[q[0], q[2]], [q[1], q[3]]],
-            [[q[0], q[1]], [q[2], q[3]]],
-          ]
-          const gap = ([x, y]: [Entry[], Entry[]]) => Math.abs(avg(playersOf(x)) - avg(playersOf(y)))
-          const best = splits.filter(([x, y]) => fits(x, y)).sort((p, r) => gap(p) - gap(r))[0]
-          if (best) return best
-        }
-  }
-  return null
-}
 
 /** Makes every match a line allows (one line, or all of them). Entries with a closed socket are dropped. */
 function matchUp(only?: string) {
@@ -847,10 +749,13 @@ function endProposal(token: string, why: 'declined' | 'missed' | 'left') {
         sendQueue(m.ws, { state: 'off', note: "Your teammate didn't accept." })
         continue
       }
-      if (why === 'left') continue
+      if (why === 'left') {
+        sendQueue(m.ws, { state: 'off' })
+        continue
+      }
       const n = (misses.get(m.token)?.n ?? 0) + 1
       const cooled = n >= MISS_LIMIT
-      misses.set(m.token, cooled ? { n: 0, until: Date.now() + MISS_COOLDOWN_MS } : { n, until: 0 })
+      misses.set(m.token, { n: cooled ? 0 : n, until: cooled ? Date.now() + MISS_COOLDOWN_MS : 0, at: Date.now() })
       sendQueue(m.ws, { state: 'off', note: cooled ? 'You missed two matches. Out of the queue for 2 minutes.' : why === 'missed' ? "You didn't accept in time." : undefined })
     }
   }
@@ -858,11 +763,18 @@ function endProposal(token: string, why: 'declined' | 'missed' | 'left') {
   for (const k of new Set(back.map(lineKey))) matchUp(k)
 }
 
+/** This socket is the one in the queue (or answering a found match), not just another tab of the same player. */
+function queuedOn(ws: WebSocket, token: string) {
+  const e = entryOf(token)
+  const p = proposals.get(token)
+  return playersOf(e ? [e] : p ? [...p.teams[0], ...p.teams[1]] : []).some((m) => m.ws === ws)
+}
+
 /** Out of quick match (closed the page, made or joined a room, cancelled), with your party. */
 function leaveQueue(ws: WebSocket, token: string) {
   const e = dequeue(token)
   if (proposals.has(token)) endProposal(token, 'left')
-  if (e) for (const m of e.members) if (m.token !== token) sendQueue(m.ws, { state: 'off' })
+  if (e) for (const m of e.members) if (m.ws !== ws) sendQueue(m.ws, { state: 'off' }) // your party, or the tab you queued from
   if (e) e.members.forEach((m) => touchToken(m.token))
   sendQueue(ws, { state: 'off' })
 }
@@ -875,11 +787,8 @@ function startQuickMatch(p: Proposal) {
     if (at) removeSeat(at.room, at.seat, false)
     sendQueue(m.ws, { state: 'off' })
   }
-  const seat = (m: Member, team: Side): Seat => ({ token: m.token, ws: m.ws, awayTimer: null, team, ready: true, hp: MAX_HP, cls: clsOfWs.get(m.ws) ?? 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(m.ws), chatAt: 0 })
-  const seats = [...playersOf(p.teams[0]).map((m) => seat(m, 'player')), ...playersOf(p.teams[1]).map((m) => seat(m, 'enemy'))]
-  const r: Room = { code: newCode(), seats, phase: 'lobby', combat: new Combat(), timer: null, raw: {}, quick: true, ranked: entries[0].mode === 'ranked', match: null, countdownEnds: 0 }
-  rooms.set(r.code, r)
-  r.seats.forEach((s) => seatOfToken.set(s.token, { room: r, seat: s }))
+  const seats = [...playersOf(p.teams[0]).map((m) => newSeat(m.ws, m.token, 'player', true)), ...playersOf(p.teams[1]).map((m) => newSeat(m.ws, m.token, 'enemy', true))]
+  const r = newRoom(seats, true, entries[0].mode === 'ranked')
   sendLobby(r)
   startCountdown(r)
 }
@@ -945,6 +854,7 @@ function onPartyMsg(ws: WebSocket, token: string, msg: Extract<ClientMsg, { t: '
     partyOf.set(token, party)
     return sendParty(party, [token])
   }
+  if (msg.op !== 'join') return
   const party = parties.get(String(msg.code ?? '').toUpperCase().trim())
   if (!party) return send(ws, { t: 'error', msg: 'No party with that code.' })
   if (party.tokens.includes(token)) return
@@ -1008,8 +918,7 @@ function socketsOf(userId: string) {
 }
 function presenceOf(userId: string): Presence {
   const t = userToken(userId)
-  const at = seatOfToken.get(t)
-  if (at && (at.room.phase === 'fighting' || at.room.phase === 'countdown')) return 'match'
+  if (inMatch(t)) return 'match'
   if (!socketsOf(userId).length) return 'offline'
   if (entryOf(t) || proposals.has(t)) return 'queue'
   return 'online'
@@ -1055,8 +964,12 @@ const namesTaken = new Set<string>()
 function guestName(token: string) {
   let n = guestNames.get(token)
   if (!n) {
-    do n = `Guest${10000 + Math.floor(Math.random() * 90000)}`
-    while (namesTaken.has(n))
+    // Five digits; if those are crowded, one more digit after every 10 tries, so this always ends.
+    let tries = 0
+    do {
+      const from = 10 ** (4 + Math.floor(tries++ / 10))
+      n = `Guest${from + Math.floor(Math.random() * 9 * from)}`
+    } while (namesTaken.has(n))
     guestNames.set(token, n)
     namesTaken.add(n)
   }
@@ -1094,8 +1007,9 @@ function onHello(ws: WebSocket, clientToken: string) {
   if (!at) return send(ws, { t: 'welcome', resumed: false, ...you })
   const { room, seat } = at
   if (seat.ws && seat.ws !== ws) {
+    if (queuedOn(seat.ws, token)) leaveQueue(seat.ws, token) // its own close won't know whose it was
     unbindWs(seat.ws)
-    seat.ws.close()
+    seat.ws.close(CLOSED_ELSEWHERE, 'Opened in another tab') // that tab mustn't reconnect, or the two would take the seat from each other forever
   }
   seat.ws = ws
   seat.sent = {} // a new socket gets the whole state again
@@ -1129,6 +1043,7 @@ function relay(room: Room, from: Seat, ev: OppEvent) {
 
 function onMessage(ws: WebSocket, msg: ClientMsg) {
   if (msg.t === 'hello') {
+    if (tokenOfWs.has(ws)) return // once per socket
     if (typeof msg.token === 'string' && msg.token.length >= 8 && msg.token.length <= 64 && !msg.token.startsWith('user:')) { // 'user:' seats belong to signed-in accounts: a guest can't claim one
       if (msg.cls && CLASS_IDS.includes(msg.cls)) clsOfWs.set(ws, msg.cls)
       onHello(ws, msg.token)
@@ -1141,8 +1056,11 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
     if (msg.t === 'social') {
       if (!socialSocks.has(ws)) touch(p.userId)
       addSocial(ws, p.userId)
+      if (!listOps(p.userId)) return // still gets every later change
       return void social.handle(ws, { userId: p.userId, name: p.name }, { t: 'friends', op: 'list' })
     }
+    if (msg.t === 'friends' && msg.op === 'list' && !listOps(p.userId)) return
+    if (msg.t === 'invite' && !invites(p.userId)) return send(ws, { t: 'error', msg: 'Too many invites. Try again in a minute.' })
     if (msg.t === 'friends' && msg.op !== 'list' && !socialOps(p.userId)) return send(ws, { t: 'error', msg: 'Too many friend changes. Try again in a minute.' })
     return void social.handle(ws, { userId: p.userId, name: p.name }, msg as SocialMsg)
   }
@@ -1155,17 +1073,14 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       if (!roomOps(ws)) return send(ws, { t: 'error', msg: 'Slow down a moment.' })
       if (at) removeSeat(at.room, at.seat, false)
       leaveQueue(ws, token)
-      const seat: Seat = { token, ws, awayTimer: null, team: 'player', ready: false, hp: MAX_HP, cls: clsOfWs.get(ws) ?? 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
-      const r: Room = { code: newCode(), seats: [seat], phase: 'lobby', combat: new Combat(), timer: null, raw: {}, quick: false, ranked: false, match: null, countdownEnds: 0 }
-      rooms.set(r.code, r)
-      seatOfToken.set(token, { room: r, seat })
-      sendLobby(r)
+      sendLobby(newRoom([newSeat(ws, token, 'player')]))
       return
     }
     case 'join': {
       if (!joinTries(ws) || !joinIpOk(ws)) return send(ws, { t: 'error', msg: 'Too many tries. Wait a moment.' })
       const r = rooms.get(String(msg.code ?? '').toUpperCase().trim())
-      if (!r) return send(ws, { t: 'error', msg: 'No room with that code.' })
+      // A quick match's room is only for the players the queue put in it.
+      if (!r || (r.quick && at?.room !== r)) return send(ws, { t: 'error', msg: 'No room with that code.' })
       if (at?.room === r) return
       if (r.seats.length >= ROOM_MAX) return send(ws, { t: 'error', msg: 'That room is full.' })
       if (r.phase === 'fighting' || r.phase === 'countdown') return send(ws, { t: 'error', msg: 'That room is in a match. Try again when it ends.' })
@@ -1173,7 +1088,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       leaveQueue(ws, token)
       // The smaller team gets the new player (team 2 on a tie, so a 1v1 fills first).
       const team: Side = teamSize(r, 'enemy') <= teamSize(r, 'player') ? 'enemy' : 'player'
-      const seat: Seat = { token, ws, awayTimer: null, team, ready: false, hp: MAX_HP, cls: clsOfWs.get(ws) ?? 'elementalist', fid: null, forfeit: false, sent: {}, ink: [], player: playerOf(ws), chatAt: 0 }
+      const seat = newSeat(ws, token, team)
       r.seats.push(seat)
       seatOfToken.set(token, { room: r, seat })
       r.phase = 'lobby'
@@ -1187,7 +1102,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
     case 'queue':
       if (!roomOps(ws)) return send(ws, { t: 'error', msg: 'Slow down a moment.' })
       // Not from inside a match; a room you're sitting in (lobby, results) is left when the match starts.
-      if (at && (at.room.phase === 'fighting' || at.room.phase === 'countdown')) return
+      if (inMatch(token)) return
       // Ranked is off for now (Nov 30, the rules are still changing): RANKED_ON in apps/web/src/PlayMenu.tsx too.
       if (msg.mode === 'ranked' && !RANKED_ON) return send(ws, { t: 'error', msg: 'Ranked is off for now.' })
       return void enqueue(ws, token, msg.mode === 'ranked' ? 'ranked' : 'casual', msg.size === '2v2' ? '2v2' : '1v1')
@@ -1273,7 +1188,7 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
         sendState(room)
       }
       const a = Math.min(4, Math.max(0.25, Number(msg.a) || 16 / 9)) // their visible view's width / height
-      const pts = msg.pts.slice(0, MAX_STROKE_PTS).map((p) => [Number(p?.[0]) || 0, Number(p?.[1]) || 0] as [number, number])
+      const pts = msg.pts.slice(0, MAX_STROKE_PTS).map((p) => [inkAt(p?.[0]), inkAt(p?.[1])] as [number, number])
       // Kept for reading the drawing: un-mirrored and back in the view's proportions, like the camera pixels
       // the browser read. Nothing charged = nothing being drawn (the browser drops it too).
       if (!room.combat.chargeOf(side)) seat.ink = []
@@ -1353,10 +1268,26 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
 }
 
 // ---- HTTP: serve the built web app ---------------------------------------------------------
-const accountsOn = await setupDatabase()
-if (accountsOn) {
+let accountsOn = await setupDatabase()
+async function startAccounts() {
   startCleanup()
   await backfillTotals().catch((err) => console.error('totals backfill failed', (err as Error).message))
+}
+/** The database wasn't up yet: guests play meanwhile, and accounts turn on once it answers. */
+const DB_RETRY_MS = 5_000
+function retryDatabase() {
+  setTimeout(async () => {
+    if (!(await setupDatabase())) return retryDatabase()
+    await startAccounts()
+    accountsOn = true
+    console.log('Database reachable: accounts are on.')
+  }, DB_RETRY_MS)
+}
+if (accountsOn) await startAccounts()
+else if (process.env.DATABASE_URL) retryDatabase()
+/** Signed out everywhere, or deleted: every socket opened as them is closed (their pages reconnect as guests). */
+function closeSocketsOf(userId: string) {
+  for (const ws of wss.clients) if (accountOfWs.get(ws)?.id === userId) ws.close(1008, 'Signed out')
 }
 const http = createServer(async (req, res) => {
   // Health (deploys): up, and how many matches are running, so a deploy can wait for them to finish (a restart
@@ -1368,7 +1299,7 @@ const http = createServer(async (req, res) => {
   }
   // Sign-in and the account API (auth.ts); everything else is the web app.
   try {
-    if (await handleAuth(req, res, accountsOn)) return
+    if (await handleAuth(req, res, accountsOn, closeSocketsOf)) return
   } catch (err) {
     console.error('api failed', req.url?.split('?')[0], err)
     if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' }).end('{"error":"Server error."}')
@@ -1384,11 +1315,9 @@ const alive = new WeakMap<WebSocket, boolean>()
 const perIp = new Map<string, number>()
 const limits = { dropped: 0, kicked: 0, refused: 0 } // for STATS
 wss.on('connection', (ws, req) => {
-  // The player's address: behind the proxy (Caddy) it's the first X-Forwarded-For entry. This machine
-  // itself (the load test, local play) has no cap.
-  const fwd = req.headers['x-forwarded-for']
-  const ip = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0].trim() || req.socket.remoteAddress || '?'
-  const local = !fwd && /^(::1|127\.|::ffff:127\.)/.test(ip)
+  // This machine itself (the load test, local play) has no cap.
+  const ip = clientIp(req)
+  const local = !req.headers['x-forwarded-for'] && /^(::1|127\.|::ffff:127\.)/.test(ip)
   if (wss.clients.size > MAX_SOCKETS || (!local && (perIp.get(ip) ?? 0) >= MAX_PER_IP)) {
     limits.refused++
     return ws.close(1008, 'Too many connections')
@@ -1426,7 +1355,7 @@ wss.on('connection', (ws, req) => {
     rttOf.set(ws, prev === undefined ? sample : prev * 0.7 + sample * 0.3) // smoothed: one slow packet barely moves it
   })
   ws.on('message', (data) => {
-    if (kicked) return // closing: whatever was already on its way is ignored
+    if (kicked || ws.readyState !== ws.OPEN) return // closing: whatever was already on its way is ignored
     const now = performance.now()
     tokens = Math.min(BURST, tokens + ((now - filled) / 1000) * RATE) - 1
     filled = now
@@ -1461,7 +1390,7 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => {
     const token = tokenOfWs.get(ws)
     if (token) {
-      leaveQueue(ws, token)
+      if (queuedOn(ws, token)) leaveQueue(ws, token) // another tab's place in line stays
       partyAway(token)
       freeGuestName(token)
       touchToken(token)
@@ -1511,11 +1440,11 @@ setInterval(() => {
     alive.set(ws, false)
     ws.ping()
   }
-  // Prune expired queue miss cooldowns so the map stays bounded.
+  // Prune expired queue miss cooldowns and old single misses so the map stays bounded.
   if (misses.size) {
     const now = Date.now()
     for (const [t, m] of misses) {
-      if (m.until > 0 && m.until < now) misses.delete(t)
+      if (m.until ? m.until < now : now - m.at > MISS_FORGET_MS) misses.delete(t)
     }
   }
 }, PING_MS)

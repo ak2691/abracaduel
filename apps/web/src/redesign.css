@@ -42,13 +42,13 @@ html[data-theme] .home2 button:focus-visible  { outline: 3px solid #fff; outline
 html[data-theme] .home2 .h2-top, html[data-theme] .home2 .h2-bot  { position: fixed; left: 0; right: 0; z-index: 3; display: flex; align-items: center; background: rgba(20, 21, 28, .92); }
 html[data-theme] .home2 .h2-top  { top: 0; height: 56px; padding-left: 22px; border-bottom: 2px solid var(--line); }
 html[data-theme] .home2 .h2-logo  { width: 48px; height: 38px; margin-right: 10px; }
-html[data-theme] .h2-top h1, .h2-top h1 { margin: 0; text-shadow: none; -webkit-text-stroke: 0; font: 500 30px var(--title); letter-spacing: .02em; color: #c9c7d6; }
-html[data-theme] .home2 .h2-right  { margin-left: auto; display: flex; height: 100%; }
+html[data-theme] .h2-top .h2-name, .h2-top .h2-name { margin: 0; text-shadow: none; -webkit-text-stroke: 0; font: 500 30px var(--title); letter-spacing: .02em; color: #c9c7d6; }
+html[data-theme] .home2 .h2-right  { margin-left: auto; display: flex; height: 100%; min-width: 0; }
 html[data-theme] .home2 .h2-right > button  { display: flex; align-items: center; justify-content: center; height: 100%; border-left: 2px solid var(--line); color: var(--ink2); transition: filter 160ms, background 160ms; }
 html[data-theme] .home2 .h2-right > button:hover  { background: rgba(255, 255, 255, .05); color: var(--ink); }
 html[data-theme] .home2 .h2-right > button:active  { transform: scale(.97); filter: brightness(1.2); }
 html[data-theme] .home2 .h2-icon  { width: 60px; }
-html[data-theme] .home2 .h2-acct  { gap: 10px; padding: 0 18px; max-width: 46vw; }
+html[data-theme] .home2 .h2-acct  { gap: 10px; padding: 0 18px; max-width: 46vw; min-width: 0; }
 html[data-theme] .home2 .h2-acct > span  { min-width: 0; display: flex; flex-direction: column; }
 html[data-theme] .home2 .h2-acct b  { font-size: 22px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html[data-theme] .home2 .h2-acct small  { font-size: 14px; color: #ffb066; font-weight: 700; }
@@ -88,7 +88,7 @@ html[data-theme] .home2 .band-tut  { --bg: #332d12; --hi: #7a6a22; --fg: #ffe78a
 /* Phone: compact bars, bands fill the width, privacy line wraps above the bottom bar */
 @media (max-width: 640px) {
   html[data-theme] .home2 .h2-top  { padding-left: 12px; height: 52px; }
-  html[data-theme] .h2-top h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html[data-theme] .h2-top .h2-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   html[data-theme] .home2 .h2-icon  { width: 52px; }
   html[data-theme] .home2 .h2-acct  { padding: 0 12px; }
   html[data-theme] .home2 .h2-acct b  { font-size: 19px; }

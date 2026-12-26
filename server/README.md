@@ -12,6 +12,10 @@ npm run dev --prefix apps/web      # web app; Vite forwards /ws to :8787
 
 Test online play with two tabs. Add `?debug` to the URL to get cast buttons, so a tab can play without a camera.
 
+## Tests
+
+`npm test --prefix server` checks the server, the fight rules and the recognition models (the web app's own code). CI runs it.
+
 ## Deploy on AWS
 
 The game runs at https://abracaduel.com: see `deploy/README.md` (Lightsail + Docker + GitHub Actions).

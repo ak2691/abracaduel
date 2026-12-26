@@ -30,6 +30,10 @@ jobs:
       - run: npm ci --prefix apps/web
       - run: npm run lint --prefix apps/web
       - run: npm run build --prefix apps/web # tsc -b (typecheck) + vite build
+      - run: npm ci --prefix server
+      - run: npx tsc -p ../../server/tsconfig.json # the web app's TypeScript checks the server too
+        working-directory: apps/web
+      - run: npm test --prefix server
 
   image:
     runs-on: ubuntu-latest

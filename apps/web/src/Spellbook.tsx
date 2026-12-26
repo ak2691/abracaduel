@@ -7,7 +7,7 @@ import {
   GROUNDED_MS, GLACIER_DMG, GLACIER_HP, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SOAK, STORM, SUNFIRE, THERMAL,
   TWILIGHT_MS, BURN, castSteps, METEOR_BURN, CHILL, CHILL_MS, CHILL_HEAVY_MS, COUNTER_SILENCE_MS, FIZZLE_LOCK_MS, PRISON_CHILL,
   PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, pips, pips as pipText, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, LOB_PULL_MS, LOB_DMG, LOB_MIN_MS, LOB_FLY, SOAK,
-  SIG_HIT, SCORCH_BONUS,
+  SIG_HIT, SCORCH_BONUS, SNAP_WEAR,
 } from './combat'
 import { COMBO, COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, COMBOS_ON, chargeInfo, COUNTERS_ON, MAGIC_ON, ELEMENTS, SIGNATURE } from './spells'
 import { ALONE_FADE, ENCH, ENCHANTER_CHARGES, ENCHANTER_SHAPE, type EnchanterId, BITE, BLAST, BREATH_CURVE, BREATH_MS, CADENCE_MS, CALL_COST, CLASS_META, DUST_DMG, DUST_HEAL, DUST_MAX, FADE, GEM_DMG, HIT_LOSS, INTERCEPT_MS, LINK, LIFE_DOT, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, LIFE_RALLY, PACK_MAX, PECK, PECK_DRAIN, PECK_HEAL_MULT, PECK_TICKS, STANCE, STANCE_NAME, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, SWOOP_LOCK_MS, signImg, type FamiliarId } from './classes'
@@ -148,7 +148,7 @@ const ELEMENTALIST: Group[] = [
   {
     name: 'Trick throws',
     cols: 1,
-    cards: [{ name: 'Slow or fast heavy', color: ELEMENTS.F.color, signs: ['F'], shape: 'h', moves: ['Lift', 'Drop'], does: "Lift your open hand to throw a heavy slowly, or drop it to snap it out fast. Mixing them breaks the foe's parry timing." }],
+    cards: [{ name: 'Slow or fast heavy', color: ELEMENTS.F.color, signs: ['F'], shape: 'h', moves: ['Lift', 'Drop'], does: "Lift your open hand to throw a heavy slowly, or drop it to snap it out fast. Mixing them breaks the foe's parry timing.", stats: [['Fast', `Costs ${pips(SNAP_WEAR)} more`]] }],
   },
 ]
 
@@ -172,7 +172,7 @@ const FAMILIAR: Record<FamiliarId, { push: Job; pull: Job; order: Job }> = {
     order: { does: "Throws its stone at your opponent. If it doesn't have one, it makes a new one instead. In Payback mode, the angrier it is, the more damage its throw does. Then it calms down.", stats: [['Damage', `${STONE_THROW}`], ['In Payback', `${STANCE.rampartThrow}, +${STANCE.rampartAnger} for each damage blocked, up to ${STANCE.rampartMax}`]] },
   },
   fairy: {
-    push: { does: "Sprinkles dust on your opponent. Attacks you order, gems, the other familiar's attacks and Dragon blasts use up the dust to do more damage and heal you. A parry removes it.", stats: [['Each dust', `+${DUST_DMG} damage, +${DUST_HEAL} HP`], ['Most dust', `${DUST_MAX}`], ['Every', s(CADENCE_MS.fairy)]] },
+    push: { does: "Sprinkles dust on your opponent. Attacks you order, gems, the other familiar's attacks and Dragon blasts use up the dust to do more damage and heal you. A parry removes it.", stats: [['Each dust', `+${DUST_DMG} damage, +${DUST_HEAL} HP`], ['Most dust', `${DUST_MAX}`], ["Don't use dust", "The Raven's ring orders"], ['Every', s(CADENCE_MS.fairy)]] },
     pull: { does: "Doesn't use dust. It gives power to every familiar you don't have out, up to a fifth pip. You can call familiars more often, and one called with more power hits harder and stays out longer.", stats: [['Each turn', `${pips(STANCE.recharge)} to each`], ['Every', s(STANCE.rechargeMs)], ['Most it can give', pips(4 + STANCE.over)], ['A call costs', pips(CALL_COST)]] },
     order: { does: `Adds ${STANCE.fairyOrderDust} dust right away. In Recharge mode, it gives power right away.` },
   },
@@ -204,7 +204,7 @@ const SUMMONER: Group[] = [
     name: 'All familiars',
     cols: 3,
     cards: [
-      { name: 'Their life', tile: 'Life', glyph: 'ring', color: SUMMON_CHARGES.wolf.color, does: 'The line around a familiar is its life. It leaves when that runs out, and it keeps the mode you called it in.', stats: [['Out at once', `${PACK_MAX}`], ['Fades', `${pct(LIFE_DRAIN)} a second, ${pct(1 - ALONE_FADE)} slower when alone`], ['Dragon and Fairy', `Fade ${pct(1 - FADE.dragon!)} slower`], ['Damage you take', `-${LIFE_HIT * 100}% for each point, -${LIFE_DOT * 100}% for burns`], ['Dragon', `Loses ${pct(1 - HIT_LOSS.dragon!)} less to hits`]] },
+      { name: 'Their life', tile: 'Life', glyph: 'ring', color: SUMMON_CHARGES.wolf.color, does: 'The line around a familiar is its life. It leaves when that runs out, and it keeps the mode you called it in.', stats: [['Out at once', `${PACK_MAX}`], ['Fades', `${LIFE_DRAIN * 100}% a second, ${pct(1 - ALONE_FADE)} slower when alone`], ['Dragon and Fairy', `Fade ${pct(1 - FADE.dragon!)} slower`], ['Damage you take', `-${LIFE_HIT * 100}% for each point, -${LIFE_DOT * 100}% for burns`], ['Dragon', `Loses ${pct(1 - HIT_LOSS.dragon!)} less to hits`]] },
       { name: 'Make room', color: SUMMON_CHARGES.raven.color, signs: ['FIVE'], moves: ['Lift', 'Drop'], does: 'With two out, a new call replaces one. Before you push or pull, flick your open hand up for the left one or down for the right one. The slash shows who leaves.', stats: [['No flick', 'The one with the least life leaves']] },
       { name: 'Pairs', signs: ['wolf', 'golem'], color: SUMMON_CHARGES.golem.color, does: 'With two out, each one helps the other, in either mode.', stats: [['Wolf', `The other acts ${LINK.wolf * 100}% more often`], ['Golem', `Hits on you cost the other ${pct(1 - LINK.golem)} less life`], ['Fairy', `The other fades ${pct(1 - LINK.fairy)} slower, and its attacks set off dust without an order`], ['Raven', `When the other acts, the Raven's ring comes back ${s(LINK.raven)} sooner`], ['Dragon', 'Gives nothing']] },
     ],
@@ -228,22 +228,23 @@ const rune = (id: EnchanterId, cards: Omit<Card, 'signs' | 'color'>[]): Group =>
 }
 const PUSH: Move[] = ['Push']
 const PULL: Move[] = ['Pull']
+const FUSE_DOES = "Adds this rune to your newest one that isn't fused yet. If there isn't one, it plants the rune instead. Fusing attacks just like planting does, and you keep all your runes. It adds HP, but it still counts as one rune, and it has half its usual effect when you set it off."
 const ENCHANTER: Group[] = [
   rune('fury', [
     { name: 'Ember Rune', moves: PUSH, does: 'Plants a rune that makes your attacks hit harder. It also does the most damage when you set it off.', stats: [['Attack', `+${ENCH.PLANT_EMBER} damage`], ['Set off', `${ENCH.FURY_DMG} damage`], ['Rune HP', `${ENCH.SIGIL_HP}`]] },
-    { name: 'Fuse Ember', moves: PULL, does: 'Adds this rune to your newest one instead of planting it. It attacks just like planting does, and you keep all your runes. It adds HP, but it still counts as one rune, and it has half its usual effect when you set it off.', stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
+    { name: 'Fuse Ember', moves: PULL, does: FUSE_DOES, stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
   ]),
   rune('blight', [
     { name: 'Thorn Rune', moves: PUSH, does: 'Plants a rune that makes your attacks poison your opponent and cut their healing. The poison is stronger when you set the rune off. If you Shatter three or more runes and one is Thorn, it knocks away the spell your opponent is preparing instead of poisoning them.', stats: [['Attack', `${ENCH.PLANT_THORN} poison`], ['Set off', `${ENCH.BLIGHT_DMG} damage, ${ENCH.BLIGHT_POISON} poison`], ['Healing cut', pct(1 - ENCH.BLIGHT_HEAL)], ['Rune HP', `${ENCH.SIGIL_HP}`]] },
-    { name: 'Fuse Thorn', moves: PULL, does: 'Adds this rune to your newest one instead of planting it. It attacks just like planting does, and you keep all your runes. It adds HP, but it still counts as one rune, and it has half its usual effect when you set it off.', stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
+    { name: 'Fuse Thorn', moves: PULL, does: FUSE_DOES, stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
   ]),
   rune('time', [
     { name: 'Heart Rune', moves: PUSH, does: 'Plants a rune that heals you each time your attack lands. When you set it off, it heals you for part of all the damage your runes do together.', stats: [['Attack', `Heals ${ENCH.PLANT_VEIN}`], ['Set off', `${ENCH.SIPHON_DMG} damage, heals ${pct(ENCH.SIPHON_PCT)} of the total`], ['Rune HP', `${ENCH.SIGIL_HP}`]] },
-    { name: 'Fuse Heart', moves: PULL, does: 'Adds this rune to your newest one instead of planting it. It attacks just like planting does, and you keep all your runes. It adds HP, but it still counts as one rune, and it has half its usual effect when you set it off.', stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
+    { name: 'Fuse Heart', moves: PULL, does: FUSE_DOES, stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
   ]),
   rune('veil', [
     { name: 'Echo Rune', moves: PUSH, does: "Plants a rune that makes your attack hit twice. When you set it off, it makes your other runes stronger and drains the power of your opponent's signs and Parry.", stats: [['Attack', `Second hit at ${pct(ENCH.PLANT_ECHO)}`], ['Set off', `${ENCH.VEIL_DMG} damage, all runes +${pct(ENCH.VEIL_AMP)}`], ['Drain', `${pips(ENCH.VEIL_DRAIN)} from every spell`], ['Rune HP', `${ENCH.SIGIL_HP}`]] },
-    { name: 'Fuse Echo', moves: PULL, does: 'Adds this rune to your newest one instead of planting it. It attacks just like planting does, and you keep all your runes. It adds HP, but it still counts as one rune, and it has half its usual effect when you set it off.', stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
+    { name: 'Fuse Echo', moves: PULL, does: FUSE_DOES, stats: [['Bonus HP', `+${ENCH.FUSE_HP}`], ['Set off', `${pct(ENCH.FUSE_SET_OFF)} effect`], ['Max fuses', `${ENCH.FUSE_MAX} per rune`]] },
   ]),
   rune('ward', [
     { name: 'Shield', moves: PUSH, does: `Shields you and your runes until it has taken ${ENCH.AEGIS_BREAK} damage. At 4 pips, it stops the whole hit that breaks it, however big. With less power, part of that hit gets through.`, stats: [['Lasts', s(ENCH.AEGIS_MS)], ['Breaks at', `${ENCH.AEGIS_BREAK} at full power`], ['Sends back', `Up to ${ENCH.AEGIS_MAX} if it doesn't break`]] },
@@ -333,7 +334,7 @@ const STATUSES: Group[] = [
       status('soaked', 'Soaked', 'The next Lightning hit you take does more damage.', [['More damage', pct(SOAK.bonus)]], ['Water fills the bottom of your window', 'Used up by that hit']),
       status('dust', 'Dusted', "The Summoner's next hit does more and heals them.", [], ['More and bigger sparkles around your edges mean more dust', 'Parry any of their attacks to clear it']),
       status('fog', 'Fogged', `Your attacks miss until they would have done ${STEAM_SOAK} damage in all.`, [], ['Steam covers the edges of your window']),
-      status('blight', 'Poisoned', 'Your healing is cut, and you usually take damage over time too.', [['Healing cut', pct(1 - ENCH.BLIGHT_HEAL)], ['Lasts', s(ENCH.BLIGHT_MS)]]),
+      status('blight', 'Poisoned', 'Your healing is cut, and you usually take damage over time too.', [['Healing cut', pct(1 - ENCH.BLIGHT_HEAL)], ['Lasts', `Up to ${s(ENCH.PLANT_THORN_MS)} from an attack, ${s(ENCH.BLIGHT_MS)} from Shatter or Chip`]]),
       ...(MAGIC_ON ? [status('noHeal', 'No healing', "You can't heal, and an Aegis stores nothing.", [], ['A Heal clears it but heals nothing'])] : []),
     ],
   },

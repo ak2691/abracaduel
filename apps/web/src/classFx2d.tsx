@@ -313,42 +313,7 @@ export function classArt(b: Bolt, view?: View): ReactElement | null {
           <circle cx="56" cy="43" r="2.6" fill="#c8bcff" filter={blur} /><circle cx="56" cy="43" r="1.9" fill="#f2eeff" />
         </>
       )
-  } else if (b.shape === 'bomb_pop' || el === 'fury')
-    // Hex Bomb: a riveted iron bomb with a red hex rune and a spitting fuse (the classic cartoon bomb).
-    art = (
-      <>
-        <Defs id={id} c="#5a1010" mid="#ff5f6d" />
-        <defs><radialGradient id={`${id}1`} cx="0.35" cy="0.3" r="0.75">{stops([[0, '#6a6478'], [0.5, '#2c2834'], [1, '#0c0a10']])}</radialGradient></defs>
-        {!view && <path d="M0 50 Q22 36 44 42 L44 58 Q22 64 0 50 Z" fill={trail} opacity="0.5" filter={warp} />}
-        <g className="upright">
-          <circle cx="62" cy="54" r="22" fill="#ff5f6d" opacity="0.35" filter={blur} />
-          <circle cx="62" cy="54" r="20" fill={u(1)} filter={grain} />
-          <rect x="56" y="30" width="12" height="7" rx="1.5" fill="#4a4456" />
-          <path d="M62 30 Q64 20 72 18" fill="none" stroke="#8a6a42" strokeWidth="1.6" strokeLinecap="round" />
-          <circle cx="73" cy="17" r="4.5" fill="#ffd06a" filter={blur} />
-          <path d="M73 11 L74 15.5 L79 17 L74 18.5 L73 23 L72 18.5 L67 17 L72 15.5 Z" fill="#fff6d0" />
-          <path d="M62 44 L70 49 L70 59 L62 64 L54 59 L54 49 Z" fill="none" stroke="#ff5f6d" strokeWidth="3" opacity="0.7" filter={blur} />
-          <path d="M62 44 L70 49 L70 59 L62 64 L54 59 L54 49 Z" fill="none" stroke="#ffb0b6" strokeWidth="0.9" />
-          <path d="M48 44 Q54 36 62 35" fill="none" stroke="#fff" strokeWidth="0.7" opacity="0.5" />
-        </g>
-      </>
-    )
-  else if (el === 'blight')
-    // Blight: a quivering glob of poison, bubbles rising in it, drips flung off behind.
-    art = (
-      <>
-        <Defs id={id} c="#2a6a1a" mid="#7be06b" />
-        <defs><radialGradient id={`${id}1`} cx="0.4" cy="0.38" r="0.65">{stops([[0, '#e6ffb0'], [0.35, '#9cf06a'], [0.75, '#3a9a2a'], [1, '#123a0a']])}</radialGradient></defs>
-        {!view && <path d="M0 50 Q26 34 54 38 L54 62 Q26 66 0 50 Z" fill={trail} opacity="0.55" filter={warp} />}
-        {!view && <g fill="#5ac04a" filter={fine}><circle cx="14" cy="60" r="1.8" /><circle cx="26" cy="64" r="2.4" /><circle cx="36" cy="38" r="1.6" /><circle cx="20" cy="42" r="1.1" /></g>}
-        <g className="wobble" style={{ transformOrigin: '66px 50px' }}>
-          <path d="M44 52 Q42 28 66 26 Q90 26 92 50 Q92 72 70 76 Q56 78 50 68 Q40 64 44 52 Z" fill={u(1)} filter={fine} />
-          <g fill="none" stroke="#e6ffc8" strokeWidth="0.6" opacity="0.8"><circle cx="70" cy="44" r="4" /><circle cx="60" cy="58" r="2.6" /><circle cx="80" cy="60" r="2" /></g>
-          <path d="M54 34 Q60 28 70 28" fill="none" stroke="#fff" strokeWidth="0.7" opacity="0.6" />
-        </g>
-      </>
-    )
-  else if (el === 'ward')
+  } else if (el === 'ward')
     // Expose: a scope's sight picture. (Only flies at teammates in team fights; on you or a lone foe it settles in place.)
     art = (
       <g className="upright">
@@ -357,35 +322,6 @@ export function classArt(b: Bolt, view?: View): ReactElement | null {
         <path d={SCOPE} fill="none" stroke="#f2f5fb" strokeWidth="2.4" strokeLinecap="round" />
         <circle cx="50" cy="50" r="3" fill="#ff4a3d" stroke="#0b0f16" strokeWidth="0.8" />
       </g>
-    )
-  else if (el === 'veil')
-    // Jinx: a shackle of moonlight, open and about to snap shut, its chain dragging behind.
-    art = (
-      <>
-        <Defs id={id} c="#4a2a8a" mid="#b58cff" />
-        <defs><linearGradient id={`${id}1`} x1="0" y1="0" x2="0.3" y2="1">{stops([[0, '#f0e6ff'], [0.4, '#b58cff'], [1, '#4a2a8a']])}</linearGradient></defs>
-        {!view && <path d="M0 50 Q20 42 38 45 L38 55 Q20 58 0 50 Z" fill={trail} opacity="0.5" filter={warp} />}
-        <g fill="none" stroke="#2c1a50" strokeWidth="4.4"><ellipse cx="11" cy="53" rx="7" ry="4" /><ellipse cx="33" cy="51" rx="7" ry="4" /><path d="M16 52.6 H28" strokeLinecap="round" /></g>
-        <g fill="none" stroke="#c8a8ff" strokeWidth="2.4"><ellipse cx="11" cy="53" rx="7" ry="4" /><ellipse cx="33" cy="51" rx="7" ry="4" /><path d="M16 52.6 H28" strokeLinecap="round" /></g>
-        <path d="M88 30 A27 27 0 1 0 88 70 L80 63 A17 17 0 1 1 80 37 Z" fill="#b58cff" opacity="0.5" filter={blur} />
-        <path d="M88 30 A27 27 0 1 0 88 70 L80 63 A17 17 0 1 1 80 37 Z" fill={u(1)} filter={grain} stroke="#2c1a50" strokeWidth="0.9" strokeLinejoin="round" />
-        <path d="M84 31 A23 23 0 0 0 48 41" fill="none" stroke="#fff" strokeWidth="1" opacity="0.75" strokeLinecap="round" />
-      </>
-    )
-  else if (el === 'verdict')
-    // Execute: a broad executioner's axe, edge glowing orange, spinning in.
-    art = (
-      <>
-        <Defs id={id} c="#8a2a0a" mid="#ff8a3d" />
-        <defs><linearGradient id={`${id}1`} x1="0" y1="0" x2="1" y2="1">{stops([[0, '#f2eef8'], [0.5, '#a8a2b8'], [1, '#4a4458']])}</linearGradient></defs>
-        {!view && <path d="M0 50 Q24 36 48 40 L48 60 Q24 64 0 50 Z" fill={trail} opacity="0.55" filter={warp} />}
-        <g className="spin" style={{ transformOrigin: '64px 50px' }}>
-          <path d="M50 8 H56 V94 H50 Z" fill="#6a4426" stroke="#2a180a" strokeWidth="0.8" /><path d="M50 74 H56 M50 79 H56 M50 84 H56" stroke="#d6b07a" strokeWidth="1.4" />
-          <path d="M56 18 L68 21 Q82 18 91 8 Q103 38 89 70 Q82 54 68 47 L56 46 Z" fill={u(1)} filter={grain} stroke="#2c2836" strokeWidth="0.8" strokeLinejoin="round" />
-          <path d="M91 8 Q103 38 89 70" fill="none" stroke="#ff8a3d" strokeWidth="4" opacity="0.8" filter={blur} /><path d="M91 8 Q103 38 89 70" fill="none" stroke="#ffe0bd" strokeWidth="1.4" />
-          <path d="M44 24 L50 27 V39 L44 42 Z" fill="#5a5468" />
-        </g>
-      </>
     )
   if (!art) return null
   return (
@@ -499,16 +435,6 @@ export function classImpact(b: Bolt, r: () => number, add: (cls: string, v: Vars
       const dist = (big ? 70 : 50) + r() * (big ? 130 : 90)
       add('p rshard', { color: runes[i % runes.length], '--dx': `${Math.cos(a) * dist}px`, '--dy': `${Math.sin(a) * dist}px`, '--s': `${(big ? 12 : 7) + r() * 8}px`, '--rot': `${r() * 360}deg`, '--d': d(big ? (i % runes.length) * 110 : 0), '--t': `${450 + r() * 350}ms` })
     }
-  } else if (b.shape === 'bomb_pop') {
-    // Hex Bomb going off: no bomb flies. The red rim surges inward for exactly the parry time, then it blows.
-    add('bomb-rush', { '--d': '0ms', '--t': d() })
-    add('bomb-blast', { '--d': d(), '--t': '460ms' })
-    add('bomb-blast core', { '--d': d(30), '--t': '380ms' })
-    for (let i = 0; i < 12; i++) {
-      const a = r() * Math.PI * 2
-      const dist = 80 + r() * 260
-      add('p ember', { '--dx': `${Math.cos(a) * dist}px`, '--dy': `${Math.sin(a) * dist}px`, '--s': `${8 + r() * 12}px`, '--d': d(r() * 40), '--t': `${500 + r() * 400}ms` })
-    }
   } else if (el === 'ward' && b.shape !== 'line') {
     // Expose: a scope drifts over them and steadies for exactly the flight time, then locks: the ring clamps in and the
     // dot goes hot on the weak spot. Thin lines only, so a drawing under it still shows.
@@ -556,10 +482,10 @@ const HEX = (x: number, y: number, r: number) => {
 }
 const AEGIS_HEXES = [HEX(16, 16, 15), HEX(40, 8, 8), HEX(8, 40, 8)]
 
-/** A warning that builds (Doom, Hex Bomb): no bar, no number. The rim's glow deepens and grows inward as `p` goes 0 to 1.
+/** A warning that builds (Doom): no bar, no number. The rim's glow deepens and grows inward as `p` goes 0 to 1.
  *  Painted once; only its opacity and scale change. */
-const Dread = ({ kind, p, late }: { kind: 'doom' | 'bomb'; p: number; late: boolean }) => (
-  <div className={`st-dread ${kind}${late ? ' late' : ''}`} style={{ '--p': Math.max(0, Math.min(1, p)).toFixed(3) } as Vars}>
+const Dread = ({ p, late }: { p: number; late: boolean }) => (
+  <div className={`st-dread doom${late ? ' late' : ''}`} style={{ '--p': Math.max(0, Math.min(1, p)).toFixed(3) } as Vars}>
     <b />
     <i />
   </div>
@@ -583,7 +509,7 @@ export const PoisonDrip = () => (
  *  covers the drawing). Each has its own place and shape, so colour is never the only difference:
  *  Blight drips from the top, Jinx chains the top and bottom, Siphon roots the bottom corners, Blood Rage flames up
  *  the sides, Aegis plates the corners, Expose sights in from the middle of each edge, dust sparkles around the edge
- *  in. Doom (smoke) and Hex Bomb (hot corners) close in from the rim as their time runs out. */
+ *  in. Doom (smoke) closes in from the rim as its time runs out. */
 export function ClassStatusFx({ side, view }: { side: Fid; view: CombatView }) {
   const hx = view.hex?.[side]
   const hexDoom = hx?.doom ?? 0
@@ -593,7 +519,7 @@ export function ClassStatusFx({ side, view }: { side: Fid; view: CombatView }) {
   const stored = view.aegisStored?.[side] ?? 0
   return (
     <div className="status-fx class-fx">
-      {doom > 0 && <Dread kind="doom" p={1 - doom / DOOM_MS} late={doom < 900} />}
+      {doom > 0 && <Dread p={1 - doom / DOOM_MS} late={doom < 900} />}
       {(hx?.blight ?? 0) > 0 && <PoisonDrip />}
       {(view.exposed[side] ?? 0) > 0 && (
         // Under the scope: its hairs reach in from the middle of each edge and its ring cuts the corners, so the whole
@@ -697,7 +623,7 @@ const RuneCast = memo(function RuneCast({ id, fuse, mine }: { id: EnchanterId; f
   )
 })
 
-/** Memoized: the fight redraws 40 times a second, a heal's sparks only need laying out once. `leech` is fixed when it
+/** Memoized: the fight redraws about 12 times a second, a heal's sparks only need laying out once. `leech` is fixed when it
  *  starts, so a Siphon running out mid-effect doesn't change it. */
 const Heal = memo(function Heal({ id, amount, leech, mine }: { id: number; amount: number; leech: boolean; mine: boolean }) {
   const [steal] = useState(leech)

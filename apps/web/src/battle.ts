@@ -187,7 +187,6 @@ type EnemyCast = ReturnType<typeof dummySpell> & {
 // ---- Training dummy: infinite health. Attacks on: it throws random spells at you (you can't be hurt
 // either), so you can practice parries and counters without a real fight. ------------------------
 export const DUMMY_EVERY_MS = 2600 // default time between its casts
-/** A dummy's next spell from its pool. While Shrouded it attacks (no second Shroud), if it has anything else. */
 /** Training dummy parry: a spell about to hit a dummy is parried back (always on time) at this % chance.
  *  Rolled once per spell, so a back-and-forth chain goes on while each roll succeeds. */
 export function dummyParry(combat: Combat, ids: Fid[], pct: number, seen: Set<number>, now: number) {
@@ -198,6 +197,7 @@ export function dummyParry(combat: Combat, ids: Fid[], pct: number, seen: Set<nu
     if (Math.random() * 100 < pct) combat.parry(b.to, now)
   }
 }
+/** A dummy's next spell from its pool. While Shrouded it attacks (no second Shroud), if it has anything else. */
 export function dummyPick(pool: string[], shrouded: boolean): [string, string] {
   const attacks = shrouded ? pool.filter((k) => !k.endsWith(':veil')) : pool
   const from = attacks.length ? attacks : pool

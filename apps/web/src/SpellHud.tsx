@@ -271,20 +271,6 @@ export const TargetRim = memo(function TargetRim({ colors }: { colors: string })
   )
 })
 
-/** The other side's familiars, on their half where your chips sit on yours (only familiars: no pools). */
-export const FoeFamiliars = memo(function FoeFamiliars({ out, guarding }: { out: FamiliarView[] | undefined; guarding: boolean }) {
-  const bar = useRef<HTMLDivElement>(null)
-  useGuard(bar, guarding && !!out?.length, out?.map((f) => f.id).join() ?? '')
-  if (!out?.length) return null
-  return (
-    <div className="power-dock foe-fams">
-      <div className="power-bar" ref={bar} aria-label="Their familiars">
-        {out.map((f, k) => <FamChip key={`${f.id}${k}`} f={f} />)}
-      </div>
-    </div>
-  )
-})
-
 /** 2.5D: a player's familiars, standing beside their window (on top of the frame where there's no room beside it).
  *  `away`: they're over at a teammate's window, covering them (CoverPack), so their own place stands empty. */
 export const StandingPack = memo(function StandingPack({ out, guarding, leaving, mine, away }: { away?: boolean; out: FamiliarView[] | undefined; guarding: boolean; leaving?: string | null; mine?: boolean }) {
@@ -349,7 +335,7 @@ export function LobbyScreen(props: {
     case 'menu':
       return (
         <>
-          <PlayMenu arena={arena} joinCode={joinCode} setJoinCode={setJoinCode} onSignIn={onSignIn} queue={lobby.queue} onFind={onFind} party={lobby.party} onHome={onHome} />
+          <PlayMenu arena={arena} joinCode={joinCode} setJoinCode={setJoinCode} onSignIn={onSignIn} queue={lobby.queue} onFind={onFind} party={lobby.party} onHome={goHome} />
           {lobby.note && <span className="p2-toast">{lobby.note}</span>}
         </>
       )

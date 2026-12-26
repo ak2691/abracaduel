@@ -36,18 +36,35 @@ const DEFAULT_PAIRS: [number, number][] = [
   [4, 5], [4, 9], [4, 13], [4, 17],
 ]
 
-function parseRecognizer(model: ModelJson, defaultNoneMin: number, inferDims = false): Recognizer {
-  const layers = model.layers.map((l) => ({ ...l, w: Float32Array.from(l.w), b: Float32Array.from(l.b) }))
-  const dims = model.dims ?? (inferDims && layers[0]?.inputs === 56 ? 2 : 3)
-  return { layers, labels: model.labels, pairs: model.pairs ?? DEFAULT_PAIRS, dims, noneMin: model.noneMin ?? defaultNoneMin }
+/** A model file's layers as typed arrays. Throws if they don't fit together or don't take `inputs` numbers: a
+ *  mismatched model would otherwise run and quietly read everything wrong. */
+export function parseLayers(name: string, raw: ModelJson['layers'], labels: string[], inputs: number): Dense[] {
+  const layers = raw.map((l) => ({ ...l, w: Float32Array.from(l.w), b: Float32Array.from(l.b) }))
+  let size = inputs
+  layers.forEach((l, i) => {
+    if (l.inputs !== size) throw new Error(`${name} model: layer ${i} takes ${l.inputs} inputs but gets ${size}`)
+    if (l.w.length !== l.inputs * l.outputs || l.b.length !== l.outputs) throw new Error(`${name} model: layer ${i} has the wrong number of weights`)
+    if (!l.w.every(Number.isFinite) || !l.b.every(Number.isFinite)) throw new Error(`${name} model: layer ${i} has weights that aren't numbers`)
+    size = l.outputs
+  })
+  if (!layers.length || size !== labels.length) throw new Error(`${name} model: ${size} outputs for ${labels.length} labels`)
+  return layers
+}
+
+function parseRecognizer(name: string, model: ModelJson, defaultNoneMin: number): Recognizer {
+  const pairs = model.pairs ?? DEFAULT_PAIRS
+  // The inputs are 21 points of 2 or 3 numbers, then the pairs: a file without `dims` is read from their count.
+  const dims = model.dims ?? ((model.layers[0]?.inputs ?? 0) - pairs.length) / 21
+  if (dims !== 2 && dims !== 3) throw new Error(`${name} model: ${model.layers[0]?.inputs} inputs fit neither 2 nor 3 numbers a point`)
+  return { layers: parseLayers(name, model.layers, model.labels, 21 * dims + pairs.length), labels: model.labels, pairs, dims, noneMin: model.noneMin ?? defaultNoneMin }
 }
 
 // The model is a tiny 77 → 256 → 64 → 25 network (24 letters + "none"), so we run it in plain TypeScript.
-export const loadRecognizer = cachedModelLoader<ModelJson, Recognizer>(LETTER_MODEL_URL, (m) => parseRecognizer(m, 0.5))
+export const loadRecognizer = cachedModelLoader<ModelJson, Recognizer>(LETTER_MODEL_URL, (m) => parseRecognizer('letters', m, 0.5))
 /** Lazy-loaded Summoner hand-sign network (ml/train_signs.py --cls summoner). */
-export const loadSummonRecognizer = cachedModelLoader<ModelJson, Recognizer>('/models/summon_signs.json', (m) => parseRecognizer(m, 0.65, true))
+export const loadSummonRecognizer = cachedModelLoader<ModelJson, Recognizer>('/models/summon_signs.json', (m) => parseRecognizer('summon_signs', m, 0.65))
 /** Lazy-loaded Enchanter hand-sign network (ml/train_signs.py --cls enchanter). */
-export const loadEnchanterRecognizer = cachedModelLoader<ModelJson, Recognizer>('/models/enchanter_signs.json', (m) => parseRecognizer(m, 0.8, true))
+export const loadEnchanterRecognizer = cachedModelLoader<ModelJson, Recognizer>('/models/enchanter_signs.json', (m) => parseRecognizer('enchanter_signs', m, 0.8))
 
 export function runLayer(layer: Dense, input: Float32Array): Float32Array {
   const inputs = layer.inputs

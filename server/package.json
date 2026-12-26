@@ -5,7 +5,8 @@
   "scripts": {
     "start": "tsx index.ts",
     "dev": "tsx watch index.ts --trust-drawings",
-    "loadtest": "tsx loadtest.ts"
+    "loadtest": "tsx loadtest.ts",
+    "test": "tsx test/run.ts"
   },
   "dependencies": {
     "arctic": "^3.7.0",

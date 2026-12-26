@@ -2,13 +2,14 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { HandLandmarker, type NormalizedLandmark } from '@mediapipe/tasks-vision'
 import { allowCamera, browserProblem, camAllowed, openCamera, type CameraInfo } from './camera'
-import { classify, loadEnchanterRecognizer, loadRecognizer, loadSummonRecognizer, trueShape, type Hand } from './recognition'
+import { classify, trueShape, type Hand } from './recognition'
+import { castModels, loadCastModels } from './castModels'
 import { directionLetter, passesGate } from './rules'
-import { getTracker } from './trackers'
+import { dropTracker, getTracker } from './trackers'
 import { BadFrameGuard, LandmarkSmoother } from './smoothing'
 import { Spellbook } from './Spellbook'
 import { SettingsSections } from './SettingRows'
-import { loadEnchanterShapeModel, loadShapeModel, loadSummonShapeModel, readStroke, shapeFeatures, type Pt } from './shapes'
+import { readStroke, shapeFeatures, type Pt } from './shapes'
 import { BEATS, COMBO, COMBOS_ON, COUNTER, COUNTERS_ON, ELEMENTS, elementOn, chargeInfo, QUICK, isValidSpell, shapesFor, signsFor, COMBO_SHAPE, COMBO_MIX, elementOfSign, isMixCounter } from './spells'
 import { BotsPage } from './BotsPage'
 import { BotArena, LEVELS, LEVEL_NAME, botId, botName, type Bot } from './bots'
@@ -20,25 +21,23 @@ const CONNECTING: LobbyInfo = {
 import { Results } from './Results'
 import { markBeaten } from './account'
 import { DummyArena, shapePoints, type Arena, type Snapshot } from './battle'
-import { HAND_ICONS, HAND_WORDS } from './statusIcons'
 import { canActState, useShake } from './effects'
 import { LOB_PULL_MS, lobDmg, LOB_MIN_MS, lobK, INTERRUPT_LOCK_MS, PARRY_WINDOW_MS, canLob, canSnap, type Fid } from './combat'
 import { TeamArena, type TeamSnapshot } from './team'
 import { ENCHANTER_CHARGES, ENCHANTER_SHAPE, PACK, SUMMON_CHARGES, SUMMON_SHAPE, isEnchanterCharge, isFamiliar, runeCast, type ClassId } from './classes'
 import { pencil, play, useFightSfx } from './sfx'
-import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, GAP_MS, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, loadOnlineClass, saveOnlineClass, BOT_POOL_KEYS, loadDummyTwo, saveDummyTwo, loadDummyAlly, saveDummyAlly, loadDummyPace, saveDummyPace, loadDummyClass, saveDummyClass, loadDummyAids, saveDummyAids, loadFoeClasses, saveFoeClasses, type DummyAids, type DummyClasses, type DummyPace as Pace } from './settings'
+import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, GAP_MS, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, loadOnlineClass, saveOnlineClass, BOT_POOL_KEYS, loadDummyTwo, saveDummyTwo, loadDummyAlly, saveDummyAlly, loadDummyPace, saveDummyPace, loadDummyClass, saveDummyClass, loadDummyAids, saveDummyAids, loadFoeClasses, saveFoeClasses, loadChatMuted, saveChatMuted, type DummyAids, type DummyClasses, type DummyPace as Pace } from './settings'
 import { PERF_FULL, PERF_ON, addPerf, perf, resetPerf } from './perfStats'
-import { drawArena2D } from './arena2d'
 import { BoltLayer, Impacts, ParryRings, PreBake, StatusFx, setLocalBoltClock } from './effects2d'
 import './fx2d.css'
 import './castFx.css'
-import { FIZZLE_FADE_MS, PARRY_GLOW_MS, PULL_IN_MS, READY_WAIT_MS, drawKi, drawParryGlow, drawPullIn, drawReadyRing, setHandSpot } from './castFx'
+import { FIZZLE_FADE_MS, PARRY_GLOW_MS, PULL_IN_MS, READY_WAIT_MS, drawCantAct, drawComboPips, drawKi, drawParryGlow, drawParryText, drawPullIn, drawReadyRing, drawStroke, setHandSpot } from './castFx'
 import { FINISH_MS, Finish, finishOf, type FinishInfo } from './Finish'
 import { QUICK_CHAT, type HandCmd } from './protocol'
-import { flick, growth, handOpen, isDropDown, isLiftUp, isFist, isOpen, isPull, isPush, isUpPush, palmSample, splitHands, type PalmSample, type Wrist } from './handInput'
+import { flick, growth, handOpen, isDropDown, isLiftUp, isFist, isOpen, isPull, isPush, isUpPush, palmSample, resetHandedness, splitHands, type PalmSample, type Wrist } from './handInput'
 import { BOOK, GEAR, Icon } from './HomeCorner'
 import { DummyMenu } from './DummyMenu'
-import { ArmorBar, CoverPack, FoeFamiliars, ForfeitButton, LobbyScreen, OnlineNotice, PowerChips, QuickChat, SigilChain, SlowFill, StandingPack, SuperAura, TargetRim } from './SpellHud'
+import { ArmorBar, CoverPack, ForfeitButton, LobbyScreen, OnlineNotice, PowerChips, QuickChat, SigilChain, SlowFill, StandingPack, SuperAura, TargetRim } from './SpellHud'
 
 const RESET = 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5'
 import { OnlineArena, setOnlineFlag, type LobbyInfo } from './online'
@@ -70,11 +69,7 @@ interface StrokeRecord {
 }
 const strokeLog: StrokeRecord[] = []
 const NO_BOLTS: Snapshot['bolts'] = [] // stable empty list: no shakes once a fight stops
-const HAND_ICON_PATHS: Partial<Record<keyof typeof HAND_ICONS, Path2D>> = {}
-function handIconPath(k: keyof typeof HAND_ICONS): Path2D {
-  return (HAND_ICON_PATHS[k] ??= new Path2D(HAND_ICONS[k]))
-}
-
+const NO_SIGN = { letter: '', confidence: 0 } // while a class's models are still coming
 function downloadStrokes() {
   const blob = new Blob([JSON.stringify(strokeLog)], { type: 'application/json' })
   const a = document.createElement('a')
@@ -92,7 +87,8 @@ const TWO_LOST_MS = 3000
 const FLICK_GAP_MS = 700 // after a flick picks who leaves, the hand coming back doesn't pick again
 const PUSH_WINDOW_MS = 300
 const REAL_HIT = 8 // damage at once that shakes a window (a burn's ticks don't)
-const UI_TICK_MS = 25 // how often the fight is advanced and redrawn
+const UI_TICK_MS = 25 // how often the fight is advanced
+const REDRAW_MS = 80 // ...and how often the page is redrawn with it
 const PENCIL_FAST = 0.2 // drawing sound: this much fingertip travel per frame (palm units) is full volume
 // Parry (prototype, plans/parry.md): both hands push at once. The drawing hand must reach the same growth,
 // at most PARRY_SYNC_MS before or after the signing hand. Shape is never read, only size on screen.
@@ -104,6 +100,8 @@ const MIN_STROKE_PALMS = 0.8 // shorter strokes fizzle (too short to be a shape)
 const NOISE_STROKE_PALMS = 0.5 // shorter still = just settling the hand, ignored (no fizzle)
 const PARRY_FLASH_MS = 800 // "Parried" / "Double parry" / "Destroyed" stays on your hand this long
 const DROPOUT_MS = 150
+const BAD_FRAMES = 30 // this many frames in a row that can't be read: tracking is broken, not just a bad moment
+const LOBBY_CAM_MS = 500 // rejoining a fight passes through its room first: the camera isn't turned off that fast
 const REHOLD_MS = 100 // ...or keep holding it this long after the throw (charges again without letting go). Was 400; a whiffed interrupt now carries the spam cost
 const PREDICT_MS = 400 // how long a just-signed charge shows before the fight must confirm it
 
@@ -131,7 +129,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   // The camera never opens by itself (Nov 24): you turn it on from a card that says why, or by starting play
   // (Start battle, Ready). Once allowed it stays allowed for this browser session. A Duel's lobby never uses it.
   const [camOn, setCamOn] = useState(() => mode !== 'online' && camAllowed())
-  // Dec 5: the camera is released while it isn't on screen (the results and Bots pages), so its light never stays on unseen.
+  // Dec 5: the camera is released while it isn't on screen (results, Bots, Play, a room), so its light never stays on unseen.
   const [camPaused, setCamPaused] = useState(mode === 'practice')
   const [camTry, setCamTry] = useState(0) // goes up on Try again
   const [camErr, setCamErr] = useState('') // the browser's name for what went wrong
@@ -149,16 +147,17 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   // Two hands: which hand draws (the other one signs). Defaults to the hand you didn't pick to sign with.
   const [drawHand, setDrawHand] = useState<Hand>(() => loadDrawHand())
   const drawHandRef = useRef(drawHand)
-  const swapDrawHand = () => {
-    const next: Hand = drawHandRef.current === 'right' ? 'left' : 'right'
+  const pickDrawHand = useCallback((next: Hand) => {
+    if (next === drawHandRef.current) return
     drawHandRef.current = next
     setDrawHand(next)
+    resetHandedness()
     try {
       localStorage.setItem(DRAW_HAND_KEY, next)
     } catch {
       /* not saved: fine */
     }
-  }
+  }, [])
   const [strokeCount, setStrokeCount] = useState(0)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -168,9 +167,10 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-  // The fight: practice (AI enemy) or online (server). Polled on its own timer, separate from the camera loop.
+  // The fight: practice (a bot) or online (server). Advanced on its own timer, separate from the camera loop.
   // Dec 16: in the tutorial familiars never fade or die, so new players have time to try every order.
-  const dummy = useRef(new DummyArena())
+  const dummy = useRef<DummyArena>(null!)
+  dummy.current ??= new DummyArena() // made once, not on every redraw
   if (mode === 'tutorial' && !dummy.current.lesson) dummy.current.setLesson(true)
   const [dummyAttacks, setDummyAttacksState] = useState(false)
   // The tutorial has its own plain dummy: defaults only, never the training dummy's saved settings.
@@ -236,7 +236,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     team.setAttacking(on)
     setDummyAttacksState(on)
   }
-  const practice = useRef(new BotArena())
+  const practice = useRef<BotArena>(null!)
+  practice.current ??= new BotArena()
   const online = useRef<OnlineArena | null>(null)
   const [aimZone, setAimZone] = useState<Zone>('left')
   const arena = useRef<Arena>(mode === 'practice' ? practice.current : twoFoes ? team : dummy.current)
@@ -261,8 +262,10 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     setTwoFoes(true, false)
   }
   const setCls = (c: ClassId) => {
+    // Online saves its own (OnlineArena.setClass), and the tutorial's classes are only the lesson's.
     if (mode === 'practice') saveOnlineClass(c)
-    else saveDummyClass(c)
+    else if (mode === 'dummy') saveDummyClass(c)
+    castModels(c) // the camera loop needs them next: start getting them now
     clsRef.current = c
     dummy.current.cls = team.cls = c
     setClsState(c)
@@ -279,7 +282,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     setDummyPools((all) => all.map((x, i) => (i === bot ? pool : x)))
     arena.current.reset?.()
   }
-  // The Training dummy menu (Nov 26): the page re-renders every frame (the fight clock), so the menu is memoized
+  // The Training dummy menu (Nov 26): the page keeps re-rendering (the fight clock), so the menu is memoized
   // and gets stable callbacks that call the latest setters; otherwise scrolling it lagged.
   const menuLatest = useRef({ setTwoFoes, setAlly, setCls, setFoeCls, setPool: setDummyPool, setPace, setAids })
   menuLatest.current = { setTwoFoes, setAlly, setCls, setFoeCls, setPool: setDummyPool, setPace, setAids }
@@ -298,17 +301,13 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   )
   // Quick chat (Nov 27): preset lines from the menu; each shows for CHAT_SHOW_MS by the sender's name.
   // Muting hides other people's lines (yours still show to you).
-  const [chatMuted, setChatMuted] = useState(() => localStorage.getItem(CHAT_MUTE_KEY) === '1')
+  const [chatMuted, setChatMuted] = useState(loadChatMuted)
   const chatApi = useMemo(
     () => ({
       say: (line: number) => (online.current?.say(line), setMenu(null)),
       setMuted: (on: boolean) => {
         setChatMuted(on)
-        try {
-          localStorage.setItem(CHAT_MUTE_KEY, on ? '1' : '0')
-        } catch {
-          /* fine */
-        }
+        saveChatMuted(on)
       },
       onBack: () => setMenu('main'),
     }),
@@ -385,15 +384,15 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const youRef = useRef<HTMLDivElement>(null)
   const oppRef = useRef<HTMLDivElement>(null)
   const sideRefs = useRef({ player: youRef, enemy: oppRef }).current
-  useShake(fight.running && !fight.over ? fight.bolts : NO_BOLTS, sideRefs, !net)
-  setLocalBoltClock(!net)
+  useShake(fight.running && !fight.over ? fight.bolts : NO_BOLTS, sideRefs, true)
+  setLocalBoltClock(true) // online too: OnlineArena puts every spell's throw on this page's clock
   useFightSfx(fight, 'player', mode === 'practice' || net)
   const [lobby, setLobby] = useState<LobbyInfo | null>(null)
   const [clock, setClock] = useState(0)
   const [finish, setFinish] = useState<FinishInfo | null>(null) // the finishing blow, while it plays
   const charge = shownCharge(clock, fight.charge.player)
   const [joinCode, setJoinCode] = useState('')
-  // The fight is advanced and redrawn every UI_TICK_MS (same as the online server's tick).
+  // The fight is advanced every UI_TICK_MS (same as the online server's tick) and redrawn every REDRAW_MS.
   useEffect(() => {
     // The enemy's drawing is heard too (quieter, on their side): while its points keep growing.
     let enemyPts = 0
@@ -407,14 +406,13 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       if (PERF_ON) renderStart.current = t
       const snap = arena.current.update(t)
       fightRef.current = snap
-      // A menu covers the arena (Nov 26): redraw only MENU_REDRAW_MS apart. During a fight, throttle React HUD
-      // redraws to ~80 ms (~12.5 Hz) while keeping arena updates at 25 ms, and flush immediately on end.
-      const redrawMs = menuRef.current ? MENU_REDRAW_MS : 80
+      // Redrawn less often while a menu covers the arena (Nov 26), and at once when the fight ends.
+      const redrawMs = menuRef.current ? MENU_REDRAW_MS : REDRAW_MS
       const redraw = (snap.over && !wasOver) || t - drawnAt >= redrawMs
       if (redraw) drawnAt = t
       if (redraw) setFight(snap)
       // Practice: the result screen turns on in the same render that ends the fight (a render later, the
-      // tower would flash in between).
+      // Bots page would flash in between).
       if (snap.over && !wasOver && mode === 'practice') setReview(true)
       // The last spell plays out in full before the results come up (none for a forfeit).
       if (snap.over && !wasOver) {
@@ -463,7 +461,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       pencil('enemy', 0)
       online.current?.close()
     }
-  }, [])
+  }, [mode])
   const leaveOnline = () => {
     online.current?.leave() // free the seat now (otherwise the server holds it 15 s)
     online.current?.close()
@@ -483,7 +481,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   // This fight's numbers for the results screen: your spells (not reflections), and parries (your reflections).
   const matchStats = useRef({ seen: new Set<number>(), cast: 0, parries: 0, wasOver: false })
   const lastOver = useRef<string | null>(null)
-  const practiceOverAt = useRef(0)
   const lastPhase = useRef<string | null>(null)
   if (lobby?.phase !== lastPhase.current) {
     if (lobby?.phase === 'over') overAt.current = clock
@@ -567,20 +564,51 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     let stopped = false
     let stopOverlay = () => {}
     let stream: MediaStream | null = null
+    const stop = () => {
+      stopped = true
+      stopOverlay()
+      stream?.getTracks().forEach((t) => t.stop())
+      document.removeEventListener('visibilitychange', onVisible)
+      pencil('me', 0)
+      handsSeen.current = fistsSeen.current = false
+    }
+    /** The camera or the tracking gave out: everything off, and the card with Try again. */
+    const fail = (err: Error) => {
+      if (stopped) return
+      stop()
+      setCamErr(err.name)
+      setStatus(`Couldn't start: ${err.message}`)
+    }
+    // Phones pause the video, or take the camera away, while the page is hidden.
+    const onVisible = () => {
+      if (document.hidden) return pencil('me', 0)
+      const video = videoRef.current
+      const track = stream?.getVideoTracks()[0]
+      if (track?.readyState === 'ended') {
+        setStatus('Starting camera…')
+        setCamTry((n) => n + 1)
+      } else if (track && video?.paused) video.play().catch(() => {})
+    }
 
     async function start() {
       if (!camOn || camPaused) return
       try {
-        const [rec, tracker2, shapeModel, summonRec, summonShapeModel, enchRec, enchShapeModel] = await Promise.all([loadRecognizer(), getTracker(2), loadShapeModel(), loadSummonRecognizer(), loadSummonShapeModel(), loadEnchanterRecognizer(), loadEnchanterShapeModel()])
+        const [tracker] = await Promise.all([getTracker(2), loadCastModels(clsRef.current)])
         if (stopped) return
         // Front camera, 60 fps where it offers it (see camera.ts).
         const cam = await openCamera()
         stream = cam.stream
-        setCamInfo(cam.info())
         if (stopped) return stream.getTracks().forEach((t) => t.stop())
+        setCamInfo(cam.info())
+        stream.getVideoTracks()[0].addEventListener('ended', () => {
+          if (!document.hidden) fail(new Error('the camera stopped')) // hidden: onVisible opens it again
+        })
+        document.addEventListener('visibilitychange', onVisible)
         const video = videoRef.current!
         video.srcObject = stream
         await video.play()
+        if (stopped) return
+        resetHandedness()
         const canvas = canvasRef.current!
         const ctx = canvas.getContext('2d')!
         // Dec 7: the overlay is drawn at the size it shows on screen, not the camera's full resolution (it was
@@ -610,7 +638,10 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         const overlayRo = new ResizeObserver(() => (overlayDirty = true))
         overlayRo.observe(canvas)
         overlayRo.observe(video)
-        stopOverlay = () => overlayRo.disconnect()
+        stopOverlay = () => {
+          overlayRo.disconnect()
+          ctx.clearRect(0, 0, canvas.width / (overlayK || 1), canvas.height / (overlayK || 1)) // no hand left over the picture
+        }
         /** A hand skeleton as one path (MediaPipe's helper stroked each bone separately). */
         const drawHand = (h: NormalizedLandmark[], color: string, width: number, W: number, H: number) => {
           ctx.beginPath()
@@ -699,11 +730,12 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             return
           }
           const el = fightRef.current.charge.player
-          const activeShapeModel = clsRef.current === 'summoner' ? summonShapeModel : clsRef.current === 'enchanter' ? enchShapeModel : shapeModel
-          const { shape, m } = readStroke(activeShapeModel, pts, el)
+          const models = castModels(clsRef.current)
+          if (!models) return arena.current.cleared() // a class picked this moment
+          const { shape, m } = readStroke(models.shapes, pts, el)
           if (DEBUG) {
             const ft = shapeFeatures(pts)
-            const o = ft.length - 8 // summary inputs: turns, …, corners (see shapes.ts)
+            const o = ft.length - 6 // summary inputs: turns, width, height, corners, ups, downs (see shapes.ts)
             strokeLog.push({
               t: new Date().toISOString(),
               charge: el,
@@ -711,8 +743,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
               read: m.name,
               score: Math.round(m.score * 1000) / 1000,
               rejected: m.top.slice(0, 3).map((t) => `${t.name} ${Math.round(t.prob * 100)}%`).join(', '),
-              corners: Math.round(ft[o + 5] * 10),
-              turns: Math.round(ft[o] * 400) / 100,
+              corners: Math.round(ft[o + 3] * 10),
+              turns: Math.round(ft[o] * 600) / 100,
             })
             if (strokeLog.length > 300) strokeLog.shift()
             setStrokeCount(strokeLog.length)
@@ -724,8 +756,10 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           fade = fits ? { pts, color: chargeInfo(el).color, t: now, el } : { pts, color: '#888', t: now }
         }
 
-        // Tracking runs in a worker, so a frame can arrive while the last one is still being read: skip it.
+        // Tracking runs right here, on the main thread, but behind a promise: a frame that comes before the last one is
+        // done is skipped.
         let busy = false
+        let badFrames = 0 // in a row
         let trackMs = 0
         // When no hands are in view, MediaPipe runs its full-frame palm detector on every frame.
         // After a short stretch of empty frames, back off to ~10 Hz until a hand reappears.
@@ -744,6 +778,12 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             await step()
             if (PERF_ON) addPerf('hands', performance.now() - s0 - trackMs) // main-thread work only
             trackMs = 0
+          } catch (err) {
+            if (!badFrames++) console.error('hand tracking', err)
+            if (badFrames >= BAD_FRAMES && !stopped) {
+              dropTracker(tracker) // Try again makes a new one
+              fail(err as Error)
+            }
           } finally {
             busy = false
           }
@@ -759,7 +799,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           // The signing hand is whichever one doesn't draw (the letter model reads it as that hand).
           const signHand: Hand = drawHandRef.current === 'right' ? 'left' : 'right'
           const t0 = performance.now()
-          const all = await tracker2.detectAll(video, now)
+          const all = await tracker.detectAll(video, now)
           trackMs = performance.now() - t0
           if (PERF_ON) addPerf('track', trackMs)
           idleFrames = all.image.length === 0 ? idleFrames + 1 : 0
@@ -842,7 +882,10 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           // Earthquake knocked your charge off: your charge, drawing and ready spell are gone.
           const knocked = fightRef.current.knocked.player
           if (knocked > knockedSeen) {
-            if (stroke.length) clearStroke()
+            if (stroke.length) {
+              clearStroke()
+              arena.current.cleared()
+            }
           }
           knockedSeen = knocked
 
@@ -850,7 +893,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           // being signed, never drawing, even if the geometry check alone would call it pointing.
           const isSum = clsRef.current === 'summoner'
           const isEnch = clsRef.current === 'enchanter'
-          const pred = letterLm ? classify(isSum ? summonRec : isEnch ? enchRec : rec, letterLm, signHand) : null
+          const signs = letterLm && castModels(clsRef.current)?.signs
+          const pred = !letterLm ? null : signs ? classify(signs, letterLm, signHand) : NO_SIGN
           const summon = pred && isSum
             ? { letter: SUMMON_CHARGES[pred.letter]?.letter ?? '', confidence: SUMMON_CHARGES[pred.letter] ? pred.confidence : 0 }
             : pred && isEnch
@@ -910,6 +954,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             const staggered = (view.staggered?.player ?? 0) > 0
             const locked = (view.locked?.player ?? 0) > 0 // interrupted or whiffed
             const dim = view.fizzled.player > 0 || staggered || locked || view.silenced.player > 0
+            const midPalm = { x: ((lm[0].x + lm[9].x) / 2) * W, y: ((lm[0].y + lm[9].y) / 2) * H }
             if (dim) ctx.globalAlpha = 0.3
             drawHand(lm, dim ? '#888' : myCharge ? chargeInfo(myCharge).color : '#e2b714', 3, W, H)
             ctx.globalAlpha = 1
@@ -923,119 +968,19 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             // so if the hand leaves the frame it's still counting when it comes back.
             const cs = view.over ? null : canActState(view, 'player', lockWhiff) // nothing on your hand once the match is over
             if (cs) {
-              const cx = ((lm[0].x + lm[9].x) / 2) * W
-              const cy = ((lm[0].y + lm[9].y) / 2) * H
-              const r = 0.065 * W
-              ctx.save()
-              ctx.translate(cx, cy)
-              ctx.scale(-1, 1) // the canvas is mirrored on screen
-              ctx.fillStyle = 'rgba(20, 16, 40, 0.72)'
-              ctx.beginPath()
-              ctx.arc(0, 0, r, 0, 2 * Math.PI)
-              ctx.fill()
-              ctx.lineWidth = Math.max(4, 0.012 * W)
-              ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)'
-              ctx.stroke()
-              const f = Math.min(1, cs.ms / (handLock?.peak || cs.ms))
-              ctx.strokeStyle = cs.k === 'recover' ? '#6be38a' : '#ff6b6b'
-              ctx.lineCap = 'round'
-              ctx.beginPath()
-              ctx.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + f * 2 * Math.PI)
-              ctx.stroke()
-              const k = (r * 1.15) / 24
-              ctx.scale(k, k)
-              ctx.translate(-12, -12)
-              ctx.lineWidth = 2.4
-              ctx.lineJoin = 'round'
-              ctx.strokeStyle = '#fff'
-              ctx.stroke(handIconPath(cs.k))
-              ctx.restore()
-              // The cause, in the theme's title font, under the ring.
-              const word = cs.k === 'staggered' && parryTimerRef.current && parryMiss.current ? parryMiss.current : HAND_WORDS[cs.k]
-              if (word) {
-                ctx.save()
-                ctx.translate(cx, cy + r + 0.03 * W)
-                ctx.scale(-1, 1)
-                ctx.font = `${Math.round(0.032 * W)}px ${titleFont}`
-                ctx.textAlign = 'center'
-                ctx.textBaseline = 'middle'
-                ctx.lineWidth = Math.max(3, 0.007 * W)
-                ctx.lineJoin = 'round'
-                ctx.strokeStyle = '#000'
-                ctx.strokeText(word, 0, 0)
-                ctx.fillStyle = '#fff'
-                ctx.fillText(word, 0, 0)
-                ctx.restore()
-              }
+              // Missed a parry with the timer on: too early or too late.
+              const why = cs.k === 'staggered' && parryTimerRef.current ? parryMiss.current : null
+              drawCantAct(ctx, midPalm, cs, handLock?.peak || cs.ms, why, titleFont, W)
             }
             // Dec 21: building a combo: "Combo" (then the combo's name) and two letter pips above the casting hand.
             if (!dim && !view.over && myCharge && (myCharge === COMBO || myCharge in COMBO_MIX || isMixCounter(myCharge))) {
-              const mix = view.mix.player
-              const word = myCharge === COMBO ? 'Combo' : chargeInfo(myCharge).name
-              const fs = Math.round(Math.max(15, 0.03 * W))
-              const pr = fs * 0.62
-              ctx.save()
-              ctx.font = `${fs}px ${titleFont}`
-              const tw = ctx.measureText(word).width
-              const gap = fs * 0.35
-              const total = tw + gap + pr * 4 + gap * 0.6
-              const top = Math.min(...lm.map((p) => p.y)) * H - fs * 1.1
-              ctx.translate(((lm[0].x + lm[9].x) / 2) * W, Math.max(fs, top))
-              ctx.scale(-1, 1) // the canvas is mirrored on screen
-              ctx.textAlign = 'left'
-              ctx.textBaseline = 'middle'
-              ctx.lineJoin = 'round'
-              ctx.lineWidth = Math.max(3, 0.006 * W)
-              ctx.strokeStyle = '#000'
-              ctx.strokeText(word, -total / 2, 0)
-              ctx.fillStyle = myCharge === COMBO ? '#fff' : chargeInfo(myCharge).color
-              ctx.fillText(word, -total / 2, 0)
-              ctx.textAlign = 'center'
-              ctx.font = `${Math.round(pr * 1.15)}px ${titleFont}`
-              for (let i = 0; i < 2; i++) {
-                const x = -total / 2 + tw + gap + pr + i * (pr * 2 + gap * 0.6)
-                const e = mix[i]
-                ctx.beginPath()
-                ctx.arc(x, 0, pr, 0, 2 * Math.PI)
-                if (e) {
-                  ctx.fillStyle = chargeInfo(e).color
-                  ctx.fill()
-                  ctx.lineWidth = 2
-                  ctx.strokeStyle = '#000'
-                  ctx.stroke()
-                  ctx.fillStyle = '#0d0b19'
-                  ctx.fillText(e, x, pr * 0.08)
-                } else {
-                  ctx.setLineDash([4, 3])
-                  ctx.lineWidth = 2
-                  ctx.strokeStyle = 'rgba(255,255,255,0.6)'
-                  ctx.stroke()
-                  ctx.setLineDash([])
-                }
-              }
-              ctx.restore()
+              const top = Math.min(...lm.map((p) => p.y)) * H
+              drawComboPips(ctx, midPalm.x, top, myCharge, view.mix.player, titleFont, W)
             }
             // A parry just landed: "Parried", "Double parry" or "Destroyed" on the hand, where you're looking.
             const pf = parryFlash.current
             const flash = !dim && pf && now - pf.t < PARRY_FLASH_MS ? pf.text : null
-            if (flash) {
-              // Over the palm. The canvas is mirrored on screen, so flip the text back.
-              const cx = ((lm[0].x + lm[9].x) / 2) * W
-              const cy = ((lm[0].y + lm[9].y) / 2) * H
-              ctx.save()
-              ctx.translate(cx, cy)
-              ctx.scale(-1, 1)
-              ctx.font = `${Math.round(0.045 * W)}px ${titleFont}`
-              ctx.lineJoin = 'round'
-              ctx.textAlign = 'center'
-              ctx.textBaseline = 'middle'
-              ctx.lineWidth = 4 * overlayK
-              ctx.strokeStyle = '#000000'
-              ctx.strokeText(flash, 0, 0)
-              ctx.fillStyle = '#ffffff'
-              ctx.fillText(flash, 0, 0)
-              ctx.restore()
-            }
+            if (flash) drawParryText(ctx, midPalm, flash, titleFont, 4 * overlayK, W)
             // Not while drawing, silenced or with a spell readied (the fight would refuse it anyway).
             // An open hand ("none") held CHARGE_MS while charged, nothing drawn: drop the charge. Not the
             // open hand that just ended a stroke (that one has to change shape first).
@@ -1309,39 +1254,20 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           if (drawPts && drawPts.length > 1) {
             const col = stroke.length ? (myCharge ? chargeInfo(myCharge).color : '#ffffff') : fade!.color
             const alpha = stroke.length || fade!.el ? 1 : Math.max(0, 1 - (now - fade!.t) / FIZZLE_FADE_MS)
-            ctx.save()
-            ctx.globalAlpha = alpha
-            ctx.lineCap = 'round'
-            ctx.lineJoin = 'round'
-            ctx.beginPath()
-            ctx.moveTo(drawPts[0].x, drawPts[0].y)
-            for (let i = 1; i < drawPts.length; i++) ctx.lineTo(drawPts[i].x, drawPts[i].y)
-            ctx.lineWidth = Math.max(10, 0.022 * W)
-            ctx.strokeStyle = col
-            ctx.globalAlpha = alpha * 0.35
-            ctx.stroke()
-            ctx.lineWidth = Math.max(4, 0.009 * W)
-            ctx.strokeStyle = '#ffffff'
-            ctx.globalAlpha = alpha
-            ctx.stroke()
-            ctx.restore()
+            drawStroke(ctx, drawPts, col, alpha, W)
           }
           pullRef.current = Math.min(1, ringHeld / LOB_PULL_MS)
           if (PERF_ON) addPerf('lag', performance.now() - now)
           if (fade && !fade.el && now - fade.t >= FIZZLE_FADE_MS) fade = null
+          badFrames = 0
         }
         loop()
       } catch (err) {
-        setCamErr((err as Error).name)
-        setStatus(`Couldn't start: ${(err as Error).message}`)
+        fail(err as Error)
       }
     }
     start()
-    return () => {
-      stopped = true
-      stopOverlay()
-      stream?.getTracks().forEach((t) => t.stop())
-    }
+    return stop
   }, [hand, camOn, camPaused, camTry])
 
   // Each match is fought in one of the arenas; online the server picks, so both players see the same one.
@@ -1423,8 +1349,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             </span>
           ))}
       </div>
-      {/* Dec 21: the Runesmith's rune strip sits right under the bar. */}
-      {fxOn && !deep && <SigilChain sigils={fight.sigils?.[side]} fortified={fight.fortified?.[side]} shielded={(fight.aegisMs?.[side] ?? 0) > 0} side={teamOf(side) === 'player' ? 'you' : 'opp'} />}
     </div>
     )
   }
@@ -1456,8 +1380,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const isTeam = ((mode === 'dummy' || mode === 'tutorial') && twoFoes) || online2
   const parryTimer = mode === 'dummy' ? aids.parryTimer : mode === 'tutorial' || isTeam // the parry rings (and Too early / Too late on a miss)
   parryTimerRef.current = parryTimer
-  // 2.5D (this branch): every fight, the tutorial too.
-  const deep = inFight
   const clsOf = (id: Fid): ClassId => fight.fighters.find((f) => f.id === id)?.cls ?? (id === 'player' ? cls : mode === 'practice' ? bot.cls : 'elementalist')
   const share = (id: Fid) => (fight.maxHp[id] === Infinity ? 1 : Math.max(0, fight.hp[id] / (fight.maxHp[id] || 1)))
   /** Fizzled, stunned, staggered and so on: can't act just now. Recovering from a good parry doesn't count. */
@@ -1498,8 +1420,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   // opponents'. Without seats (Training) you're on the left.
   const seatOf = (id: Fid) => fight.fighters.find((f) => f.id === id)?.seat ?? 0
   const youLeft = !allies.length || seatOf('player') <= seatOf(allies[0])
-  /** 2.5D team fights: who stands where (duel25.css). `a`: teammates, `f`: foes, `left`: you stand left of your teammate. */
-  const layout25 = deep && isTeam ? ` duo a${allies.length} f${foes.length}${allies.length && youLeft ? ' left' : ''}` : ''
+  /** Team fights: who stands where (duel25.css). `a`: teammates, `f`: foes, `left`: you stand left of your teammate. */
+  const layout25 = inFight && isTeam ? ` duo a${allies.length} f${foes.length}${allies.length && youLeft ? ' left' : ''}` : ''
   sidesRef.current = { foes, allies, youLeft }
   aimOnRef.current = foes.length >= 2 || allies.length > 0
   const nameOf = (id: Fid) => {
@@ -1534,7 +1456,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   /** A teammate's pack protecting `id` (Intercept). Their own pack moves out of its own row instead. */
   const coverOf = (id: Fid) => {
     const by = isTeam && fight.fighters.find((f) => f.id !== id && fight.covering?.[f.id] === id && fight.familiars[f.id]?.length)
-    return by ? <CoverPack out={fight.familiars[by.id]} from={deep ? by.id : undefined} /> : null
+    return by ? <CoverPack out={fight.familiars[by.id]} from={by.id} /> : null
   }
   // Where your signing hand picks who a spell goes to (over your camera box).
   const aimZones =
@@ -1545,8 +1467,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         ))}
       </div>
     ) : null
-  // Split screen (Dec 19): each team has half the window, cut into equal rows, one per player. Alone on a side: all of it.
-  // You're always the bottom row of your half. `--r` / `--s`: first row and rows spanned within the half (App.css).
+  // Rows for a team match's windows behind the room screens (App.css .team); the fight itself is laid out by duel25.css.
+  // `--r` / `--s`: first row and rows spanned within the half, you in the bottom one.
   const mine = [...allies, 'player']
   const rows = foes.length * mine.length // divides evenly for both sides, whatever their sizes
   const paneStyle = (id: Fid) => {
@@ -1558,10 +1480,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const paneClass = (id: Fid) => (isTeam ? `${fight.running && (myTarget === id || mySafe === id) ? ' aimed' : ''}${fight.hp[id] <= 0 ? ' down' : ''}` : '')
   const result = fight.over ? (fight.over === 'player' ? 'Victory' : 'Defeat') : null
   // The result goes across the middle of the arena (it's about you, not the enemy's half).
-  // Practice: the result shows for a moment, then you're back in the tower (it doesn't linger over the floors).
   if ((fight.over ?? null) !== lastOver.current) {
-    if (fight.over) practiceOverAt.current = clock
-    if (fight.over && mode === 'practice') queueMicrotask(() => setReview(true))
     // A bot beaten: saved (your account, or this browser).
     if (fight.over === 'player' && mode === 'practice') queueMicrotask(() => void markBeaten(botId(bot)))
     lastOver.current = fight.over ?? null
@@ -1627,11 +1546,21 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     </>
   )
   const showResult = !!result && !finish && (mode === 'practice' ? review && !countdownEnds && !waitCam : net && lobby?.phase === 'over' && goneAt !== overAt.current)
+  // The camera is off whenever your window isn't on screen. While you reconnect it stays as it was: the fight goes on
+  // without you, and you're about to be back in it.
+  const camHidden = showResult || showLobby || (mode === 'practice' && !botFight)
+  const reconnecting = lobby?.phase === 'reconnecting'
   useEffect(() => {
-    const hidden = showResult || (mode === 'practice' && !botFight)
-    setCamPaused(hidden)
-    if (hidden) setStatus('Starting camera…') // not ready again until it reopens
-  }, [showResult, botFight, mode])
+    if (reconnecting) return
+    if (!camHidden) return setCamPaused(false)
+    const off = () => {
+      setCamPaused(true)
+      setStatus('Starting camera…') // not ready again until it reopens
+    }
+    if (!showLobby) return off()
+    const t = setTimeout(off, LOBBY_CAM_MS)
+    return () => clearTimeout(t)
+  }, [camHidden, showLobby, reconnecting])
   {
     const st = matchStats.current
     if (!fight.over && st.wasOver) {
@@ -1732,18 +1661,17 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
         </section>
       )}
 
-      <section className={`duel fx2d${isTeam && !deep ? ' team' : ''}${deep ? ' d25' : ''}${layout25}`} style={isTeam ? ({ '--rows': rows, '--crowd': Math.max(foes.length, mine.length) } as React.CSSProperties) : undefined}>
+      <section className={`duel fx2d${inFight ? ' d25' : isTeam ? ' team' : ''}${layout25}`} style={isTeam ? ({ '--rows': rows, '--crowd': Math.max(foes.length, mine.length) } as React.CSSProperties) : undefined}>
         <GpuNotice storeKey={FIGHT_KEY} className="gpu-fight" />
         {netFight && lobby && <OnlineNotice lobby={lobby} clock={clock} />}
         {PERF_ON && <Fps2D />}
-        {deep && !covered && <Backdrop25 arena={net ? (lobby?.arena ?? 0) : ownArena} />}
-        {inFight && !deep && !covered && <Arena2D arena={arena} />}
+        {inFight && !covered && <Backdrop25 arena={net ? (lobby?.arena ?? 0) : ownArena} />}
         <div className={`duel-side you${paneClass('player')}`} ref={youRef} data-fid="player" style={paneStyle('player')}>
-          {deep && <Frame25 cls={clsOf('player')} hp={share('player')} hit={hitOf('player')} casting={!!fight.ready.player} dizzy={dizzyOf('player')} look={lookOf('player')} el={elOf('player')} />}
-          {deep && <Fade25 out={share('player') <= 0} />}
-          {deep && fxOn && beside('player')}
+          {inFight && <Frame25 cls={clsOf('player')} hp={share('player')} hit={hitOf('player')} casting={!!fight.ready.player} dizzy={dizzyOf('player')} look={lookOf('player')} el={elOf('player')} />}
+          {inFight && <Fade25 out={share('player') <= 0} />}
+          {inFight && fxOn && beside('player')}
           {/* Spells, impacts and status glows: effects2d.tsx and classFx2d.tsx. */}
-          {fxOn && <StatusFx side="player" view={fight} deep={deep} />}
+          {fxOn && <StatusFx side="player" view={fight} deep />}
           {fxOn && <Impacts side="player" bolts={isTeam ? fight.bolts.filter((b) => b.to === 'player') : fight.bolts} />}
           {fxOn && <TargetRim colors={incoming('player')} />}
           {coverOf('player')}
@@ -1767,26 +1695,24 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
                   Your damage <b>{fight.dealt.player}</b>
                 </span>
               )}
-              <PowerChips guarding={fight.covering?.player === 'player'} cls={cls} out={deep ? NO_PACK : fight.familiars.player} power={fight.power?.player ?? {}} over={fight.extra?.player} recharge={fight.marks?.filter((m) => m.kind === 'recharge' && m.on === 'player').pop()} leaving={fight.leaving?.player} charging={fight.ready.player?.el ?? fight.charge.player ?? null} mixing={fight.charge.player === COMBO && fight.mix.player.length === 1 ? fight.mix.player[0] : null} shape={fight.ready.player?.shape ?? null} />
+              <PowerChips guarding={fight.covering?.player === 'player'} cls={cls} out={NO_PACK} power={fight.power?.player ?? {}} over={fight.extra?.player} recharge={fight.marks?.filter((m) => m.kind === 'recharge' && m.on === 'player').pop()} leaving={fight.leaving?.player} charging={fight.ready.player?.el ?? fight.charge.player ?? null} mixing={fight.charge.player === COMBO && fight.mix.player.length === 1 ? fight.mix.player[0] : null} shape={fight.ready.player?.shape ?? null} />
             </div>
           )}
         </div>
 
-        {/* Everyone else: their health, statuses, familiars and live drawing (arena2d.ts draws it in their window). */}
+        {/* Everyone else: their health, statuses, familiars and live drawing (FoeInk). */}
         {(isTeam ? [...allies, ...foes] : ['enemy']).map((id) => {
           const friend = allies.includes(id)
           return (
-            <div key={id} className={`duel-side ${friend ? 'ally' : 'opp'}${deep && isTeam && !friend ? ` foe${foes.indexOf(id) + 1}` : ''}${paneClass(id)}`} ref={id === 'enemy' ? oppRef : undefined} data-fid={id} style={paneStyle(id)}>
-              {deep && <Frame25 foe cls={clsOf(id)} hp={share(id)} hit={hitOf(id)} casting={!!(isTeam ? tf.casts?.[id] : fight.enemyCast)} dizzy={dizzyOf(id)} look={lookOf(id)} el={elOf(id)} />}
-              {deep && !covered && <FoeInk arena={arena} id={id} />}
-              {deep && <Fade25 out={share(id) <= 0} />}
-              {deep && fxOn && beside(id)}
-              {fxOn && <StatusFx side={id} view={fight} deep={deep} />}
+            <div key={id} className={`duel-side ${friend ? 'ally' : 'opp'}${inFight && isTeam && !friend ? ` foe${foes.indexOf(id) + 1}` : ''}${paneClass(id)}`} ref={id === 'enemy' ? oppRef : undefined} data-fid={id} style={paneStyle(id)}>
+              {inFight && <Frame25 foe cls={clsOf(id)} hp={share(id)} hit={hitOf(id)} casting={!!(isTeam ? tf.casts?.[id] : fight.enemyCast)} dizzy={dizzyOf(id)} look={lookOf(id)} el={elOf(id)} />}
+              {inFight && !covered && <FoeInk arena={arena} id={id} />}
+              {inFight && <Fade25 out={share(id) <= 0} />}
+              {inFight && fxOn && beside(id)}
+              {fxOn && <StatusFx side={id} view={fight} deep />}
               {fxOn && <Impacts side={friend ? 'player' : 'enemy'} bolts={isTeam ? fight.bolts.filter((b) => b.to === id) : fight.bolts} />}
               {fxOn && <TargetRim colors={incoming(id)} />}
               {fxOn && foePull(id) && <SuperAura pull={foePull(id)!.pull} color={foePull(id)!.color} />}
-              {/* Dec 18: their familiars sit where your chips sit on yours. */}
-              {fxOn && !deep && <FoeFamiliars out={fight.familiars[id]} guarding={fight.covering?.[id] === id} />}
               {coverOf(id)}
               <div className="side-hud">
                 {fighterHead(id, isTeam ? nameOf(id) : undefined)}
@@ -1794,10 +1720,9 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             </div>
           )
         })}
-        {/* Dec 24, owner: small symbols, clear of everyone's window. The 2.5D arena leaves its top left corner empty; split
-            screen has no empty ground, so there they take the far end of a foe's window. */}
+        {/* Dec 24, owner: small symbols, clear of everyone's window: the arena leaves its top left corner empty. */}
         {inFight && (
-          <div className={`corner-btns ${deep ? '' : 'split'}`}>
+          <div className="corner-btns">
             {mode === 'dummy' && (
               <>
                 <button className={dummyAttacks ? 'stop' : 'go'} aria-label={dummyAttacks ? 'Pause attacks' : 'Start attacks'} onClick={() => setDummyAttacks(!dummyAttacks)} disabled={!dummyAttacks && !dummyPools.some((p, i) => p.length && (!i || (i === 1 ? twoFoes : allyOn)))}>
@@ -1818,16 +1743,16 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
           </div>
         )}
         {inFight && mode === 'dummy' && (
-          <span className={`dealt25 ${deep ? '' : 'split'}`}>
+          <span className="dealt25">
             Your damage <b>{fight.dealt.player}</b>
           </span>
         )}
         {/* Only in a fight: behind another page, a keyboard could still reach their buttons. */}
-        {deep && startCards}
+        {inFight && startCards}
 
-        {fxOn && <BoltLayer bolts={fight.bolts} team={isTeam} deep={deep} />}
-        {finish && <Finish key={finish.id} info={finish} deep={deep} />}
-        {inFight && <PreBake cls={cls} deep={deep} />}
+        {fxOn && <BoltLayer bolts={fight.bolts} team={isTeam} deep />}
+        {finish && <Finish key={finish.id} info={finish} deep />}
+        {inFight && <PreBake cls={cls} deep foes={[...new Set((isTeam ? foes : (['enemy'] as Fid[])).map(clsOf))].join(' ')} />}
         {/* The tutorial's words, in the dummy's window; it waits for the camera, which every step uses. */}
         {mode === 'tutorial' && camOn && <Tutorial fight={fight} drawHand={drawHand} onTry={tutorialTry} onClass={menuApi.setCls} handsRef={handsSeen} fistsRef={fistsSeen} />}
         {/* Between bot fights: the Bots page over the whole screen. */}
@@ -1909,7 +1834,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             </header>
             <SettingsSections
               drawHand={drawHand}
-              onDrawHand={(h) => (h !== drawHand ? swapDrawHand() : undefined)}
+              onDrawHand={pickDrawHand}
             />
           </div>
         </div>
@@ -1974,7 +1899,6 @@ const PAGE_NAME: Record<Mode, string> = { practice: 'Bots', dummy: 'Training dum
 const MENU_BOX = { main: '.menu-card', leave: '.menu-card', forfeit: '.menu-card', chat: '.menu-card', help: '.book-overlay', dummy: '.gm-panel' }
 const CHAT_SHOW_MS = 4000
 const NO_PACK: [] = [] // 2.5D: your familiars stand beside your window, so their chips go back to signs
-const CHAT_MUTE_KEY = 'quick-chat-muted'
 
 /** Quick chat lines to pick from (memoized: the fight keeps redrawing the page behind it). */
 const MENU_REDRAW_MS = 250 // while a menu is open, the page behind it redraws at most this often
@@ -2007,31 +1931,4 @@ const Fps2D = memo(function Fps2D() {
     return () => cancelAnimationFrame(raf)
   }, [])
   return <div ref={ref} className="fps-box" />
-})
-
-/** The opponent's live drawing (arena2d.ts), read straight from the arena every screen frame: not from the
- *  UI_TICK_MS snapshot, which would hold new points back and make the line grow unevenly. */
-const Arena2D = memo(function Arena2D({ arena }: { arena: React.RefObject<Arena> }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    let raf = 0
-    const draw = () => {
-      raf = requestAnimationFrame(draw)
-      const c = ref.current
-      if (!c) return
-      const w = c.clientWidth
-      const h = c.clientHeight
-      if (!w || !h) return
-      if (c.width !== w || c.height !== h) {
-        c.width = w
-        c.height = h
-      }
-      const ctx = c.getContext('2d')
-      if (!ctx) return
-      drawArena2D(ctx, w, h, arena.current.liveCasts(performance.now()), c.parentElement!.querySelectorAll<HTMLElement>(':scope > .duel-side'))
-    }
-    raf = requestAnimationFrame(draw)
-    return () => cancelAnimationFrame(raf)
-  }, [arena])
-  return <canvas ref={ref} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 2 }} />
 })

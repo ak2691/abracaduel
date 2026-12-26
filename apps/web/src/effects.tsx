@@ -6,8 +6,8 @@ import type { HandState } from './statusIcons'
 const SHAKE = { light: { px: 3, ms: 160 }, heavy: { px: 7, ms: 340 }, signature: { px: 11, ms: 650 } }
 
 /** Shake the health bar of whoever a spell lands on (Earth shakes up and down).
- *  `local`: the fight runs on this page's own clock, so a bolt's flight counts from its throw. */
-export function useShake(bolts: Bolt[], refs: Record<Side, RefObject<HTMLDivElement | null>>, local = false) {
+ *  `local`: bolt times are on this page's clock (online too: online.ts converts them), so a flight counts from its throw. */
+export function useShake(bolts: Bolt[], refs: Record<Side, RefObject<HTMLDivElement | null>>, local = true) {
   const done = useRef(new Set<number>())
   useEffect(() => {
     for (const b of bolts) {
@@ -16,6 +16,7 @@ export function useShake(bolts: Bolt[], refs: Record<Side, RefObject<HTMLDivElem
       done.current.add(b.id)
       if (b.iceAt) continue // it ends on a Glacier's ice
       if (b.kind !== 'hit' && b.kind !== 'counter') continue
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) continue // index.css can't reach animate()
       const target = b.from === 'player' ? 'enemy' : 'player'
       const { px, ms } = SHAKE[b.tier]
       const half = refs[target].current

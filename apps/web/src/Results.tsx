@@ -3,7 +3,7 @@
 // and the division ladder; then the match's numbers and three equal-height buttons (1 : 1.6 : 1).
 import { Motes } from './Motes'
 import { memo, useEffect, useState } from 'react'
-import { RankBadge } from './PlayMenu'
+import { RankBadge } from './RankBadge'
 import { PLACEMENTS, rankOf } from './ranks'
 import type { ClassId } from './classes'
 import { Peek } from './arena25/Peek'

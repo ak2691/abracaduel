@@ -86,12 +86,12 @@ what the model said (`SpellPage.tsx` now skips the open-hand check for a sure cl
 Run from `ml/`. The datasets are in `ml/data`, which isn't in git (sources are in `Recognition.md`).
 
 ```powershell
-$env:SIGN_SEED=1; $env:SIGN_OUT="data/signs-test.json"; .venv/Scripts/python train_summon_signs.py
+$env:SIGN_SEED=1; $env:SIGN_OUT="data/signs-test.json"; .venv/Scripts/python train_signs.py --cls summoner
 .venv/Scripts/python check_signs.py data/signs-test.json wolf=claw.png fairy=tips.png
 ```
 
 - `synth_summon_signs.py` makes the hands. This is the file to edit.
-- `train_summon_signs.py` trains (about 2 minutes on the GPU) and prints every sign for unseen people. Without
+- `train_signs.py --cls summoner` trains (about 2 minutes on the GPU) and prints every sign for unseen people. Without
   `SIGN_OUT` it overwrites the game's model, so write to a test file and copy it over once it passes.
 - `check_signs.py` scores photos as either hand, tilted wrists and an open 5, and draws the training hands.
 

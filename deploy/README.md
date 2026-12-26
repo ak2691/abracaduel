@@ -88,6 +88,18 @@ TTL 300, Simple routing. (Optional: the same again with name `www`.) Leave the N
 Wait until `nslookup abracaduel.com` shows the IP (minutes, sometimes an hour). Caddy can't get a certificate
 before that.
 
+### Cloudflare in front (the Caddyfile expects it)
+
+The `Caddyfile` takes each player's address from the `CF-Connecting-IP` header, which **only Cloudflare sends**, and
+the game's per-address limits depend on it. So one of these must be true:
+
+- **Cloudflare is in front, and the Lightsail firewall lets only Cloudflare reach ports 80 and 443**
+  (`CDN-and-safety.md`, steps 1 to 4). This is how the live site is meant to run. If the firewall is open to everyone,
+  anyone can fake that header and get past the limits.
+- **No Cloudflare**: delete the `header_up X-Forwarded-For ...` line from the `Caddyfile`, and Caddy passes on the real
+  address itself. If you leave it in, every player seems to share one address, and the limit of 50 sockets per address
+  turns players away.
+
 ## 5. Settings in AWS Secrets Manager
 
 All the game's settings live in **one secret** in AWS Secrets Manager ($0.40 a month for the secret; reads are
@@ -167,9 +179,9 @@ The workflows are in `.github/workflows/`:
 - **CI** (`ci.yml`), on every push and pull request: lint, typecheck and build the web app, build the Docker
   image, start it and check it answers.
 - **Deploy** (`deploy.yml`), on every push to `main` (or the Run workflow button): the same checks, then the image
-  goes to ghcr.io tagged with the commit, then the server runs `update.sh`: it **waits until no match is being
-  played** (up to 10 min; a restart ends matches in progress), pulls the image, restarts the game, and checks
-  it's healthy.
+  goes to ghcr.io tagged with the commit, then the server runs `update.sh`: it pulls the image, **waits until no
+  match is being played** (up to 10 min; a restart ends matches in progress), restarts the game, has Caddy read its
+  `Caddyfile` again, and checks the game is healthy.
 
 Set it up:
 
@@ -268,4 +280,4 @@ to matter (CloudFront's free tier: 1 TB and 10 million requests a month). Then:
    pointing at the server for CloudFront).
 4. Real player addresses: tell Caddy to trust CloudFront's `X-Forwarded-For` (Caddy's `trusted_proxies` with
    CloudFront's published address ranges), or every player looks like a handful of CloudFront addresses and the
-   12-sockets-per-address limit starts refusing people.
+   50-sockets-per-address limit starts refusing people.

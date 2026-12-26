@@ -9,6 +9,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Discord, Google, decodeIdToken, generateCodeVerifier, generateState, type OAuth2Tokens } from 'arctic'
 import { db } from './db.ts'
 import { totalsOf } from './totals.ts'
+import { clientIp } from './rateLimit.ts'
 import { PLACEMENTS } from '../apps/web/src/ranks.ts'
 import { BOT_IDS } from '../apps/web/src/bots.ts'
 
@@ -71,8 +72,7 @@ export function sameOrigin(req: IncomingMessage) {
 // A small per-address limit on sign-in and API requests (the socket has its own, in index.ts).
 const hits = new Map<string, { n: number; since: number }>()
 function tooMany(req: IncomingMessage) {
-  const fwd = req.headers['x-forwarded-for']
-  const ip = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0].trim() || req.socket.remoteAddress || '?'
+  const ip = clientIp(req)
   const now = Date.now()
   const h = hits.get(ip)
   if (!h || now - h.since > 60_000) {
@@ -194,8 +194,9 @@ async function finishSignIn(req: IncomingMessage, res: ServerResponse, p: Provid
   }
 }
 
-/** Handles /auth/* and /api/*; false = not ours (the caller serves the page). */
-export async function handleAuth(req: IncomingMessage, res: ServerResponse, enabled: boolean): Promise<boolean> {
+/** Handles /auth/* and /api/*; false = not ours (the caller serves the page). signedOut: this user was signed out
+ *  everywhere or deleted, so their open game sockets must go too. */
+export async function handleAuth(req: IncomingMessage, res: ServerResponse, enabled: boolean, signedOut: (userId: string) => void): Promise<boolean> {
   const url = new URL(req.url ?? '/', 'http://x')
   const path = url.pathname
   if (!path.startsWith('/auth/') && !path.startsWith('/api/')) return false
@@ -275,6 +276,7 @@ export async function handleAuth(req: IncomingMessage, res: ServerResponse, enab
 
   if (path === '/auth/logout-all' && method === 'POST') {
     await db.query('DELETE FROM sessions WHERE user_id = $1', [me.id])
+    signedOut(me.id)
     json(res, 200, { ok: true }, { 'Set-Cookie': setCookie(SID, '', 0) })
     return true
   }
@@ -300,6 +302,7 @@ export async function handleAuth(req: IncomingMessage, res: ServerResponse, enab
     } finally {
       client.release()
     }
+    signedOut(me.id)
     json(res, 200, { ok: true }, { 'Set-Cookie': setCookie(SID, '', 0) })
     return true
   }

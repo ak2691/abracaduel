@@ -3,11 +3,12 @@
 // Strength sets the size: light (line) < heavy (H, counter, heal) < signature.
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
 import { TORN, type Bolt, type CombatView, type Fid, type Side } from './combat'
-import { COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, elementOn, COUNTER, ELEMENTS, PUNCHES, QUICK, chargeInfo, isMixCounter, shapesFor } from './spells'
+import { COMBO_CHARGES, COMBO_MIX, COUNTER, ELEMENTS, PUNCHES, QUICK, chargeInfo, isMixCounter, isValidSpell, shapesFor } from './spells'
 import { bake } from './raster'
 import { loadFxTextures } from './fxTextures'
 import { handSpot } from './castFx'
 import { FAR, MATE, depthFlight } from './arena25/layout'
+import { entry } from './arena25/faces'
 import { OFF_CENTRE, depthArt, type View } from './arena25/depthArt'
 import { SHATTER_STEP_MS } from './fxTiming'
 import { ENCHANTER_CHARGES, PACK, isFamiliar, type ClassId } from './classes'
@@ -15,9 +16,9 @@ import { CLASS_LOOKS, ClassStatusFx, FamiliarArrivals, PoisonDrip, SelfFx, class
 
 const COUNT = { light: 6, heavy: 14, signature: 30 }
 /** A combo's impact uses both of its elements' particles. */
-const partsOf = (el: string) => COMBO_MIX[el] ?? (isMixCounter(el) ? [el[1], el[2]] : undefined)
+const partsOf = (el: string) => entry(COMBO_MIX, el) ?? (isMixCounter(el) ? [el[1], el[2]] : undefined)
 
-/** Same numbers on every render for the same bolt (it re-renders every 50 ms). */
+/** Same numbers on every render for the same bolt (it re-renders about every 80 ms). */
 function rng(seed: number) {
   let s = (seed * 2654435761) >>> 0 || 1
   return () => {
@@ -30,12 +31,8 @@ function rng(seed: number) {
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>
 
-/** A Hex Bomb going off isn't a projectile: the target's own rim warns them (classImpact, bomb-rush). In team fights
- *  the other fighters have no rim on your screen, so there it still flies. */
-const rimOnly = (b: Bolt, team: boolean) => b.shape === 'bomb_pop' && (!team || b.to === 'player')
-
-/** Expose doesn't fly either: a scope settles on the target over its flight time and locks as it hits (classImpact). */
-const inPlace = (b: Bolt, team: boolean) => rimOnly(b, team) || (b.el === 'ward' && b.kind === 'hit' && (!team || b.to === 'player'))
+/** Expose doesn't fly: a scope settles on the target over its flight time and locks as it hits (classImpact). */
+const inPlace = (b: Bolt, team: boolean) => b.el === 'ward' && b.kind === 'hit' && (!team || b.to === 'player')
 
 /** The flying spells, over both halves: an element projectile from your half to theirs. */
 export function BoltLayer({ bolts, team = false, deep = false }: { bolts: Bolt[]; team?: boolean; deep?: boolean }) {
@@ -47,7 +44,11 @@ export function BoltLayer({ bolts, team = false, deep = false }: { bolts: Bolt[]
         ) : b.name.startsWith('Shatter') && (b.runes?.length ?? 0) > 1 ? (
           // A chain goes rune by rune: each leaves a beat after the one before, on its own line, and they all arrive
           // together exactly when the spell lands (so nothing hits early or changes when to parry).
-          b.runes!.map((c, i) => <FlyingBolt key={`${b.id}-${i}`} b={b} team={team} deep={deep} rune={c} nth={i} ice={iceOf(b, bolts)} />)
+          [
+            ...b.runes!.map((c, i) => <FlyingBolt key={`${b.id}-${i}`} b={b} team={team} deep={deep} rune={c} nth={i} ice={iceOf(b, bolts)} />),
+            // The whole chain as one picture is only seen if this is the finishing blow (Finish.tsx): baked on the way, to be ready.
+            <div key={`${b.id}-whole`} className="prebake" aria-hidden="true"><Projectile b={b} view={deep ? viewOf(b) : undefined} /></div>,
+          ]
         ) : (
           <FlyingBolt key={b.id} b={b} team={team} deep={deep} caught={b.reflected ? caughtBy(b, bolts) : undefined} ice={iceOf(b, bolts)} />
         )
@@ -150,8 +151,8 @@ function IceWall({ b, children }: { b: Bolt; children: ReactElement }) {
 const CRACK = '0,5 6,2 11,8 17,3 24,7 30,1 36,8 43,3 50,9 56,2 63,7 70,1 76,8 83,3 90,8 95,3 100,5'
 /** One crack line; every other one's zigzag is mirrored for variety (inside the drawing: flipping the whole
  *  element would also flip which way it runs). */
-const Crack = ({ n, fly, row }: { n: number; fly: number; row: number }) => (
-  <svg className="quake-run" viewBox="0 0 100 10" preserveAspectRatio="none" style={{ '--fly': `${fly}ms`, '--row': `${row}%` } as Vars}>
+const Crack = ({ n, fly, row, since }: { n: number; fly: number; row: number; since: number }) => (
+  <svg className="quake-run" viewBox="0 0 100 10" preserveAspectRatio="none" style={{ '--fly': `${fly}ms`, '--row': `${row}%`, animationDelay: startAt(since, 0, fly) } as Vars}>
     <g transform={n % 2 ? 'matrix(1 0 0 -1 0 10)' : undefined}>
       <polyline className="glow" points={CRACK} />
       <polyline points={CRACK} />
@@ -162,6 +163,7 @@ const Crack = ({ n, fly, row }: { n: number; fly: number; row: number }) => (
 /** Earthquake: cracks race along the ground. 1v1: across the screen from your half to theirs. Team fights
  *  (Nov 26): from the caster's spot to the target's, angled like the other spells (tilted on a portrait phone). */
 function QuakeRun({ b, team, ice }: { b: Bolt; team: boolean; ice?: Bolt }) {
+  const since = useSinceThrow(b)
   const ref = useRef<HTMLDivElement>(null)
   const [path, setPath] = useState<Vars | null>(null)
   useLayoutEffect(() => {
@@ -185,29 +187,31 @@ function QuakeRun({ b, team, ice }: { b: Bolt; team: boolean; ice?: Bolt }) {
     return (
       <div ref={ref} className="quake-path" style={path ?? { display: 'none' }}>
         {[4, 43, 82].map((row, n) => (
-          <Crack key={n} n={n} fly={b.fly} row={row} />
+          <Crack key={n} n={n} fly={b.fly} row={row} since={since} />
         ))}
       </div>
     )
   return (
     <div ref={ref} className={`quake-1v1 from-${b.from}`}>
       {[21, 43, 65, 87].map((row, n) => (
-        <Crack key={n} n={n} fly={b.fly} row={row} />
+        <Crack key={n} n={n} fly={b.fly} row={row} since={since} />
       ))}
     </div>
   )
 }
 
-// The screen updates the fight every 50 ms, so a spell can show up a little after it was thrown. With a
-// local clock (practice, dummy: bolt times are performance.now()), its animation starts from where the
-// spell really is, so it reaches the target exactly when it lands. Online, bolt times are the server's.
-let localClock = false
+// The page redraws about every 80 ms (250 ms with a menu open), so a spell can show up a little after it was thrown.
+// Its animation starts from where the spell really is, so it reaches the target exactly when it lands. That needs bolt
+// times on this page's clock (performance.now()); online, online.ts converts the server's.
+let localClock = true
 // eslint-disable-next-line react-refresh/only-export-components
 export const setLocalBoltClock = (on: boolean) => {
   localClock = on
 }
 /** ms since the throw, as of when this bolt first appears on screen (0 without a local clock). */
 const useSinceThrow = (b: Bolt) => useState(() => (localClock ? Math.max(0, Math.min(b.fly, performance.now() - b.t)) : 0))[0]
+/** animation-delay for animations that start `at` ms after the throw, on something first drawn `since` ms after it. */
+const startAt = (since: number, ...at: number[]) => at.map((ms) => `${Math.round(ms - since)}ms`).join(', ')
 
 /** The spell this one was before it was parried back. */
 const caughtBy = (back: Bolt, bolts: Bolt[]) => bolts.filter((x) => x.parried && x.to === back.by && x.by === back.to && x.t < back.t).pop()
@@ -378,7 +382,7 @@ export function projectileArt(b: Bolt, view?: View): ReactElement | null {
   if (own) return <svg className="projectile" viewBox="0 0 100 100" aria-hidden="true">{own}</svg>
   // The rest look the same from every side: without their tail, moved to the middle.
   const flat = flatArt(b, view)
-  const dx = b.kind === 'counter' ? 0 : (OFF_CENTRE[b.el] ?? 0)
+  const dx = b.kind === 'counter' ? 0 : (entry(OFF_CENTRE, b.el) ?? 0)
   return flat && (
     <svg className="projectile" viewBox="0 0 100 100" data-centred="" aria-hidden="true">
       <g transform={`translate(${-dx} 0)`}>{flat.props.children}</g>
@@ -393,7 +397,7 @@ function flatArt(b: Bolt, view?: View): ReactElement<{ children: ReactElement }>
     const own = classArt(b, view)
     if (own) return own as ReactElement<{ children: ReactElement }>
   }
-  const el = MIX[b.el] ?? b.el
+  const el = entry(MIX, b.el) ?? b.el
   const sig = b.tier === 'signature'
   const id = `p${b.id}`
   const blur = `url(#${id}b)`
@@ -827,6 +831,9 @@ function flatArt(b: Bolt, view?: View): ReactElement<{ children: ReactElement }>
 /** A baked projectile: one still image for the body, one per moving part (spin, wobble, upright). */
 type Layer = { url: string; cls: string; origin: string }
 const LAYERS = new Map<string, Layer[]>()
+const BAKING = new Map<string, Promise<Layer[]>>() // under way: a look thrown twice at once bakes once
+const FAILED = new Map<string, number>() // how many times a look didn't come out whole
+const BAKE_TRIES = 3
 const MOVERS = '.spin, .wobble, .upright'
 const BAKE_PX = 768 // canvas size for the -20..120 view (glows reach past the 0..100 box)
 
@@ -834,7 +841,12 @@ const BAKE_PX = 768 // canvas size for the -20..120 view (glows reach past the 0
 const moversOf = (svg: Element) => [...svg.querySelectorAll(MOVERS)].filter((e) => !e.parentElement?.closest(MOVERS))
 
 /** Splits a live projectile svg into a still body and its moving parts, and bakes each to an image. */
-async function bakeLayers(key: string, svg: SVGSVGElement, color: string): Promise<Layer[]> {
+function bakeLayers(key: string, svg: SVGSVGElement, color: string): Promise<Layer[]> {
+  const p = BAKING.get(key) ?? bakeNow(key, svg, color).finally(() => BAKING.delete(key))
+  BAKING.set(key, p)
+  return p
+}
+async function bakeNow(key: string, svg: SVGSVGElement, color: string): Promise<Layer[]> {
   const pct = (x: number, y: number) => `${((x + 20) / 1.4).toFixed(2)}% ${((y + 20) / 1.4).toFixed(2)}%`
   const movers = moversOf(svg)
   const metas = movers.map((m) => {
@@ -876,7 +888,11 @@ async function bakeLayers(key: string, svg: SVGSVGElement, color: string): Promi
     out.push(bake(`${key}|${i}`, c.outerHTML, BAKE_PX, glow).then((url) => ({ url, cls: meta.kind, origin: meta.origin })))
   })
   const layers = await Promise.all(out)
-  LAYERS.set(key, layers)
+  // A picture that failed has no url. Such a set isn't kept, so the look's next throw bakes it again, but not for ever:
+  // after BAKE_TRIES, whatever did come out has to do.
+  const tries = (FAILED.get(key) ?? 0) + 1
+  if (layers.every((l) => l.url) || tries >= BAKE_TRIES) LAYERS.set(key, layers)
+  else FAILED.set(key, tries)
   return layers
 }
 
@@ -887,8 +903,8 @@ const lookKey = (b: Pick<Bolt, 'kind' | 'el' | 'tier' | 'shape' | 'color' | 'nam
 // eslint-disable-next-line react-refresh/only-export-components
 export function allLooks(): Bolt[] {
   const out: Bolt[] = []
-  for (const el of [...Object.keys(ELEMENTS), ...Object.keys(COMBO_CHARGES)].filter((e) => elementOn(e) || e in COMBO_SHAPE)) // not what's switched off (Angelic, Unholy and their combos)
-    for (const shape of [...shapesFor(el), COUNTER, QUICK]) {
+  for (const el of [...Object.keys(ELEMENTS), ...Object.keys(COMBO_CHARGES)])
+    for (const shape of [...shapesFor(el), COUNTER, QUICK].filter((s) => isValidSpell(el, s))) { // not what's switched off (Angelic, Unholy, counterspells)
       const self = (el === 'A' && shape !== COUNTER) || shape === 'veil'
       const kind: Bolt['kind'] = shape === COUNTER || shape === QUICK ? 'counter' : self ? 'heal' : 'hit'
       const p = PUNCHES.indexOf(shape)
@@ -905,19 +921,22 @@ const WARM_MS = 1200
 const lookClass = (b: Bolt): ClassId => (isFamiliar(b.el) || b.el === PACK ? 'summoner' : b.el in ENCHANTER_CHARGES ? 'enchanter' : 'elementalist')
 
 /** Bakes every spell look in the background, one at a time, as soon as the fight page opens (Dec 5): a look's first
- *  bake is heavy, and doing it mid-fight (the Archwizard throws almost every look) stuttered the arena. */
-export const PreBake = memo(function PreBake({ cls, deep = false }: { cls: ClassId; deep?: boolean }) {
-  const [look, setLook] = useState<{ b: Bolt; view?: View } | null>(null)
+ *  bake is heavy, and doing it mid-fight (the Archwizard throws almost every look) stuttered the arena.
+ *  `foes`: the other classes in the fight, with a space between two (a string, so memo sees it hasn't changed). */
+export const PreBake = memo(function PreBake({ cls, foes = '', deep = false }: { cls: ClassId; foes?: string; deep?: boolean }) {
+  const [look, setLook] = useState<{ b: Bolt; view?: View; again: number } | null>(null)
   // Each look's landing plays once too, too faint to see (Dec 23). The first time an effect is drawn the graphics card
   // builds the programs for it, which froze the fight for up to half a second on the first Shatter.
   const [warm, setWarm] = useState<Bolt[]>([])
   useEffect(() => {
-    // Your own class first: that's what you throw first.
+    loadFxTextures() // the landings below are drawn with them
+    // Your own class first: that's what you throw first. Then what's thrown at you.
+    const turn = (b: Bolt) => (lookClass(b) === cls ? 0 : foes.split(' ').includes(lookClass(b)) ? 1 : 2)
     const views: (View | undefined)[] = deep ? ['away', 'front'] : [undefined]
     const todo = allLooks()
-      .flatMap((b) => views.map((view) => ({ b, view })))
-      .filter(({ b, view }) => !LAYERS.has(lookKey(b, view)) || !WARMED.has(lookKey(b)))
-      .sort((x, y) => Number(lookClass(y.b) === cls) - Number(lookClass(x.b) === cls))
+      .flatMap((b) => views.map((view) => ({ b, view, art: !!projectileArt(b, view) }))) // Earthquake, Thunderbolt and Storm have nothing that flies
+      .filter(({ b, view, art }) => (art && !LAYERS.has(lookKey(b, view))) || !WARMED.has(lookKey(b)))
+      .sort((x, y) => turn(x.b) - turn(y.b))
     let t = 0, tries = 0, waits = 0
     const next = () => {
       // The landings are drawn with the textures: wait for those (2 s at most).
@@ -931,26 +950,27 @@ export const PreBake = memo(function PreBake({ cls, deep = false }: { cls: Class
         t = window.setTimeout(() => setWarm([]), WARM_MS)
         return
       }
-      const { b, view } = item
+      const { b, view, art } = item
       if (!WARMED.has(lookKey(b))) {
         WARMED.add(lookKey(b))
         setWarm((w) => [...w.slice(1 - WARM_AT_ONCE), b])
       }
-      if (LAYERS.has(lookKey(b, view)) || ++tries > 50) { // done, or a look with no art: move on
+      if (!art || LAYERS.has(lookKey(b, view)) || ++tries > 50) { // done, nothing to bake, or taking too long: move on
         tries = 0
         todo.shift()
         t = window.setTimeout(next, 120) // a breather between bakes
         return
       }
-      setLook(item)
+      const again = FAILED.get(lookKey(b, view)) ?? 0 // it didn't come out: a fresh drawing bakes again
+      setLook((l) => (l?.b === b && l.view === view && l.again === again ? l : { b, view, again }))
       t = window.setTimeout(next, 60)
     }
     t = window.setTimeout(next, 300)
     return () => clearTimeout(t)
-  }, [cls, deep])
+  }, [cls, foes, deep])
   return (
     <>
-      {look && <div className="prebake" aria-hidden="true"><Projectile key={lookKey(look.b, look.view)} b={look.b} view={look.view} /></div>}
+      {look && <div className="prebake" aria-hidden="true"><Projectile key={`${lookKey(look.b, look.view)}|${look.again}`} b={look.b} view={look.view} /></div>}
       {warm.length > 0 && (
         <div className="fx-warm" aria-hidden="true">
           {warm.map((b) => <Impact key={b.id} b={{ ...b, name: b.name || 'Spell' }} />)}
@@ -997,17 +1017,19 @@ export function Projectile({ b, view }: { b: Bolt; view?: View }) {
 }
 
 /** Parry timing: a ring per spell flying at `side` that closes on impact and lights up when the parry
- *  window opens (the last parryMs: bigger spells open sooner). Pure CSS timing from the moment it appears. */
+ *  window opens (the last parryMs: bigger spells open sooner). Pure CSS timing, counted from the throw. */
 export function ParryRings({ side, bolts, windowMs }: { side: Side; bolts: Bolt[]; windowMs: number }) {
   return (
     <>
       {bolts
         .filter((b) => b.from !== side && b.parryable && !b.parried && !b.landed)
-        .map((b) => (
-          <div key={b.id} className="parry-ring" style={{ color: b.color, '--fly': `${b.fly}ms`, '--open': `${Math.max(0, b.fly - (b.parryMs ?? windowMs))}ms`, '--win': `${b.parryMs ?? windowMs}ms` } as Vars} />
-        ))}
+        .map((b) => <ParryRing key={b.id} b={b} win={b.parryMs ?? windowMs} />)}
     </>
   )
+}
+function ParryRing({ b, win }: { b: Bolt; win: number }) {
+  const since = useSinceThrow(b)
+  return <div className="parry-ring" style={{ color: b.color, '--fly': `${b.fly}ms`, '--win': `${win}ms`, animationDelay: startAt(since, 0, Math.max(0, b.fly - win)) } as Vars} />
 }
 
 /** What lands on one half. */
@@ -1351,6 +1373,7 @@ export function StatusFx({ side, view, deep = false }: { side: Fid; view: Combat
   }, [knocks, torn])
   // Can't act: your hand shows a ring, and their eyes go dizzy (Frame25). Only Frozen adds a picture here.
   const r = rng(side === 'player' ? 7 : 13)
+  const rubble = rng(knock?.id ?? 0) // its own numbers: with the storm's, it jumped whenever a strike came or went
   const st = view.static[side]
   return (
     <div className="status-fx">
@@ -1375,7 +1398,7 @@ export function StatusFx({ side, view, deep = false }: { side: Fid; view: Combat
       {knock && (
         <div key={knock.id} className={`st-knock${knock.torn ? ' torn' : ''}`} onAnimationEnd={(e) => e.target === e.currentTarget && setKnock(null)}>
           {Array.from({ length: 10 }, (_, i) => (
-            <i key={i} style={{ '--x': knock.torn ? `${5 + i * 10}%` : `${r() * 160}px`, '--rot': `${r() * 400 - 200}deg`, '--s': `${6 + r() * 10}px`, '--d': `${r() * 120}ms` } as Vars} />
+            <i key={i} style={{ '--x': knock.torn ? `${5 + i * 10}%` : `${rubble() * 160}px`, '--rot': `${rubble() * 400 - 200}deg`, '--s': `${6 + rubble() * 10}px`, '--d': `${rubble() * 120}ms` } as Vars} />
           ))}
           <span>{knock.torn ? TORN : 'Knocked down!'}</span>
         </div>

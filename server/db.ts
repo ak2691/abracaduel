@@ -5,6 +5,7 @@ import pg from 'pg'
 export const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 10 })
 db.on('error', (err) => console.error('database pool error', err))
 
+let lastError = '' // logged once, not on every retry
 /** Creates the tables if they aren't there yet. False = no database (accounts are off; guests still play). */
 export async function setupDatabase(): Promise<boolean> {
   if (!process.env.DATABASE_URL) {
@@ -15,14 +16,16 @@ export async function setupDatabase(): Promise<boolean> {
     await db.query(readFileSync(new URL('./db/schema.sql', import.meta.url), 'utf8'))
     return true
   } catch (err) {
-    console.error('Database not reachable: accounts are off.', (err as Error).message)
+    const why = (err as Error).message
+    if (why !== lastError) console.error('Database not reachable: accounts are off.', why)
+    lastError = why
     return false
   }
 }
 
 // Housekeeping (Nov 27): expired sessions are deleted. Runs at start, then hourly.
 const CLEANUP_MS = 60 * 60 * 1000
-export async function cleanUp() {
+async function cleanUp() {
   try {
     const s = await db.query('DELETE FROM sessions WHERE expires_at < now()')
     if (s.rowCount) console.log(`cleanup: ${s.rowCount} expired sessions removed`)

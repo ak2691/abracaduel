@@ -1,6 +1,6 @@
 // Setting rows (Dec 24, menus.css): the name on the left, a thick slider or a few choices, and the value on the right.
 // Used by the fight Menu, home Settings and the training dummy's panel.
-import { useState, type ReactNode } from 'react'
+import { memo, useState, type ReactNode } from 'react'
 import { PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getPushGrowth, getSignDelay, setPushGrowth, setSignDelay, loadFpsSetting } from './settings'
 import { setFpsSetting } from './perfStats'
 import { getVolume, play, setVolume } from './sfx'
@@ -123,8 +123,9 @@ export function VolumeSlab() {
   )
 }
 
-/** Every setting at once (Dec 24: nothing folded away), on both the Settings page and the fight Menu. */
-export function SettingsSections({ drawHand, onDrawHand }: { drawHand: 'left' | 'right'; onDrawHand: (h: 'left' | 'right') => void }) {
+/** Every setting at once (Dec 24: nothing folded away), on both the Settings page and the fight Menu. Memoized: the fight
+ *  keeps redrawing the page behind the Menu. */
+export const SettingsSections = memo(function SettingsSections({ drawHand, onDrawHand }: { drawHand: 'left' | 'right'; onDrawHand: (h: 'left' | 'right') => void }) {
   return (
     <div className="gm gm-sets">
       <div className="gm-g2" role="group" aria-label="Draw with" style={{ '--c': '#ffd24d', '--sign': 'url(/hands/asl-one.png)' } as React.CSSProperties}>
@@ -146,4 +147,4 @@ export function SettingsSections({ drawHand, onDrawHand }: { drawHand: 'left' | 
       </div>
     </div>
   )
-}
+})

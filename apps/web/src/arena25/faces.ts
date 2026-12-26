@@ -4,6 +4,11 @@ import type { ClassId } from '../classes'
 
 export type Mood = 'calm' | 'cast' | 'hurt' | 'dizzy' | 'low' | 'out'
 
+/** A table's own entry for `key`, or nothing. For names another player's page can choose: "valueOf" and "__proto__" find
+ *  something in every plain object, and drawing that takes the whole page down. */
+export const entry = <T,>(table: Record<string, T>, key: string | undefined): T | undefined =>
+  key !== undefined && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined
+
 /** A frame and its eyes take on what's being cast: an element, a familiar or a rune. */
 export const CAST_LOOK: Record<string, { main: string; light: string; dark: string }> = {
   F: { main: '#ff6a2a', light: '#ffd24a', dark: '#7a2208' },
@@ -34,13 +39,13 @@ export const FACE: Record<ClassId, { frame: [string, string]; line: string; brow
 
 /** `els`: what's being cast (keys of CAST_LOOK), two for a combo. */
 export function frameStyle(cls: ClassId, els: string[] = []): CSSProperties {
-  const a = CAST_LOOK[els[0]]
-  const b = CAST_LOOK[els[1]]
+  const a = entry(CAST_LOOK, els[0])
+  const b = entry(CAST_LOOK, els[1])
   const [top, bottom] = a ? [a.main, a.dark] : FACE[cls].frame
   return {
     '--cls': top,
     '--cls-dark': bottom,
-    ...(b ? { '--frame-fill': `linear-gradient(90deg, ${a.main} 30%, ${b.main} 70%)` } : {}),
+    ...(a && b ? { '--frame-fill': `linear-gradient(90deg, ${a.main} 30%, ${b.main} 70%)` } : {}),
   } as CSSProperties
 }
 

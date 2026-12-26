@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Runs on the server (the deploy workflow calls it over SSH; you can too): refreshes .env from AWS Secrets Manager
-# (fetch-secrets.sh), waits until no match is being played (a restart ends matches in progress), up to WAIT_MAX
-# seconds, then pulls the image and restarts what changed.
+# (fetch-secrets.sh), pulls the image, waits until no match is being played (a restart ends matches in progress), up
+# to WAIT_MAX seconds, then restarts what changed.
 # Usage: ./update.sh <image tag>     (no tag: latest)
 set -eu
 cd "$(dirname "$0")"
@@ -10,6 +10,10 @@ WAIT_MAX="${WAIT_MAX:-600}"
 
 # Settings first: if they can't be read, stop here and leave the running game alone.
 ./fetch-secrets.sh
+
+# Pulled before the wait: a download takes a while, and matches could start during it.
+export IMAGE_TAG="$TAG"
+docker compose pull app
 
 waited=0
 while :; do
@@ -24,9 +28,10 @@ while :; do
   waited=$((waited + 15))
 done
 
-export IMAGE_TAG="$TAG"
-docker compose pull app
 docker compose up -d --remove-orphans
+# An edited Caddyfile doesn't restart Caddy, so tell it to read the file again (the same file: nothing happens).
+docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile ||
+  echo "warning: Caddy didn't reload, so it may still use the old Caddyfile (docker compose logs caddy)"
 docker image prune -f > /dev/null
 
 # Healthy within a minute, or say so (the workflow fails, and the old image tag is in the log to roll back to).

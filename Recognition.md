@@ -62,7 +62,7 @@ drawing, so H is now only the heavy drawing.)
 
 ## Summoner hand signs (rebuilt Dec 14, 2026)
 
-Own network (`ml/synth_summon_signs.py` -> `ml/train_summon_signs.py` -> `summon_signs.json`): wolf, dragon, golem, fairy, raven, pack, none.
+Own network (`ml/synth_summon_signs.py` -> `ml/train_signs.py --cls summoner` -> `summon_signs.json`): wolf, dragon, golem, fairy, raven, pack, none.
 - **Never train on a drawn skeleton.** The first version did: its own test said ~100%, but real S fists read golem 3% (none 97%). Now every sample starts from a real tracked hand (letter datasets), posed with real bone lengths. Always score real letters too (S/A/T/M/N = golem, L/D = raven, O = fairy).
 - **The tracker doesn't show what the eye sees.** A claw comes out as short, fanned fingers with no hooks; tips-to-thumb comes out with the tips side by side. Run MediaPipe on a picture of any new sign before making data for it.
 - No depth (`dims: 2`): with it, fairy on the reference picture fell to 49-74%.
@@ -124,6 +124,7 @@ Rules for the synthetic data (lessons learned):
 - Workflow: look at real strokes, find what the synthetic data lacks, add exactly that, retrain, re-check real strokes.
 - **Heavy = H (Nov 22, 2026), replacing W.** One stroke: a leg, back to the middle (retrace drawn slightly off), across, the other leg; 4 stroke orders. W and M are now near-misses, as are an H with half a second leg and a one-leg H. Synthetic only: check with real H strokes. The minimum stroke length dropped from 1.2 to 0.8 palms (path length), because a tiny W passed while a line had to be big.
 - **Thin H (Nov 28):** synthetic H width widened to 0.3–1.1 of the height (was 0.55), since thin real H's were rejected. Accept H 99.7%, H half-leg leak 11% (rule catches it), M→h 0.7%. Old model: `ml/data/shapes-v27-before-thinH.json`.
+- **Fast H on a slow camera (Dec 26):** `fullH` looked only at the camera's own points, so a quick crossbar with none in its middle failed. It now checks evenly spaced points along the line. The rule itself is the same.
 
 ## Shape rules (on top of the shape network)
 - **Make a drawing harder by adding parts, not by judging it strictly** (strict curves aren't fun to draw). Old models named below are in git history (`apps/web/public/models/`).

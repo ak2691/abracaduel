@@ -5,6 +5,7 @@ import { PageTop } from './HomeCorner'
 import { ProfileView } from './ProfilePage'
 import { deleteAccount, devSignIn, saveProfile, signOut, useMe } from './account'
 import { Avatar } from './Avatar'
+import { usePageFocus } from './useMenuFocus'
 import { SIGNS, SIGN_NAME, signOf } from './avatarSigns'
 
 const NAME_RE = /^[A-Za-z0-9_]{3,16}$/
@@ -23,10 +24,9 @@ export function AccountPage({ onHome }: { onHome: () => void }) {
   const [editing, setEditing] = useState(back === 'delete')
   const [viewing, setViewing] = useState<string | null>(null)
   const ready = !!account?.username
-  const title = !account ? 'Sign in' : !ready ? 'Make your wizard' : viewing ? 'Profile' : editing ? 'Edit profile' : 'Your profile'
+  usePageFocus(`${editing} ${viewing ?? ''}`)
   const crumbColor = !account ? '#6be38a' : !ready || editing ? '#6be38a' : '#ff6a3d'
   const crumb = !account ? 'Sign in' : !ready ? 'Make your wizard' : editing ? 'Edit profile' : 'Profile'
-  void title
   return (
     <main className="page info-page account-page rd-page">
       <PageTop low crumb={crumb} color={crumbColor} onBack={editing && ready ? () => setEditing(false) : viewing ? () => setViewing(null) : onHome} onHome={onHome} />
@@ -91,6 +91,7 @@ function WizardForm({ first, onDone, deleteOpen, onDeleted }: { first: boolean; 
   const [name, setName] = useState(account.username ?? me.suggested ?? '')
   const [sign, setSign] = useState(() => signOf(account.username ?? me.suggested ?? 'x', account.portrait)!)
   const [err, setErr] = useState<string | null>(null)
+  const [outErr, setOutErr] = useState<string | null>(null) // signing out failed
   const [busy, setBusy] = useState(false)
   const nameOk = NAME_RE.test(name)
   const changed = name !== account.username || `sign:${sign}` !== account.portrait
@@ -124,7 +125,8 @@ function WizardForm({ first, onDone, deleteOpen, onDeleted }: { first: boolean; 
         <div className="pf-side">
           <div className="box">
             <h2>Account</h2>
-            <button className="rd-btn wide" onClick={() => signOut().then(onDeleted)}>Sign out</button>
+            <button className="rd-btn wide" onClick={() => signOut().then((e) => (e ? setOutErr(e) : onDeleted()))}>Sign out</button>
+            {outErr && <p className="pf-note pf-err" role="status">{outErr}</p>}
           </div>
           <DeleteAccount name={account.username} open={deleteOpen} onDone={onDeleted} />
         </div>

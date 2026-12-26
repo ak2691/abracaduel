@@ -248,6 +248,22 @@ export function saveDummyAlly(on: boolean) {
   }
 }
 
+const CHAT_MUTE_KEY = 'quick-chat-muted' // '1' = other people's quick chat lines are hidden
+export function loadChatMuted() {
+  try {
+    return localStorage.getItem(CHAT_MUTE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+export function saveChatMuted(on: boolean) {
+  try {
+    localStorage.setItem(CHAT_MUTE_KEY, on ? '1' : '0')
+  } catch {
+    /* not saved */
+  }
+}
+
 // Dec 16: the guided basics are done, so the tutorial opens on the Spellbook.
 const GUIDE_DONE_KEY = 'spells-guide-done'
 export function loadGuideDone() {

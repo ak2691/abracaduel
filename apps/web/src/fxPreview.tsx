@@ -7,7 +7,7 @@ import './App.css'
 import './fx2d.css'
 import { CLASS_LOOKS, ClassStatusFx, FamiliarFace, SelfFx, fxColor } from './classFx2d'
 import { loadFxTextures } from './fxTextures'
-import { Impacts, allLooks, projectileArt } from './effects2d'
+import { Impacts, allLooks, projectileArt, setLocalBoltClock } from './effects2d'
 import { spellName } from './spells'
 import type { Bolt, CombatView } from './combat'
 import { ENCHANTER_CHARGES, SIGIL_IDS, type FamiliarId, type SigilView } from './classes'
@@ -108,5 +108,6 @@ function Page() {
 }
 // Only once the textures are baked: they'd otherwise pop in after ?t= has frozen the page.
 const start = () => (document.documentElement.classList.contains('tx') ? createRoot(document.getElementById('root')!).render(<Page />) : void setTimeout(start, 50))
+setLocalBoltClock(false) // nothing here was really thrown: a flight starts as it appears
 loadFxTextures()
 start()

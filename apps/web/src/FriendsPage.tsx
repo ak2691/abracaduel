@@ -6,17 +6,27 @@ import { PageTop } from './HomeCorner'
 import { Avatar } from './Avatar'
 import { SUGGEST, searchWizards, useMe, type Found } from './account'
 import { ProfileView } from './ProfilePage'
-import { RankBadge } from './PlayMenu'
+import { RankBadge } from './RankBadge'
+import { usePageFocus } from './useMenuFocus'
 import { clearNote, friendsSend, useFriends } from './friends'
 import type { FriendInfo, Presence } from './protocol'
 
 const PRESENCE: Record<Presence, string> = { online: 'Online', queue: 'Finding a match', match: 'In a match', offline: 'Offline' }
 const ORDER: Record<Presence, number> = { online: 0, queue: 1, match: 2, offline: 3 }
 
+const NOTE_MS = 5000 // how long a message stays
+
 export function FriendsPage({ onHome, onPlay }: { onHome: () => void; onPlay: () => void }) {
   const me = useMe()
   const f = useFriends()
   const [viewing, setViewing] = useState<string | null>(null) // a profile opened from the list or search
+  usePageFocus(viewing ?? '')
+  // A message goes away by itself; a new one starts the time again.
+  useEffect(() => {
+    if (!f.note) return
+    const t = setTimeout(clearNote, NOTE_MS)
+    return () => clearTimeout(t)
+  }, [f.note])
   const signedIn = !!me?.account?.username
   const friends = f.list.filter((x) => x.kind === 'friend').sort((a, b) => ORDER[a.presence] - ORDER[b.presence] || a.name.localeCompare(b.name))
   const incoming = f.list.filter((x) => x.kind === 'incoming')
@@ -31,11 +41,13 @@ export function FriendsPage({ onHome, onPlay }: { onHome: () => void; onPlay: ()
   return (
     <main className="page info-page friends-page rd-page">
       <PageTop low crumb={viewing ? 'Profile' : 'Friends'} color={viewing ? '#ff6a3d' : '#3d8bff'} onBack={viewing ? () => setViewing(null) : onHome} onHome={onHome} />
-      {f.note && (
-        <p className={`p2-toast ${f.note.bad ? 'bad' : ''}`} key={f.note.n} onClick={clearNote}>
-          {f.note.text}
-        </p>
-      )}
+      <div role="status">
+        {f.note && (
+          <p className={`p2-toast ${f.note.bad ? 'bad' : ''}`} key={f.note.n}>
+            {f.note.text}
+          </p>
+        )}
+      </div>
       {viewing ? (
         <ProfileView name={viewing} onOpen={setViewing} actions={<ProfileActions name={viewing} signedIn={signedIn} onBack={() => setViewing(null)} onInvite={invite} />} />
       ) : (
@@ -169,8 +181,10 @@ function Search({ onView, onAdd, known = [] }: { onView: (name: string) => void;
   const me = useMe()
   const [q, setQ] = useState('')
   const [res, setRes] = useState<Found[] | null>(null)
+  const [failed, setFailed] = useState(false)
   const [full, setFull] = useState(false) // Enter pressed for this text
   useEffect(() => {
+    setFailed(false)
     if (q.trim().length < 2) return setRes(null)
     // Wait for a pause in typing, and drop an answer that's no longer wanted.
     const ctl = new AbortController()
@@ -178,7 +192,11 @@ function Search({ onView, onAdd, known = [] }: { onView: (name: string) => void;
       () => {
         searchWizards(q.trim(), full, ctl.signal)
           .then(setRes)
-          .catch(() => {})
+          .catch(() => {
+            if (ctl.signal.aborted) return // they typed on
+            setRes(null)
+            setFailed(true)
+          })
       },
       full ? 0 : 250,
     )
@@ -192,6 +210,7 @@ function Search({ onView, onAdd, known = [] }: { onView: (name: string) => void;
   return (
     <div className="fr-search">
       <input value={q} onChange={(e) => (setQ(e.target.value), setFull(false))} onKeyDown={(e) => e.key === 'Enter' && setFull(true)} placeholder="Find a wizard by name" maxLength={16} aria-label="Find a wizard by name" autoComplete="off" spellCheck={false} enterKeyHint="search" />
+      {failed && <p className="pf-note pf-err" role="status">Can't search right now. Try again in a moment.</p>}
       {res && (
         <div className="box fr-results">
           {res.length === 0 && <p className="pf-note">No wizards start with that.</p>}

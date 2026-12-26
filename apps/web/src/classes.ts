@@ -49,7 +49,10 @@ export const SUMMON_SHAPE: Record<FamiliarId, string> = {
   fairy: 'bowtie', // sideways hourglass
   raven: 'zed', // Z, either way round
 }
-export const isFamiliar = (el: string): el is FamiliarId => el in SUMMON_SHAPE
+/** Is `key` really in the table? A plain `in` also finds what every object has ('constructor', '__proto__'), and a modified
+ *  client can send those as a sign. */
+export const owns = (table: object, key: string) => Object.prototype.hasOwnProperty.call(table, key)
+export const isFamiliar = (el: string): el is FamiliarId => owns(SUMMON_SHAPE, el)
 
 export const PACK_SHAPES = ['line', 'aegis'] as const // Rally, Intercept
 const PACK_NAMES: Record<string, string> = { line: 'Rally', aegis: 'Intercept' }
@@ -182,7 +185,7 @@ export const ENCHANTER_SHAPE: Record<EnchanterId, string> = {
   verdict: 'line', // Dec 21: fast, easy drawing — building/protecting the chain is the skill
 }
 
-export const isEnchanterCharge = (el: string): el is EnchanterId => el in ENCHANTER_SHAPE
+export const isEnchanterCharge = (el: string): el is EnchanterId => owns(ENCHANTER_SHAPE, el)
 
 /** What an Enchanter charge can cast: its signature rune (Spark uses a fast line for Shatter & Chip). */
 export const enchanterShapes = (el: string): string[] =>

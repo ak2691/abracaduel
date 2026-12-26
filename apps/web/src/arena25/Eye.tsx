@@ -3,7 +3,7 @@
 // Runesmith a grump with one brow up).
 import { memo, useId, type ReactNode } from 'react'
 import type { ClassId, EnchanterId } from '../classes'
-import { CAST_LOOK, FACE, type Mood } from './faces'
+import { CAST_LOOK, FACE, entry, type Mood } from './faces'
 
 const SHAPE: Record<ClassId, string> = {
   elementalist: 'M50 8C76 8 90 28 90 52S74 92 50 92 10 76 10 52 24 8 50 8Z',
@@ -141,12 +141,12 @@ const CRESTS: Record<EnchanterId, (c: { main: string; light: string; dark: strin
 /** The stone over the Runesmith's eye, carved with three of the real runes: Thorn, Protect and Ember. While casting,
  *  only its ledge is left, and what the rune is stands on it. */
 const RUNES = 'M4-5V-37M4-28L19-20 4-13M50-5V-37M36-33L50-20 64-33M95-37L79-21 95-5'
-const slab = (rune?: string) =>
-  rune ? (
+const slab = (rune?: string, crest?: ReactNode) =>
+  crest ? (
     <>
       <path d="M-14 6L-12-10 2-18H98L112-10 114 6 94 18H6Z" fill="#8d949c" stroke="#22272c" />
       <g key={rune} className="eye-crest">
-        {CRESTS[rune as EnchanterId](CAST_LOOK[rune])}
+        {crest}
       </g>
     </>
   ) : (
@@ -160,7 +160,10 @@ const slab = (rune?: string) =>
 
 export const Eye = memo(function Eye({ cls, mood, el, right }: { cls: ClassId; mood: Mood; el?: string; right?: boolean }) {
   const clip = useId()
-  const tint = el ? CAST_LOOK[el] : undefined
+  // A charge this class doesn't have (a modified client can send any name) leaves the eye plain.
+  const crest = cls === 'enchanter' ? entry(CRESTS, el) : undefined
+  const brow = cls === 'enchanter' ? undefined : entry(CAST_BROW, el)
+  const tint = crest || brow ? entry(CAST_LOOK, el) : undefined
   const out = mood === 'out'
   const line = tint?.dark ?? FACE[cls].line
   const lid = cls === 'summoner' ? '#8a5fd0' : line // hers is eyeshadow
@@ -220,15 +223,15 @@ export const Eye = memo(function Eye({ cls, mood, el, right }: { cls: ClassId; m
         </g>
         {cls === 'enchanter' && (
           <g className="eye-back" strokeWidth="5">
-            <g transform="translate(0 -7)">{slab(out ? undefined : el)}</g>
+            <g transform="translate(0 -7)">{slab(el, !out && tint && crest?.(tint))}</g>
           </g>
         )}
         <g className="eye-brow">
           <g transform={mood === 'calm' && right ? COCKED : BROW_POSE[mood] || undefined} strokeWidth="5">
-            {tint && !out && cls !== 'enchanter' ? (
+            {tint && brow && !out ? (
               <g key={el} className="eye-crest">
-                <path d={CAST_BROW[el!][0]} fill={tint.main} stroke={line} />
-                <path d={CAST_BROW[el!][1]} fill={tint.light} />
+                <path d={brow[0]} fill={tint.main} stroke={line} />
+                <path d={brow[1]} fill={tint.light} />
               </g>
             ) : (
               <path d={BROW[cls]} fill={out ? '#8d8899' : FACE[cls].brow} stroke={out ? '#35323e' : line} />

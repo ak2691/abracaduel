@@ -1,6 +1,6 @@
 // Spell-shape network (trained by ml/train_shapes.py).
 // A straight line is caught by a rule first; everything else goes to the network, plus exact geometric rules in shapeGeometry.ts.
-import { runLayer, type Dense } from './recognition'
+import { parseLayers, runLayer, type Dense } from './recognition'
 import { cachedModelLoader } from './modelLoader'
 import { BEATS, COMBO_MIX, COUNTER, COUNTERS_ON, STRICT_SHAPES, isValidSpell, shapesFor } from './spells'
 import {
@@ -8,6 +8,7 @@ import {
   TIP_SHARP,
   bladeCurve,
   boltCorners,
+  bounds,
   cloudBumps,
   fullH,
   isLine,
@@ -44,19 +45,17 @@ const TURN_N = 64
 const CORNER_K = 4
 const SQRT1_2 = Math.SQRT1_2
 const TIP_H = 0.12
+const N_FEATURES = GRID * GRID + 4 * OGRID * OGRID + 6 // what shapeFeatures() makes
 
 interface RawShapeModel {
   labels: string[]
   layers: (Omit<Dense, 'w' | 'b'> & { w: number[]; b: number[] })[]
 }
-const parseShapeModel = (m: RawShapeModel): ShapeModel => ({
-  labels: m.labels,
-  layers: m.layers.map((l) => ({ ...l, w: Float32Array.from(l.w), b: Float32Array.from(l.b) })),
-})
+const parseShapeModel = (name: string) => (m: RawShapeModel): ShapeModel => ({ labels: m.labels, layers: parseLayers(name, m.layers, m.labels, N_FEATURES) })
 
-export const loadShapeModel = cachedModelLoader<RawShapeModel, ShapeModel>('/models/shapes.json', parseShapeModel)
-export const loadSummonShapeModel = cachedModelLoader<RawShapeModel, ShapeModel>('/models/summon_shapes.json', parseShapeModel)
-export const loadEnchanterShapeModel = cachedModelLoader<RawShapeModel, ShapeModel>('/models/enchanter_shapes.json', parseShapeModel)
+export const loadShapeModel = cachedModelLoader<RawShapeModel, ShapeModel>('/models/shapes.json', parseShapeModel('shapes'))
+export const loadSummonShapeModel = cachedModelLoader<RawShapeModel, ShapeModel>('/models/summon_shapes.json', parseShapeModel('summon_shapes'))
+export const loadEnchanterShapeModel = cachedModelLoader<RawShapeModel, ShapeModel>('/models/enchanter_shapes.json', parseShapeModel('enchanter_shapes'))
 
 function splatMax(buf: Float32Array, offset: number, G: number, x: number, y: number, val: number) {
   const u = Math.min(G - 1.0001, Math.max(0, (x + 0.5) * (G - 2) + 0.5))
@@ -79,16 +78,14 @@ function splatMax(buf: Float32Array, offset: number, G: number, x: number, y: nu
 
 export function shapeFeatures(points: Pt[]): Float32Array {
   const p = resample(points, RES)
-  const xs = p.map((q) => q.x)
-  const ys = p.map((q) => q.y)
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  const [x0, x1, y0, y1] = bounds(p)
   const s = Math.max(x1 - x0, y1 - y0, 1e-6)
   const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2]
   const q = p.map((v) => ({ x: (v.x - cx) / s, y: (v.y - cy) / s }))
   const oBase = GRID * GRID
   const oStride = OGRID * OGRID
   const sBase = oBase + 4 * oStride
-  const f = new Float32Array(sBase + 6)
+  const f = new Float32Array(N_FEATURES)
   for (let i = 0; i < RES; i++) splatMax(f, 0, GRID, q[i].x, q[i].y, 1)
   for (let i = 0; i < RES - 1; i++) {
     const dx = q[i + 1].x - q[i].x
@@ -172,6 +169,8 @@ export function passesRules(name: string, points: Pt[]) {
 
 /** `near` + `why`: the network read this shape but a rule rejected it (wrong count, half-drawn H...). */
 export function recognizeShape(model: ShapeModel, points: Pt[]): ShapeMatch & { top: { name: string; prob: number }[]; near?: string; why?: string } {
+  // Broken points (NaN, Infinity, fewer than two) are no drawing: they'd slip past the rules below.
+  if (points.length < 2 || !Number.isFinite(pathLength(points))) return { name: 'none', score: 1, top: [{ name: 'none', prob: 1 }] }
   if (isLine(points)) return { name: 'line', score: 1, top: [{ name: 'line', prob: 1 }] }
   let x = shapeFeatures(points)
   for (const l of model.layers) x = runLayer(l, x)
@@ -255,6 +254,7 @@ export function readStroke(model: ShapeModel, pts: Pt[], el: string | null) {
 export function matchAmong(m: { top: { name: string; prob: number }[] }, points: Pt[], candidates: string[], minFor: (name: string) => number) {
   const none = m.top.find((t) => t.name === 'none')?.prob ?? 0
   const best = m.top.filter((t) => candidates.includes(t.name)).sort((a, b) => b.prob - a.prob)[0]
-  if (!best || best.prob <= none || best.prob < minFor(best.name) || !passesRules(best.name, points)) return null
+  // Written so that NaN fails: every comparison with it is false.
+  if (!best || !(best.prob > none && best.prob >= minFor(best.name)) || !passesRules(best.name, points)) return null
   return best.name
 }

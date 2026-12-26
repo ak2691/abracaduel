@@ -91,7 +91,9 @@ export function browserProblem(): string | null {
   const ua = navigator.userAgent
   if (/FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|BytedanceWebview|Snapchat|Discord|Messenger|LinkedInApp|Line\/|Twitter/i.test(ua))
     return 'Open this page in Safari or Chrome to use your camera.'
-  if (typeof WebAssembly !== 'object' || !window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+  // The camera loop runs on requestVideoFrameCallback: without it the camera shows but no hand is ever read.
+  const frames = 'requestVideoFrameCallback' in HTMLVideoElement.prototype
+  if (typeof WebAssembly !== 'object' || !window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !frames)
     return "This browser can't run the game. Try Chrome, Edge, Firefox or Safari."
   return null
 }

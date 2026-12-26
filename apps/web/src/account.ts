@@ -34,12 +34,21 @@ const set = (m: Me) => {
   subs.forEach((f) => f())
 }
 
-export async function loadMe() {
+const RETRY_MS = [2000, 5000, 15000, 30000, 60000] // then it stops asking until the next page load
+let retry: ReturnType<typeof setTimeout> | undefined
+
+/** Asks the server who's signed in. Only the server saying accounts are off (503) turns them off: when it can't be
+ *  reached (a restart, a dropped connection), what we knew stays and it's asked again shortly. */
+export async function loadMe(tries = 0) {
+  clearTimeout(retry)
   try {
     const r = await fetch('/api/me', { credentials: 'same-origin' })
+    if (!r.ok && r.status !== 503) throw new Error(`me: ${r.status}`)
     set(r.ok ? { on: true, ...(await r.json()) } : OFF)
   } catch {
-    set(OFF)
+    if (!me) set(OFF) // guests can play meanwhile
+    if (tries < RETRY_MS.length) retry = setTimeout(() => void loadMe(tries + 1), RETRY_MS[tries])
+    return
   }
   // Wizards beaten in this browser before signing in go to the account too.
   const a = me?.account
@@ -102,8 +111,17 @@ export async function saveProfile(p: { username?: string; portrait?: string }): 
   return null
 }
 
-export async function signOut(everywhere = false) {
-  await post(everywhere ? '/auth/logout-all' : '/auth/logout')
+/** Returns an error to show (you're still signed in), or null. */
+export async function signOut(everywhere = false): Promise<string | null> {
+  const { ok, data } = await post(everywhere ? '/auth/logout-all' : '/auth/logout')
+  if (!ok) return String(data.error ?? 'Something went wrong.')
+  await signedOut()
+  return null
+}
+
+/** The account is gone from this browser, even if asking again fails. */
+async function signedOut() {
+  if (me) set({ on: me.on, account: null, signIn: me.signIn })
   await loadMe()
 }
 
@@ -112,7 +130,7 @@ export async function signOut(everywhere = false) {
 export async function deleteAccount(confirm: string): Promise<null | 'reauth' | string> {
   const { ok, data } = await post('/api/account/delete', { confirm })
   if (!ok) return data.reauth ? 'reauth' : String(data.error ?? 'Something went wrong.')
-  await loadMe()
+  await signedOut()
   return null
 }
 
@@ -158,6 +176,7 @@ export interface Found {
 const found = new Map<string, Found[]>()
 export const SUGGEST = 5
 export const FULL = 20
+/** Throws if the server can't answer (never kept as an answer). */
 export async function searchWizards(q: string, full: boolean, signal?: AbortSignal): Promise<Found[]> {
   const key = q.toLowerCase().replace(/[^a-z0-9_]/g, '')
   if (key.length < 2) return []
@@ -166,7 +185,8 @@ export async function searchWizards(q: string, full: boolean, signal?: AbortSign
   // A cached list answers if it has enough, or if it was short because that's every match.
   if (hit && (hit.length >= want || hit.length < SUGGEST)) return hit.slice(0, want)
   const r = await fetch(`/api/search?q=${encodeURIComponent(key)}&limit=${want}`, { credentials: 'same-origin', signal })
-  const results: Found[] = r.ok ? ((await r.json()).results ?? []) : []
+  if (!r.ok) throw new Error(`search: ${r.status}`)
+  const results: Found[] = (await r.json()).results ?? []
   if (!hit || results.length > hit.length) found.set(key, results)
   if (found.size > 50) found.delete(found.keys().next().value!)
   return results

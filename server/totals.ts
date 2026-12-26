@@ -14,7 +14,7 @@ interface Stats {
   byElement?: Record<string, number>
   bySpell?: Record<string, number>
 }
-export interface Totals {
+interface Totals {
   casual_wins: number
   casual_losses: number
   ranked_wins: number
@@ -74,6 +74,9 @@ async function write(q: { query: typeof db.query }, userId: string, t: Totals) {
   )
 }
 
+/** A player_totals row as Totals. pg gives bigint columns as strings, and adding to one would join the digits. */
+const fromRow = (row: Record<string, unknown> | undefined): Totals => (row ? { ...EMPTY, ...row, cast_ms_total: Number(row.cast_ms_total) } : EMPTY)
+
 /** A saved match into this player's totals (row locked, so two matches ending at once both count). */
 export async function addMatchToTotals(userId: string, mode: string, won: boolean, endedBy: string, stats: Stats) {
   const client = await db.connect()
@@ -81,7 +84,7 @@ export async function addMatchToTotals(userId: string, mode: string, won: boolea
     await client.query('BEGIN')
     await client.query('INSERT INTO player_totals (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [userId])
     const r = await client.query('SELECT * FROM player_totals WHERE user_id = $1 FOR UPDATE', [userId])
-    await write(client, userId, add({ ...EMPTY, ...r.rows[0] }, mode, won, endedBy, stats))
+    await write(client, userId, add(fromRow(r.rows[0]), mode, won, endedBy, stats))
     await client.query('COMMIT')
   } catch (err) {
     await client.query('ROLLBACK')
@@ -93,7 +96,7 @@ export async function addMatchToTotals(userId: string, mode: string, won: boolea
 
 export async function totalsOf(userId: string): Promise<Totals> {
   const r = await db.query('SELECT * FROM player_totals WHERE user_id = $1', [userId])
-  return r.rows[0] ? { ...EMPTY, ...r.rows[0], cast_ms_total: Number(r.rows[0].cast_ms_total) } : EMPTY
+  return fromRow(r.rows[0])
 }
 
 /** Matches saved before this table existed: players with matches and no totals row get one (oldest first). */

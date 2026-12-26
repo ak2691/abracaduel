@@ -1,7 +1,9 @@
-import { memo, useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Hand } from './recognition'
-import { SpellPage, type Mode } from './SpellPage'
+import './fightStyles'
+import type { Mode, SpellPage as SpellPageType } from './SpellPage'
+import { Crashed, CrashGuard } from './CrashGuard'
 import { getOnlineFlag } from './online'
 import { Spellbook } from './Spellbook'
 import { PrivacyPage } from './PrivacyPage'
@@ -10,12 +12,13 @@ import { SettingsPage } from './SettingsPage'
 import { GEAR, Icon } from './HomeCorner'
 import { Avatar } from './Avatar'
 import { BackdropDots } from './HomeBackdrop'
-import { rankOf } from './ranks'
+import { PLACEMENTS, rankOf } from './ranks'
 import { HomeBackdrop } from './HomeBackdrop'
 import { AccountPage } from './AccountPage'
 import { loadMe, useMe } from './account'
 import { FriendsPage } from './FriendsPage'
 import { dismissInvite, setFriendsOn, useFriends, waitingCount } from './friends'
+import { focusPage } from './useMenuFocus'
 import { GpuNotice } from './GpuNotice'
 import { HOME_KEY } from './gpu'
 import './App.css'
@@ -24,27 +27,56 @@ import './App.css'
 const HAND: Hand = 'right'
 const SLIDE_OUT_MS = 180 // matches page-slide-out in App.css
 
+/** The fight page is most of the code, so it loads on its own: once Home is idle, or when a page that needs it opens. */
+const loadFight = () => import('./SpellPage').then((m) => m.SpellPage)
+const NOT_FIGHT = ['guide', 'privacy', 'settings', 'friends', 'account']
+const isFight = (m: Page | null): m is Mode => m !== null && !NOT_FIGHT.includes(m)
+/** Its file is gone after an update (the new one has another name): a reload gets the new version. Once only, so a server
+ *  that's down can't loop it. */
+const reloadedOnce = () => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload'
+
 export default function App() {
   // A refresh goes back home, except mid online room (the server puts you back in your seat).
-  // Back from a failed sign-in (?signin=failed): the account page says so.
-  const [mode, setMode] = useState<Page | null>(() => getOnlineFlag() ?? (new URLSearchParams(location.search).has('signin') ? 'account' : null))
+  // Back from a failed sign-in (?signin=failed): the account page says so. A link to #privacy opens the policy.
+  const [mode, setMode] = useState<Page | null>(() => getOnlineFlag() ?? (new URLSearchParams(location.search).has('signin') ? 'account' : location.hash === '#privacy' ? 'privacy' : null))
+  const [Fight, setFight] = useState<typeof SpellPageType | null>(null)
+  const [fightError, setFightError] = useState<Error | null>(null)
+  const needFight = useCallback(async () => {
+    try {
+      const page = await loadFight()
+      setFight(() => page)
+    } catch (err) {
+      if (reloadedOnce()) setFightError(err as Error)
+      else location.reload()
+    }
+  }, [])
+  // Refreshed in the middle of a match: straight away. Otherwise when the browser has nothing better to do; if that
+  // fails, it's tried again when a page needs it.
+  const [startsInFight] = useState(() => isFight(mode))
+  useEffect(() => {
+    if (startsInFight) return void needFight()
+    const get = () => void loadFight().then((page) => setFight(() => page), () => {})
+    if (!('requestIdleCallback' in window)) {
+      const t = setTimeout(get, 1000)
+      return () => clearTimeout(t)
+    }
+    const id = requestIdleCallback(get, { timeout: 2000 })
+    return () => cancelIdleCallback(id)
+  }, [startsInFight, needFight])
   // Every page change: the old screen slides out first, then the new one slides in (TETR.IO-style); the
   // background stays put.
   const slideTo = (m: Page | null) => {
     if (document.body.classList.contains('page-leaving')) return
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search)
     document.body.classList.add('page-leaving')
-    setTimeout(() => {
+    const slid = new Promise((done) => setTimeout(done, SLIDE_OUT_MS))
+    void Promise.all([slid, isFight(m) && !Fight ? needFight() : null]).then(() => {
       // Swap the page first, then drop the class: the other order shows the old page again for a frame (its
       // slide-out ends and nothing covers it yet).
       flushSync(() => setMode(m))
       document.body.classList.remove('page-leaving')
-      // A keyboard or screen reader starts at the new page, not wherever the old one's button was.
-      const main = document.querySelector<HTMLElement>('main')
-      if (main) {
-        main.tabIndex = -1
-        main.focus({ preventScroll: true })
-      }
-    }, SLIDE_OUT_MS)
+      focusPage()
+    })
   }
   useEffect(() => {
     document.title = mode ? `${TITLE[mode]} | Abracaduel` : 'Abracaduel'
@@ -62,7 +94,7 @@ export default function App() {
   // One backdrop behind every page, kept mounted across page changes so a transition never shows the bare page
   // background. Game screens hide it (CSS), except while one is sliding out.
   return (
-    <>
+    <CrashGuard>
       <HomeBackdrop />
       {mode === 'guide' ? (
         <Spellbook onHome={() => slideTo(null)} />
@@ -75,11 +107,11 @@ export default function App() {
       ) : mode === 'account' ? (
         <AccountPage onHome={() => slideTo(null)} />
       ) : mode ? (
-        <SpellPage key={mode} hand={HAND} mode={mode} onHome={() => slideTo(null)} onAccount={() => slideTo('account')} />
+        Fight ? <Fight key={mode} hand={HAND} mode={mode} onHome={() => slideTo(null)} onAccount={() => slideTo('account')} /> : fightError && <Crashed />
       ) : (
         <Home slideTo={slideTo} />
       )}
-    </>
+    </CrashGuard>
   )
 }
 
@@ -89,14 +121,16 @@ type Page = Mode | 'guide' | 'privacy' | 'account' | 'friends' | 'settings'
 function Home({ slideTo }: { slideTo: (m: Page) => void }) {
   const me = useMe()
   const name = me?.account?.username
-  const rating = me?.ranked?.rating
+  const ranked = me?.ranked
+  const rating = ranked && ranked.games >= PLACEMENTS ? ranked.rating : null // like the profile: no tier before the placements
   return (
     <main className="home home2">
+      <h1 className="sr-only">Abracaduel</h1>
       <header className="h2-top">
         {/* Clickable like on every other page; already home, so it does nothing. */}
         <button className="rd-home h2-home" onClick={() => {}} aria-label="Home">
           <img className="h2-logo" src="/logo-mark.svg?v=3" alt="" />
-          <h1>ABRACADUEL</h1>
+          <span className="h2-name">ABRACADUEL</span>
         </button>
         <div className="h2-right">
           <FriendsChip onOpen={() => slideTo('friends')} />

@@ -1,9 +1,9 @@
 // A wizard's profile (approved mockup-profile.html, Dec 4): who and when they joined, a Ranked performance panel
-// (The Finals style: six numbers, the badge and rating beside them, a win/loss bar), Spellcasting, and recent
+// (The Finals style: four numbers, the badge and rating beside them, a win/loss bar), Spellcasting, and recent
 // ranked matches in the side column. No casual stats. Opponents' names open their profiles.
 import { useEffect, useState, type ReactNode } from 'react'
 import { Avatar } from './Avatar'
-import { RankBadge } from './PlayMenu'
+import { RankBadge } from './RankBadge'
 import { loadProfile, type Profile } from './account'
 import { PLACEMENTS, rankOf } from './ranks'
 
@@ -54,13 +54,11 @@ export function ProfileView({ name, onOpen, actions }: { name: string; onOpen: (
         <div className="perf">
           <div className="hd">Ranked</div>
           <div className="rk2">
-            <div className="pgrid">
+            <div className="pgrid two">
               <div><span>Matches</span><b>{num(games)}</b></div>
               <div><span>Wins</span><b className="w">{num(wins)}</b></div>
               <div><span>Losses</span><b className="l">{num(losses)}</b></div>
               <div><span>Win rate</span><b>{games ? `${Math.round((wins / games) * 100)}%` : '–'}</b></div>
-              <div><span>Best streak</span><b>{num(p.record.bestStreak)}</b></div>
-              <div><span>Drawing accuracy</span><b>{pct(p.casting.readRate)}</b></div>
             </div>
             <div className="rate">
               <RankBadge rating={placed ? r.rating : null} size={70} />
@@ -80,11 +78,14 @@ export function ProfileView({ name, onOpen, actions }: { name: string; onOpen: (
         </div>
         <div className="perf">
           <div className="hd">Spellcasting</div>
-          <div className="pgrid four">
+          <div className="pgrid">
             <div><span>Spells cast</span><b>{num(p.casting.casts)}</b></div>
             <div><span>Parries</span><b>{num(p.casting.parries)}</b></div>
             <div><span>Stuns</span><b>{num(p.casting.silences)}</b></div>
-            <div><span>Bots beaten</span><b>{p.towerBeaten}/{p.towerTotal}</b></div>
+            <div><span>Bots beaten</span><b>{p.towerBeaten} of {p.towerTotal}</b></div>
+            {/* Counted over every online match, Casual too, so not in the Ranked panel. */}
+            <div><span>Best streak</span><b>{num(p.record.bestStreak)}</b></div>
+            <div><span>Drawing accuracy</span><b>{pct(p.casting.readRate)}</b></div>
           </div>
         </div>
       </div>

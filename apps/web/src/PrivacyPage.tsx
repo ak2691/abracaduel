@@ -1,7 +1,7 @@
 import { PageTop } from './HomeCorner'
 // Privacy policy. Must match what the app and server actually do: see "Privacy" in the repo CLAUDE.md.
 // Any change to data handling updates this page and UPDATED in the same change.
-const UPDATED = 'December 19, 2026'
+const UPDATED = 'December 26, 2026'
 const CONTACT = <a href="mailto:support@abracaduel.com">support@abracaduel.com</a>
 
 export function PrivacyPage({ onHome }: { onHome: () => void }) {
@@ -37,7 +37,8 @@ export function PrivacyPage({ onHome }: { onHome: () => void }) {
       <section className="pv-sec" id="pv-what-stays-on-your-device">
         <h3>What stays on your device</h3>
         <ul className="info-list">
-          <li>Your settings, chosen class, theme, chosen background, bot progress and tutorial progress are kept in your browser's storage.</li>
+          <li>Your settings, chosen class, chosen background, bot progress and tutorial progress are kept in your browser's storage.</li>
+          <li>While a tab is open, it keeps a random code, so a refresh puts you back in your online match.</li>
           <li>Clearing this site's data in your browser erases them.</li>
         </ul>
       </section>
@@ -57,8 +58,10 @@ export function PrivacyPage({ onHome }: { onHome: () => void }) {
         <ul className="info-list">
           <li>An account is optional. Guests can play everything except Ranked.</li>
           <li>If you sign in with Google, we get your Google ID, name and email. We never show your email to anyone and never send you marketing email.</li>
-          <li>We store your wizard name, portrait, ratings, match history, friends and blocks.</li>
-          <li>Other players see your wizard name, portrait and match results.</li>
+          <li>We store your Google ID, name, email, wizard name, portrait, ratings, match history, match stats, friends and blocks.</li>
+          <li>When you're signed in, the bots you've beaten are saved to your account too, including ones you beat before signing in.</li>
+          <li>Anyone can search for your wizard name and see your profile: your portrait, the month you joined, rating, wins and losses, match stats, how many bots you've beaten and your recent matches.</li>
+          <li>Your friends can see when you're online, finding a match or in a match.</li>
           <li>We don't get or store any password.</li>
         </ul>
       </section>
@@ -76,6 +79,7 @@ export function PrivacyPage({ onHome }: { onHome: () => void }) {
         <h3>Who handles the data</h3>
         <ul className="info-list">
           <li>Amazon Web Services hosts the game, its database and its backups.</li>
+          <li>Cloudflare passes traffic between you and our server, so it sees your IP address.</li>
           <li>Google handles sign-in.</li>
           <li>Fonts and the hand-tracking program are served by us, not by other companies.</li>
         </ul>

@@ -1,6 +1,6 @@
 // Tutorial (reworked Dec 12): you're in the arena from the start, casting for real. The dummy's window comes forward and says
 // the one thing to do right now (sign F, draw this, push) and moves on by itself when you've done it. The right chevron passes a step.
-import { useMenuFocus } from './useMenuFocus'
+import { useEscape, useMenuFocus } from './useMenuFocus'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chevron } from './HomeCorner'
 import { Lesson, type Place, type Spot } from './Lesson'
@@ -8,7 +8,7 @@ import { loadGuideDone, saveGuideDone } from './settings'
 import { COMBO, COMBOS_ON, COMBO_SHAPE, COUNTER, COUNTERS_ON, MAGIC_ON, FORMS, SIGNATURE, chargeInfo, isMixCounter, signsFor, spellName } from './spells'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
 import type { Snapshot } from './battle'
-import { CALL_COST, PECK_DRAIN, CLASS_META, ENCH, PACK_MAX, STANCE, STANCE_NAME, BITE, BLAST, BREATH_CURVE, BREATH_MS, DUST_DMG, DUST_HEAL, DUST_MAX, INTERCEPT_MS, LIFE_DRAIN, LIFE_HIT, LIFE_ORDER, PACK, PECK, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, isEnchanterCharge, isFamiliar, signImg, summonName, summonShapes, type ClassId, type FamiliarId, CADENCE_MS, LIFE_RALLY, ENCHANTER_SHAPE, type EnchanterId } from './classes'
+import { CALL_COST, PECK_DRAIN, CLASS_META, ENCH, PACK_MAX, STANCE, STANCE_NAME, BITE, BLAST, BREATH_CURVE, BREATH_MS, DUST_DMG, DUST_HEAL, DUST_MAX, INTERCEPT_MS, LIFE_ORDER, PACK, PECK, PECK_TICKS, STONE_BLOCK, STONE_THROW, SUMMON_CHARGES, STRIKE_MS, SUMMON_SHAPE, SUMMON_SIGN_DESC, isEnchanterCharge, isFamiliar, signImg, summonName, summonShapes, type ClassId, type FamiliarId, CADENCE_MS, LIFE_RALLY, ENCHANTER_SHAPE, type EnchanterId } from './classes'
 import { POWER_STEP, pips, AEGIS_HP, AEGIS_BREAK, BLESS, COUNTER_SILENCE_MS, DOOM_DMG, DOOM_MS, GLACIER_MS, GRAVE, GROUNDED_MS, LOB_DMG, MAGMA, PARRY_WINDOWS, PLASMA, REGEN, SHROUD_MS, SOAK, STEAM_SOAK, STORM, SUNFIRE, THERMAL, TIDAL_HEAL, TWILIGHT_EXPOSE, TWILIGHT_GUARD, TWILIGHT_MS, canLob, lobDmg } from './combat'
 import type { Hand } from './recognition'
 
@@ -237,23 +237,10 @@ const ENCHANTER_BASICS: Chapter = {
 const BASICS = ['elementalist-basics', 'summoner-basics', 'enchanter-basics']
 const LESSON_COLOR = '#8fd3ff' // the same for every class (Dec 16)
 
-const ELEMENTALIST_NEW: Chapter = {
-  id: 'elementalist',
-  name: 'Elementalist moves',
-  color: '#ff9f1c',
-  steps: [
-    { ...spell('F', 'h', 'Throw it slow'), move: 'Lift' } as Step,
-    { ...spell('E', 'h', 'Throw it fast'), move: 'Drop' } as Step,
-    { kind: 'lob', title: 'Super: draw H, pull back & hold 0.5–2 s, then push (up to 1.5× dmg)' },
-    spell('W', 'spiral', 'Tidal Wave: heals & washes away Fairy dust'),
-  ],
-}
-
-/** The Summoner lesson, run inside Training (that class is only playable there for now). */
-const SUMMONER: Chapter = {
-  id: 'summoner',
-  name: 'Summoner',
-  color: '#9a86ff',
+const SUMMONER_ALL: Chapter = {
+  id: 'summoner-all',
+  name: 'Summoner: All spells',
+  color: '#7c6aff',
   steps: [
     talk(ABOUT.wolf),
     spell('wolf', SUMMON_SHAPE.wolf, 'Call the Wolf'),
@@ -297,11 +284,11 @@ const SUMMONER: Chapter = {
     MATE_STEP,
   ],
 }
-/** The Enchanter lesson, run inside Training (Sigil Chains: Push = Plant / Aegis / Shatter, Pull = Fuse / Fortify, Drop / Lift = Chip oldest / newest). */
-const ENCHANTER: Chapter = {
-  id: 'enchanter',
-  name: 'Runesmith',
-  color: '#b58cff',
+/** Push = Plant / Aegis / Shatter, Pull = Fuse / Fortify, Drop / Lift = Chip oldest / newest. */
+const ENCHANTER_ALL: Chapter = {
+  id: 'enchanter-all',
+  name: 'Runesmith: All spells',
+  color: '#a370ff',
   steps: [
     talk(ABOUT.ember),
     rune('fury', 'Plant Ember', 'Ember Rune'),
@@ -328,7 +315,6 @@ const ENCHANTER: Chapter = {
   ],
 }
 
-/** Main tutorial chapters: class-by-class basics, then per-class full spell lists. */
 const ELEMENTALIST_ALL: Chapter = {
   id: 'elementalist-all',
   name: 'Elementalist: All spells',
@@ -343,18 +329,7 @@ const ELEMENTALIST_ALL: Chapter = {
     { kind: 'two', title: 'Pick your target' },
   ],
 }
-const SUMMONER_ALL: Chapter = {
-  id: 'summoner-all',
-  name: 'Summoner: All spells',
-  color: '#7c6aff',
-  steps: SUMMONER.steps,
-}
-const ENCHANTER_ALL: Chapter = {
-  id: 'enchanter-all',
-  name: 'Runesmith: All spells',
-  color: '#a370ff',
-  steps: ENCHANTER.steps,
-}
+/** Class-by-class basics, then each class's full spell list. */
 const CHAPTERS: Chapter[] = [ELEMENTALIST_BASICS, SUMMONER_BASICS, ENCHANTER_BASICS, ELEMENTALIST_ALL, SUMMONER_ALL, ENCHANTER_ALL]
 
 /** The Raven's order has to stop a cast, not just go out. */
@@ -385,12 +360,11 @@ function signsIn(signs: string[], el: string, charge: string | null | undefined,
 type Pic = { sign: string } | { shape: string } | { hands: 'both' | 'open' | 'parry' | 'drop' } | { aim: 'left' | 'right' }
 type Now = { keep?: string; text: string; hint?: string; then?: string; pic: Pic; at?: 0 | 1 | 2; color?: string }
 
-export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner, lesson, onClose, onClass }: { fistsRef?: React.RefObject<boolean>; summoner?: boolean; lesson?: 'summoner' | 'elementalist' | 'enchanter'; onClose?: () => void; onClass?: (cls: ClassId) => void; fight: Snapshot; drawHand: Hand; onTry: (kind: TryKind | null) => void; handsRef: React.RefObject<boolean> }) {
-  const mode = lesson ?? (summoner ? 'summoner' : null)
-  const [ch, setCh] = useState(mode ?? 'elementalist-basics')
+export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, onClass }: { fistsRef: React.RefObject<boolean>; onClass: (cls: ClassId) => void; fight: Snapshot; drawHand: Hand; onTry: (kind: TryKind | null) => void; handsRef: React.RefObject<boolean> }) {
+  const [ch, setCh] = useState('elementalist-basics')
   const [unlocked, setUnlocked] = useState(() => loadGuideDone() || new URLSearchParams(location.search).has('debug'))
   const [i, setI] = useState(0) // steps.length = the end card
-  const chapter = mode === 'summoner' ? SUMMONER : mode === 'elementalist' ? ELEMENTALIST_NEW : mode === 'enchanter' ? ENCHANTER : CHAPTERS.find((c) => c.id === ch)!
+  const chapter = CHAPTERS.find((c) => c.id === ch)!
   const step = chapter.steps[i] as Step | undefined
   const stepClass: ClassId =
     step?.kind === 'spell'
@@ -404,12 +378,12 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
         : chapter.id.startsWith('enchanter')
           ? 'enchanter'
           : 'elementalist'
-  const isSummonerChapter = summoner || stepClass === 'summoner'
+  const isSummonerChapter = stepClass === 'summoner'
   const [done, setDone] = useState<Record<string, number[]>>({})
   const [passed, setPassed] = useState<string | null>(null) // the word shown while the last hit lands
   const [miss, setMiss] = useState<{ text: string; t: number } | null>(null) // what went wrong just now
   const [howTo, setHowTo] = useState(false) // the step's full how-to window (Dec 16)
-  const [picking, setPicking] = useState(() => !mode && loadGuideDone()) // the Spellbook window (Dec 16); opens first once the basics are done
+  const [picking, setPicking] = useState(loadGuideDone) // the Spellbook window (Dec 16); opens first once the basics are done
   const [count, setCount] = useState(0) // casts so far (Power), or 1 once the left dummy is hit (Pick your target)
   const seen = useRef(new Set<string>())
   const handsAt = useRef<number | null>(null)
@@ -419,14 +393,14 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
   const classRef = useRef(onClass)
   classRef.current = onClass
   useEffect(() => {
-    if (!mode) classRef.current?.(stepClass)
-  }, [stepClass, mode])
+    classRef.current(stepClass)
+  }, [stepClass])
   useEffect(() => {
     setPassed(null)
     setMiss(null)
     setCount(0)
     handsAt.current = null
-    if (!mode) tryRef.current(step?.drain ? 'drain' : 'refill')
+    tryRef.current(step?.drain ? 'drain' : 'refill')
     if (isSummonerChapter && step?.kind === 'spell') {
       const calls = isFamiliar(step.el) && step.shape === SUMMON_SHAPE[step.el]
       const out = fight.familiars.player.some((f) => f.id === step.el)
@@ -504,7 +478,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
   const fistsAt = useRef<number | null>(null)
   const fistsHeld = useRef(false) // went on with these fists; waiting for the hands to open
   useEffect(() => {
-    if (!fistsRef?.current) {
+    if (!fistsRef.current) {
       fistsAt.current = null
       fistsHeld.current = false
       return
@@ -554,7 +528,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
       const mine = n.side === 'player'
       const cast = mine && n.ok && (isSummonerChapter ? SUMMON_NAMES.has(n.name) : SPELL_FORMS.has(n.detail))
       if (mine && !n.ok && n.detail) setMiss({ text: n.detail, t: n.t })
-      if ((mode === 'enchanter' || stepClass === 'enchanter') && step.kind === 'spell' && mine && n.ok) {
+      if (stepClass === 'enchanter' && step.kind === 'spell' && mine && n.ok) {
         const want = step.expect ?? spellName(step.el, step.shape)
         if (n.name === want || (want === 'Shatter' && n.name.startsWith('Shatter ×'))) return pass('Nice!') // a longer chain says how long
         setMiss({ text: `That was ${n.name}. ${step.move ?? 'Push'} your open hand instead`, t: n.t })
@@ -628,25 +602,6 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
     setPicking(true)
   }, [])
   const list = useMemo(() => CHAPTERS.map((c) => ({ id: c.id, name: c.name, color: c.color, got: done[c.id]?.length ?? 0, n: c.steps.length, basics: !!c.guided })), [done])
-  if (!step && summoner)
-    return (
-      <div className="coach end">
-        <div className="gd-text">
-          <b className="gd-title">That's the Summoner!</b>
-          <p className="gd-hint">
-            In a fight, most familiars last up to {Math.round(1 / LIFE_DRAIN)} seconds, and {Math.round(1 / LIFE_HIT)} damage to you takes most of them out
-          </p>
-        </div>
-        <div className="gd-list">
-          <button onClick={() => setI(0)}>
-            <b>Start over</b>
-          </button>
-          <button onClick={onClose}>
-            <b>Free practice</b>
-          </button>
-        </div>
-      </div>
-    )
   if (!step)
     return (
       <>
@@ -726,7 +681,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
     }
   })()
   const title = step.title ?? (step.kind === 'talk' ? '' : spellName((step as { el: string }).el, (step as { shape: string }).shape))
-  const tip = step.kind === 'spell' && (summoner || mode === 'enchanter' || (now.at === 0 && !now.hint)) ? step.tip : undefined
+  const tip = step.kind === 'spell' && now.at === 0 && !now.hint ? step.tip : undefined
   const mirror = signHand === 'right'
 
   // Dec 21: you read, or you watch. While there's something to read the dummy's window comes forward with the words on it;
@@ -738,7 +693,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
   // stays in its place, with the words in a line beside it. After a pass the line only says so.
   const both = !!passed || step.kind === 'parry' || step.at === 'hp-foe' || ((step.kind === 'two' || step.kind === 'mate') && now.at === 2) || ((step.kind === 'counter' || mustCancel(step)) && now.at === 2)
   const place: Place | null = picking ? null : both ? 'line' : watching ? null : 'board'
-  const lessons = onClose || !unlocked ? undefined : howToLessons
+  const lessons = unlocked ? howToLessons : undefined
   const pic = (
     <div className="gd-pic" aria-hidden="true">
       {passed ? (
@@ -825,6 +780,7 @@ type ChapterRow = { id: string; name: string; color: string; got: number; n: num
 const classOf = (chapterId: string) => CLASS_META[chapterId.split('-')[0] as ClassId]
 const LessonsModal = memo(function LessonsModal({ chapters, current, onOpen, onClose }: { chapters: ChapterRow[]; current: string; onOpen: (id: string) => void; onClose: () => void }) {
   useMenuFocus('.gd-modal-box')
+  useEscape(onClose)
   const books = chapters.filter((c) => !c.basics)
   const basics = chapters.filter((c) => c.basics)
   return (
@@ -938,8 +894,9 @@ function HandBox({ pic, side }: { pic: HandPic; side: string }) {
 }
 
 /** The "?" window: every stage of the step with both hands, top to bottom. Memoized (the fight redraws behind it). */
-const HowToModal = memo(function HowToModal({ step, drawHand, onClose, onLessons, onLeave }: { step: Step; drawHand: Hand; onClose: () => void; onLessons?: () => void; onLeave?: () => void }) {
+const HowToModal = memo(function HowToModal({ step, drawHand, onClose, onLessons }: { step: Step; drawHand: Hand; onClose: () => void; onLessons?: () => void }) {
   useMenuFocus('.gd-modal-box')
+  useEscape(onClose)
   const stages = useMemo(() => stagesFor(step, drawHand), [step, drawHand])
   const sh = drawHand === 'right' ? 'Left' : 'Right'
   const dh = drawHand === 'right' ? 'Right' : 'Left'
@@ -976,7 +933,6 @@ const HowToModal = memo(function HowToModal({ step, drawHand, onClose, onLessons
         </ol>
         <div className="gh-foot">
           {onLessons && <button onClick={onLessons}>Spellbook</button>}
-          {onLeave && <button onClick={onLeave}>Leave the lesson</button>}
         </div>
       </div>
     </div>
