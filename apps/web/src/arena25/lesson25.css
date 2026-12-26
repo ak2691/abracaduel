@@ -54,6 +54,18 @@ html[data-theme] .lesson .wb-foot button:hover:not(:disabled) { background: var(
 .duel.fx2d.d25 .tut-side { position: absolute; left: calc(max(14px, env(safe-area-inset-left)) + 46px); right: auto; top: max(14px, env(safe-area-inset-top)); bottom: auto; z-index: 12; flex-direction: row; gap: 6px; }
 html[data-theme] .duel.fx2d.d25 .tut-side button { width: 40px; height: 40px; }
 
+/* Aiming at one of two dummies: the words stand beside your camera, so both windows are in view and you see which lights up. */
+@media (orientation: landscape) {
+  .duel.fx2d.d25.duo .lesson.line { left: calc(var(--you-x) + var(--you-w) + 34px); right: 14px; top: auto; bottom: 3%; height: var(--you-h); }
+  .duel.fx2d.d25.duo .lesson.line .wb-do { grid-template: 'pic' auto 'act' auto / minmax(0, 1fr); justify-items: start; }
+  .duel.fx2d.d25.duo .lesson.line .wb-act { grid-row: 2; }
+  .duel.fx2d.d25.duo .lesson.line { --p: clamp(60px, 13vh, 130px); }
+}
+.lesson .gd-pic > .gd-cam { width: calc(var(--p) * 1.36) !important; } /* the shape of your camera */
+.lesson .gd-cam img { height: 62% !important; }
+/* A short upright phone: smaller dummies, clear of the words. */
+@media (orientation: portrait) and (max-height: 780px) { html[data-lesson="line"] .duel.fx2d.d25.duo:not(.a1) > .duel-side.opp { --foe-w: min(35%, 16dvh); top: 74px; } .duel.fx2d.d25.duo .lesson.line { top: 24.4%; height: 7.6%; --p: 38px; --fs: 14px; } }
+
 /* Sideways phone. */
 @media (max-height: 500px) and (orientation: landscape) {
   html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --at: 22px; --over: 12px; height: calc(97% - var(--you-h) - var(--at) - var(--over)) !important; left: max(17%, 146px) !important; width: auto !important; right: max(17%, 146px) !important; }
@@ -76,7 +88,7 @@ html[data-theme] .duel.fx2d.d25 .tut-side button { width: 40px; height: 40px; }
 /* Upright phone: the board is as wide as your camera; the line stands between the dummy and you. */
 @media (orientation: portrait) {
   html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --at: max(72px, calc(env(safe-area-inset-top) + 64px)); --over: 66px; left: 5% !important; width: 90% !important; height: calc(39% - var(--at) - var(--over)) !important; }
-  html[data-lesson="line"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --foe-w: min(45%, 17.3dvh); top: 12.2%; }
+  html[data-lesson="line"] .duel.fx2d.d25:not(.duo) > .duel-side.opp[data-fid="enemy"] { --foe-w: min(45%, 17.3dvh); top: 12.2%; }
   .lesson { --p: min(76px, 9.5vh); --fs: 17px; }
   .lesson.board .lesson-box { inset: 10px 10px 6px; }
   .lesson.board:has(.wb-more) .lesson-box { bottom: 42px; } /* above the arrows */
@@ -105,7 +117,7 @@ html[data-theme] .duel.fx2d.d25 .tut-side button { width: 40px; height: 40px; }
   html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --at: 16px; }
   .lesson.board:has(.wb-more) .lesson-box { inset: 4px 50px 18px; }
 }
-@media (max-height: 620px) and (orientation: portrait) {
+@media (max-height: 680px) and (orientation: portrait) {
   .lesson { --p: 46px; }
 }
 @media (prefers-reduced-motion: reduce) { .lesson .lesson-words { animation: none !important; transition: none; } }

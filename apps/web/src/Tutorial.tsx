@@ -172,7 +172,9 @@ const ELEMENTALIST_BASICS: Chapter = {
     said({ kind: 'parry', title: 'Parry a spell' }, "Push both open hands at the camera while the ring is white. You don't have long, so watch closely"),
     talk('That was a parry, and it sends the spell back at your opponent'),
     // Said here because nothing on the fight screen spells it out: only the target's window lights up.
-    talk('Against two opponents, you aim with the hand you sign with. Push it on the left or right side of your camera to hit the one on that side. Next up is the Summoner'),
+    talk('Against two opponents, you aim with the hand you sign with. Push it on the left or right side of your camera to hit the one on that side'),
+    said({ kind: 'two', title: 'Pick your target' }, 'Now try it. Throw a light Fire attack at the dummy on the left'),
+    talk('You can hit either one now. Next up is the Summoner'),
   ],
 }
 const SUMMONER_BASICS: Chapter = {
@@ -696,7 +698,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
         // The sides are parts of your own camera picture, so this points you at it and draws where your hand goes.
         const side = count ? 'right' : 'left'
         return ready
-          ? { text: `Move your ${signHand} hand to the ${side} side of your camera, then push`, pic: { aim: side }, at: 2, color: chargeInfo(ready.el).color }
+          ? { text: `Open your ${signHand} hand on the ${side} side of your camera, then push`, pic: { aim: side }, at: 2, color: chargeInfo(ready.el).color }
           : { ...casting('F', 'line'), hint: `Aim ${side} for Dummy ${count + 1}` }
       }
     }
@@ -710,9 +712,9 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
   // to fix.
   const flying = !miss && fight.bolts.some((b) => (step.kind === 'parry' ? b.by !== 'player' : stepClass === 'elementalist' && b.by === 'player'))
   const watching = step.kind !== 'talk' && (!!passed || flying || (step.kind === 'spell' && step.el === PACK && step.shape === 'aegis' && (fight.intercept?.player ?? 0) > 0))
-  // These steps are about the dummy itself: its health, the rock to parry, or the spell you have to catch it casting. It
+  // These steps are about the dummy itself: its health, the rock to parry, which of two to aim at, or the spell you have to catch it casting. It
   // stays in its place, with the words in a line beside it. After a pass the line only says so.
-  const both = !!passed || step.kind === 'parry' || step.at === 'hp-foe' || ((step.kind === 'counter' || mustCancel(step)) && now.at === 2)
+  const both = !!passed || step.kind === 'parry' || step.at === 'hp-foe' || (step.kind === 'two' && now.at === 2) || ((step.kind === 'counter' || mustCancel(step)) && now.at === 2)
   const place: Place | null = picking ? null : both ? 'line' : watching ? null : 'board'
   const lessons = onClose || !unlocked ? undefined : howToLessons
   const pic = (
@@ -779,7 +781,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
             <p className="wb-say">{step.say}</p>
           ) : (
             <div className={`wb-do ${passed ? 'passed' : ''}`} style={{ '--el': now.color ?? chapter.color } as React.CSSProperties}>
-              {!passed && place === 'board' && <p className="wb-say">{step.say ? step.say.replace('{sign}', signHand).replace('{draw}', drawHand) : title}</p>}
+              {!passed && place === 'board' && <p className="wb-say">{step.kind === 'two' && count ? 'Now hit the dummy on the right the same way' : step.say ? step.say.replace('{sign}', signHand).replace('{draw}', drawHand) : title}</p>}
               {pic}
               <div className="wb-act">
                 <b>{passed ?? now.text}</b>
