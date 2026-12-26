@@ -230,6 +230,10 @@ export class Combat {
     this.refillPower(side)
     for (const f of this.pack[side]) f.life = 1
   }
+  /** The tutorial's teammate step: these familiars are already out. */
+  lessonPack(side: Fid, ids: FamiliarId[], now: number) {
+    for (const id of ids) this.pack[side].push({ id, life: 1, power: 1, nextAt: now + PACK_FIRST_MS, strikeAt: now + STRIKE_FIRST_MS, step: 0, stone: 0, anger: 0, breath: now, target: this.targetOf(side, id, 'line'), stance: 'a' })
+  }
   /** Full power on everything `side` has. */
   refillPower(side: Fid) {
     this.loss[side] = {}

@@ -56,15 +56,16 @@ html[data-theme] .duel.fx2d.d25 .tut-side button { width: 40px; height: 40px; }
 
 /* Aiming at one of two dummies: the words stand beside your camera, so both windows are in view and you see which lights up. */
 @media (orientation: landscape) {
-  .duel.fx2d.d25.duo .lesson.line { left: calc(var(--you-x) + var(--you-w) + 34px); right: 14px; top: auto; bottom: 3%; height: var(--you-h); }
-  .duel.fx2d.d25.duo .lesson.line .wb-do { grid-template: 'pic' auto 'act' auto / minmax(0, 1fr); justify-items: start; }
-  .duel.fx2d.d25.duo .lesson.line .wb-act { grid-row: 2; }
-  .duel.fx2d.d25.duo .lesson.line { --p: clamp(60px, 13vh, 130px); }
+  .duel.fx2d.d25.duo:not(.a1) .lesson.line { left: calc(var(--you-x) + var(--you-w) + 34px); right: 14px; top: auto; bottom: 3%; height: var(--you-h); --p: clamp(60px, 13vh, 130px); }
+  .duel.fx2d.d25.duo:not(.a1) .lesson.line .wb-do { grid-template: 'pic' auto 'act' auto / minmax(0, 1fr); justify-items: start; }
+  .duel.fx2d.d25.duo:not(.a1) .lesson.line .wb-act { grid-row: 2; }
+  /* Protecting a teammate: the words stand between them and the dummies, beside your camera. */
+  .duel.fx2d.d25.duo.a1 .lesson.line { left: calc(var(--you-x) + var(--you-w) + 34px); right: 14px; top: 36%; height: 17%; flex-direction: row; justify-content: flex-start; align-items: center; --p: clamp(44px, 11vh, 110px); }
 }
 .lesson .gd-pic > .gd-cam { width: calc(var(--p) * 1.36) !important; } /* the shape of your camera */
 .lesson .gd-cam img { height: 62% !important; }
 /* A short upright phone: smaller dummies, clear of the words. */
-@media (orientation: portrait) and (max-height: 780px) { html[data-lesson="line"] .duel.fx2d.d25.duo:not(.a1) > .duel-side.opp { --foe-w: min(35%, 16dvh); top: 74px; } .duel.fx2d.d25.duo .lesson.line { top: 24.4%; height: 7.6%; --p: 38px; --fs: 14px; } }
+@media (orientation: portrait) and (max-height: 780px) { html[data-lesson="line"] .duel.fx2d.d25.duo:not(.a1) > .duel-side.opp { --foe-w: min(35%, 16dvh); top: 74px; } .duel.fx2d.d25.duo:not(.a1) .lesson.line { top: 24.4%; height: 7.6%; --p: 38px; --fs: 14px; } }
 
 /* Sideways phone. */
 @media (max-height: 500px) and (orientation: landscape) {
@@ -108,6 +109,9 @@ html[data-theme] .duel.fx2d.d25 .tut-side button { width: 40px; height: 40px; }
   .lesson.line { left: 5%; right: 5%; top: 26.2%; height: 9%; flex-direction: row; align-items: center; gap: 6px; --p: min(44px, 6vh); --fs: 15px; }
   .lesson.line .lesson-box { flex: 1; height: 100%; }
   .lesson.line .wb-more { display: none; }
+  /* Protecting a teammate: they stand on the right, so the words take the left. */
+  .duel.fx2d.d25.duo.a1 .lesson.line { left: 5%; right: 41%; top: 27%; height: 21%; flex-direction: column; justify-content: center; align-items: flex-start; }
+  .duel.fx2d.d25.duo.a1 .lesson.line .lesson-box { flex: 0 1 auto; height: auto; }
   html[data-theme] .lesson .wb-foot button { width: 36px; height: 36px; }
   .duel.fx2d.d25 .tut-side { left: calc(max(8px, env(safe-area-inset-left)) + 40px); right: auto; top: max(8px, env(safe-area-inset-top)); gap: 4px; }
   html[data-theme] .duel.fx2d.d25 .tut-side button { width: 36px; height: 36px; }

@@ -125,14 +125,14 @@ const HINTS: Record<string, string> = {
 }
 
 /** What the dummy does during a step (SpellPage sets it up). 'watch': passed; it stops while the last hit lands. */
-export type TryKind = 'parry' | 'two' | 'counter' | 'lob' | 'spell' | 'watch' | 'summon' | 'fresh' | 'cancel' | 'poison' | 'hit' | 'bomb' | 'drain' | 'refill'
+export type TryKind = 'parry' | 'two' | 'mate' | 'counter' | 'lob' | 'spell' | 'watch' | 'summon' | 'fresh' | 'cancel' | 'poison' | 'hit' | 'bomb' | 'drain' | 'refill'
 /** Dec 16, guided basics: `say` is what the step says first, `at` is what lights up on the HUD. */
 type Guide = { say?: string; at?: Spot; drain?: boolean } // drain: power and familiar life really go down on this step
 type Step = Guide &
   (
     | { kind: 'spell'; el: string; shape: string; title?: string; tip?: string; move?: 'Drop' | 'Lift' | 'Pull'; expect?: string } // move: thrown fast, slow, or pulled
     | { kind: 'counter'; title: string } // the dummy holds Fire: counter it with Water
-    | { kind: 'hands' | 'parry' | 'power' | 'lob' | 'two'; title: string }
+    | { kind: 'hands' | 'parry' | 'power' | 'lob' | 'two' | 'mate'; title: string }
     | { kind: 'talk'; title?: string; say: string } // only words; it moves on by itself (or on a tap)
   )
 interface Chapter {
@@ -151,6 +151,9 @@ const spell = (el: string, shape: string, title?: string, tip?: string): Step =>
 const pulled = (el: FamiliarId, title: string): Step => ({ kind: 'spell', el, shape: SUMMON_SHAPE[el], title, move: 'Pull' })
 /** A Runesmith cast; `expect` is the name the fight gives it. */
 const rune = (el: EnchanterId, title: string, expect: string, move?: 'Pull' | 'Drop' | 'Lift'): Step => ({ kind: 'spell', el, shape: ENCHANTER_SHAPE[el], title, expect, move })
+/** The one spell that can go to a teammate. In the tutorial they stand on your right. */
+const MATE_SAY = 'When you have a teammate, Intercept can protect them instead. Each side of your camera is for one of you, and the window that lights up shows who'
+const MATE_STEP: Step = { kind: 'mate', title: 'Protect your teammate' }
 const ELS = ['F', 'I', 'W', 'E', 'L']
 const ELEMENTALIST_BASICS: Chapter = {
   id: 'elementalist-basics',
@@ -201,7 +204,9 @@ const SUMMONER_BASICS: Chapter = {
     said(spell(PACK, 'line', 'Pack: Rally'), 'Use Rally'),
     talk(ABOUT.intercept),
     said(spell(PACK, 'aegis', 'Pack: Intercept'), 'The dummy is throwing rocks at you now. Use Intercept to block one'),
-    talk('In a 2v2, Intercept can protect your teammate too. Each side of your camera is for one of you, and the window that lights up shows who. Next up is the Runesmith'),
+    talk(MATE_SAY),
+    said(MATE_STEP, 'The dummies are throwing rocks at your teammate now. Use Intercept to block one'),
+    talk('Your familiars took that one for your teammate. Next up is the Runesmith'),
   ],
 }
 const ENCHANTER_BASICS: Chapter = {
@@ -288,6 +293,8 @@ const SUMMONER: Chapter = {
     spell(PACK, 'line', 'Use Rally'),
     talk(ABOUT.intercept),
     spell(PACK, 'aegis', 'Use Intercept'),
+    talk(MATE_SAY),
+    MATE_STEP,
   ],
 }
 /** The Enchanter lesson, run inside Training (Sigil Chains: Push = Plant / Aegis / Shatter, Pull = Fuse / Fortify, Drop / Lift = Chip oldest / newest). */
@@ -516,6 +523,17 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
     if (blocked && step?.kind === 'spell' && step.el === PACK && step.shape === 'aegis') pass('Blocked!')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blocked])
+  // The teammate step passes when a rock meant for them is really blocked. Protecting yourself says so instead.
+  const savedMate = fight.floats.some((f) => f.side === 'ally' && f.text === 'Intercepted!')
+  const covering = step?.kind === 'mate' ? fight.covering?.player : null
+  useEffect(() => {
+    if (savedMate && step?.kind === 'mate') pass('You saved them!')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedMate])
+  useEffect(() => {
+    if (covering === 'player') setMiss({ text: 'That protected you. Your teammate is on the right', t: performance.now() })
+    else if (covering) setMiss(null)
+  }, [covering])
   // Both hands up (the page redraws on every fight tick, so this is checked often enough).
   useEffect(() => {
     if (step?.kind !== 'hands' || passed) return
@@ -694,6 +712,10 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
         return ready && canLob(ready.el, ready.shape)
           ? { text: 'Pull your hand back, hold, then push', hint: `A full 2 second hold hits ${LOB_DMG}× as hard`, pic: { hands: 'open' }, at: 2, color: chargeInfo(ready.el).color }
           : { ...casting('E', 'h'), hint: 'Any heavy attack works' }
+      case 'mate':
+        return ready?.el === PACK
+          ? { text: `Move your open ${signHand} hand to the right side of your camera, then pull it back`, pic: { aim: 'right' }, at: 2, color: chargeInfo(PACK).color }
+          : casting(PACK, 'aegis')
       case 'two': {
         // The sides are parts of your own camera picture, so this points you at it and draws where your hand goes.
         const side = count ? 'right' : 'left'
@@ -711,10 +733,10 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, summoner,
   // once your spell is out it goes back to its place, until the next step. A wrong cast stays on the words, which say what
   // to fix.
   const flying = !miss && fight.bolts.some((b) => (step.kind === 'parry' ? b.by !== 'player' : stepClass === 'elementalist' && b.by === 'player'))
-  const watching = step.kind !== 'talk' && (!!passed || flying || (step.kind === 'spell' && step.el === PACK && step.shape === 'aegis' && (fight.intercept?.player ?? 0) > 0))
+  const watching = step.kind !== 'talk' && (!!passed || flying || covering === 'ally' || (step.kind === 'spell' && step.el === PACK && step.shape === 'aegis' && (fight.intercept?.player ?? 0) > 0))
   // These steps are about the dummy itself: its health, the rock to parry, which of two to aim at, or the spell you have to catch it casting. It
   // stays in its place, with the words in a line beside it. After a pass the line only says so.
-  const both = !!passed || step.kind === 'parry' || step.at === 'hp-foe' || (step.kind === 'two' && now.at === 2) || ((step.kind === 'counter' || mustCancel(step)) && now.at === 2)
+  const both = !!passed || step.kind === 'parry' || step.at === 'hp-foe' || ((step.kind === 'two' || step.kind === 'mate') && now.at === 2) || ((step.kind === 'counter' || mustCancel(step)) && now.at === 2)
   const place: Place | null = picking ? null : both ? 'line' : watching ? null : 'board'
   const lessons = onClose || !unlocked ? undefined : howToLessons
   const pic = (
@@ -869,14 +891,14 @@ function stagesFor(step: Step, drawHand: Hand): Stage[] {
       { label: 'Watch', sign: { rest: true }, draw: { rest: true }, note: 'The dummy throws an Earth rock at you. Watch the ring close in on your side' },
       { label: 'Push both', sign: { img: FIVE, push: true }, draw: { img: FIVE, push: true }, note: 'Just before it hits, the ring turns white. Push both open hands at the camera then, and it flies back at them' },
     ]
-  const [el, shape] = step.kind === 'spell' ? [step.el, step.shape] : step.kind === 'counter' ? ['W', COUNTER] : step.kind === 'lob' ? ['E', 'h'] : ['F', 'line']
+  const [el, shape] = step.kind === 'spell' ? [step.el, step.shape] : step.kind === 'counter' ? ['W', COUNTER] : step.kind === 'lob' ? ['E', 'h'] : step.kind === 'mate' ? [PACK, 'aegis'] : ['F', 'line']
   const sd = SUMMON_SIGN_DESC[el]
   const signs = SUMMON_CHARGES[el] ? [SUMMON_CHARGES[el].letter] : signsFor(el)
   const signPic: HandPic = { img: signImg(sd ? el : signs[0]) }
   const what = sd ? `the ${sd.name} sign` : signs.join(', then ')
   const drawn = el === PACK ? 'line' : shape
   const packMove: Record<string, string> = { line: 'Push', aegis: 'Pull' }
-  const move = step.kind === 'spell' ? (el === PACK ? packMove[shape] ?? 'Push' : step.move ?? 'Push') : 'Push'
+  const move = el === PACK ? packMove[shape] ?? 'Push' : step.kind === 'spell' ? step.move ?? 'Push' : 'Push'
   const moveNote: Record<string, string> = {
     Push: `Push your open ${sh} hand toward the camera`,
     Pull: `Pull your open ${sh} hand back, away from the camera`,
@@ -886,6 +908,7 @@ function stagesFor(step: Step, drawHand: Hand): Stage[] {
   let last = moveNote[move] ?? moveNote.Push
   if (step.kind === 'counter') last = 'Wait until the dummy charges Fire, then push your open hand at the camera'
   if (step.kind === 'lob') last = `Pull your open ${sh} hand back, hold it up to 2 seconds, then push. A longer hold hits harder`
+  if (step.kind === 'mate') last = `Move your open ${sh} hand to the right side of your camera, where your teammate is, then pull it back`
   if (step.kind === 'two') last = `Move your open ${sh} hand into the left or right part of your camera, then push. Left hits Dummy 1, right hits Dummy 2`
   return [
     { label: 'Sign', sign: signPic, draw: { img: ONE }, note: `Make ${what} with your ${sh} hand. Hold your ${drawHand} index finger up, ready to draw` },

@@ -323,7 +323,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     }
     return null
   }
-  // Tutorial steps: the dummy throws heavy Earth for you to parry, a slow Meteor to counter, or two dummies to aim at.
+  // Tutorial steps: the dummy throws heavy Earth for you to parry, a slow Meteor to counter, two dummies to aim at,
+  // or rocks at your teammate to block.
   // Nothing here is saved: leaving the try puts the dummy back the way it was.
   const handsSeen = useRef(false) // both hands in the camera's view right now (the tutorial's first step)
   const fistsSeen = useRef(false) // both hands closed in fists (the tutorial's go-on move, Dec 16)
@@ -331,13 +332,15 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     if (kind === 'watch') return setDummyAttacks(false) // a try passed: the dummy stops, the last spell still lands
     // Dec 16: Summoner steps keep your pack from one step to the next (resetting here wiped the Wolf every step).
     if (kind === 'drain' || kind === 'refill') return dummy.current.drain(kind === 'drain')
+    team.guardLesson = team.ally = kind === 'mate'
+    if (allyOn !== team.ally) setAllyState(team.ally)
     dummy.current.bomb = kind === 'bomb' // Shatter's step: a Hex Bomb to set off
     dummy.current.poison = kind === 'poison' // Hasten's step: the dummy stays poisoned, so there's a timer to speed up
     if (kind === 'summon' || kind === 'fresh' || kind === 'cancel' || kind === 'hit') {
       if (kind === 'fresh') {
         dummy.current.lesson = true
         setTwoFoes(false, false)
-      }
+      } else if (twoFoes) setTwoFoes(false, false) // back from the teammate step
       const cancel = kind === 'cancel'
       const hit = kind === 'hit'
       if (cancel) dummy.current.pool = ['F:flame']
@@ -348,12 +351,12 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     // Dec 16: a plain spell step keeps the fight as it is, so effects (Hasten, curses) carry into the next step.
     // Only a step that needs a different setup (two foes, parry, counter) or the first step resets it.
     const plain = (kind === 'spell' || kind === 'poison' || kind === 'bomb') && !twoFoes
-    if (!plain) setTwoFoes(kind === 'two', false)
+    if (!plain) setTwoFoes(kind === 'two' || kind === 'mate', false)
     dummy.current.pool = kind === 'parry' ? ['E:h'] : kind === 'counter' ? ['F:flame'] : dummyPool
     // Counterspell try: a slow Meteor, so there's time to sign W and draw the counter while it holds Fire.
     counterTry.current = kind === 'counter'
     dummy.current.castPct = kind === 'counter' ? 300 : pace.castPct
-    setDummyAttacks(kind === 'parry' || kind === 'counter')
+    setDummyAttacks(kind === 'parry' || kind === 'counter' || kind === 'mate')
   }
   const [fight, setFight] = useState<Snapshot>(() => arena.current.update(0))
   const fightRef = useRef(fight) // read by the camera loop (e.g. "am I silenced?")

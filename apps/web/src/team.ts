@@ -10,6 +10,7 @@ import { DUMMY_EVERY_MS, dummyMove, dummyParry, dummySpell, signTimes, type Aren
 
 export const FOES: Fid[] = ['enemy', 'enemy2'] // left, right
 const JITTER = 0.2
+const GUARD_EVERY_MS = 1700 // the teammate lesson: the dummies take turns, so a rock always comes while Intercept is up (INTERCEPT_MS)
 const PACE: DummyPace = { castPct: 100, gapMs: DUMMY_EVERY_MS, parryPct: 0, spellPct: {} }
 
 const SPECS: FighterSpec[] = [
@@ -30,6 +31,10 @@ export class TeamArena implements Arena {
   cls: ClassId = 'elementalist' // your class (takes effect on reset)
   classes: Record<Fid, ClassId> = {} // each bot's class (takes effect on reset)
   ally = false // a teammate on your side (takes effect on reset): it casts at the dummies
+  /** The tutorial's teammate step (takes effect on reset): the dummies throw rocks at your teammate, who stands still, and
+   *  your familiars are already out and never tire. */
+  guardLesson = false
+  private guardAt = 0 // ...when the next one may start its rock
   private combat = new Combat({ fighters: SPECS })
   attacking = false
   pools: Record<Fid, string[]> = {} // moves each bot may use (dummyKits.ts)
@@ -42,6 +47,10 @@ export class TeamArena implements Arena {
   reset() {
     const specs = (this.ally ? [...SPECS, ALLY] : SPECS).map((f) => ({ ...f, cls: this.clsOf(f.id) }))
     this.combat = new Combat({ fighters: specs })
+    if (this.guardLesson) {
+      this.combat.ageless = true
+      this.combat.lessonPack('player', ['wolf', 'golem'], performance.now())
+    }
     this.restartCasts()
   }
   private clsOf(id: Fid): ClassId {
@@ -97,7 +106,8 @@ export class TeamArena implements Arena {
   }
 
   private bot(id: Fid, now: number) {
-    const { castPct, gapMs, spellPct, pullPct = 0, pullMs = 0 } = this.paces[id] ?? PACE
+    if (this.guardLesson && id === 'ally') return
+    const { castPct, gapMs, spellPct, pullPct = 0, pullMs = 0 } = this.guardLesson ? { ...PACE, gapMs: 0 } : (this.paces[id] ?? PACE)
     // Interrupted or knocked down: its spell is gone; it starts over a bit later.
     const knocked = this.combat.view(now).knocked[id]
     if (this.casts[id] && (this.combat.isSilenced(id, now) || !this.combat.chargeOf(id) || knocked !== (this.knockedSeen[id] ?? 0))) {
@@ -105,16 +115,17 @@ export class TeamArena implements Arena {
       this.nextAt[id] = now + gapMs / 2
     }
     this.knockedSeen[id] = knocked
-    const pool = this.pools[id] ?? []
-    const next = !this.casts[id] && now >= (this.nextAt[id] ?? 0) && !this.combat.isSilenced(id, now) ? dummyMove(this.combat, id, this.clsOf(id), pool, now) : null
+    const pool = this.guardLesson ? ['E:h'] : (this.pools[id] ?? [])
+    const next = !this.casts[id] && (!this.guardLesson || now >= this.guardAt) && now >= (this.nextAt[id] ?? 0) && !this.combat.isSilenced(id, now) ? dummyMove(this.combat, id, this.clsOf(id), pool, now) : null
     if (next) {
+      this.guardAt = now + GUARD_EVERY_MS
       const { el, shape, how } = next
       const sp = dummySpell(el, shape, ((spellPct[next.key ?? `${el}:${shape}`] ?? 100) * castPct) / 10000)
       const signs = signsFor(el) // a combo: C, then its two letters right after, then it draws
       const pulled = !how && canLob(el, shape) && Math.random() * 100 < pullPct ? pullMs || LOB_MIN_MS + Math.random() * (LOB_PULL_MS - LOB_MIN_MS) : 0
       this.casts[id] = { ...sp, start: now, ends: now + sp.chargeMs + sp.drawMs + sp.readyMs + pulled, signs: signTimes(sp, signs, now), pulled, how }
       // Aimed as it starts, so you can see it's coming at you (or at your teammate). The teammate picks a dummy.
-      const mates: Fid[] = this.ally ? ['player', 'ally'] : ['player']
+      const mates: Fid[] = this.guardLesson ? ['ally'] : this.ally ? ['player', 'ally'] : ['player']
       const at = id === 'ally' ? FOES[Math.floor(Math.random() * 2)] : mates[Math.floor(Math.random() * mates.length)]
       this.combat.aim(id, el === 'A' ? null : at)
       this.combat.sign(id, signs[0], now)
@@ -156,6 +167,7 @@ export class TeamArena implements Arena {
   }
 
   update(now: number): TeamSnapshot {
+    if (this.guardLesson) for (const id of ['player', ...FOES]) this.combat.refillPower(id)
     this.combat.update(now)
     for (const id of this.bots) dummyParry(this.combat, [id], this.paces[id]?.parryPct ?? 0, this.parrySeen, now)
     if (this.attacking) for (const id of this.bots) this.bot(id, now)
