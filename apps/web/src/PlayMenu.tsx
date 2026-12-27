@@ -5,8 +5,11 @@ import { memo, useEffect, useRef, useState } from 'react'
 import type { OnlineArena, Queue } from './online'
 import { CLASS_IDS, type PartyInfo } from './protocol'
 import { Peek } from './arena25/Peek'
-import { windowOf } from './arena25/faces'
-import { CLASS_META } from './classes'
+import { Eye } from './arena25/Eye'
+import { useBlink } from './arena25/useBlink'
+import { frameStyle, windowOf } from './arena25/faces'
+import './arena25/duel25.css'
+import { CLASS_META, type ClassId } from './classes'
 import { loadOnlineClass } from './settings'
 import { dismissInvite, useFriends } from './friends'
 import { loadProfile, useMe } from './account'
@@ -209,7 +212,7 @@ export const PlayMenu = memo(function PlayMenu(props: {
           </div>
         )}
       </div>
-      {(queue.state === 'found' || missed) && lastFound.current && <MatchFound queue={lastFound.current} missed={missed} arena={arena} />}
+      {(queue.state === 'found' || missed) && lastFound.current && <MatchFound queue={lastFound.current} missed={missed} arena={arena} cls={cls} />}
     </div>
   )
 })
@@ -240,54 +243,84 @@ const MISSED_MS = 3200
 /** How long other queue notes stay on the page. */
 const NOTE_MS = 5000
 
-/** Match found (Dec 12): your team against theirs, a card each. Only you and your own party are
- *  shown; everyone else is a ? until the match starts (the server doesn't send their names either), so nobody
- *  can dodge. The Accept button drains as the time runs out. */
-function MatchFound({ queue, missed, arena }: { queue: Extract<Queue, { state: 'found' }>; missed?: string; arena: OnlineArena | null }) {
-  const me = useMe()
+/** One player's window on Match found: the fight's own frame and eyes. Shut and grey until they accept, then open and green.
+ *  Yours is always awake, in your class's colours. */
+function MatchWindow({ at, cls, ok, label, children }: { at: string; cls?: ClassId; ok: boolean; label: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const awake = ok || !!cls
+  useBlink(ref, awake)
+  const face = cls ?? 'elementalist' // theirs is drawn in grey: which class it is stays hidden
+  return (
+    <section className={`duel-side ${at}${cls ? '' : ' un'}${ok ? ' ok' : ''}`} aria-label={label}>
+      <div ref={ref} className={`frame25 cls-${face} mood-calm${awake ? '' : ' asleep'}`} style={cls && frameStyle(cls)} aria-hidden="true">
+        <div className="card25-frame" />
+        <Eye cls={face} mood="calm" />
+        <Eye cls={face} mood="calm" right />
+      </div>
+      <div className="mf-in" style={cls && ({ '--c': CLASS_META[cls].color, '--sign': `url(${CLASS_META[cls].sign})` } as React.CSSProperties)}>
+        {children}
+      </div>
+    </section>
+  )
+}
+
+/** Match found (Dec 26, owner's pick "Fight places"): everyone's window already stands where it will in the fight (the same
+ *  rules, arena25/duel25.css), with Accept in yours. Only your own party is named; everyone else is a ? until the match
+ *  starts (the server doesn't send their names either), so nobody can dodge. The Accept button drains as the time runs out. */
+function MatchFound({ queue, missed, arena, cls }: { queue: Extract<Queue, { state: 'found' }>; missed?: string; arena: OnlineArena | null; cls: ClassId }) {
   const left = Math.max(0, queue.endsAt - performance.now())
   const [ms] = useState(left) // the bar runs on its own from here
-  const seat = (key: string, name: string, ok: boolean, mine = false) => (
-    <div key={key} className={`fo-seat ${mine ? 'mine' : ''} ${ok ? 'ok' : ''}`}>
-      {mine ? <Avatar name={name} portrait={me?.account?.portrait} /> : <Avatar name={null} />}
-      <b className="fo-name">{name}</b>
-      <span className={`fo-state ${ok ? 'on' : ''}`}>{ok ? 'Accepted' : missed ? 'Not accepted' : 'Waiting'}</span>
-    </div>
-  )
   const allies = queue.others.filter((o) => o.ally)
   const foes = queue.others.filter((o) => !o.ally)
+  const them = (at: string, name: string, o: (typeof foes)[number]) => (
+    <MatchWindow key={at} at={at} ok={o.accepted} label={name}>
+      {o.name ? <Avatar name={o.name} portrait={o.portrait} /> : <b className="mf-q">?</b>}
+      <span className="mf-name">{name}</span>
+      <span className="mf-state">{o.accepted ? 'Accepted' : missed ? 'Not accepted' : ''}</span>
+    </MatchWindow>
+  )
+  const layout = queue.others.length > 1 ? ` duo a${allies.length} f${foes.length}${allies.length && queue.first !== false ? ' left' : ''}` : ''
   useMenuFocus('.mf')
   return (
     <div className={`mf ${missed ? 'missed' : ''}`} role="alertdialog" tabIndex={-1} aria-modal="true" aria-label={missed ?? 'Match found'}>
+      <div className={`duel fx2d d25${layout}`}>
+        {foes.map((o, i) => them(`opp foe${i + 1}`, 'Opponent', o))}
+        {allies.map((o) => them('ally', o.name ?? 'Teammate', o))}
+        <MatchWindow at="you" cls={cls} ok={queue.you && !missed} label="You">
+          <h2 key={missed}>{missed ?? 'Match found'}</h2>
+          {!missed && (
+            <>
+              <span className="mf-cls">
+                <i aria-hidden="true" />
+                {CLASS_META[cls].name}
+              </span>
+              <div className="mf-act">
+                {queue.you ? (
+                  <span className="mf-wait">Waiting for {queue.others.length > 1 ? 'the others' : 'your opponent'}</span>
+                ) : (
+                  <>
+                    <button
+                      className="mf-go"
+                      autoFocus
+                      onClick={(e) => {
+                        // The button goes away: the focus stays in the window, not back on the page behind.
+                        e.currentTarget.closest<HTMLElement>('.mf')?.focus({ preventScroll: true })
+                        arena?.acceptMatch()
+                      }}
+                    >
+                      <i style={{ animationDuration: `${ms}ms` }} />
+                      <span>Accept</span>
+                      <span className="s">{Math.ceil(left / 1000)}</span>
+                    </button>
+                    <button className="mf-no" onClick={() => arena?.declineMatch()}>Decline</button>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </MatchWindow>
+      </div>
       <Motes />
-      <h2 key={missed}>{missed ?? 'Match found'}</h2>
-      <div className={`fo-stage ${queue.others.length > 1 ? 'teams' : 'duo'}`}>
-        <div className="fo-team one">
-          {seat('you', me?.account?.username ?? 'You', queue.you, true)}
-          {allies.map((o, i) => seat(`a${i}`, o.name ?? 'Teammate', o.accepted))}
-        </div>
-        <div className="fo-team two">{foes.map((o, i) => seat(`f${i}`, 'Opponent', o.accepted))}</div>
-      </div>
-      <div className="mf-act">
-        {missed ? null : queue.you ? (
-          <span className="mf-wait">Waiting for {queue.others.length > 1 ? 'the others' : 'your opponent'}</span>
-        ) : (
-          <button
-            className="rd-btn mf-go"
-            autoFocus
-            onClick={(e) => {
-              // The button goes away: the focus stays in the window, not back on the page behind.
-              e.currentTarget.closest<HTMLElement>('.mf')?.focus({ preventScroll: true })
-              arena?.acceptMatch()
-            }}
-          >
-            <i style={{ animationDuration: `${ms}ms` }} />
-            <span>Accept</span>
-            <span className="s">{Math.ceil(left / 1000)}</span>
-          </button>
-        )}
-        {!queue.you && !missed && <button className="rd-btn mf-no" onClick={() => arena?.declineMatch()}>Decline</button>}
-      </div>
     </div>
   )
 }

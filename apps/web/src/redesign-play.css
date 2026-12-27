@@ -32,37 +32,55 @@ body.page-leaving .play2 { animation: rd-out 160ms var(--ease) both; }
 
 @keyframes p2-dim { from { opacity: 0; } }
 @keyframes p2-pop { from { transform: scale(.85); opacity: 0; } }
-/* Match found: your background photo, your team's cards against theirs. Uses the room page's .fo-* pieces. */
-.mf { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; padding: 26px 20px 34px; box-sizing: border-box; overflow: hidden; text-align: center; color: #fffaf0; font: 500 20px/1.25 var(--title);
-  background: linear-gradient(rgba(10, 11, 18, .7), rgba(10, 11, 18, .7)), var(--photo) center / cover, #0c0d12; animation: p2-dim 200ms ease-out both; }
-html[data-theme] .mf h2 { margin: 0; font: 800 76px/1.05 var(--title); color: #fff; -webkit-text-stroke: 0; text-shadow: 0 3px 14px #000; animation: p2-pop 260ms cubic-bezier(.3, 1.6, .5, 1) both; }
-.mf .fo-team, .mf .fo-team.two { padding-top: 0; }
-.mf .fo-seat { gap: 4px; justify-content: center; }
-.mf .fo-seat .avatar { margin-bottom: 8px; }
-.mf .fo-seat.ok { box-shadow: inset 0 0 0 2px #7df09a; }
-.mf-act { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; height: 134px; margin-top: 16px; }
-html[data-theme] .mf .mf-go { position: relative; width: 380px; max-width: 88vw; height: 76px; padding: 0; overflow: hidden; background: #16402a; border-color: #7df09a; color: #fff; font-size: 40px; }
+/* Match found (Dec 26, "Fight places"): the fight's own windows and places (arena25/duel25.css) over your background photo. */
+.mf { position: fixed; inset: 0; z-index: 40; overflow: hidden; color: #fff; font: 700 20px/1.2 var(--title); text-align: center;
+  background: linear-gradient(rgba(10, 11, 18, .6), rgba(10, 11, 18, .7)), var(--photo) center / cover, #0c0d12; animation: p2-dim 200ms ease-out both; }
+html[data-theme] .mf > .duel.fx2d.d25 { position: absolute; inset: 0; background: none; }
+.mf > .motes { z-index: 3; }
+.mf .duel-side.you > .frame25 { --look-y: -.65; } .mf .duel-side.opp > .frame25 { --look-y: .65; } .mf .duel-side.ally > .frame25 { --look-y: -.5; }
+.mf .duel-side.un > .frame25 { --cls: #6d6b7c; --cls-dark: #35343f; }
+.mf .duel-side.un .eye { filter: grayscale(1); }
+.mf .frame25.asleep .eye-lid { transform: none; }
+html[data-theme] .mf .duel-side.ok .card25-frame { --cls: #a5ffbb; --cls-dark: #2f9a50; }
+.mf-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: min(3cqh, 12px); background: linear-gradient(170deg, #17151f, color-mix(in srgb, var(--c, #55536a) 26%, #17151f)); }
+.mf .un > .mf-in { gap: 0; }
+html[data-theme] .mf h2 { margin: 0; padding: 0 12px; font: italic 800 clamp(28px, min(13cqh, 13cqw), 60px)/1.05 var(--title); color: #fff; -webkit-text-stroke: 0; text-shadow: 4px 4px 0 rgba(0, 0, 0, .5); text-wrap: balance; animation: p2-pop 260ms cubic-bezier(.3, 1.6, .5, 1) both; }
+.mf-cls { display: flex; align-items: center; gap: 10px; font: italic 800 clamp(20px, 7cqh, 32px)/1.1 var(--title); text-shadow: 2px 2px 0 rgba(0, 0, 0, .45); }
+.mf-cls i { width: clamp(30px, 14cqh, 60px); height: clamp(30px, 14cqh, 60px); background: var(--c); -webkit-mask: var(--sign) center / contain no-repeat; mask: var(--sign) center / contain no-repeat; }
+.mf-q { font: italic 800 min(42cqh, 84px)/1.05 var(--title); color: #77758c; }
+html[data-theme] .mf .avatar { flex: none; width: min(42cqh, 84px); height: min(42cqh, 84px); margin-bottom: 3cqh; }
+html[data-theme] .mf .avatar > b { font-size: min(24cqh, 46px); }
+.mf-name, .mf-state { max-width: 92cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 clamp(12px, 12cqh, 21px)/1.2 var(--title); color: #c9c7d6; }
+.mf-state { min-height: 1.2em; } .ok .mf-state { color: #7df09a; } .missed .un:not(.ok) .mf-state { color: #ff8c9c; }
+/* The same height once you've accepted, so nothing jumps. */
+.mf-act { display: flex; flex-direction: column; align-items: center; gap: 10px; height: 112px; }
+html[data-theme] .mf .mf-act button { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; min-height: 0; border: 0; border-radius: 0; box-shadow: none; font: italic 800 19px/1 var(--title); white-space: nowrap; cursor: pointer; }
+html[data-theme] .mf .mf-act button:hover { filter: brightness(1.3); }
+html[data-theme] .mf .mf-act button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+html[data-theme] .mf .mf-act .mf-go { position: relative; width: min(280px, 80cqw); height: 60px; overflow: hidden; background: #16402a; color: #fff; font-size: 32px; text-shadow: 2px 2px 0 rgba(0, 0, 0, .45); }
+html[data-theme] .mf .mf-act .mf-no { width: 120px; height: 42px; background: #1b1c27; color: #c9c7d6; }
 .mf-go i { position: absolute; inset: 0; background: #2b7d4c; transform-origin: left; animation: mf-drain linear both; }
 @keyframes mf-drain { to { transform: scaleX(0); } }
 /* Even all the way down (the site-wide easing would make it rush, then crawl). */
 html[data-theme] .play2 .mf-go i { animation-timing-function: linear !important; }
-/* Missed: the title says why, the arena goes dark, and it all fades (MISSED_MS in PlayMenu.tsx). */
+.mf-go span { position: relative; } .mf-go .s { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 22px; font-style: normal; color: #d5f7df; }
+.mf-wait { font: italic 800 clamp(20px, 6cqh, 26px)/1.2 var(--title); padding-top: 14px; text-shadow: 2px 2px 0 rgba(0, 0, 0, .5); }
+@container (max-height: 250px) {
+  .mf-act { flex-direction: row; justify-content: center; gap: 6px; height: 44px; }
+  html[data-theme] .mf .mf-act .mf-go { width: 150px; height: 44px; font-size: 24px; } .mf-go .s { right: 9px; font-size: 18px; }
+  html[data-theme] .mf .mf-act .mf-no { width: 84px; height: 44px; }
+  .mf-wait { padding: 0; font-size: 19px; }
+}
+/* Missed: your window turns red and says why, the others go dark, and it all fades (MISSED_MS in PlayMenu.tsx). */
 .mf.missed { animation: mf-gone 3200ms both; }
 @keyframes mf-gone { 0%, 84% { opacity: 1; } 100% { opacity: 0; } }
-html[data-theme] .mf.missed h2 { align-self: stretch; margin: 0 -20px; padding: 14px 20px; font-size: 64px; text-wrap: balance; background: #7a1f2eeb; }
-html[data-theme] .mf.missed .fo-stage { filter: brightness(.45) !important; }
-.mf-go span { position: relative; } .mf-go .s { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); font-size: 26px; color: #d5f7df; }
-html[data-theme] .mf .mf-no { height: 46px; min-width: 130px; font-size: 20px; }
-.mf-wait { font: 700 28px/1.3 var(--title); padding-top: 18px; text-shadow: 0 1px 4px #000; }
+html[data-theme] .mf.missed .you .card25-frame { --cls: #ff8c9c; --cls-dark: #7a1f2e; }
+html[data-theme] .mf.missed .you > .mf-in { background: linear-gradient(170deg, #17151f, #5a1a28); }
+html[data-theme] .mf.missed h2 { font-size: clamp(24px, min(11cqh, 9cqw), 50px); }
+.mf.missed .duel-side:not(.you) { filter: brightness(.6); }
 /* The graphics notice never covers Accept, the result, the room or a menu. */
 body:has(.mf, .res, .rd-room, .menu-overlay) .gpu-notice { display: none !important; }
 
-@media (max-width: 640px) {
-  .mf { padding: 24px 10px 18px; }
-  html[data-theme] .mf h2 { font-size: 56px; } html[data-theme] .mf.missed h2 { font-size: 44px; margin: 0 -10px; }
-  html[data-theme] .mf .fo-stage.duo { flex-direction: row; align-items: center; gap: 8px; } .mf .fo-stage.duo .fo-team { flex: 1; }
-  .mf .fo-stage.duo .fo-seat { max-width: none; min-height: 200px; }
-}
 @media (prefers-reduced-motion: reduce) { .play2, .play2 *, .mf, .mf h2 { animation: none !important; } }
 
 /* Play v3 (mockup-play3, Dec 4) */
@@ -129,14 +147,6 @@ html[data-theme] .pm-code input, html[data-theme] .pb-join input, html[data-them
 html[data-theme] .pm-code input::placeholder, html[data-theme] .pb-join input::placeholder { letter-spacing: normal; }
 /* Square tiles, like the rest of the site. */
 html[data-theme] .p3-tile, html[data-theme] .pb-pop, html[data-theme] .pm-code input, html[data-theme] .pb-join input { border-radius: 0 !important; }
-@media (max-height: 500px) and (orientation: landscape) {
-  .mf { padding: 8px 14px 10px; }
-  html[data-theme] .mf h2 { font-size: 40px; } html[data-theme] .mf.missed h2 { font-size: 34px; padding: 6px 14px; margin: 0 -14px; }
-  .mf .fo-stage { gap: 24px; } .mf { font-size: 17px; }
-  .mf-act { flex-direction: row-reverse; align-items: center; justify-content: center; height: 56px; margin-top: 6px; }
-  html[data-theme] .mf .mf-go { width: 300px; height: 54px; font-size: 30px; } html[data-theme] .mf .mf-no { height: 54px; }
-  .mf-wait { padding: 0; font-size: 22px; }
-}
 /* Dec 16: wizards on the Play tiles. Duels face each other; Ranked is darker and more serious. */
 html[data-theme] .p3-tile .what, html[data-theme] .p3-tile h2, html[data-theme] .p3-tile .pm-facts { z-index: 1; }
 html[data-theme] .p3-tile .pm-facts { position: relative; z-index: 2; }
@@ -177,6 +187,4 @@ html[data-theme] .p3-cls button.on i { opacity: 1; }
 html[data-theme] .p3-tile .pm-soon { top: auto; right: auto; font-size: 16px; }
 
 /* Dec 19: Match found in the tiles' style. */
-html[data-theme] .mf h2 { font-style: italic; text-shadow: 4px 4px 0 rgba(0, 0, 0, .5); }
-html[data-theme] .mf .mf-go { font-weight: 800; font-style: italic; border: 0; }
 @media (max-height: 440px) { html[data-theme] .play3 .p3-tiles .p3-tile { min-height: 0 !important; height: 216px !important; padding: 12px 18px; box-sizing: border-box; } html[data-theme] .play3 .p3-pg { scrollbar-width: none; padding-bottom: 10px; } html[data-theme] .play3 .p3-pg::-webkit-scrollbar { display: none; } }

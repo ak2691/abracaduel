@@ -72,11 +72,11 @@ export type OppEvent =
   | { kind: 'pull' } // they started a super's pull back
 
 /** Quick match, as you see it: off, searching (since = server time you joined), or a match found waiting for
- *  both Accepts (ms left, who it is, whether you and they have accepted). note: why you're off (a miss, a cooldown). */
+ *  both Accepts (ms left, who it is, whether you and they have accepted; first = you're left of your teammate). note: why you're off (a miss, a cooldown). */
 export type QueueInfo =
   | { state: 'off'; note?: string }
   | { state: 'searching'; since: number; mode: 'casual' | 'ranked'; size: '1v1' | '2v2' }
-  | { state: 'found'; ms: number; others: { name: string | null; portrait: string | null; ally: boolean; accepted: boolean }[]; you: boolean }
+  | { state: 'found'; ms: number; others: { name: string | null; portrait: string | null; ally: boolean; accepted: boolean }[]; you: boolean; first?: boolean }
 
 /** Your party (2 players; the leader finds 2v2 matches for both). here = connected now. */
 export interface PartyInfo {

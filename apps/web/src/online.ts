@@ -44,11 +44,11 @@ export interface ChatLine {
 export type Queue =
   | { state: 'off'; note?: string }
   | { state: 'searching'; since: number; mode: 'casual' | 'ranked'; size: '1v1' | '2v2' }
-  | { state: 'found'; endsAt: number; others: Extract<QueueInfo, { state: 'found' }>['others']; you: boolean }
+  | { state: 'found'; endsAt: number; others: Extract<QueueInfo, { state: 'found' }>['others']; you: boolean; first?: boolean }
 
 function localQueue(q: QueueInfo): Queue {
   if (q.state === 'searching') return { state: 'searching', since: performance.now(), mode: q.mode, size: q.size }
-  if (q.state === 'found') return { state: 'found', endsAt: performance.now() + q.ms, others: q.others, you: q.you }
+  if (q.state === 'found') return { state: 'found', endsAt: performance.now() + q.ms, others: q.others, you: q.you, first: q.first }
   return q
 }
 

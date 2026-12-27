@@ -98,7 +98,7 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 - Throwing or parrying without enough power fizzles you (same lockout) and the hand says OUT OF POWER.
 - Intercept: the familiars' chips move to the middle of their side and grow, then go back. Keep them small.
 - Something about to happen (Doom, Hex Bomb) shows as the frame's rim getting deeper and closer. Never a draining bar, a border clock or a number.
-- Match found shows no opponent names until everyone accepts. The server sends no identity before then.
+- Match found (Dec 26, owner's pick) puts every window where it will stand in the fight, using the fight's own layout rules, with Accept inside yours. Whoever hasn't accepted is grey with shut eyes. It shows no opponent names until everyone accepts. The server sends no identity before then.
 - New page design: research genre references, offer named directions, and let the owner pick. Don't style from defaults. Mock pages before building.
 - Overlays on a running arena must stay smooth (recipe in CLAUDE.md).
 

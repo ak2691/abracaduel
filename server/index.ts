@@ -700,7 +700,7 @@ function tellProposal(p: Proposal) {
           .filter((m) => m !== me)
           .map((m) => ({ ...(mine?.members.includes(m) ? who(m) : { name: null, portrait: null }), ally: tj === ti, accepted: p.accepted.has(m.token) })),
       )
-      sendQueue(me.ws, { state: 'found', ms, others, you: p.accepted.has(me.token) })
+      sendQueue(me.ws, { state: 'found', ms, others, you: p.accepted.has(me.token), first: playersOf(team)[0] === me })
     }
   })
 }
