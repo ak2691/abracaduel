@@ -1,5 +1,5 @@
-// The Bots page (Dec 19): a fighter select over the whole screen. One panel per class, its four levels inside; your own
-// class and Start battle along the bottom. The camera waits for the fight.
+// The Bots page (Dec 26, owner's pick "Face off"): your window against the bot's, each with the three classes as small
+// signs under its name, then the level and Start battle. The camera waits for the fight.
 import { memo } from 'react'
 import './bots.css'
 import { Motes } from './Motes'
@@ -10,6 +10,24 @@ import { Peek } from './arena25/Peek'
 import { windowOf } from './arena25/faces'
 
 const look = (c: ClassId) => ({ '--c': CLASS_META[c].color, '--sign': `url(${CLASS_META[c].sign})` }) as React.CSSProperties
+
+function Side({ who, cls, onPick }: { who: string; cls: ClassId; onPick: (c: ClassId) => void }) {
+  return (
+    <section className="bot-win win25" style={{ ...look(cls), ...windowOf(cls) }} aria-label={who}>
+      <Peek cls={cls} />
+      <h2>{who}</h2>
+      <i className="sign" aria-hidden="true" />
+      <h3>{CLASS_META[cls].name}</h3>
+      <div className="bot-swap" role="group" aria-label={`${who}: class`}>
+        {CLASS_IDS.map((c) => (
+          <button key={c} className={c === cls ? 'on' : ''} style={look(c)} aria-label={CLASS_META[c].name} aria-pressed={c === cls} onClick={() => onPick(c)}>
+            <i className="sign" aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
 
 export const BotsPage = memo(function BotsPage(props: {
   value: Bot
@@ -22,41 +40,18 @@ export const BotsPage = memo(function BotsPage(props: {
   return (
     <div className="bots-page">
       <div className="bots-in">
-        <h2>Pick a bot</h2>
-        <div className="bot-panels">
-          {CLASS_IDS.map((c) => (
-            <section key={c} className={`bot-panel win25${value.cls === c ? ' on' : ''}`} style={{ ...look(c), ...windowOf(c) }} role="group" aria-label={`${CLASS_META[c].name} bots`}>
-              <Peek cls={c} mood={value.cls === c ? 'cast' : 'calm'} />
-              <i className="sign" aria-hidden="true" />
-              <h3>{CLASS_META[c].name}</h3>
-              <div className="bot-levels">
-                {LEVELS.map((level, n) => {
-                  const on = value.cls === c && value.level === level
-                  return (
-                    <button key={level} className={on ? 'on' : ''} aria-pressed={on} onClick={() => onPick({ cls: c, level })}>
-                      <span>{LEVEL_NAME[level]}</span>
-                      <span className="pips" aria-hidden="true">
-                        {LEVELS.map((l, k) => <i key={l} className={k <= n ? 'lit' : ''} />)}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </section>
+        <div className="bot-wins">
+          <Side who="You" cls={cls} onPick={setCls} />
+          <Side who="Bot" cls={value.cls} onPick={(c) => onPick({ ...value, cls: c })} />
+        </div>
+        <div className="bot-levels" role="group" aria-label="Level">
+          {LEVELS.map((level) => (
+            <button key={level} className={value.level === level ? 'on' : ''} aria-pressed={value.level === level} onClick={() => onPick({ ...value, level })}>
+              {LEVEL_NAME[level]}
+            </button>
           ))}
         </div>
-        <div className="bot-foot">
-          <div className="bot-me" role="group" aria-label="Your class">
-            <h3>You</h3>
-            {CLASS_IDS.map((c) => (
-              <button key={c} className={cls === c ? 'on' : ''} style={look(c)} aria-pressed={cls === c} onClick={() => setCls(c)}>
-                <i className="sign" aria-hidden="true" />
-                <span>{CLASS_META[c].name}</span>
-              </button>
-            ))}
-          </div>
-          <button className="bot-start" onClick={onStart}>Start battle</button>
-        </div>
+        <button className="bot-start" onClick={onStart}>Start battle</button>
       </div>
       <Motes n={34} />
     </div>

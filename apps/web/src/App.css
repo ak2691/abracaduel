@@ -100,7 +100,6 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .float.hp-num { font-size: 30px; font-weight: 900; top: -14px; animation-duration: 1.6s; text-shadow: 0 0 4px #000, 0 2px 4px #000; }
 @keyframes float-up { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-36px); opacity: 0; } }
 .room-code { font-size: 26px; letter-spacing: 0.15em; color: var(--main); }
-.countdown { font-size: 26px; color: var(--main); }
 .note-line { flex-basis: 100%; color: var(--thumb); font-size: 13px; }
 .debug-casts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; color: var(--sub); font-size: 12px; margin-bottom: 8px; }
 
@@ -121,7 +120,6 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .power-shield { width: 0.85em; height: 0.85em; vertical-align: -0.1em; fill: #fff; stroke: #000; stroke-width: 2; }
 .dealt-line b { color: var(--text); font-weight: 600; }
 .result { font-size: 40px; color: var(--main); }
-.result-countdown { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 7; }
 /* Where it lands. Every piece waits for the flight (--d) then plays for --t. */
 @keyframes flash { 0% { opacity: var(--peak, 0.3); } 100% { opacity: 0; } }
 
@@ -530,7 +528,7 @@ html[data-theme] .duel .hp-bar { height: clamp(30px, 4.8vmin, 54px); }
 .invite-toast { position: absolute; top: 70px; right: 12px; z-index: 8; max-width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 3px solid var(--ink, #15132e); border-radius: 12px; background: var(--sub-alt, #2b2840); box-shadow: 0 5px 0 var(--ink, #15132e); }
 html[data-theme] .profile-link, .profile-link { display: inline; min-height: 0; height: auto; padding: 0; border: 0; box-shadow: none; background: none; color: inherit; font: inherit; line-height: inherit; vertical-align: baseline; text-decoration: underline; cursor: pointer; transform: none; }
 html[data-theme] .home2 .invite-toast .account-row { display: flex; gap: 8px; }
-html[data-theme] .home2 .invite-toast button { flex: 1; min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; background: #1b1d27; border-bottom: 3px solid #55546a; color: #fff; font: 700 18px var(--title); transition: filter 160ms; }
+html[data-theme] .home2 .invite-toast button { flex: 1; min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; background: #1b1d27; color: #fff; font: 700 18px var(--title); transition: filter 160ms; }
 html[data-theme] .home2 .invite-toast button.friends-yes { background: #2a1a12; border-color: #ff8a4a; }
 html[data-theme] .home2 .invite-toast button:hover { filter: brightness(1.25); }
 @media (max-width: 700px), (max-width: 899px) and (orientation: portrait) {
@@ -540,20 +538,6 @@ html[data-theme] .home2 .invite-toast button:hover { filter: brightness(1.25); }
 /* Letter avatars (Nov 28): a colored square with the first letter, sized by whatever box a portrait had. */
 .avatar { display: inline-grid; place-items: center; container-type: size; color: #fff; overflow: hidden; }
 .avatar > span { font-family: var(--title, inherit); font-size: 58cqh; line-height: 1; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
-
-/* The setup countdown (Nov 28): a card in the middle of your side of the arena. */
-.setup-overlay { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; }
-.setup-card { pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 200px; padding: 14px 22px;
-  border: 3px solid var(--ink, #15132e); border-radius: 16px; background: rgba(21, 19, 46, 0.86); box-shadow: 0 6px 0 var(--ink, #15132e); }
-.setup-count { font-size: 44px; line-height: 1; }
-html[data-theme] .setup-btn, .setup-btn { min-width: 160px; font-size: 22px; background: var(--main, #ffd23f); color: var(--ink, #15132e); }
-.setup-line { font-family: var(--title, inherit); font-weight: normal; font-size: 18px; }
-.setup-help { max-width: 220px; text-align: center; color: var(--sub); font-size: 13px; }
-.setup-who { list-style: none; margin: 2px 0 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-.setup-who li { display: flex; justify-content: space-between; gap: 14px; }
-.setup-who li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 130px; }
-.setup-who li b { color: var(--sub); font-weight: 800; }
-.setup-who li.ok b { color: var(--you, #6be38a); }
 
 .fps-box { position: absolute; z-index: 5; white-space: pre; text-align: right; font: 600 13px/1.3 var(--title, inherit); color: #fffaf0; opacity: .75; text-shadow: 0 1px 3px #000; pointer-events: none; }
 
@@ -597,7 +581,7 @@ body .corner-btns .forfeit-btn.asked .forfeit-count { z-index: 1; width: 20px; h
 
 /* Tutorial (Dec 12): a small card right above your camera with the one move to make now. Upright phones: a strip under
    the health bars, so your drawing and the dummy's stay clear. */
-.coach { position: absolute; z-index: 4; right: var(--cam-r); bottom: calc(var(--cam-b) + var(--cam-w) * .75 + 10px); width: max(var(--cam-w), 240px); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: rgba(18, 19, 28, .97); border-top: 3px solid var(--el, #ff9f1c); color: #f3f1ea; }
+.coach { position: absolute; z-index: 4; right: var(--cam-r); bottom: calc(var(--cam-b) + var(--cam-w) * .75 + 10px); width: max(var(--cam-w), 240px); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: rgba(18, 19, 28, .97); color: #f3f1ea; }
 /* Dec 16: the chapter name is a thin band across the top of the card, in the chapter's colour. */
 .gd-chap { grid-column: 1 / -1; align-self: stretch; margin: -12px -14px 0; padding: 4px 14px 5px; text-align: left; font: 700 16px/1.2 var(--title, inherit); color: #14151f; background: var(--el); }
 .gd-pic { display: flex; align-items: center; justify-content: center; gap: 14px; height: 104px; color: var(--el); }

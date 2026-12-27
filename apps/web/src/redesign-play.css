@@ -28,7 +28,7 @@ html[data-theme] body:has(.play2) .duel-page { z-index: auto !important; } /* so
 .play2 { position: fixed; inset: 0; z-index: 5; font-family: var(--title); color: var(--ink); animation: rd-in 180ms var(--ease) backwards; }
 body.page-leaving .play2 { animation: rd-out 160ms var(--ease) both; }
 .lk { width: 26px; height: 26px; flex: none; fill: none; stroke: #8d8ba0; stroke-width: 3; stroke-linejoin: round; }
-.p2-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 6; padding: 10px 16px; background: #1b1d27; border-top: 2px solid #ff8a4a; font: 15px Rubik, sans-serif; color: var(--ink); }
+.p2-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 6; padding: 10px 16px; background: #1b1d27; font: 15px Rubik, sans-serif; color: var(--ink); }
 
 @keyframes p2-dim { from { opacity: 0; } }
 @keyframes p2-pop { from { transform: scale(.85); opacity: 0; } }
@@ -39,7 +39,7 @@ html[data-theme] .mf h2 { margin: 0; font: 800 76px/1.05 var(--title); color: #f
 .mf .fo-team, .mf .fo-team.two { padding-top: 0; }
 .mf .fo-seat { gap: 4px; justify-content: center; }
 .mf .fo-seat .avatar { margin-bottom: 8px; }
-.mf .fo-seat.ok { border-top-color: #7df09a; }
+.mf .fo-seat.ok { box-shadow: inset 0 0 0 2px #7df09a; }
 .mf-act { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; height: 134px; margin-top: 16px; }
 html[data-theme] .mf .mf-go { position: relative; width: 380px; max-width: 88vw; height: 76px; padding: 0; overflow: hidden; background: #16402a; border-color: #7df09a; color: #fff; font-size: 40px; }
 .mf-go i { position: absolute; inset: 0; background: #2b7d4c; transform-origin: left; animation: mf-drain linear both; }
@@ -49,7 +49,7 @@ html[data-theme] .play2 .mf-go i { animation-timing-function: linear !important;
 /* Missed: the title says why, the arena goes dark, and it all fades (MISSED_MS in PlayMenu.tsx). */
 .mf.missed { animation: mf-gone 3200ms both; }
 @keyframes mf-gone { 0%, 84% { opacity: 1; } 100% { opacity: 0; } }
-html[data-theme] .mf.missed h2 { align-self: stretch; margin: 0 -20px; padding: 14px 20px; font-size: 64px; text-wrap: balance; background: #7a1f2eeb; border-bottom: 4px solid #ff7a8c; }
+html[data-theme] .mf.missed h2 { align-self: stretch; margin: 0 -20px; padding: 14px 20px; font-size: 64px; text-wrap: balance; background: #7a1f2eeb; }
 html[data-theme] .mf.missed .fo-stage { filter: brightness(.45) !important; }
 .mf-go span { position: relative; } .mf-go .s { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); font-size: 26px; color: #d5f7df; }
 html[data-theme] .mf .mf-no { height: 46px; min-width: 130px; font-size: 20px; }
@@ -141,7 +141,7 @@ html[data-theme] .p3-tile, html[data-theme] .pb-pop, html[data-theme] .pm-code i
 html[data-theme] .p3-tile .what, html[data-theme] .p3-tile h2, html[data-theme] .p3-tile .pm-facts { z-index: 1; }
 html[data-theme] .p3-tile .pm-facts { position: relative; z-index: 2; }
 /* ===== Dec 16: Fighter select on the Play tiles: slanted, italic, wizards tinted into the tile until hover. */
-html[data-theme] .p3-tile { clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%); border: none !important; border-bottom: 3px solid var(--c) !important;
+html[data-theme] .p3-tile { clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%); border: none !important;
   background: linear-gradient(160deg, #15131d 0 40%, color-mix(in srgb, var(--c) 26%, #15131d) 100%) !important; }
 html[data-theme] .p3-tile::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255,255,255,.03) 0 2px, transparent 2px 9px); pointer-events: none; }
 html[data-theme] .p3-tile h2 { font-weight: 800; font-style: italic; font-size: 48px; text-shadow: 3px 3px 0 rgba(0,0,0,.5); }
@@ -165,11 +165,11 @@ html[data-theme] button.p3-tile:not(:disabled):hover .big, html[data-theme] div.
 
 /* Dec 19: your class, above the 1v1 and 2v2 tiles (same width as them), in the tiles' own style. */
 html[data-theme] .p3-cls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 598px; }
-html[data-theme] .p3-cls button { min-width: 0; height: 64px; padding: 0 6px; display: flex; align-items: center; justify-content: center; gap: 8px; font: italic 800 24px/1.2 var(--title); color: #c9c7d6; text-shadow: 2px 2px 0 rgba(0, 0, 0, .45); white-space: nowrap; border: 0; border-bottom: 4px solid color-mix(in srgb, var(--c) 45%, #15131d); border-radius: 0; box-shadow: none; cursor: pointer;
+html[data-theme] .p3-cls button { min-width: 0; height: 64px; padding: 0 6px; display: flex; align-items: center; justify-content: center; gap: 8px; font: italic 800 24px/1.2 var(--title); color: #c9c7d6; text-shadow: 2px 2px 0 rgba(0, 0, 0, .45); white-space: nowrap; border: 0; border-radius: 0; box-shadow: none; cursor: pointer;
   background: linear-gradient(100deg, #15131d 30%, color-mix(in srgb, var(--c) 26%, #15131d)); }
 html[data-theme] .p3-cls button i { flex: none; width: 40px; height: 40px; background: var(--c); opacity: .55; -webkit-mask: var(--sign) center / contain no-repeat; mask: var(--sign) center / contain no-repeat; }
 html[data-theme] .p3-cls button:hover { filter: brightness(1.3); }
-html[data-theme] .p3-cls button.on { color: #fff; border-color: var(--c); background: linear-gradient(100deg, color-mix(in srgb, var(--c) 30%, #15131d), color-mix(in srgb, var(--c) 58%, #15131d)); box-shadow: inset 0 0 0 2px var(--c); }
+html[data-theme] .p3-cls button.on { color: #fff; background: linear-gradient(100deg, color-mix(in srgb, var(--c) 30%, #15131d), color-mix(in srgb, var(--c) 58%, #15131d)); box-shadow: inset 0 0 0 2px var(--c); }
 html[data-theme] .p3-cls button.on i { opacity: 1; }
 @media (max-width: 640px) { html[data-theme] .p3-cls { max-width: 420px; } html[data-theme] .p3-cls button { height: 70px; flex-direction: column; gap: 1px; font-size: 18px; } html[data-theme] .p3-cls button i { width: 36px; height: 36px; } }
 @media (max-height: 440px) { html[data-theme] .p3-cls button { height: 46px; font-size: 20px; } html[data-theme] .p3-cls button i { width: 30px; height: 30px; } }
@@ -178,5 +178,5 @@ html[data-theme] .p3-tile .pm-soon { top: auto; right: auto; font-size: 16px; }
 
 /* Dec 19: Match found in the tiles' style. */
 html[data-theme] .mf h2 { font-style: italic; text-shadow: 4px 4px 0 rgba(0, 0, 0, .5); }
-html[data-theme] .mf .mf-go { font-weight: 800; font-style: italic; border-width: 0 0 4px; }
+html[data-theme] .mf .mf-go { font-weight: 800; font-style: italic; border: 0; }
 @media (max-height: 440px) { html[data-theme] .play3 .p3-tiles .p3-tile { min-height: 0 !important; height: 216px !important; padding: 12px 18px; box-sizing: border-box; } html[data-theme] .play3 .p3-pg { scrollbar-width: none; padding-bottom: 10px; } html[data-theme] .play3 .p3-pg::-webkit-scrollbar { display: none; } }

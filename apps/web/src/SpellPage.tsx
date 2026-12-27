@@ -24,7 +24,7 @@ import { DummyArena, shapePoints, type Arena, type Snapshot } from './battle'
 import { canActState, useShake } from './effects'
 import { LOB_PULL_MS, lobDmg, LOB_MIN_MS, lobK, INTERRUPT_LOCK_MS, PARRY_WINDOW_MS, canLob, canSnap, type Fid } from './combat'
 import { TeamArena, type TeamSnapshot } from './team'
-import { ENCHANTER_CHARGES, ENCHANTER_SHAPE, PACK, SUMMON_CHARGES, SUMMON_SHAPE, isEnchanterCharge, isFamiliar, runeCast, type ClassId } from './classes'
+import { CLASS_META, ENCHANTER_CHARGES, ENCHANTER_SHAPE, PACK, SUMMON_CHARGES, SUMMON_SHAPE, isEnchanterCharge, isFamiliar, runeCast, type ClassId } from './classes'
 import { pencil, play, useFightSfx } from './sfx'
 import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, GAP_MS, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, loadOnlineClass, saveOnlineClass, BOT_POOL_KEYS, loadDummyTwo, saveDummyTwo, loadDummyAlly, saveDummyAlly, loadDummyPace, saveDummyPace, loadDummyClass, saveDummyClass, loadDummyAids, saveDummyAids, loadFoeClasses, saveFoeClasses, loadChatMuted, saveChatMuted, type DummyAids, type DummyClasses, type DummyPace as Pace } from './settings'
 import { PERF_FULL, PERF_ON, addPerf, perf, resetPerf } from './perfStats'
@@ -495,7 +495,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   const [countdownEnds, setCountdownEnds] = useState<number | null>(null)
   // Practice (Nov 26): a finished fight stays on screen with its result until you pick what's next.
   const [review, setReview] = useState(false)
-  // The Tower is offline, so nothing is in a hurry (Nov 28): the 3-2-1 waits for your camera, however long it takes.
+  // Bots: nothing is in a hurry, so the 3-2-1 waits for your camera, then for you to press Ready (owner, Dec 26).
   const [waitCam, setWaitCam] = useState(false)
   startRef.current = () => startPractice()
   // Dec 19: the fight screen comes up first. Your camera starts there, or its card asks you to turn it on.
@@ -516,10 +516,6 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     const left = secsLeft(onlineEnds ?? countdownEnds) // online and bots both count 3-2-1 (Dec 5)
     if (left > 0 && left <= 3 && left !== lastTick.current) play('countdown_tick', { vol: 0.6 })
     lastTick.current = left
-    if (waitCam && camReady) {
-      setWaitCam(false)
-      setCountdownEnds(performance.now() + 3000) // Dec 5: a 3-2-1 again (the bots page fades out in the first 0.6 s)
-    }
     if (countdownEnds && clock >= countdownEnds) {
       setCountdownEnds(null)
       setReview(false)
@@ -527,6 +523,10 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       setFight(practice.current.update(performance.now())) // running at once: no frame where the tower comes back
     }
   }, [clock]) // eslint-disable-line react-hooks/exhaustive-deps
+  const readyForBot = () => {
+    setWaitCam(false)
+    setCountdownEnds(performance.now() + 3000)
+  }
   const inPracticeMatch = mode === 'practice' && fight.running
   useEffect(() => {
     if (net) goOnline()
@@ -1512,38 +1512,36 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       ) : (
         status && !fight.over && <p className="status side-status">{status}</p>
       )}
-      {/* Every online match (Nov 27, Custom too Nov 28): a 20 s setup, on your own side (it's your camera it
-          waits for, and its problems show here). Try a sign or a line meanwhile (white, counts for nothing);
-          Ready (once the camera runs) cuts it to 3 s when everyone has pressed it. */}
-      {setupOn && (
-        <div className="setup-overlay">
-          <div className={`setup-card${(lobby!.countdownEnds ?? 0) - clock > 3500 ? '' : ' bare'}`}>
-            <b className="countdown setup-count">{Math.max(1, Math.ceil(((lobby!.countdownEnds ?? clock) - clock) / 1000))}</b>
-            {(lobby!.countdownEnds ?? 0) - clock > 3500 && (
-              <>
-                {lobby!.seats[lobby!.you]?.ready ? (
-                  <b className="setup-line">You're ready</b>
-                ) : (
-                  <button className="setup-btn" disabled={!camReady} onClick={() => online.current?.ready()}>
-                    {camReady ? 'Ready' : camBlocked ? 'Camera blocked' : 'Starting camera'}
-                  </button>
-                )}
-                {camBlocked && <small className="setup-help">{camHelp}</small>}
-                {/* Who you're waiting for: each player, Ready (camera on and pressed) or still setting up. */}
-                <ul className="setup-who">
-                  {lobby!.seats.map((s, i) => (
-                    <li key={i} className={s.ready ? 'ok' : ''}>
-                      <span>{s.name ?? (i === lobby!.you ? 'You' : 'Opponent')}</span>
-                      <b>{s.ready ? 'Ready' : s.here ? 'Setting up' : 'Reconnecting'}</b>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
-        </div>
-      )}
     </>
+  )
+  // Before the fight (Dec 26, owner's pick "On the windows"): everyone's window says their class and whether they're ready.
+  // Yours keeps the middle clear for your hands, with Ready in the corner once your camera is on. Online there are 20 s of
+  // setup; everyone pressing Ready cuts it to the last 3. Bots wait for you. Signs and lines made meanwhile count for nothing.
+  const botSetup = mode === 'practice' && (waitCam || !!countdownEnds)
+  const startMs = setupOn ? (lobby!.countdownEnds ?? clock) - clock : countdownEnds ? countdownEnds - clock : null
+  const counting = startMs !== null && startMs <= 3500
+  const mySeat = setupOn ? lobby!.seats[lobby!.you] : undefined
+  const theirStart = (id: Fid) => {
+    if (!setupOn && !botSetup) return null
+    const seat = setupOn ? lobby!.seats[seatOf(id)] : undefined
+    const ready = !setupOn || !!seat?.ready
+    return <StartPlate cls={clsOf(id)} ready={ready} state={ready ? 'Ready' : seat && !seat.here ? 'Reconnecting' : 'Setting up'} />
+  }
+  const yourStart = !setupOn && !(botSetup && camOn && camReady) ? null : counting ? (
+    <b className="start-count">{Math.max(1, Math.ceil(startMs! / 1000))}</b>
+  ) : (
+    <div className="start-bar">
+      <StartClass cls={cls} />
+      {setupOn && camBlocked && <small>{camHelp}</small>}
+      {setupOn && <b className="start-secs">{Math.ceil(startMs! / 1000)}</b>}
+      {mySeat?.ready ? (
+        <b className="start-ok">Ready</b>
+      ) : camReady ? (
+        <button className="start-btn" onClick={() => (setupOn ? online.current?.ready() : readyForBot())}>Ready</button>
+      ) : (
+        <b className="start-wait">{camBlocked ? 'Camera blocked' : 'Starting camera'}</b>
+      )}
+    </div>
   )
   const showResult = !!result && !finish && (mode === 'practice' ? review && !countdownEnds && !waitCam : net && lobby?.phase === 'over' && goneAt !== overAt.current)
   // The camera is off whenever your window isn't on screen. While you reconnect it stays as it was: the fight goes on
@@ -1684,8 +1682,9 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             <canvas ref={canvasRef} />
             {aimZones}
           </div>
+          {inFight && yourStart}
           <div className="side-hud">
-            {fighterHead('player')}
+            {fighterHead('player', net && lobby?.guest ? 'You' : undefined)}
           </div>
           {/* Power chips: bottom, left or right (Settings). */}
           {inFight && fxOn && (
@@ -1707,6 +1706,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             <div key={id} className={`duel-side ${friend ? 'ally' : 'opp'}${inFight && isTeam && !friend ? ` foe${foes.indexOf(id) + 1}` : ''}${paneClass(id)}`} ref={id === 'enemy' ? oppRef : undefined} data-fid={id} style={paneStyle(id)}>
               {inFight && <Frame25 foe cls={clsOf(id)} hp={share(id)} hit={hitOf(id)} casting={!!(isTeam ? tf.casts?.[id] : fight.enemyCast)} dizzy={dizzyOf(id)} look={lookOf(id)} el={elOf(id)} />}
               {inFight && !covered && <FoeInk arena={arena} id={id} />}
+              {inFight && theirStart(id)}
               {inFight && <Fade25 out={share(id) <= 0} />}
               {inFight && fxOn && beside(id)}
               {fxOn && <StatusFx side={id} view={fight} deep />}
@@ -1792,29 +1792,34 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
             }
           />
         )}
-        {mode === 'practice' && countdownEnds && <b className="countdown result-countdown" key={`count${secsLeft(countdownEnds)}`}>{secsLeft(countdownEnds) || 1}</b>}
       </section>
       {menu === 'main' && (
         <div className="menu-overlay" onClick={() => setMenu(null)}>
           {/* The in-match menu (Nov 24): Resume up top, settings as rows with switches, the rest as small buttons. */}
           <div className="menu-card pause-menu dm" role="dialog" aria-modal="true" aria-label="Menu" onClick={(e) => e.stopPropagation()} ref={keepMenuScroll} onScroll={(e) => (menuScroll.current = e.currentTarget.scrollTop)}>
-            {/* Symbols only (Dec 24, owner), beside the title: where they lead, then close. The settings are the rest. */}
+            {/* Close beside the title, then where the menu leads as named tiles (Dec 26, owner). The settings are the rest. */}
             <header className="gm gm-head">
               <b className="leave-title pm-title">Menu</b>
+              <button className="gm-x" aria-label="Close" onClick={() => setMenu(null)}>
+                <Icon d="M6 6l12 12 M18 6L6 18" />
+              </button>
+            </header>
+            <nav className="gm gm-go" aria-label="Menu">
               {mode !== 'tutorial' && (
-                <button className="gm-x" aria-label="Spellbook" onClick={() => setMenu('help')}>
+                <button style={{ '--c': '#6fc6ea' } as React.CSSProperties} onClick={() => setMenu('help')}>
                   <Icon d={BOOK} />
+                  Spellbook
                 </button>
               )}
               {net && lobby?.code && (
-                <button className="gm-x" aria-label="Quick chat" onClick={() => setMenu('chat')}>
+                <button style={{ '--c': '#8fe0a2' } as React.CSSProperties} onClick={() => setMenu('chat')}>
                   <Icon d="M4 5h16v11H9l-5 4z" />
+                  Quick chat
                 </button>
               )}
               {mode === 'practice' && (fight.running || waitCam) && (
                 <button
-                  className="gm-x"
-                  aria-label="End match"
+                  className="stop"
                   onClick={() => {
                     practice.current.stop()
                     setWaitCam(false)
@@ -1823,15 +1828,14 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
                   }}
                 >
                   <Icon d="M5 21V4 M5 4h13l-3 4.5 3 4.5H5" />
+                  End match
                 </button>
               )}
-              <button className="gm-x" aria-label="Home" onClick={() => (inRoom || inPracticeMatch ? setMenu('leave') : goHome())}>
+              <button style={{ '--c': '#ffa566' } as React.CSSProperties} onClick={() => (inRoom || inPracticeMatch ? setMenu('leave') : goHome())}>
                 <Icon d="M3 11l9-8 9 8 M5 9v12h5v-6h4v6h5V9" />
+                Home
               </button>
-              <button className="gm-x" aria-label="Close" onClick={() => setMenu(null)}>
-                <Icon d="M6 6l12 12 M18 6L6 18" />
-              </button>
-            </header>
+            </nav>
             <SettingsSections
               drawHand={drawHand}
               onDrawHand={pickDrawHand}
@@ -1893,6 +1897,24 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
     </main>
   )
 }
+
+const StartClass = memo(function StartClass({ cls }: { cls: ClassId }) {
+  return (
+    <span className="start-cls" style={{ '--c': CLASS_META[cls].color, '--sign': `url(${CLASS_META[cls].sign})` } as React.CSSProperties}>
+      <i aria-hidden="true" />
+      <b>{CLASS_META[cls].name}</b>
+    </span>
+  )
+})
+/** Before the fight, in everyone else's window: their class, and whether they're ready. */
+const StartPlate = memo(function StartPlate({ cls, ready, state }: { cls: ClassId; ready: boolean; state: string }) {
+  return (
+    <div className={`start-plate${ready ? ' ok' : ''}`}>
+      <StartClass cls={cls} />
+      <span>{state}</span>
+    </div>
+  )
+})
 
 const PAGE_NAME: Record<Mode, string> = { practice: 'Bots', dummy: 'Training dummy', tutorial: 'Tutorial', online: 'Online match' }
 /** Each menu's box, for the keyboard (useMenuFocus). */

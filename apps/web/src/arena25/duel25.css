@@ -172,7 +172,6 @@ html[data-theme] .duel.d25 .duel-side > .side-hud > .fighter .fighter-label { ma
   .duel.d25.duo > .duel-side.ally > .beside25 .sigil-chain { --rs: clamp(15px, 4.2vmin, 38px); flex-direction: column; height: auto; width: auto; align-items: center; }
   .duel.d25.duo > .duel-side.ally > .beside25 .sigil-slot { flex-direction: column; }
   .duel.d25.duo > .duel-side.ally > .beside25 .sigil-link { transform: none; margin: -1px 0; }
-  .duel.duo.a1:not(.left) .setup-overlay { left: auto; right: var(--you-x); }
 }
 /* Upright phone: your teammate stands on the other side from you, out of the way of what flies at you. */
 @media (orientation: portrait) {
@@ -199,7 +198,6 @@ html[data-theme] .duel.d25 .duel-side > .side-hud > .fighter .fighter-label { ma
   .duel.fx2d.d25.duo > .duel-side.opp > .beside25 .power-bar > span.pchip { --chip: clamp(28px, 8.4vw, 54px); }
   .duel.fx2d.d25.duo > .duel-side.ally > .beside25 .power-bar > span.pchip { --chip: clamp(24px, 7vw, 46px); }
   .duel.fx2d.d25.duo.a1 .fx-warm { width: 90vw; height: 45vh; }
-  .duel.duo.a1 .setup-overlay { inset: 55% 5% 2%; }
 }
 /* With the browser's own bars showing there's less height: smaller foes, so theirs never reach your teammate. */
 @media (orientation: portrait) and (max-height: 780px) {
@@ -208,7 +206,6 @@ html[data-theme] .duel.d25 .duel-side > .side-hud > .fighter .fighter-label { ma
   .duel.d25.duo.a1 > .duel-side.opp > .beside25 .sigil-chain { --rs: 15px; }
   .duel.fx2d.d25.duo.a1 > .duel-side.ally { --ally-w: min(31%, 12.8dvh); top: 35.8%; }
   .duel.fx2d.d25.duo.a1 > .duel-side.you { top: 57.5%; height: 40.5%; }
-  .duel.duo.a1 .setup-overlay { inset: 57.5% 5% 2%; }
 }
 @media (orientation: portrait) and (max-height: 620px) { .duel.fx2d.d25.duo.a1 > .duel-side.ally { --ally-w: min(31%, 12dvh); top: 39.5%; } }
 @media (prefers-reduced-motion: reduce) { .duel.fx2d.d25 > .duel-side.opp, .frame25 .eye-crest { animation: none; } }

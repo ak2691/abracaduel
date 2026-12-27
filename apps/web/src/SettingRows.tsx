@@ -130,7 +130,7 @@ export const SettingsSections = memo(function SettingsSections({ drawHand, onDra
     <div className="gm gm-sets">
       <div className="gm-g2" role="group" aria-label="Draw with" style={{ '--c': '#ffd24d', '--sign': 'url(/hands/asl-one.png)' } as React.CSSProperties}>
         {(['left', 'right'] as const).map((h) => (
-          <button key={h} className={`gm-pick gm-hx tall ${h === drawHand ? 'on' : ''}`} aria-pressed={h === drawHand} onClick={() => onDrawHand(h)}>
+          <button key={h} className={`gm-pick gm-hx tall ${h}${h === drawHand ? ' on' : ''}`} aria-pressed={h === drawHand} onClick={() => onDrawHand(h)}>
             <i className={`gm-sign ${h === 'left' ? 'flip' : ''}`} aria-hidden="true" />
             <span className="gm-t">Draw with {h}</span>
           </button>

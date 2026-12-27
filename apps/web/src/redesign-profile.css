@@ -38,7 +38,7 @@ html[data-theme] .pf-hero h2 { margin: 0; font: 700 34px/1 var(--title); color: 
 .rate b { display: block; font-weight: 800; font-size: 48px; line-height: 1; color: #fff; } .rate span { display: block; font-weight: 700; font-size: 20px; color: #ffd23f; }
 .rate .plc { color: #c9c7d6; font-size: 18px; }
 .wl { display: flex; height: 6px; margin-top: 12px; background: #22232c; } .wl i { background: #6be38a; } .wl u { background: #e0566b; }
-.match { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px; background: #13141b; border-left: 3px solid var(--r); font-size: 19px; margin-bottom: 4px; }
+.match { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px; background: #13141b; font-size: 19px; margin-bottom: 4px; }
 .match em { font-style: normal; font-weight: 700; width: 46px; color: var(--r); flex: none; }
 .match .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .match small { margin-left: auto; color: #a9a7b6; font-size: 16px; flex: none; }

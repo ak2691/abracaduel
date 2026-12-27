@@ -25,6 +25,9 @@ html[data-theme] body .gm .gm-hx:is(.gm-pick, .gm-sp):not(.on) { background: #19
 html[data-theme] body .gm .gm-pick:not(.on) .gm-t { color: #a3a1b3; }
 .gm-pick:not(.on) .gm-sign { opacity: .45; }
 
+/* The drawing hand's colour is on that hand's half of the button (owner, Dec 26). */
+html[data-theme] body .gm .gm-hx.gm-pick.left.on { background: repeating-linear-gradient(-115deg, rgba(255, 255, 255, .04) 0 2px, transparent 2px 9px), linear-gradient(-100deg, #15131d 0 30%, color-mix(in srgb, var(--c) 42%, #15131d)) !important; }
+
 /* One setting per row */
 .gm-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 38px; padding: 0 5px 0 12px; background: #191a23; }
 .gm-row:has(input):hover { background: #1f202b; }
@@ -79,6 +82,13 @@ html[data-theme] body .gm .gm-sp:not(.on) b { color: #8d8ba0; }
 html[data-theme] body .gm .gm-time input { width: 2.5ch; min-width: 24px; height: 24px; min-height: 0; margin: 0; padding: 0; border: 0 !important; border-radius: 0; outline: none !important; box-shadow: none !important; background: none; font: inherit; color: inherit; }
 .gm-time.custom { color: #ffe14d; }
 .gm-sp:not(.on) .gm-time:not(.custom) { color: #8d8ba0; }
+
+/* Where the fight Menu leads: named tiles, each symbol in its own colour (Dec 26, owner). */
+.gm-go { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 14px; }
+html[data-theme] body .gm.gm-go button { height: 70px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: #1f202c; color: #e8e6f0; font: italic 800 19px/1 var(--title); white-space: nowrap; }
+.gm-go svg { width: 25px; height: 25px; color: var(--c); }
+html[data-theme] body .gm.gm-go button.stop { --c: #ff9aa8; background: #4a1f2a; }
+html[data-theme] body .gm.gm-go button:hover { filter: brightness(1.3); }
 
 /* The fight Menu (and Leave, Forfeit, Quick chat): the same panel on the right as before, in the game's look */
 html[data-theme] body .menu-card.pause-menu { padding: 0 16px 16px !important; }

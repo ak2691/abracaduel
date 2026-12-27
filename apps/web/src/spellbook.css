@@ -21,12 +21,12 @@ html[data-theme] #tome.in-match > .rd-top { position: fixed; margin: 0; }
 
 /* ---------- Categories ---------- */
 #tome .tm-cats { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-#tome .tm-cats button { --tint: 30%; flex: 1 1 0; min-height: 44px; max-height: 112px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px 0 16px; border-bottom: 3px solid color-mix(in srgb, var(--c) 55%, #15131d); overflow: hidden; background:
+#tome .tm-cats button { --tint: 30%; flex: 1 1 0; min-height: 44px; max-height: 112px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px 0 16px; overflow: hidden; background:
   repeating-linear-gradient(115deg, rgba(255, 255, 255, .03) 0 2px, transparent 2px 9px),
   linear-gradient(160deg, var(--dark, #15131d) 0 35%, color-mix(in srgb, var(--c) var(--tint), var(--dark, #15131d)) 100%); }
 #tome .tm-cats span { font-size: 26px; white-space: nowrap; }
 #tome .tm-cats .tm-hand { flex: none; width: 50px; height: 56px; color: var(--c); opacity: .5; }
-#tome .tm-cats button.on { --tint: 62%; --dark: color-mix(in srgb, var(--c) 18%, #15131d); border-bottom-color: var(--c); box-shadow: inset 5px 0 0 var(--c); }
+#tome .tm-cats button.on { --tint: 62%; --dark: color-mix(in srgb, var(--c) 18%, #15131d); box-shadow: inset 0 0 0 2px var(--c); }
 #tome .tm-cats button.on span { color: #fff; }
 #tome .tm-cats button.on .tm-hand { opacity: 1; }
 
@@ -40,7 +40,7 @@ html[data-theme] #tome.in-match > .rd-top { position: fixed; margin: 0; }
 #tome .c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #tome .c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #tome .c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-#tome .tm-book .tm-tile { height: 136px; display: flex; flex-direction: column; overflow: hidden; border-bottom: 3px solid var(--c); background:
+#tome .tm-book .tm-tile { height: 136px; display: flex; flex-direction: column; overflow: hidden; background:
   repeating-linear-gradient(115deg, rgba(255, 255, 255, .03) 0 2px, transparent 2px 9px),
   linear-gradient(160deg, var(--dark, #15131d) 0 35%, color-mix(in srgb, var(--c) var(--tint, 26%), var(--dark, #15131d)) 100%); }
 #tome .tm-art { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 12px 10px 4px; color: var(--c); }
@@ -50,7 +50,7 @@ html[data-theme] #tome.in-match > .rd-top { position: fixed; margin: 0; }
 #tome .tm-corner { position: absolute; top: 7px; right: 7px; display: flex; gap: 2px; color: #cfcbdc; }
 #tome .tm-corner.word { font: 700 17px/1.2 var(--title); color: #dcdae6; right: 10px; }
 #tome .tm-corner .tm-hand { width: 24px; height: 27px; }
-#tome .tm-book .tm-tile.on { --tint: 60%; --dark: color-mix(in srgb, var(--c) 16%, #15131d); box-shadow: inset 0 0 0 3px #fff; border-bottom-color: #fff; }
+#tome .tm-book .tm-tile.on { --tint: 60%; --dark: color-mix(in srgb, var(--c) 16%, #15131d); box-shadow: inset 0 0 0 3px #fff; }
 #tome .tm-cost { display: inline-flex; gap: 4px; flex: none; vertical-align: middle; }
 #tome .tm-tile > .tm-cost { position: absolute; top: 7px; left: 7px; }
 #tome .tm-cost .pchip { position: relative; display: grid; place-items: center; width: var(--k, 34px); height: var(--k, 34px); }
@@ -64,14 +64,14 @@ html[data-theme] #tome.in-match > .rd-top { position: fixed; margin: 0; }
 #tome dd .tm-cost { --k: 42px; margin: 2px 0 0 2px; }
 
 /* The combos as a map: Fire in the middle, a line for every pair that mixes. */
-#tome .tm-map { position: relative; height: 460px; background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .03) 0 2px, transparent 2px 9px), #1a1724; border-bottom: 3px solid var(--c); }
+#tome .tm-map { position: relative; height: 460px; background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .03) 0 2px, transparent 2px 9px), #1a1724; }
 #tome .tm-map > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 #tome .tm-map line { stroke-width: 4; vector-effect: non-scaling-stroke; opacity: .75; }
 #tome .tm-el { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; width: 76px; padding: 2px 0; border-radius: 50%; background: #1a1724; text-shadow: 0 0 3px #1a1724, 0 0 3px #1a1724, 0 0 4px #1a1724; font: italic 800 20px/1 var(--title); color: color-mix(in srgb, var(--c) 60%, #fff); }
 #tome .tm-el .tm-hand { width: 58px; height: 62px; color: var(--c); }
-#tome .tm-book .tm-combo { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 2px; min-width: 72px; padding: 7px 9px 5px; border-bottom: 3px solid var(--c); background: color-mix(in srgb, var(--c) 26%, #15131d); font: italic 800 19px/1.1 var(--title); color: #fff; white-space: nowrap; }
+#tome .tm-book .tm-combo { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 2px; min-width: 72px; padding: 7px 9px; background: color-mix(in srgb, var(--c) 26%, #15131d); font: italic 800 19px/1.1 var(--title); color: #fff; white-space: nowrap; }
 #tome .tm-combo .tm-shape { width: 44px; height: 44px; }
-#tome .tm-book .tm-combo.on { background: color-mix(in srgb, var(--c) 52%, #15131d); box-shadow: inset 0 0 0 3px #fff; border-bottom-color: #fff; }
+#tome .tm-book .tm-combo.on { background: color-mix(in srgb, var(--c) 52%, #15131d); box-shadow: inset 0 0 0 3px #fff; }
 
 /* Statuses: the same framed icons a fight shows. */
 #tome .tm-st { display: grid; place-items: center; width: 68px; height: 68px; box-sizing: border-box; border: 3px solid #ff6b6b; background: rgba(0, 0, 0, .5); }
@@ -81,7 +81,7 @@ html[data-theme] #tome.in-match > .rd-top { position: fixed; margin: 0; }
 
 /* ---------- The open spell ---------- */
 #tome .tm-detail { display: flex; flex-direction: column; }
-#tome .tm-card { flex: 1 0 auto; padding: 14px 18px 20px; border-bottom: 3px solid var(--c); }
+#tome .tm-card { flex: 1 0 auto; padding: 14px 18px 20px; }
 #tome .tm-card h2 { font-size: 40px; line-height: 1.05; color: #fff; text-shadow: 3px 3px 0 color-mix(in srgb, var(--c) 55%, #15131d) !important; }
 #tome .tm-book .tm-stage { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 190px; margin: 12px 0; padding: 14px; box-sizing: border-box; color: var(--c); background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 22%, transparent), transparent), rgba(8, 8, 14, .6); }
 #tome .tm-stage .tm-shape { width: auto; height: 100%; aspect-ratio: 1; }

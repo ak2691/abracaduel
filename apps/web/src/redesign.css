@@ -105,8 +105,8 @@ html[data-theme] .home2 .band-tut  { --bg: #332d12; --hi: #7a6a22; --fg: #ffe78a
   html[data-theme] .home2 .h2-priv  { margin: 0; text-align: left; }
 }
 
-/* ---------- Avatar: a hand sign on a dark square with a coloured bottom edge ---------- */
-html[data-theme] .avatar, .avatar { display: inline-grid; place-items: center; border-radius: 0; background: color-mix(in srgb, var(--c) 25%, #13141b); border-bottom: 2px solid var(--c); box-shadow: none; overflow: hidden; }
+/* ---------- Avatar: a hand sign on a dark square ---------- */
+html[data-theme] .avatar, .avatar { display: inline-grid; place-items: center; border-radius: 0; background: color-mix(in srgb, var(--c) 25%, #13141b); box-shadow: none; overflow: hidden; }
 .avatar > i { width: 66%; height: 66%; background: var(--c); -webkit-mask: var(--sign) center / contain no-repeat; mask: var(--sign) center / contain no-repeat; }
 .avatar > b { font: 700 1.4em var(--title); color: #8d8ba0; }
 
@@ -166,7 +166,6 @@ html[data-theme] main.page, html[data-theme] main.rd-page, html[data-theme] main
 html[data-theme] .home2 .band { clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); border-top: none;
   background: linear-gradient(100deg, var(--bg) 0 46%, color-mix(in srgb, var(--hi) 55%, var(--bg)) 100%); box-shadow: none; }
 html[data-theme] .home2 .band::before { width: 100%; background: repeating-linear-gradient(115deg, rgba(255,255,255,.035) 0 2px, transparent 2px 9px); }
-html[data-theme] .home2 .band::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--fg); opacity: .7; z-index: 2; }
 html[data-theme] .home2 .band b { font-weight: 800; font-style: italic; letter-spacing: .01em; text-shadow: 3px 3px 0 rgba(0,0,0,.45); }
 html[data-theme] .home2 .band small { font-style: italic; }
 html[data-theme] .home2 .band:hover { filter: none; }
