@@ -33,15 +33,38 @@ body.page-leaving .play2 { animation: rd-out 160ms var(--ease) both; }
 @keyframes p2-dim { from { opacity: 0; } }
 @keyframes p2-pop { from { transform: scale(.85); opacity: 0; } }
 /* Match found (Dec 26, "Fight places"): the fight's own windows and places (arena25/duel25.css) over your background photo. */
-.mf { position: fixed; inset: 0; z-index: 40; overflow: hidden; color: #fff; font: 700 20px/1.2 var(--title); text-align: center;
-  background: linear-gradient(rgba(10, 11, 18, .6), rgba(10, 11, 18, .7)), var(--photo) center / cover, #0c0d12; animation: p2-dim 200ms ease-out both; }
+.mf { position: fixed; inset: 0; z-index: 40; overflow: hidden; color: #fff; font: 700 20px/1.2 var(--title); text-align: center; }
+/* Only the photo fades in over the queue page: the windows are solid from the start, so nothing shows through them. */
+.mf::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(10, 11, 18, .6), rgba(10, 11, 18, .7)), var(--photo) center / cover, #0c0d12; animation: p2-dim 160ms ease-out both; }
 html[data-theme] .mf > .duel.fx2d.d25 { position: absolute; inset: 0; background: none; }
 .mf > .motes { z-index: 3; }
 .mf .duel-side.you > .frame25 { --look-y: -.65; } .mf .duel-side.opp > .frame25 { --look-y: .65; } .mf .duel-side.ally > .frame25 { --look-y: -.5; }
 .mf .duel-side.un > .frame25 { --cls: #6d6b7c; --cls-dark: #35343f; }
 .mf .duel-side.un .eye { filter: grayscale(1); }
 .mf .frame25.asleep .eye-lid { transform: none; }
-html[data-theme] .mf .duel-side.ok .card25-frame { --cls: #a5ffbb; --cls-dark: #2f9a50; }
+/* They come in from their own sides of the fight. The slight tilt is the first moment of the fight's sway, held, so nothing
+   moves when it takes over. */
+html[data-theme] .mf > .duel.d25 > .duel-side:is(.you, .ally) { animation: mf-up 350ms both; }
+html[data-theme] .mf > .duel.d25 > .duel-side.opp { animation: mf-down 350ms both, sway25 5.2s ease-in-out infinite; animation-timing-function: var(--ease), ease-in-out !important; animation-play-state: running, paused; }
+html[data-theme] .mf > .duel.d25 > .duel-side.foe2 { animation-duration: 350ms, 6.1s; animation-delay: 0s, -2.4s; }
+@keyframes mf-up { from { translate: 0 50%; } }
+@keyframes mf-down { from { translate: 0 -110%; } }
+/* Accepted: the eyes open and the frame fills with green. */
+.mf .eye-lid { transition: transform 220ms ease-out; }
+html[data-theme] .mf .card25-frame::before { background: linear-gradient(#a5ffbb, #2f9a50); transition: opacity 220ms; }
+html[data-theme] .mf .ok .card25-frame::before { opacity: 1; }
+.mf .now .card25-frame::before { animation: p2-dim 150ms both; }
+.mf .now.un .eye-lid { animation: mf-lid 200ms ease-out both; }
+@keyframes mf-lid { from { transform: none; } }
+/* Into the fight (MatchOut): a beat all green, then it fades off the arena. */
+.mf.out { pointer-events: none; animation: mf-out 300ms 360ms linear both; will-change: opacity; }
+.mf.out::before { animation: none; }
+.mf.out .mf-in > * { animation: mf-out 130ms 200ms linear both; } /* the words go first, so theirs never overlap the fight's */
+@keyframes mf-out { to { opacity: 0; } }
+html[data-theme] .mf.out h2 { animation: mf-out 130ms 200ms linear both; }
+html[data-theme] .mf.out > .duel.d25 > .duel-side:is(.you, .ally) { animation: none; }
+html[data-theme] .mf.out > .duel.d25 > .duel-side.opp { animation: sway25 5.2s ease-in-out infinite paused; }
+html[data-theme] .mf.out > .duel.d25 > .duel-side.foe2 { animation-duration: 6.1s; animation-delay: -2.4s; }
 .mf-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: min(3cqh, 12px); background: linear-gradient(170deg, #17151f, color-mix(in srgb, var(--c, #55536a) 26%, #17151f)); }
 .mf .un > .mf-in { gap: 0; }
 html[data-theme] .mf h2 { margin: 0; padding: 0 12px; font: italic 800 clamp(28px, min(13cqh, 13cqw), 60px)/1.05 var(--title); color: #fff; -webkit-text-stroke: 0; text-shadow: 4px 4px 0 rgba(0, 0, 0, .5); text-wrap: balance; animation: p2-pop 260ms cubic-bezier(.3, 1.6, .5, 1) both; }
@@ -81,7 +104,13 @@ html[data-theme] .mf.missed h2 { font-size: clamp(24px, min(11cqh, 9cqw), 50px);
 /* The graphics notice never covers Accept, the result, the room or a menu. */
 body:has(.mf, .res, .rd-room, .menu-overlay) .gpu-notice { display: none !important; }
 
-@media (prefers-reduced-motion: reduce) { .play2, .play2 *, .mf, .mf h2 { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .play2, .play2 *, .mf .duel-side, .mf .duel-side * { animation: none !important; }
+  /* Only fades. */
+  html[data-theme] .play2 .mf:not(.missed) { animation: p2-dim 250ms both !important; }
+  html[data-theme] .mf.out { animation: mf-out 300ms 360ms linear both !important; }
+  html[data-theme] .mf.out .mf-in > * { animation: mf-out 130ms 200ms linear both !important; }
+}
 
 /* Play v3 (mockup-play3, Dec 4) */
 html[data-theme] .play3 .p3-pg { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; gap: 14px; }

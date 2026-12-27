@@ -12,6 +12,7 @@ import { SettingsSections } from './SettingRows'
 import { readStroke, shapeFeatures, type Pt } from './shapes'
 import { BEATS, COMBO, COMBOS_ON, COUNTER, COUNTERS_ON, ELEMENTS, elementOn, chargeInfo, QUICK, isValidSpell, shapesFor, signsFor, COMBO_SHAPE, COMBO_MIX, elementOfSign, isMixCounter } from './spells'
 import { BotsPage } from './BotsPage'
+import { MatchOut } from './MatchFound'
 import { BotArena, LEVELS, LEVEL_NAME, botId, botName, type Bot } from './bots'
 /** The lobby until the server answers. Stable, so the memoized Play page doesn't redraw every tick. */
 const CONNECTING: LobbyInfo = {
@@ -1626,6 +1627,8 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
       {showLobby && (
         <LobbyScreen lobby={lobby ?? CONNECTING} joinCode={joinCode} setJoinCode={setJoinCode} arena={online.current} onReconnect={goOnline} onHome={goHome} onSignIn={onAccount ? signIn : undefined} onFind={findMatch} />
       )}
+
+      <MatchOut queue={lobby?.queue} phase={lobby?.phase} quick={lobby?.quick} />
 
       {DEBUG && (
         <section className="debug-casts">
