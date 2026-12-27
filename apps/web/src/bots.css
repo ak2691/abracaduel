@@ -33,12 +33,12 @@ html[data-theme] .bots-page .bot-start { width: 240px; height: 54px; font-size: 
   .bot-win { padding: 14px 4px 12px; }
   .bot-win > .sign { width: 92px; height: 92px; }
   html[data-theme] .bots-page h3 { font-size: 24px; margin-bottom: 12px; }
-  .bot-swap { gap: 4px; }
-  html[data-theme] .bots-page .bot-swap button { width: 42px; height: 44px; }
+  .bot-swap { gap: 4px; width: 100%; justify-content: center; }
+  html[data-theme] .bots-page .bot-swap button { flex: 0 1 42px; min-width: 0; height: 44px; }
   .bot-swap .sign { width: 28px; height: 28px; }
 }
 @media (max-height: 560px) and (orientation: landscape) {
-  .bots-in { width: min(540px, calc(100% - 230px)); padding: 30px 0 8px; gap: 8px; }
+  .bots-in { width: min(540px, calc(100% - 256px)); padding: 30px 0 8px; gap: 8px; }
   .bot-wins { gap: 52px; }
   .bot-win { padding: 6px 12px 8px; }
   .bot-win > .sign { width: 58px; height: 58px; margin: 2px 0; }

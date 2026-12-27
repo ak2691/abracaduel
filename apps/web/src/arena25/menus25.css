@@ -13,27 +13,63 @@ html[data-theme] #root .win25 { --eye: 48px; --fr: 5px; position: relative; isol
 .home-backdrop .bd-photo { position: absolute; inset: 0; background: center / cover no-repeat; }
 
 /* Play: room above a tile for its eyes. */
-html[data-theme] #root .play3 .p3-tiles { gap: 48px; padding-top: 34px; }
+html[data-theme] #root .play3 .p3-tiles { gap: 48px; padding-top: 46px; }
 html[data-theme] #root .play3 .p3-tiles.two { max-width: 1000px; }
 html[data-theme] #root .play3 .p3-cls { max-width: 628px; }
-@media (max-width: 760px) { html[data-theme] #root .play3 .p3-tiles { gap: 34px; padding-top: 20px; } }
+@media (max-width: 760px) { html[data-theme] #root .play3 .p3-tiles { gap: 34px; padding-top: 28px; } html[data-theme] #root .play3 .p3-tiles.three { row-gap: 44px; } }
+@media (max-width: 640px) and (max-height: 600px) and (orientation: portrait) { html[data-theme] body #root .play3 .p3-tile { min-height: 116px; padding: 12px 18px; } html[data-theme] body #root .play3 .p3-pg { padding: 62px 24px 8px; } html[data-theme] body #root .play3 .p3-tiles.three { row-gap: 42px; } }
+@media (max-height: 500px) and (orientation: landscape) { html[data-theme] #root .play3 .p3-tiles { padding-top: 28px; } html[data-theme] #root .play3 .p3-tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 820px; } html[data-theme] #root .play3 .p3-cls + .p3-tiles .p3-tile { height: min(216px, calc(100dvh - 146px)) !important; } }
 
 /* Short upright phones: Play's tiles. */
 @media (max-height: 700px) and (orientation: portrait) { html[data-theme] #root .play3 .p3-tile { min-height: 128px; } }
 
 /* A room: each player's card is their window. The team's name stands between the eyes, like a name in a fight. */
 html[data-theme] #root .rm .rm-seats { gap: 32px; }
-html[data-theme] #root .rm .rm-title { padding: 0 48px; }
-@media (max-width: 900px) and (min-width: 641px) and (orientation: portrait) { html[data-theme] #root .rm .rm-seats { gap: 18px; } }
-@media (max-width: 640px) and (orientation: portrait) {
-  html[data-theme] #root .rm .rm-seats { gap: 20px; padding: 0 4px; }
-  html[data-theme] #root .rm .rm-card { max-width: calc(50% - 10px); }
-  html[data-theme] #root .rm .rm-title { padding: 0 34px; }
-  html[data-theme] #root .rm .rm-card.win25 { --eye: 26px; }
-  html[data-theme] #root .rm .rm-ticket { margin-bottom: 8px; }
-  html[data-theme] #root .rm .rm-vs { padding-left: 46px; }
+html[data-theme] #root .rm { --re: 36px; } /* the eyes: everything beside them leaves room by this (they stick out about half an eye at the sides, 1.4 above) */
+html[data-theme] #root .rm .rm-card.win25 { --eye: var(--re); }
+html[data-theme] #root .rm .rm-seats { gap: calc(var(--re) * 1.15); }
+html[data-theme] #root .rm .rm-title { padding: 0 calc(var(--re) * 1.35); }
+@media (max-height: 720px) and (min-width: 641px) { html[data-theme] #root .rm { --re: 30px; } }
+@media (max-width: 900px) and (min-width: 641px) and (orientation: portrait) { html[data-theme] #root .rm { --re: 26px; } html[data-theme] #root .rm .rm-title { font-size: 28px; } }
+/* Narrow cards: smaller + and -, and with no room for those either, tap the number and type. */
+@container (max-width: 150px) { html[data-theme] #root .rm .rm-hp.edit button { width: 30px; } }
+@container (max-width: 112px) { html[data-theme] #root .rm .rm-hp.edit button { display: none; } }
+@container (max-width: 95px) {
+  html[data-theme] #root .rm :is(.rm-name, .rm-name.long) { padding: 0 6px; font-size: clamp(10px, calc((100cqw - 13px) / var(--w)), 25px); height: auto; white-space: nowrap; line-height: 24px; }
+  html[data-theme] #root .rm .rm-cls-name { padding: 0 6px; font-size: min(17px, calc((100cqw - 13px) / 4.8)); }
 }
-@media (max-height: 500px) and (orientation: landscape) { html[data-theme] #root .rm .rm-seats { gap: 14px; } html[data-theme] #root .rm .rm-title { padding: 0 28px; } }
+html[data-theme] #root .rm .rm-card.open b { font-size: min(26px, 17cqw); }
+@media (max-width: 640px) and (orientation: portrait) {
+  html[data-theme] #root .rm { --re: 22px; }
+  html[data-theme] #root .rm .rm-seats { padding: 0 4px; }
+  html[data-theme] #root .rm .rm-card { max-width: calc(50% - var(--re) * .575); }
+  html[data-theme] #root .rm .rm-ticket { margin-bottom: 8px; }
+  html[data-theme] #root .rm .rm-vs { justify-self: end; padding: 0 calc(25% - 16px) 0 0; } /* between the right window's eyes, level with "Team 2" */
+}
+@media (max-width: 640px) and (max-height: 660px) and (orientation: portrait) { html[data-theme] #root .rm .rm-cls-name { display: none; } } /* the sign says it */
+@media (max-width: 640px) and (max-height: 740px) and (orientation: portrait) { html[data-theme] #root .rm .rm-marks svg { display: none; } }
+@media (max-width: 350px) and (orientation: portrait) { html[data-theme] body #root .rm .rm-class b { font-size: 18px; } }
+@media (max-width: 640px) and (max-height: 600px) and (orientation: portrait) {
+  html[data-theme] body #root .rm :is(.rm-ticket, .rm-class) { height: 40px; }
+  html[data-theme] body #root .rm .rm-start { height: 44px; line-height: 44px; }
+  html[data-theme] body #root .rm .rm-hp.edit { height: 36px; }
+  html[data-theme] body #root .rm .rm-art { min-height: 30px; }
+  html[data-theme] body #root .rm .rm-marks { top: 2px; }
+  html[data-theme] body #root .rm .rm-marks b { font-size: 14px; line-height: 14px; }
+  html[data-theme] body #root .rm .rm-art .avatar { width: 30px !important; height: 30px !important; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  html[data-theme] #root .rm { --re: 20px; column-gap: 20px; padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  @container (max-width: 130px) { html[data-theme] #root .rm :is(.rm-art .avatar, .rm-marks svg) { display: none !important; } }
+}
+/* Too narrow for "Team 1" between the eyes: the sides already say who is with whom. */
+@media (max-height: 500px) and (max-width: 800px) and (orientation: landscape) { html[data-theme] #root .rm .rm-title { display: none; } html[data-theme] #root .rm .rm-team { padding-top: 24px; } }
+@media (max-width: 600px) and (orientation: landscape) { html[data-theme] body #root .rm { grid-template-columns: minmax(0, 1fr) 156px minmax(0, 1fr); } html[data-theme] #root .rm .rm-class b { font-size: 19px; } html[data-theme] #root .rm .rm-tick { display: none; } }
+@media (max-height: 345px) and (orientation: landscape) {
+  html[data-theme] body #root .rm { row-gap: 4px; padding-bottom: 6px; }
+  html[data-theme] body #root .rm :is(.rm-ticket, .rm-class) { height: 38px; }
+  html[data-theme] body #root .rm .rm-start { height: 44px; line-height: 44px; }
+}
 
 /* Results: your numbers in your window. */
 html[data-theme] #root .res .kpis.win25 { box-sizing: border-box; width: calc(100% - 12px); margin: 14px 6px 8px; }
@@ -44,7 +80,7 @@ html[data-theme] #root .duel.d25 > .cam-gate { background: #0d0a1659 !important;
 html[data-theme] #root .cam-gate .win25 { display: flex; flex-direction: column; align-items: center; gap: 10px; box-sizing: border-box; width: min(460px, 100%); padding: 30px 28px 28px; background: #1d1a28; }
 html[data-theme] #root .cam-gate p { color: #d2cfdf; font-size: 16px; }
 html[data-theme] #root .cam-gate button { height: 52px; padding: 0 26px; font: italic 800 24px/1 var(--title); }
-@media (max-height: 500px) and (orientation: landscape) { html[data-theme] #root .cam-gate .win25 { padding: 16px 24px; gap: 6px; } html[data-theme] #root .cam-gate .cam-sign { display: none; } }
+@media (max-height: 500px) and (orientation: landscape) { html[data-theme] #root .cam-gate .win25 { width: min(460px, calc(100vw - 150px)); padding: 16px 24px; gap: 6px; } html[data-theme] #root .cam-gate .cam-sign { display: none; } }
 
 /* Before the fight, on the windows (Dec 26): their class and state in theirs; yours has a strip along its bottom edge, so
    the middle stays clear for your hands, then the count. */

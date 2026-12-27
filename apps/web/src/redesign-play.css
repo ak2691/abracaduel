@@ -21,6 +21,7 @@ html[data-theme] .rd-btn:disabled { opacity: .45; cursor: default; }
   html[data-theme] .rd-top .rd-name { display: none; }
   .rd-crumb { margin-left: 0; }
 }
+@media (max-width: 350px) { html[data-theme] .rd-top { flex-wrap: nowrap !important; } html[data-theme] .rd-top .rd-crumb { font-size: 23px; } html[data-theme] .p3-cls button { font-size: 16px; } html[data-theme] .rd-top .rd-back { padding: 0 12px; } html[data-theme] .rd-top .pbar { margin-right: 4px; gap: 5px; } }
 
 /* ---------- Play ---------- */
 html[data-theme] body:has(.play2) .home-backdrop { display: block !important; z-index: 4; }
@@ -166,7 +167,7 @@ html[data-theme] .pb-inv span { flex: 1; min-width: 0; overflow-wrap: anywhere; 
   html[data-theme] .pbar { margin-right: 6px; }
 }
 html[data-theme] .play2.play3 { display: flex !important; flex-direction: column; }
-html[data-theme] .play3 .p3-pg { padding-top: 84px; overflow-y: auto; }
+html[data-theme] .play3 .p3-pg { padding-top: 84px; overflow-y: auto; scrollbar-width: none; }
 /* Dec 4 fixes: party sits right beside Back; + is only a dotted outline; codes use the normal font, no spacing. */
 html[data-theme] .rd-top .pbar + .rd-back { margin-left: 0; }
 html[data-theme] .rd-top .pbar { margin-right: 14px; }
@@ -210,7 +211,7 @@ html[data-theme] .p3-cls button i { flex: none; width: 40px; height: 40px; backg
 html[data-theme] .p3-cls button:hover { filter: brightness(1.3); }
 html[data-theme] .p3-cls button.on { color: #fff; background: linear-gradient(100deg, color-mix(in srgb, var(--c) 30%, #15131d), color-mix(in srgb, var(--c) 58%, #15131d)); box-shadow: inset 0 0 0 2px var(--c); }
 html[data-theme] .p3-cls button.on i { opacity: 1; }
-@media (max-width: 640px) { html[data-theme] .p3-cls { max-width: 420px; } html[data-theme] .p3-cls button { height: 70px; flex-direction: column; gap: 1px; font-size: 18px; } html[data-theme] .p3-cls button i { width: 36px; height: 36px; } }
+@media (max-width: 640px) and (orientation: portrait) { html[data-theme] .p3-cls { max-width: 420px; } html[data-theme] .p3-cls button { height: 70px; flex-direction: column; gap: 1px; font-size: 18px; } html[data-theme] .p3-cls button i { width: 36px; height: 36px; } }
 @media (max-height: 440px) { html[data-theme] .p3-cls button { height: 46px; font-size: 20px; } html[data-theme] .p3-cls button i { width: 30px; height: 30px; } }
 /* Dec 19: Coming soon lines up with the tile's other words. */
 html[data-theme] .p3-tile .pm-soon { top: auto; right: auto; font-size: 16px; }
