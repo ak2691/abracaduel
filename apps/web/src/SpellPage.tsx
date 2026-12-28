@@ -1276,7 +1276,7 @@ export function SpellPage({ hand, mode, onHome, onAccount }: { hand: Hand; mode:
   useEffect(() => {
     if (waitCam) setOwnArena((n) => (n + 1 + Math.floor(Math.random() * (ARENAS.length - 1))) % ARENAS.length)
   }, [waitCam])
-  const oppName = net ? 'Opponent' : mode === 'dummy' || mode === 'tutorial' ? 'Training dummy' : botName(bot)
+  const oppName = net ? 'Opponent' : mode === 'tutorial' ? 'Dummy' : mode === 'dummy' ? 'Training dummy' : botName(bot)
   const teamOf = (id: Fid) => fight.fighters.find((f) => f.id === id)?.team ?? id
   // A stopped or finished fight shows no effects (statuses, armor, spells in flight): ending a match clears them at once.
   const fxOn = fight.running && !fight.over

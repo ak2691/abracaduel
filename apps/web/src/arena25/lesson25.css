@@ -121,8 +121,28 @@ html[data-theme] .duel.fx2d.d25 .tut-side button { width: 40px; height: 40px; }
   html[data-lesson="board"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --at: 16px; }
   .lesson.board:has(.wb-more) .lesson-box { inset: 4px 50px 18px; }
 }
+/* And narrow too: the arrows go to the bottom corners, so what to do gets the full width, over its picture. */
+@media (max-height: 340px) and (max-width: 640px) and (orientation: landscape) {
+  .lesson.board:not(:has(.wb-more)) { --p: 38px; --fs: 16px; }
+  .lesson.board:not(:has(.wb-more)) .lesson-box { inset: 6px 10px 4px; }
+  .lesson.board:not(:has(.wb-more)) .wb-foot { inset: 0 4px; }
+  .lesson.board:not(:has(.wb-more)) .wb-foot button { top: auto; bottom: 4px; }
+  .lesson.board .wb-do { grid-template: 'say say' auto 'pic act' auto / auto minmax(0, 1fr); gap: 4px 10px; }
+  .lesson.board .wb-do .wb-say { text-align: center; }
+  .lesson.board .wb-do > .wb-act { grid-row: 2; align-self: center; margin-right: 38px; }
+  .lesson.board .wb-do > .gd-pic { margin-left: 38px; }
+}
+/* Short upright phones: your health bar waits until you've read the words, as on a sideways phone, so they fit. */
 @media (max-height: 680px) and (orientation: portrait) {
   .lesson { --p: 46px; }
+  html[data-lesson="board"]:not([data-point="hp-me"]) .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --over: 14px; }
+  html[data-lesson="board"]:not([data-point="hp-me"]) .duel.d25 > .duel-side.you > .side-hud,
+  html[data-lesson="board"]:not([data-point="hp-me"]) .duel.d25 > .duel-side.you > .frame25 .eye { visibility: hidden; }
+  html[data-lesson="board"] .duel.d25 > [data-fid="ally"] { visibility: hidden; } /* it would stand half behind the words */
+  /* The steps about your health bar leave it room, and start higher up instead. */
+  html[data-lesson="board"][data-point="hp-me"] .duel.fx2d.d25 > .duel-side.opp[data-fid="enemy"] { --at: 50px; }
+  html[data-lesson="board"][data-point="hp-me"] .duel.d25 > .duel-side.opp > .frame25 .eye { visibility: hidden; }
+  .duel.fx2d.d25:not(.duo) .lesson.line { top: 25.2%; height: 8%; } /* clear of your eyes */
 }
 @media (prefers-reduced-motion: reduce) { .lesson .lesson-words { animation: none !important; transition: none; } }
 html[data-point="hp-me"] .duel.d25 > .duel-side.you > .side-hud .hp-bar,
