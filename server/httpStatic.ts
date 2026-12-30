@@ -21,6 +21,7 @@ const TYPES: Record<string, string> = {
   '.ogg': 'audio/ogg',
   '.mp3': 'audio/mpeg',
   '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml',
 }
 
 // Files whose names change with their contents (Vite's hashes; the hand tracker's versions, apps/web/src/trackers.ts):

@@ -127,7 +127,9 @@ const HINTS: Record<string, string> = {
 /** What the dummy does during a step (SpellPage sets it up). 'watch': passed; it stops while the last hit lands. */
 export type TryKind = 'parry' | 'two' | 'mate' | 'counter' | 'lob' | 'spell' | 'watch' | 'summon' | 'fresh' | 'cancel' | 'poison' | 'hit' | 'bomb' | 'drain' | 'refill'
 /** Dec 16, guided basics: `say` is what the step says first, `at` is what lights up on the HUD. */
-type Guide = { say?: string; at?: Spot; drain?: boolean } // drain: power and familiar life really go down on this step
+type Guide = { say?: string; at?: Spot; drain?: boolean; pic?: TalkPic } // drain: power and familiar life really go down on this step
+/** The hand shown next to a talk step's words. */
+type TalkPic = 'sign' | 'draw' | 'open' | 'push'
 type Step = Guide &
   (
     | { kind: 'spell'; el: string; shape: string; title?: string; tip?: string; move?: 'Drop' | 'Lift' | 'Pull'; expect?: string } // move: thrown fast, slow, or pulled
@@ -144,6 +146,8 @@ interface Chapter {
 }
 const ANGRY = 'angry'
 const talk = (say: string, at?: Spot, drain?: boolean): Step => ({ kind: 'talk', say, at, drain })
+/** Words with a picture of the hand they're about. */
+const show = (pic: TalkPic, say: string): Step => ({ kind: 'talk', say, pic })
 const said = (st: Step, say: string, at?: Spot, drain?: boolean): Step => ({ ...st, say, at, drain })
 
 const spell = (el: string, shape: string, title?: string, tip?: string): Step => ({ kind: 'spell', el, shape, title, tip: tip ?? TIPS[`${el} ${shape}`] })
@@ -161,11 +165,18 @@ const ELEMENTALIST_BASICS: Chapter = {
   color: '#ff9f1c',
   guided: true,
   steps: [
-    said({ kind: 'hands', title: 'Show your hands' }, "Hi! You cast spells with your hands. You sign with your {sign} hand and draw with your {draw} hand"),
-    talk("Good! When you're done reading, close both fists to move on to the next step. Try it now"),
-    talk("That's the training dummy's health. In a real fight, bring it to zero to win", 'hp-foe'),
-    talk('And this is yours. If it hits zero, you lose', 'hp-me'),
-    said(spell('F', 'line', 'Cast a light attack'), 'To cast a spell, you make a sign, draw a shape and push your hand forward. Start with a light Fire attack', undefined, true),
+    // Dec 29: how the game is played comes first, before any spell is named.
+    said({ kind: 'hands', title: 'Show your hands' }, 'Welcome to Abracaduel! This is a duel between wizards, and you cast every spell with your own hands'),
+    talk('Your camera follows your hands, so keep both of them in view. When you finish reading a step, close both fists to go on. Try it now'),
+    talk("That's your opponent's health. Hit them with spells until it reaches zero and you win", 'hp-foe'),
+    talk('And this is yours. If it reaches zero first, you lose', 'hp-me'),
+    show('sign', 'Every spell starts with a hand sign. Your {sign} hand makes it, and the sign decides what kind of spell you get. Your hand changes color once the game has read it'),
+    show('draw', 'Next, your {draw} hand draws the shape of the spell in the air with one finger. Keep holding the sign while you draw'),
+    show('open', "When the whole shape is drawn, open your {sign} hand and spread all 5 fingers. This is the sign for being done, so don't make it until your drawing is finished"),
+    talk("The game then checks how close your drawing is to the real shape. If it's close enough, a circle appears around your {sign} hand and your spell is ready"),
+    talk("If it isn't close enough, the spell fizzles and nothing is cast. That's okay, just make the sign and draw it again"),
+    show('push', "To cast a spell that's ready, move your open {sign} hand. You push it at the camera for most spells. A few are cast by pulling it back, or by moving it up or down"),
+    said(spell('F', 'line', 'Cast a light attack'), 'Now try it yourself. Your first spell is a light Fire attack', undefined, true),
     talk("Casting a spell uses up some of that element's power. The four pips around its sign show how much is left. The less power it has, the weaker its spells are", 'power', true),
     talk('Power comes back on its own over time, so switching between elements keeps your spells strong', 'power', true),
     said(spell('E', 'h', 'Cast a heavy attack', 'Heavies hit harder.'), 'Heavy attacks take longer to draw, but they do more damage for the same power. Try one with Earth'),
@@ -387,6 +398,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, onClass }
   const [count, setCount] = useState(0) // casts so far (Power), or 1 once the left dummy is hit (Pick your target)
   const seen = useRef(new Set<string>())
   const handsAt = useRef<number | null>(null)
+  const wasFizzled = useRef(false)
 
   const tryRef = useRef(onTry)
   tryRef.current = onTry
@@ -584,6 +596,14 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, onClass }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fight.notes, step, passed, count])
+  // A drawing that matches no shape fizzles without a note, so say what happened here. (Runs after the notes, which know more.)
+  const fizzled = fight.fizzled.player > 0
+  useEffect(() => {
+    if (fizzled && !wasFizzled.current && step && step.kind !== 'talk' && !passed && !(miss && performance.now() - miss.t < 300) && !fight.notes.some((n) => n.side === 'player' && !n.ok && performance.now() - n.t < 300))
+      setMiss({ text: (fight.dry?.player ?? 0) > 0 ? 'You ran out of power for that spell. Wait a moment, then try again' : "It fizzled because your drawing didn't match the shape. Make the sign and draw it again", t: performance.now() })
+    wasFizzled.current = fizzled
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fizzled])
   useEffect(() => {
     anger.current = fight.familiars.player.find((f) => f.id === 'golem')?.anger ?? 0
   })
@@ -636,6 +656,7 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, onClass }
     }
     return { text: isIn ? `Now sign ${signs[isIn]}` : `Sign ${signs[0]} with your ${signHand} hand`, hint: signs.length > 1 ? `${signs.join(', then ')}` : undefined, pic: { sign: signs[isIn] }, at: 0, color }
   }
+  const fill = (say: string) => say.replace(/{sign}/g, signHand).replace(/{draw}/g, drawHand)
   const now: Now = (() => {
     switch (step.kind) {
       case 'talk':
@@ -755,10 +776,19 @@ export function Tutorial({ fight, drawHand, onTry, handsRef, fistsRef, onClass }
           )}
         >
           {step.kind === 'talk' ? (
-            <p className="wb-say">{step.say}</p>
+            step.pic ? (
+              <div className="wb-show">
+                <div className="gd-pic" aria-hidden="true">
+                  <img key={step.pic} src={step.pic === 'sign' ? '/asl/F.png' : step.pic === 'draw' ? ONE : FIVE} alt="" className={step.pic === 'push' ? 'push' : ''} />
+                </div>
+                <p className="wb-say">{fill(step.say)}</p>
+              </div>
+            ) : (
+              <p className="wb-say">{fill(step.say)}</p>
+            )
           ) : (
             <div className={`wb-do ${passed ? 'passed' : ''}`} style={{ '--el': now.color ?? chapter.color } as React.CSSProperties}>
-              {!passed && place === 'board' && <p className="wb-say">{step.kind === 'two' && count ? 'Now hit the dummy on the right the same way' : step.say ? step.say.replace('{sign}', signHand).replace('{draw}', drawHand) : title}</p>}
+              {!passed && place === 'board' && <p className="wb-say">{step.kind === 'two' && count ? 'Now hit the dummy on the right the same way' : step.say ? fill(step.say) : title}</p>}
               {pic}
               <div className="wb-act">
                 <b>{passed ?? now.text}</b>

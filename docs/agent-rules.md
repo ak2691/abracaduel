@@ -2,9 +2,18 @@
 
 Rules for any AI agent working on this repo, grouped by task. These are the owner's decisions. Read the section for your task before starting, and the linked plan files where named.
 
+## Working with the owner
+
+- **Short and high-level.** Specs, docs and answers stay brief. Give detail or code only when asked. Say power in pips when talking too.
+- **Ask about design choices** instead of guessing. Offer a few reasoned options and recommend one.
+- **Ideas are decisions, not rule piles.** The owner prefers a few fully worked-out ideas over long lists, and wants a whole system thought through (principles, visuals, counterplay) before content is added.
+- **Designs come from references.** Unreferenced styling reads as AI-made to the owner. Look at real games in the genre, and be honest about what you actually saw.
+- **Playtests beat sims.** The owner tries things on a real camera and phone. Numbers and looks not yet tried that way are first guesses, so say so.
+- **Keep this file current.** A new rule or decision goes into its section here (short, no personal info), because not every agent has the same memory. Say that you added it.
+
 ## Always
 
-- **Git: local only.** Local commands such as `git worktree`, `status` and `diff` are fine. Never commit, and never push or create a branch on GitHub without asking the owner first. Suggest the commands and a commit message, and let the owner run them. **Never add a Co-Authored-By line or any AI credit** to a commit message, suggested ones included.
+- **Git: local only.** Local commands such as `git worktree`, `status` and `diff` are fine. Never commit, and never push or create a branch on GitHub (`gh` included) without asking the owner first. Suggest the commands and a commit message, and let the owner run them. **A push to main deploys the live game.** **Never add a Co-Authored-By line or any AI credit** to a commit message, suggested ones included.
 - **Keep it short.** Specs, docs and answers stay brief and high-level. Add detail or code only when asked.
 - **Finish the job.** Run lint and typecheck (see CLAUDE.md), and check every UI change at phone size (375x812) and desktop size.
 - **Plans before building.** When a design pass is going on, record the ideas in the plan file and build only when told.
@@ -17,6 +26,7 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 4. **Bots.** Make sure the new spell is in `BotArena.pick` (`bots.ts`) and has a drawing time in `DRAW_MS` (`battle.ts`). Bots cast at random, so nothing else is needed (`plans/ai-new-spells.md` was for the old bots).
 5. **New CC or cancel.** Simulate the share of casts stopped and the most in a row. A cancel must never be spammable or leave the opponent unable to cast.
 6. **Sims are short.** About a minute each (`npm run sim:classes` in apps/web). Report the result and how noisy it is. Don't run more unless asked.
+7. **Open balance questions:** expert Summoners lose to both other classes, and real H and combo drawing times are unmeasured.
 
 - **Nothing aimed at a foe is instant** (Dec 19). It flies or settles on them over its flight time, can be parried, and only then takes effect.
 - **The Runesmith (internal id `enchanter`) has no standalone light attack** (Dec 19–21): its only `line` is Verdict (`Detonate` Push / `Snap-Pop` Drop).
@@ -38,7 +48,7 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 - There are three classes: **Elementalist** (direct hits, combos, fast), **Summoner** (autonomous familiars, modes, Pack), and **Runesmith** (internal id `enchanter`; breakable Sigil chains — plant Wide or fuse Tall, protect with Ward Aegis/Fortify, and trigger with Verdict Detonate/Snap-Pop; `plans/enchanter.md`). Design docs: `plans/classes.md`.
 - **Runesmith, in two sentences** (Dec 22, owner): casting a rune attacks with every rune you have, and newer ones count more. Spark (Shatter, Chip) counts every rune the same, and only how many you have matters. Don't add rules that blur the two, or a damage bonus with no reason a player could guess.
 - **Combos stay at six** (Dec 22, owner): Fire mixes with every element, and the other four have one partner each (Water + Lightning, Ice + Earth). A pair that makes no combo is never accepted, so nobody gets stuck on it. Any new pair breaks this rule, so raise that before proposing one.
-- Parry is shared. Each class otherwise defends its own way. Supers are Elementalist only.
+- Parry is shared. Each class otherwise defends its own way. Supers are Elementalist only. Counterspells are switched off as a trial (`COUNTERS_ON` in `spells.ts`), so control comes from each kit's own spells.
 - Angelic and Unholy are leaving the Elementalist for the Enchanter. Aegis and Expose count as Enchanter-unique (Shroud replaced by Hex Mark Dec 15). Don't add new A/U content to the Elementalist.
 - **Summoner:** it manages a temporary pack. Pack is Rally and Intercept only. Each familiar has two modes, picked when you call it: push for the first, pull for the second (Dec 20, `plans/classes.md`). A second mode is a different, more situational job, never a buff or a must-have. No switching while it's out, and no more attacks. Any new idea must beat "just call a fresh one". The modes were the owner's request; apart from the owner-approved Dec 21 rework, no Summoner balance changes until it has been playtested (watch the Raven link). There is no Wand: never count on it or mention it.
 - **Bots stay simple** (Dec 19, four levels Dec 21): Easy, Medium, Hard and Insane per class (`bots.ts`). They cast random spells they have the power for, and levels differ only in speed. No strategy, reading or parries, and no names or faces. Insane, the top, is about the old ladder's 9th bot (never past its 10th): beatable, never an expert one. After changing a class, run `npm run sim:bots` in apps/web and retune its speeds (`AI Difficulty.md`). The old 13-bot ladder is gone.
@@ -54,7 +64,7 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 - Recognition is free signing: one model decides among all classes plus "none", with no target letter. Read `Recognition.md` before retraining. Check per-letter accuracy.
 - Shape misreads: add the real strokes as labelled near-misses in `ml/synth_shapes.py` and retrain. Guide icons in `shapePaths.ts` must match the synth generators.
 - Fight info never depends on sound (Deaf players). Sound only repeats what's on screen.
-- **Sounds come from professional packs, not AI** (Dec 22, owner). Match the Elementalist sounds. Only packs that are free for commercial use with no credit required. No high-pitched dings, and no layer that repeats on every heavy hit. No squishy or wet hits, no vocal-sounding build-ups, no trailing swooshes, and creatures must sound like themselves (a bite chews, a dragon roars brightly).
+- **Sounds come from professional packs, not AI** (Dec 22, owner). Match the Elementalist sounds. The owner picks by ear, so offer a few options. Some sound sites ban AI tools from downloading (OpenGameArt, Kenney, Freesound): ask the owner to download from those. Earlier taste calls: a howl under 2 s, the Dragon's blast is a plain fireball, Heart sounds like a pulse, Echo is soft, and the set stays on the quiet side. Only packs that are free for commercial use with no credit required. No high-pitched dings, and no layer that repeats on every heavy hit. No squishy or wet hits, no vocal-sounding build-ups, no trailing swooshes, and creatures must sound like themselves (a bite chews, a dragon roars brightly). They are mixed by `packs.py` in the `sfx-gen` folder beside the repo.
 
 ## UI, text and pages
 
@@ -68,12 +78,12 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 - **The training dummy plays every class** (Dec 24, owner). A new spell, familiar or rune needs its move in `dummyKits.ts`, and `dummyMove` in `battle.ts` must be able to cast it.
 - **Target rim, every mode** (Dec 21, owner): the row a foe's spell is aimed at gets a rim in that spell's colour from the cast until it lands or is parried (`TargetRim`): a dashed edge with no glow, so it never looks like a status (those are solid lines or glows). It stays steady: never ramp it toward impact or flash it at the parry window. It says who a spell is for, never when to parry. Two spells at once show two rings.
 - **A player's drawing never zooms or slides while it grows** (Dec 22, owner): its size depends only on the two windows, never on the drawing.
-- **A disconnect never stops the fight** (Dec 22, owner): it goes on, and that player's bar says so until they're back or out.
+- **A disconnect never stops the fight** (Dec 22, owner): it goes on, and that player's bar says so until they're back or out. They have 15 s to reconnect, and matches are one round for now.
 - **No parry ring in online 1v1** (Dec 19, owner's choice). Only Training, the tutorial and 2v2 show it; in 1v1 you read the spell itself.
 - **Menu buttons don't show explaining text on hover**, and nothing shifts when you hover (Dec 19). They only light up.
 - **Never build a UI change first.** Show 2 or 3 named options (with mocks), recommend one, and wait for the user to pick. Only an exactly spelled-out small fix skips this.
 - Read `UI Design.md` ("Game look", "Mobile check", "UI text rules") before styling.
-- Design for phones first, then make the same change on desktop. Mobile wins when the two conflict.
+- Design for phones first, then make the same change on desktop. Mobile wins when the two conflict: the phone may be the main way people play.
 - Game look: no pills, no small uppercase letter-spaced labels. Use the title font (`var(--title)`) or the body font.
 - Every clickable thing needs a visible hover: an instant brighter look with a faint light edge. Shared rules are at the end of `redesign-pages.css`.
 - **The tutorial explains what each spell does** (Dec 21, owner): right before a familiar or rune is cast, a step of its own says what it does (close both fists to go on), so casting steps stay short. A new spell needs its line in `ABOUT` (`Tutorial.tsx`), with numbers taken from the rules.
@@ -83,7 +93,7 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 - **Descriptions are plain sentences** (Dec 21, owner): say who does what to whom ("blocks 22 damage from the next hit you take"). No clipped "does X, then Y" lines, no "them" without saying your opponent, no made-up terms, and real numbers instead of odd fractions ("25 damage after 4 seconds", not "half a breath does 35%").
 - Text boxes: don't select all on click, and no focus ring (a subtle background change only).
 - Text style: no "·" or "/" joins, no tag-along explanations, no overexplaining the obvious, no "X it. Y it. Z it." slogans, no "3 / 8" step fractions ("8 steps"). Descriptions are one effect line plus labeled number lines (MOBA tooltip style).
-- Test every username display with a 16-character name (WWWWWWWWWWWWWWWW). Button text must never wrap.
+- Test every username display with a 16-character name (WWWWWWWWWWWWWWWW). Button text must never wrap. Players are shown by their letter avatar (`Avatar.tsx`), and lobby news is a brief line that fades ("Rowan joined"), not an explanation.
 - Fight HUD: show only must-have info. Nothing ever covers anything else, and the drawings least of all. Static things never change size. Never rely on color alone.
 - **Every page looks like the game, never like a SaaS site** (Dec 19, owner). Use the Home band and Play tile parts: class or element colour panels, faint hatch, big tinted hand sign, heavy italic title. Pick from big tiles; no dropdowns, form-like modals or plain grey button rows. Class colours and signs come from `CLASS_META`. Fun, not overbearing.
 - **The fight HUD scales with the player's window, not the screen** (Dec 19, owner): health bars shrink the most, names less, power chips the least. Sizes are the `--bar`, `--st`, `--nm`, `--chip` variables at the end of `App.css`; never set fixed sizes for these.
@@ -94,10 +104,10 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 - **The Bots page is a face off** (Dec 26, owner): your window and the bot's, small class signs under each, one row of levels, Start battle.
 - **Power is always drawn as the power chip** (`PowerChip.tsx`): the sign with four quarters around its edge. Never bars or rectangles.
 - **No hint line in Settings** (Dec 19, owner): nothing that appears or swaps text as you hover settings.
-- **Team fights are split screen** (Dec 19): each team gets half the window, cut into equal rows, one per player; you're the bottom row of your half, and a player alone on a side gets the whole half. Everyone shows HP, statuses and their live drawing; power chips are yours only (familiars that are out do show). Works for any team sizes.
+- **Team fights** use the 2.5D layout below (it replaced equal split-screen windows). Everyone shows health, statuses and their live drawing; power chips are yours only (familiars that are out do show). Layouts must not assume exactly 2 per team.
 - Throwing or parrying without enough power fizzles you (same lockout) and the hand says OUT OF POWER.
 - Intercept: the familiars' chips move to the middle of their side and grow, then go back. Keep them small.
-- Something about to happen (Doom, Hex Bomb) shows as the frame's rim getting deeper and closer. Never a draining bar, a border clock or a number.
+- Something about to happen (Doom, Hex Bomb) shows as the frame's rim getting deeper and closer. Never a draining bar, a border clock or a number. Each warning looks its own and matches its theme, and effects on yourself (heals, lifesteal, Aegis) get a clear but small moment when they apply.
 - Match found (Dec 26, owner's pick) puts every window where it will stand in the fight, using the fight's own layout rules, with Accept inside yours. Whoever hasn't accepted is grey with shut eyes. The windows slide in from their own sides, then hold still while the photo fades into the arena (`MatchOut` in `MatchFound.tsx`), so any change to the fight's window places must keep the two in line. The queue page never shows in between. It shows no opponent names until everyone accepts. The server sends no identity before then.
 - New page design: research genre references, offer named directions, and let the owner pick. Don't style from defaults. Mock pages before building.
 - Overlays on a running arena must stay smooth (recipe in CLAUDE.md).
@@ -111,7 +121,7 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 - **Class windows on pages** (Dec 24): a tile or card that stands for a class or a player is that class's window from the fight, with its frame and eyes (`arena25/Peek.tsx`, class `win25`): Play's tiles, bots, room cards, results, the camera card. The mood says the state (ready = casting, away = out, lost = tears, not open yet = asleep). Leave room so eyes never touch each other, a title or the screen edge. Lists and dense pages (Home's bands, the Spellbook, settings) stay plain.
 - **Keyboard and screen readers** (Dec 24): every page has one `h1` and its own tab title; opening a page or a menu moves focus into it, closing a menu puts it back (`useMenuFocus.ts`), and Esc closes any box. Never leave a button working behind another page. Tap targets at least 24 px, 40 where there's room.
 - Spell art is SVG and CSS in code (`effects2d.tsx`, `classFx2d.tsx`, `fx2d.css`).
-- Art style: big simple shapes, saturated colors, glow only on the magic. Spells sit halfway between painted and flat (Dec 21): a clean outline, with texture and shading only inside it (`FxFilters` in classFx2d.tsx). Never shred or blur an outline with noise; never leave a big flat fill. Compare with the Raven on /fx-preview.html.
+- Art style: big simple shapes, saturated colors, glow only on the magic. Spells sit halfway between painted and flat (Dec 21): a clean outline, with texture and shading only inside it (`FxFilters` in classFx2d.tsx). Never shred or blur an outline with noise; never leave a big flat fill. Compare with the Raven on /fx-preview.html. The Raven is the owner's favourite and Lightning is good as it is. The Fairy is a faceless glowing heart with wings.
 - A landing shows what the spell does to them (burning, poisoned, drained), not just the projectile breaking. It plays on the frame of their half (top, floor, sides, rim), never in the middle, where they're drawing; only small, brief marks (Bite, Swoop, crystal shards) may cross it. Same for lasting effects like Steam's fog. Never sweep in from one side: on an upright phone the halves are stacked (Dec 21).
 - For perf reports, first check which GPU `chrome://gpu` shows. Hybrid laptops often run Chrome on the Intel iGPU.
 - **A readied spell is pulled into the palm** (Dec 23, owner): a drawing that worked goes into the casting hand; one that fizzled greys out right where it is and does nothing else. That difference is the signal, so never animate a failed one.
@@ -121,7 +131,7 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 
 ### The 2.5D fight (Dec 24)
 
-- 2.5D in 2D tech (no 3D library): code in `apps/web/src/arena25/`. On branch `arena-2.5d` until the owner merges it.
+- 2.5D in 2D tech (no 3D library): code in `apps/web/src/arena25/`.
 - **Your camera is the priority** (owner): it takes most of the screen, and everyone else's window may be smaller, in 2v2 too.
 - **Frames have a persona** (owner): an eye on each top corner, shaped by class, that watches, squeezes shut when hit, droops when nearly out and turns to X when knocked out. Your own window never sways, because you draw on it.
 - **Everyone blinks** (owner, Dec 24): every class, in menus and fights, at random times, never less than about 2 seconds apart (`arena25/useBlink.ts`). A closed eye must still read as an eye: a light lid with a line across.
@@ -149,6 +159,14 @@ Rules for any AI agent working on this repo, grouped by task. These are the owne
 - **A called familiar travels to its place** (owner): it leaves your palm (theirs: the middle of their window), moves in its own way, and its chip appears only once it gets there. It never shows up in the middle of the screen and then again at the side. The Runesmith's runes do the same: a planted one sets as a crystal at the end of the chain, a fused one sinks into the crystal it joins.
 - **Spells face the way they fly** (owner): into the picture or out of it, never sideways. A new spell with a face, point or tail needs two views in `arena25/depthArt.tsx`: its back flying away, its face coming at you. Round ones only need their tail left off (`OFF_CENTRE`). Check both at `/fx-preview.html?view=away` and `?view=front`. What's thrown at you comes straight at you (owner), never off to one side, and turns half see-through up close so it doesn't hide your hand. Sideways, a spell flies exactly along the line between the middles of the two windows, wherever your hand was, and its art is turned to point along that line; creatures, icebergs and clouds only lean.
 
+## Already rejected (don't pitch again unless the owner brings it up)
+
+- **Inputs:** push speed tiers, the drawing flying as the projectile, fist bursts, finger-count shards, swipes and steering, lanes or movement (head, lean or signing-hand position), wrist flicks, flat-palm raises, two-hand interlocking signs, disrupting the other player's drawing, long arm travel.
+- **Mechanics:** faster power recovery (Channel), timing bonuses, perfect charge, clash, feints, one universal counterspell, an element-versus-familiar chart, a small damage tax on casting, switching a familiar's mode mid-life.
+- **Summoner orders:** Sacrifice, Lie Low, Recall, Ambush, Surge, Full Pack, fast orders, Pass On, slow-down, one familiar only. Fairy modes Glow, Cleanse, Gift and Drowse.
+- **Content and tech:** the Mirror spell, the Duo Tower, the Wand, three.js or any 3D, AI-generated sounds, the "rules-v2" combat rewrite.
+
 ## Branches
 
-- Accounts, ranked and parties live on `usersandmatchmaking` (`plans/accounts.md`). Keep main safe for testers.
+- Work happens on main. The 2.5D fight was merged into it on Dec 29, 2026.
+- Accounts, ranked and parties are designed in `plans/accounts.md` (Google or Discord sign-in only, parties for 2v2, no free text with strangers). Keep main safe for testers.

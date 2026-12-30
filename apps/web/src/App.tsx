@@ -21,6 +21,7 @@ import { dismissInvite, setFriendsOn, useFriends, waitingCount } from './friends
 import { focusPage } from './useMenuFocus'
 import { GpuNotice } from './GpuNotice'
 import { HOME_KEY } from './gpu'
+import { loadGuideDone } from './settings'
 import './App.css'
 
 // The letter model was trained on mirrored copies, so either hand works; we normalize to right.
@@ -79,7 +80,7 @@ export default function App() {
     })
   }
   useEffect(() => {
-    document.title = mode ? `${TITLE[mode]} | Abracaduel` : 'Abracaduel'
+    document.title = mode ? `${TITLE[mode]} | Abracaduel` : 'Abracaduel: cast spells with your hands'
   }, [mode])
   // Who's signed in. A new account (no name yet) goes straight to "Make your wizard".
   const me = useMe()
@@ -119,6 +120,7 @@ const TITLE: Record<Page, string> = { online: 'Play', practice: 'Bots', dummy: '
 type Page = Mode | 'guide' | 'privacy' | 'account' | 'friends' | 'settings'
 
 function Home({ slideTo }: { slideTo: (m: Page) => void }) {
+  const newHere = !loadGuideDone() // the Tutorial leads until its basics are finished
   const me = useMe()
   const name = me?.account?.username
   const ranked = me?.ranked
@@ -151,11 +153,12 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
       <InviteToast onJoin={() => slideTo('online')} />
       <BackdropDots />
       <nav className="h2-bands" aria-label="Game modes">
-        {BANDS.map((b) => (
-          <button key={b.page} className={`band band-${b.cls}${b.soon ? ' band-soon' : ''}`} disabled={b.soon} onClick={() => !b.soon && slideTo(b.page)}>
+        {(newHere ? BANDS_NEW : BANDS).map((b) => (
+          <button key={b.page} className={`band band-${b.cls}${b.soon ? ' band-soon' : ''}${newHere && b.cls === 'tut' ? ' band-first' : ''}`} disabled={b.soon} onClick={() => !b.soon && slideTo(b.page)}>
             <span className="txt">
               <b>{b.name}</b>
               {b.soon && <small>Coming soon</small>}
+              {newHere && b.cls === 'tut' && <small>New here? Learn how to play first</small>}
             </span>
             <BandArt sign={b.sign} />
           </button>
@@ -182,6 +185,9 @@ const BANDS: { page: Page; cls: string; name: string; sign: string; soon?: boole
   { page: 'tutorial', cls: 'tut', name: 'TUTORIAL', sign: '/hands/sign-ily.png' },
   { page: 'guide', cls: 'book', name: 'SPELLBOOK', sign: '/hands/sign-tips.png' },
 ]
+
+/** The same bands for a first-time player: the Tutorial on top, big and gold (Dec 29). */
+const BANDS_NEW = [...BANDS.filter((b) => b.cls === 'tut'), ...BANDS.filter((b) => b.cls !== 'tut')]
 
 /** Each band's hand sign (Dec 16: back to signs, mixed from all classes: Claw, E, F, I Love You, fingertips
  *  holding a page). Same size and spot on every band. */

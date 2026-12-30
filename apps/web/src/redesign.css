@@ -193,3 +193,21 @@ html[data-theme] .home2 .band:hover .art.art-sign { opacity: 1; }
 }
 /* Dec 19: hovering a home band lights it up; nothing slides or grows. */
 html[data-theme] .home2 .band:not(:disabled):hover { filter: brightness(1.25); }
+/* Dec 29: until the tutorial's basics are done, the Tutorial band comes first, about twice as tall and bright gold. */
+html[data-theme] .home2 .band-first { --bg: #8f6a08; --hi: #ffc21f; --fg: #fff; --sub: #fff6d6; }
+html[data-theme] .home2 .band-first .txt { margin-right: 150px; }
+html[data-theme] .home2 .band-first small { margin-top: 6px; font-weight: 700; line-height: 1.15; text-shadow: 1px 1px 0 rgba(0, 0, 0, .55); }
+html[data-theme] .home2 .band.band-first .art.art-sign { opacity: 1; }
+html[data-theme] .home2 .band.band-first:not(:disabled):hover { filter: brightness(1.15); }
+@media (min-width: 641px) {
+  html[data-theme] .home2 .band-first { flex-grow: 2; max-height: 300px; }
+  html[data-theme] .home2 .band-first b { font-size: clamp(46px, 7.5vh, 80px); }
+  html[data-theme] .home2 .band-first small { font-size: clamp(21px, 3vh, 30px); }
+  html[data-theme] .home2 .band-first .art-sign i { width: 96px; height: 96px; }
+}
+@media (max-width: 640px) {
+  html[data-theme] .home2 .band-first { height: 120px; }
+  html[data-theme] .home2 .band-first .txt { margin-right: 96px; }
+  html[data-theme] .home2 .band-first b { font-size: 40px; }
+  html[data-theme] .home2 .band-first .art-sign i { width: 70px; height: 70px; }
+}

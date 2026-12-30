@@ -33,6 +33,9 @@ html[data-lesson="board"] .duel.d25 .bolt-layer .bolt:not(.from-enemy) { visibil
 /* The words: what this step is about, then the one thing to do with its picture. */
 .lesson .wb-say { margin: 0; text-align: center; font: 400 calc(var(--fs) * var(--k))/1.25 var(--title, inherit); }
 .lesson .wb-do { display: grid; grid-template: 'pic say' auto 'pic act' auto / auto minmax(0, max-content); gap: 4px 20px; align-items: center; align-content: center; justify-content: center; padding: 0; text-align: left; }
+/* Only words, with the hand they're about. */
+.lesson .wb-show { display: flex; align-items: center; justify-content: center; gap: 20px; }
+.lesson .wb-show .wb-say { flex: 0 1 auto; min-width: 0; text-align: left; }
 .lesson .wb-act { grid-area: act; align-self: start; }
 .lesson .wb-do > .gd-pic { grid-area: pic; }
 .lesson .wb-do > .wb-act:nth-child(2) { grid-row: 1 / -1; align-self: center; } /* nothing said above it */
